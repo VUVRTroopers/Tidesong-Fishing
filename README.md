@@ -113,13 +113,17 @@ Then visit `http://localhost:8000`.
    | Rarity | Time slows to | Held | View leans in | Also |
    | --- | --- | --- | --- | --- |
    | Common | 60% | 0.1 s | 1.5% | a soft bloom, ring and sparks |
-   | Rare | 48% | 0.18 s | 2.5% | faint rays, the edges darken a little |
+   | Rare | 45% | 0.22 s | 2.5% | faint rays, the edges darken a little |
    | Epic | 36% | 0.3 s | 4% | rays, a second ring, a deep swell under the chord |
    | Legendary | 27% | 0.42 s | 5.5% | strong rays and darkened edges, a rumble of water |
    | Extreme | 20% | 0.52 s | 7% | the most of everything, and the view shakes |
 
-   The whole landing takes about a second (a little longer for rarer fish). A tap at any point skips
-   straight to the card, cutting the slow motion short.
+   The fish hovers at the top of its swing for its moment, and the ring, sparks and glow are sized to
+   the screen as well as the fish, so they stay in view on a phone. The whole landing takes about a
+   second (a little longer for rarer fish). Tapping speeds it along rather than cutting it short: each
+   tap plays the rest a little faster (1.6× after one, up to 4×), slow motion and flight included, so
+   the moment still plays out. Taps in the first moment after the catch (the fight's own taps carrying
+   on) are not counted.
 5. **Keep, sell or release.** Every catch has a weight, a length and a price.
 
 A bite never announces its rarity: the cue and the slider look the same for every fish, and a shadow

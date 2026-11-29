@@ -224,8 +224,8 @@
   function press(at) {
     if (modalOpen()) return;
     if (G.phase === 'idle') cast(at);
-    // a tap while a catch is coming up hurries it into the card
-    else if (G.phase === 'landing' && G.land && !G.land.shown) G.land.hurry = true;
+    // taps while a catch comes up speed it along (see fastForward)
+    else if (G.phase === 'landing' && G.land) fastForward(G.land);
   }
 
   /* ================= Geometry ================= */
@@ -590,6 +590,7 @@
       leveled: after > before ? after : 0,
       unlocks: LOCATIONS.filter(l => l.level > before && l.level <= after),
       ft: G.t, calm: UIFX.reduced(), // its own clock (it thrashes faster on the line); reduced motion
+      rt0: G.rt || 0, // when it was caught, in real time (see fastForward)
     };
     hideReel('won');
     setPhase('landing');
@@ -1132,7 +1133,7 @@
       }
       case 'landing': {
         // hauling back on the fish, holding its weight up, then springing back once it leaves the line
-        const Ld = G.land, t = G.pt, wt = 0.85 + 0.3 * (Ld.size ?? 0.4) + 0.05 * RARITIES[Ld.rarity].tier, back = L.portrait ? -0.13 : -0.2;
+        const Ld = G.land, t = G.pt, wt = 0.85 + 0.3 * (Ld.size ?? 0.4) + 0.05 * RARITIES[Ld.rarity].tier, back = L.portrait ? -0.03 : -0.2; // (on a phone the rod barely swings back, keeping the fish toward the middle)
         if (Ld.loose) rate = 9;
         else if (Ld.calm) { bend = 0.32; swing = back * 0.5; rate = 8; }
         else if (t < HOIST.burst || !Ld.sim) { bend = 0.62 * wt + Math.sin(G.t * 41) * 0.03; swing = back * 0.8; rate = 16; }
@@ -1350,8 +1351,8 @@
      Into the card: as time picks up again it leaves the line (the float springs back up to the rod
        tip) and flies on into the catch card, levelling out as the card grows around it from where it
        was, and the card's details settle in one after another.
-     A tap at any point hurries it to the card, cutting the slow motion short. With reduced motion the
-     fish simply appears where it hangs and the card opens without the flight. */
+     Taps speed it along (see fastForward) rather than cutting it short. With reduced motion the fish
+     simply appears where it hangs and the card opens without the flight. */
   const HOIST = { burst: 0.2, fly: 0.56 };
   /* The TA-DA. At the top of its swing into the air time slows for a moment: light blooms behind the
      fish and rays turn there, a ring of its rarity's colour spreads out, sparks scatter, a shine runs
@@ -1361,7 +1362,7 @@
      the view leans in; rays, ring, flash, vig (the darkened edges): strengths; sparks: how many. */
   const TADA = [
     { slow: 0.6, hold: 0.1, zoom: 0.015, rays: 0.3, ring: 0.65, flash: 0.4, vig: 0, sparks: 10 },
-    { slow: 0.48, hold: 0.18, zoom: 0.025, rays: 0.55, ring: 0.85, flash: 0.5, vig: 0.1, sparks: 14 },
+    { slow: 0.45, hold: 0.22, zoom: 0.025, rays: 0.5, ring: 0.72, flash: 0.42, vig: 0.1, sparks: 12 },
     { slow: 0.36, hold: 0.3, zoom: 0.04, rays: 0.8, ring: 1, flash: 0.6, vig: 0.22, sparks: 20 },
     { slow: 0.27, hold: 0.42, zoom: 0.055, rays: 0.9, ring: 1.2, flash: 0.75, vig: 0.34, sparks: 28 },
     { slow: 0.2, hold: 0.52, zoom: 0.07, rays: 1, ring: 1.4, flash: 0.9, vig: 0.42, sparks: 36 },
@@ -1469,7 +1470,9 @@
       const cd = Math.min(0.5, ((k < 1 ? 0.6 + 12 * k * k * k : 3.2) + 0.6 * Math.abs(rdot) / len) * h), cz = k < 1 ? 0 : 8 * h;
       const V = S.V;
       V.y -= 9.8 * h;
-      V.x *= 1 - cd; V.y *= 1 - cd; V.z *= 1 - cd - cz;
+      // (held up for its moment at the top of its swing: it hovers there rather than drifting on)
+      const hover = Ld.tada && !Ld.tada.done ? Math.min(0.5, 7 * h) : 0;
+      V.x *= 1 - cd - hover; V.y *= 1 - cd - hover; V.z *= 1 - cd - cz - hover;
       const fx = S.P.x + V.x * h, fy = S.P.y + V.y * h, fz = S.P.z + V.z * h;
       const dx = fx - T.x, dy = fy - T.y, dz = fz - T.z, Lf = Math.hypot(dx, dy, dz) || 1, sc = len / Lf;
       // (once it hangs, the rod held out keeps it from swinging in nearer than the tip)
@@ -1540,6 +1543,7 @@
     Ld.ft += dt * (Ld.shown ? 1 : 1 + 2.2 * hoistThrash(t));
     if (Ld.calm) {
       if (!Ld.burst) { Ld.burst = true; Ld.burstAt = G.t; ripple(Ld.from.x, Ld.from.y, 2, 1.4); Sound.play('landed', Ld.rarity); }
+      G.timeScale = ffOf(Ld);
       if (!Ld.shown && t >= 0.6) handOff(Ld);
       return;
     }
@@ -1553,22 +1557,39 @@
         stepSim(Ld, dt); shedDrops(Ld, dt, was);
         // (a fish that never quite rises gets its moment all the same)
         if (Ld.sim.apex == null && Ld.sim.tau >= 0.55) Ld.sim.apex = Ld.sim.tau;
-        if (!Ld.tada && Ld.sim.apex != null && !Ld.hurry) startTada(Ld, tier);
+        if (!Ld.tada && Ld.sim.apex != null) startTada(Ld, tier);
       }
     }
     if (Ld.tada) stepTada(Ld, dt);
-    // into the card as time picks up again; a tap goes there at once
+    // the lake's time: the TA-DA's slow motion, sped along by taps
+    G.timeScale = (Ld.tada && !Ld.tada.done ? Ld.tada.k : 1) * ffOf(Ld);
+    // into the card as time picks up again
     const ready = Ld.tada && Ld.tada.rt >= TADA_IN + Ld.tada.cfg.hold + 0.1;
-    if (!Ld.shown && (ready || (Ld.hurry && t >= HOIST.burst + 0.15) || t > 3)) handOff(Ld);
+    if (!Ld.shown && (ready || t > 3)) handOff(Ld);
   }
+
+  /* Tapping while a catch comes up speeds it along rather than cutting it short: each tap plays the
+     rest a little faster (1.6× after one, up to 4×), slow motion and flight included, so the whole
+     moment still plays out. The taps that finish a fight often carry on for a moment, so taps in the
+     first 0.3 seconds after the catch are not counted. Once the fish is in the card the lake runs at
+     its own pace again. */
+  function fastForward(Ld) {
+    if (Ld.shown && !Ld.fly) return;
+    if ((G.rt || 0) - (Ld.rt0 ?? -9) < 0.3) return;
+    Ld.ff = Math.min(4, (Ld.ff || 1) + 0.6);
+  }
+  const ffOf = Ld => (!Ld.shown || Ld.fly) ? (Ld.ff || 1) : 1;
 
   function startTada(Ld, tier) {
     const P = hoistPose(), cfg = TADA[tier], col = RARITIES[Ld.rarity].color;
     const T = Ld.tada = { at: G.t, rt: 0, cfg, tier, x: P.c.x, y: P.c.y, len: P.len, env: 0, sparks: [] };
     for (let i = 0; i < cfg.sparks; i++) {
       // (from a ring around it, so the fish itself stays clear)
-      const a = rand(0, TAU), v = rand(0.35, 1) * P.len * 3.2, r0 = P.len * rand(0.42, 0.6);
-      T.sparks.push({ x: P.c.x + Math.cos(a) * r0, y: P.c.y + Math.sin(a) * r0 * 0.8, vx: Math.cos(a) * v, vy: Math.sin(a) * v - P.len * 0.6, life: rand(0.55, 1.1), t: 0, r: rand(0.035, 0.07) * P.len * (1 + 0.15 * tier), col: i % 3 === 0 ? '#ffffff' : col });
+      // (sized to the fish, but never more than the screen can hold: a big fish on a narrow phone
+      // screen would otherwise throw its sparks past the edges)
+      const fx = Math.min(P.len, Math.min(W, H) * 0.2);
+      const a = rand(0, TAU), v = rand(0.35, 1) * fx * 2.6, r0 = fx * rand(0.42, 0.6);
+      T.sparks.push({ x: P.c.x + Math.cos(a) * r0, y: P.c.y + Math.sin(a) * r0 * 0.8, vx: Math.cos(a) * v, vy: Math.sin(a) * v - fx * 0.6, life: rand(0.55, 1.1), t: 0, r: rand(0.035, 0.07) * fx * (1 + 0.15 * tier), col: i % 3 === 0 ? '#ffffff' : col });
     }
     for (const el of [canvas, $('#water')]) el.style.transformOrigin = `${Math.round(P.c.x)}px ${Math.round(P.c.y)}px`;
     Sound.play('tada', tier);
@@ -1580,14 +1601,13 @@
   // how strongly the moment shows: it swells in, holds, and fades (in seconds as you see them)
   function tadaEnv(T) {
     const r = T.rt, h = T.cfg.hold;
-    let e = r < 0.25 ? easeOut(r / 0.25) : r < 0.25 + h ? 1 : 1 - clamp((r - 0.25 - h) / 0.7, 0, 1) ** 2;
-    if (T.cut) e *= clamp(1 - (r - T.cutAt) / 0.25, 0, 1);
+    const e = r < 0.25 ? easeOut(r / 0.25) : r < 0.25 + h ? 1 : 1 - clamp((r - 0.25 - h) / 0.7, 0, 1) ** 2;
     return Math.max(0, e);
   }
   function stepTada(Ld, dt) {
     const T = Ld.tada, c = T.cfg;
     if (T.done) return;
-    T.rt += G.rdt || dt;
+    T.rt += (G.rdt || dt) * ffOf(Ld);
     for (const sp of T.sparks) {
       sp.t += dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt;
       const d = Math.max(0, 1 - 2.4 * dt);
@@ -1595,12 +1615,12 @@
     }
     // time slows, holds, and picks up again
     let k = 1;
-    if (!T.cut && !UIFX.reduced()) {
+    if (!UIFX.reduced()) {
       if (T.rt < TADA_IN) k = lerp(1, c.slow, easeOut(T.rt / TADA_IN));
       else if (T.rt < TADA_IN + c.hold) k = c.slow;
       else { const u = clamp((T.rt - TADA_IN - c.hold) / TADA_OUT, 0, 1); k = lerp(c.slow, 1, u * u * (3 - 2 * u)); }
     }
-    G.timeScale = k;
+    T.k = k;
     // the view leans in toward it and back out
     T.env = tadaEnv(T);
     const z = UIFX.reduced() ? 0 : c.zoom * T.env;
@@ -1608,7 +1628,7 @@
     if (T.env <= 0 && T.rt > TADA_IN + c.hold + TADA_OUT && T.sparks.every(sp => sp.t >= sp.life)) endTada(Ld);
   }
   function endTada(Ld) {
-    if (Ld && Ld.tada) Ld.tada.done = true;
+    if (Ld && Ld.tada) { Ld.tada.done = true; Ld.tada.k = 1; }
     G.timeScale = 1;
     for (const el of [canvas, $('#water')]) el.style.scale = '';
   }
@@ -1670,7 +1690,6 @@
   // the fish leaves the line for the card
   function handOff(Ld) {
     Ld.shown = true;
-    if (Ld.hurry) { G.timeScale = 1; if (Ld.tada) { Ld.tada.cut = true; Ld.tada.cutAt = Ld.tada.rt; } }
     const P = hoistPose(), o = onScreen(P.c);
     Ld.openAt = P.c;
     Ld.loose = { at: G.t, bob: P.bob };
@@ -1679,7 +1698,7 @@
     G.flexV -= L.m * 1.6;
     if (!Ld.calm) {
       // it carries on the way it was moving as it sets off
-      const mv = Ld.sim ? Ld.sim.mv : { x: 0, y: 0 }, vm = Math.hypot(mv.x, mv.y), vk = vm > 1400 ? 1400 / vm : 1;
+      const mv = Ld.sim ? Ld.sim.mv : { x: 0, y: 0 }, vm = Math.hypot(mv.x, mv.y), cap = Math.min(1400, Math.min(W, H) * 0.9), vk = vm > cap ? cap / vm : 1;
       Ld.fly = { t0: G.t, from: { x: o.x, y: o.y, ang: P.ang, face: P.face, s: P.s, sy: 1, bend: P.bend, v: { x: mv.x * vk, y: mv.y * vk }, wet: hoistWet(Ld) }, light: lit };
       Sound.play('swoop');
     }
@@ -1865,7 +1884,8 @@
   function drawTada(front) {
     const Ld = G.land, T = Ld && Ld.tada;
     if (!T || T.done) return;
-    const c = T.cfg, env = T.env || 0, tau = G.t - T.at, col = RARITIES[Ld.rarity].color, len = T.len;
+    // (sized to the fish, but never more than the screen can hold)
+    const c = T.cfg, env = T.env || 0, tau = G.t - T.at, col = RARITIES[Ld.rarity].color, len = Math.min(T.len, Math.min(W, H) * 0.2);
     if (!Ld.loose && Ld.pose) { T.x = Ld.pose.c.x; T.y = Ld.pose.c.y; }
     const x = T.x, y = T.y;
     ctx.save();
@@ -1894,7 +1914,8 @@
         }
       }
     } else {
-      const rk = tau / 0.75;
+      // (the ring spreads in real time, as gently for every rarity, however brief its slow motion)
+      const rk = T.rt / (0.8 + 0.12 * T.tier);
       if (rk < 1) {
         const r = len * (0.35 + 1.9 * c.ring * easeOut(rk));
         ctx.strokeStyle = FishArt.hexA(col, 0.85 * (1 - rk)); ctx.lineWidth = Math.max(1, len * 0.04 * (1 - rk));
@@ -1938,7 +1959,7 @@
     const to = { x: r.left + r.width / 2, y: r.top + r.height / 2 + Math.sin(G.t * 1.4) * 3 * zoom, s: artScale(Ld.id, rv.clientWidth * 0.96, rv.clientHeight * 0.94, 0.92) };
     const A = F.from, lift = Math.sin(k * Math.PI) * Math.min(L.m * 0.1, Math.hypot(to.x - A.x, to.y - A.y) * 0.25);
     // (it carries on the way it was moving at first, its own momentum giving way to the flight)
-    const v = A.v || { x: 0, y: 0 }, hb = k * (1 - k) * (1 - k) * HOIST.fly * 0.6;
+    const v = A.v || { x: 0, y: 0 }, hb = k * (1 - k) * (1 - k) * HOIST.fly * 0.3;
     const px = lerp(A.x, to.x, e) + v.x * hb, py = lerp(A.y, to.y, e) - lift + v.y * hb;
     const s = A.s * Math.pow(Math.max(0.01, to.s) / A.s, e);
     const ang = A.ang * (1 - e);
@@ -2975,7 +2996,7 @@
     const raw = Math.max(0, (now - last) / 1000);
     // (G.timeScale slows the lake, the fish and everything in it for the TA-DA; G.rdt is real time)
     const rdt = Math.min(0.05, raw), dt = rdt * (G.timeScale || 1);
-    G.rdt = rdt;
+    G.rdt = rdt; G.rt = (G.rt || 0) + rdt;
     governQuality(raw);
     last = now;
     G.t += dt; G.pt += dt;
