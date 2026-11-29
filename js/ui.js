@@ -3,7 +3,10 @@
 'use strict';
 
 const UIFX = (() => {
-  const reduced = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // reduced motion: the device's own setting, or the game's (Settings › Reduce motion)
+  let forced = false;
+  const reduced = () => forced || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function setReduced(on) { forced = !!on; document.documentElement.classList.toggle('reduce-motion', forced); }
   const GLIDE = 'height 0.38s cubic-bezier(.2, .8, .2, 1), transform 0.45s cubic-bezier(.2, .9, .3, 1.15)';
 
   /* Run `mutate`, then let `card` glide from its old height to its new one.
@@ -98,5 +101,5 @@ const UIFX = (() => {
     }, 210);
   }
 
-  return { morph, swap, glide, overlay, leaving, visit, reduced };
+  return { morph, swap, glide, overlay, leaving, visit, reduced, setReduced };
 })();

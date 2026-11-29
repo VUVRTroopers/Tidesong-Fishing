@@ -500,7 +500,19 @@ const Tank = (() => {
 
   /* ================= The open tank ================= */
   let api = null;
-  let isOpen = false, sc = null, cv = null, ctx = null, layer = null, lctx = null, glc = null, glOn = false;
+  let isOpen = false, sc = null, cv = null, ctx = null, layer = null, lctx = null, glc = null, glOn = false, glReady = false, glWant = true;
+  // the GPU's light and water in the aquariums, on or off (off: the painted tanks alone)
+  function setGL(on) {
+    // (the fish are painted afresh, lit or not to match)
+    if (!!on !== glWant) { SPR.clear(); queue.length = 0; }
+    glWant = !!on;
+    const next = glReady && glWant && TankGL.ok;
+    if (next === glOn) return;
+    glOn = next;
+    // (the scene is built for one renderer or the other, so the next look at a tank builds it afresh)
+    sc = null;
+    if (isOpen) layout();
+  }
   const ptr = [0.5, 0.5], ptrTo = [0.5, 0.5];
   let W = 0, H = 0, DPR = 1, T = 0, U = 1;
   let fish = [], parts = [], lifts = [], ints = [];
@@ -2823,7 +2835,8 @@ const Tank = (() => {
     S = api.save.tank;
     cv = $('#tank-canvas'); ctx = cv.getContext('2d');
     glc = $('#tank-gl');
-    glOn = !/nogl/.test(location.hash) && TankGL.init(glc);
+    glReady = !/nogl/.test(location.hash) && TankGL.init(glc);
+    glOn = glReady && glWant;
     cv.addEventListener('pointerleave', () => { ptrTo[0] = 0.5; ptrTo[1] = 0.5; });
     layer = document.createElement('canvas'); lctx = layer.getContext('2d');
     cv.addEventListener('pointerdown', onDown);
@@ -2852,7 +2865,7 @@ const Tank = (() => {
   }
 
   return {
-    init, open, onClosed, frame, settle, pending, preview, homeFor, addDecor, decoCap, tipsOn, hideTip, dropTip, takeNews,
+    init, open, onClosed, frame, settle, pending, preview, homeFor, addDecor, decoCap, tipsOn, hideTip, dropTip, takeNews, setGL,
     icons: { get heart() { return heartSVG(false); }, friends: FRIENDS_SVG },
     decosIn: t => decosIn(t),
     get isOpen() { return isOpen; },

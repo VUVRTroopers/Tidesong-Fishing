@@ -826,6 +826,20 @@ const Sound = (() => {
       pluck(midi(tr(b)), { t: 0.17, gain: 0.02, dur: 1.4, bright: 0.22, pan, wet: 0.32 });
       if (kind === 'best') bell(midi(tr(b + 12)), { t: 0.3, a: 0.005, gain: 0.008, dur: 1.6, partials: GLASS, pan, wet: 0.42, beat: false });
     },
+    /* The wheel of menus turning out of its button: the soft wooden clicks of a ship's helm, quickening,
+       under a breath of air that rises as it opens (a quiet harp note as it settles), and two clicks
+       under a falling breath as it gathers back in. From the top right, where the button is. */
+    wheel(open = true) {
+      const pan = 0.5, tone = [[84, 88], [83, 86], [86, 89]][pickV('wheel', 3)];
+      noise({ type: 'bandpass', f: open ? 520 : 1500, f1: open ? 1700 : 520, fTime: open ? 0.34 : 0.2, q: 0.9, a: open ? 0.06 : 0.03, d: open ? 0.26 : 0.16, gain: open ? 0.032 : 0.022, pan, wet: 0.24 });
+      const n = open ? 5 : 2;
+      let t = 0.015;
+      for (let i = 0; i < n; i++) {
+        wood(midi(tone[i % 2] + (open ? i : -i)), { t, gain: 0.011 + (open ? i * 0.0012 : 0), dur: 0.07, pan, wet: 0.1 });
+        t += open ? 0.06 - i * 0.008 : 0.05;
+      }
+      if (open) pluck(midi(tr(79)), { t: 0.3, gain: 0.016, dur: 0.9, bright: 0.2, pan, wet: 0.32 });
+    },
     /* turning a page of the scrapbook */
     page() { noise({ type: 'bandpass', f: 1700, f1: 3400, fTime: 0.2, q: 0.7, a: 0.03, d: 0.17, gain: 0.02, wet: 0.12 }); },
 
@@ -1497,7 +1511,7 @@ const Sound = (() => {
   /* How far (in cents) each effect's take may wander in pitch: most a little, small clicks and splashes
      more, and anything tuned to a melody (the singing geodes) not at all. */
   // the music that answers the water's pad (bites, the meter, landings, rewards) stays in tune with it
-  const SPREAD = { tada: 0, bond: 0, geode: 0, blessing: 4, gate: 6, landed: 0, levelUp: 0, unlock: 0, badge: 0, meterSet: 0, nudge: 0, deco: 0, decoPlace: 3, escape: 2, bite: 3, coin: 2, buy: 2, release: 3, open: 3, equip: 3,
+  const SPREAD = { tada: 0, bond: 0, geode: 0, blessing: 4, gate: 6, landed: 0, levelUp: 0, unlock: 0, badge: 0, meterSet: 0, nudge: 0, wheel: 6, deco: 0, decoPlace: 3, escape: 2, bite: 3, coin: 2, buy: 2, release: 3, open: 3, equip: 3,
     click: 30, glass: 20, plop: 20, splashIn: 25, burst: 20, heave: 18, swoop: 16, thud: 22, gulp: 30, boop: 25, flakes: 25, pebbles: 25 };
   const play = (name, ...args) => {
     if (!ctx || !enabled || !S[name]) return;

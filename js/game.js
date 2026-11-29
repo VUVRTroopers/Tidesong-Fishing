@@ -19,6 +19,25 @@
   const waterCanvas = $('#water');
   const GLON = !/nogl/.test(location.hash) && WaterGL.init(waterCanvas);
   if (!GLON) waterCanvas.hidden = true;
+
+  /* ================= Settings =================
+     Kept on this device rather than in the save (the save follows your account to your other devices,
+     and a phone and a computer want different things):
+     gl: rich graphics, the GPU's light, water and reflections on the lake, the fish, the aquariums and
+         the map; off, the simpler painted scenes and fish (lighter on the battery);
+     fps: 60, or 30 to save battery; sharp: 'auto', or 'low' for a lower resolution;
+     lite: lighter scenery (fewer drifting things: snow, petals, lanterns);
+     motion: 'device' (as the device asks), or 'reduce' (no slow motion, flights or springy menus);
+     shake: the view shaking and the phone buzzing at big moments. */
+  const SETTINGS_KEY = 'tidesong.settings.v1';
+  const SET_DEFAULT = { gl: true, fps: 60, sharp: 'auto', lite: false, motion: 'device', shake: true };
+  const settings = Object.assign({}, SET_DEFAULT);
+  try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}); } catch (e) { /* storage unavailable */ }
+  const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* storage unavailable */ } };
+  // the lake on the GPU: available, and wanted
+  const useGPU = () => GLON && WaterGL.ok && settings.gl;
+  FishGL.enabled = settings.gl;
+  UIFX.setReduced(settings.motion === 'reduce');
   let glScale = 1, dynScale = 1, sceneGL = null;
   // ceilings the quality governor has set on the GPU scene's and the 2D canvas's resolution
   const qual = { gl: Infinity, dpr: Infinity };
@@ -181,7 +200,7 @@
     if (document.hidden) { Sound.suspend(); pointers.clear(); keyHold = false; }
     else { if (Sound.ready) Sound.resume(); if (!wakeLock) wakeTried = false; }
   });
-  function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* not allowed here */ } }
+  function buzz(p) { if (!settings.shake) return; try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* not allowed here */ } }
 
   /* ================= Input ================= */
   const pointers = new Set();
@@ -209,6 +228,10 @@
 
   const HOLD_KEYS = new Set([' ', 'Spacebar', 'ArrowUp', 'ArrowRight', 'w', 'W', 'd', 'D']);
   window.addEventListener('keydown', e => {
+    if (wheel.open) {
+      if (e.key === 'Escape') { closeWheel(); wheel.btn.focus({ preventScroll: true }); return; }
+      if (wheelKey(e) || HOLD_KEYS.has(e.key)) return;
+    }
     if (e.key === 'Escape') {
       if (mapView.pop && modalStack[modalStack.length - 1] === $('#m-map')) { closeFishPop(); return; }
       const top = modalStack[modalStack.length - 1];
@@ -314,6 +337,7 @@
   function setPhase(p) {
     G.phase = p; G.pt = 0;
     document.body.classList.toggle('is-busy', ['bite', 'reeling', 'landing', 'escaped'].includes(p));
+    if (['bite', 'reeling', 'landing'].includes(p)) closeWheel(null, true);
     document.body.classList.toggle('is-reeling', p === 'reeling');
   }
 
@@ -920,6 +944,7 @@
     if (!modalOpen() || G.phase === 'landing') updatePhase(dt);
     nudges(dt);
     bondNews(dt);
+    syncNag();
     // the meter's entrance is over a second after it began
     if (G.enterAt != null && G.t - G.enterAt > 1.05 && ui.reel.classList.contains('enter')) ui.reel.classList.remove('enter');
     animateRod(dt);
@@ -938,7 +963,7 @@
   function bondNews(dt) {
     if ((bondT -= dt) > 0) return;
     bondT = 0.5;
-    if (G.t < 1.8 || G.t < bondBusy || modalOpen() || Tank.isOpen || !NUDGE_CALM.includes(G.phase)) return;
+    if (G.t < 1.8 || G.t < bondBusy || modalOpen() || wheel.open || Tank.isOpen || !NUDGE_CALM.includes(G.phase)) return;
     const n = Tank.takeNews();
     if (!n) return;
     const list = [['mates', n.mates], ['best', n.best], ['friends', n.friends]].filter(([, c]) => c > 0);
@@ -968,6 +993,110 @@
     if (kind === 'mates') bump(btn);
   }
 
+  /* ================= The wheel =================
+     The game's menus (the market, the journal, the scrapbook, your account, the settings and the sound)
+     live in one button at the top right, a ship's helm. Pressed, the helm turns, a disc of dark glass
+     opens out of it, and the menus ride out one after another along its rim, from beside the helm
+     round to below it, each settling into place with a little give and its name alongside (the styles
+     are with .wheel in the page). Choosing one gives it a little flash as the wheel gathers back in and
+     its menu grows out of it; closing that menu gathers it back into the helm. The sound switches in
+     place and the wheel stays open. A tap anywhere else, Escape, or a fish taking the bait closes it.
+     A notification waiting behind one of its menus (new badges) glows on the helm, and nudges it. */
+  const wheel = { el: $('#wheel'), btn: $('#btn-wheel'), open: false, t: 0 };
+  const wheelItems = () => [...wheel.el.querySelectorAll('.wheel-item')].filter(b => !b.hidden);
+  // a button inside the closed wheel shows on the helm instead
+  const shownBtn = el => (el && el.closest('#wheel') && !wheel.open ? wheel.btn : el);
+  function layoutWheel() {
+    const items = wheelItems(), n = items.length, small = window.innerWidth <= 420, size = small ? 42 : 46;
+    const step = n > 1 ? 90 / (n - 1) : 0;
+    const b = wheel.btn.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    // far enough out that neighbours clear each other, near enough that the names stay on screen
+    const need = step ? (size + 9) / (2 * Math.sin((step * Math.PI) / 360)) : 120;
+    const R = Math.round(Math.max(small ? 148 : 156, Math.min(need, 196, cx - 16 - size / 2 - 86)));
+    const d = size / 2 + 7;
+    let far = R + size / 2;
+    items.forEach((it, i) => {
+      const a = 90 - i * step, s = Math.sin((a * Math.PI) / 180), c = Math.cos((a * Math.PI) / 180);
+      const st = it.style;
+      st.setProperty('--ang', `${a}deg`); st.setProperty('--i', i);
+      st.setProperty('--lx', `${(-s * d).toFixed(1)}px`); st.setProperty('--ly', `${(c * d).toFixed(1)}px`);
+      st.setProperty('--tx', `${(-50 - 50 * s).toFixed(1)}%`); st.setProperty('--ty', `${(-50 * (1 - c)).toFixed(1)}%`);
+      st.setProperty('--ox', s.toFixed(3)); st.setProperty('--oy', (-c).toFixed(3));
+      // the far corner of its name, for the size of the disc
+      const lab = it.querySelector('.wi-label');
+      if (lab) {
+        const w = lab.offsetWidth, h = lab.offsetHeight, ax = -s * (R + d), ay = c * (R + d);
+        const x0 = ax + (-0.5 - 0.5 * s) * w, y0 = ay - 0.5 * (1 - c) * h;
+        far = Math.max(far, Math.hypot(x0, y0 + h), Math.hypot(x0, y0), Math.hypot(x0 + w, y0 + h));
+      }
+    });
+    const ws = wheel.el.style;
+    ws.setProperty('--r', `${R}px`);
+    ws.setProperty('--plate', `${Math.round(far + 18)}px`);
+    ws.setProperty('--cx', `${Math.round(cx)}px`); ws.setProperty('--cy', `${Math.round(cy)}px`);
+  }
+  function openWheel(byKey) {
+    if (wheel.open || !canUseMenus() || modalOpen()) return;
+    wheel.open = true;
+    clearTimeout(wheel.t);
+    wheel.el.classList.remove('closing', 'open');
+    wheel.el.querySelectorAll('.chosen').forEach(b => b.classList.remove('chosen'));
+    wheel.el.hidden = false;
+    layoutWheel();
+    void wheel.el.offsetWidth;
+    wheel.el.classList.add('open');
+    wheel.btn.setAttribute('aria-expanded', 'true');
+    wheel.btn.setAttribute('aria-label', 'Close menu');
+    Sound.play('wheel', true);
+    hideNag();
+    if (byKey) { const first = wheelItems()[0]; if (first) setTimeout(() => first.focus({ preventScroll: true }), 40); }
+  }
+  function closeWheel(chosen, quiet) {
+    if (!wheel.open) return;
+    wheel.open = false;
+    const hadFocus = wheel.el.contains(document.activeElement);
+    wheel.btn.setAttribute('aria-expanded', 'false');
+    wheel.btn.setAttribute('aria-label', 'Menu');
+    if (chosen) chosen.classList.add('chosen');
+    wheel.el.classList.remove('open');
+    wheel.el.classList.add('closing');
+    if (!chosen && !quiet) Sound.play('wheel', false);
+    clearTimeout(wheel.t);
+    wheel.t = setTimeout(() => {
+      wheel.el.hidden = true;
+      wheel.el.classList.remove('closing');
+      wheel.el.querySelectorAll('.chosen').forEach(b => b.classList.remove('chosen'));
+    }, UIFX.reduced() ? 0 : 380);
+    if (hadFocus && !chosen) wheel.btn.focus({ preventScroll: true });
+  }
+  wheel.btn.addEventListener('click', e => { if (wheel.open) closeWheel(); else { unlockAudio(); openWheel(e.detail === 0); } });
+  // (before the item's own action, so the menu it opens finds the wheel already gathering in)
+  wheel.el.addEventListener('click', e => {
+    if (e.target.closest('.wheel-scrim')) { closeWheel(); return; }
+    const it = e.target.closest('.wheel-item');
+    if (it && it !== ui.sound) closeWheel(it, true);
+  }, true);
+  wheel.el.addEventListener('focusout', e => {
+    if (wheel.open && e.relatedTarget && !wheel.el.contains(e.relatedTarget) && e.relatedTarget !== wheel.btn) closeWheel(null, true);
+  });
+  // arrow keys go round the rim
+  function wheelKey(e) {
+    const items = wheelItems(), i = items.indexOf(document.activeElement);
+    const fwd = e.key === 'ArrowDown' || e.key === 'ArrowRight', back = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
+    if (!fwd && !back) return false;
+    e.preventDefault();
+    const next = items[i < 0 ? 0 : (i + (fwd ? 1 : items.length - 1)) % items.length];
+    if (next) next.focus({ preventScroll: true });
+    return true;
+  }
+  window.addEventListener('resize', () => { if (wheel.open) layoutWheel(); });
+  // the helm glows with whatever waits inside it
+  function wheelGlow() {
+    const lit = [...wheel.el.querySelectorAll('.wheel-item.notify')][0];
+    glow(wheel.btn, lit ? lit.dataset.glow || 'badge' : null);
+  }
+  new MutationObserver(wheelGlow).observe(wheel.el, { subtree: true, attributes: true, attributeFilter: ['class', 'data-glow'] });
+
   /* ================= Nudges =================
      A notification left waiting (new badges in the scrapbook, new mates, a full sand or pearls in the
      aquarium, new waters on the map) glows softly behind its button, breathing slowly. Now and then it
@@ -995,7 +1124,7 @@
   const NUDGE_GAP = 75, NUDGE_MAX = 300, NUDGE_CALM = ['idle', 'waiting', 'retrieving', 'escaped'];
   let playT = 0, nudgeAt = -1e9, nudgeTick = 0;
   function nudges(dt) {
-    if (modalOpen() || document.hidden) return;
+    if (modalOpen() || document.hidden || wheel.open) return;
     playT += dt;
     if ((nudgeTick -= dt) > 0) return;
     nudgeTick = 0.5;
@@ -1012,7 +1141,7 @@
     nudgeAt = playT;
     due.st.since = playT;
     due.st.wait = Math.min(NUDGE_MAX, due.st.wait * 2);
-    const b = $(due.N.btn);
+    const b = shownBtn($(due.N.btn));
     b.classList.remove('nudge');
     void b.offsetWidth;
     b.classList.add('nudge');
@@ -1681,7 +1810,7 @@
 
   // the view shakes a little, as if the heave went through the jetty
   function shake(px) {
-    if (px < 0.5 || UIFX.reduced()) return;
+    if (px < 0.5 || UIFX.reduced() || !settings.shake) return;
     const frames = [];
     for (let i = 0; i < 9; i++) {
       const a = px * Math.pow(1 - i / 9, 1.5);
@@ -2349,9 +2478,10 @@
     ui.lvl.textContent = L2.level;
     ui.xpFill.style.width = (L2.into / L2.need * 100).toFixed(1) + '%';
     ui.xpText.textContent = `${fmt(L2.into)} / ${fmt(L2.need)} XP`;
-    ui.sound.setAttribute('aria-pressed', save.sound ? 'true' : 'false');
-    ui.sound.setAttribute('aria-label', save.sound ? 'Mute sound' : 'Turn sound on');
+    ui.sound.setAttribute('aria-checked', save.sound ? 'true' : 'false');
     ui.sound.classList.toggle('muted', !save.sound);
+    const sl = ui.sound.querySelector('.wi-label');
+    if (sl) sl.textContent = save.sound ? 'Sound on' : 'Sound off';
     ui.pearls.textContent = fmt(save.pearls);
     ui.pearlBtn.setAttribute('aria-label', `${fmt(save.pearls)} Moonpearls. Open the market`);
     const cap = netCap(), used = save.net.length;
@@ -2407,9 +2537,11 @@
   }, true);
   // the point a menu grows from: one given, or a lastPress in the last moment
   function originOf(from) {
-    if (from && from.getBoundingClientRect) { const r = from.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, el: from }; }
+    // (one opened from the wheel grows out of its item, and gathers back into the helm, as the wheel is closed by then)
+    const home = el => (el && el.closest && el.closest('#wheel') ? wheel.btn : el);
+    if (from && from.getBoundingClientRect) { const r = from.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, el: home(from) }; }
     if (from && typeof from.x === 'number') return { x: from.x, y: from.y, el: null };
-    if (lastPress && Date.now() - lastPress.at < 900) return { x: lastPress.x, y: lastPress.y, el: lastPress.el && lastPress.el.isConnected && !lastPress.el.closest('.modal') ? lastPress.el : null };
+    if (lastPress && Date.now() - lastPress.at < 900) return { x: lastPress.x, y: lastPress.y, el: lastPress.el && lastPress.el.isConnected && !lastPress.el.closest('.modal') ? home(lastPress.el) : null };
     return null;
   }
   const GROW = 'cubic-bezier(.18, .9, .22, 1.04)';
@@ -2445,6 +2577,7 @@
   const modalStack = [];
   function openModal(sel, from) {
     const m = typeof sel === 'string' ? $(sel) : sel;
+    closeWheel(null, true);
     clearTimeout(m._closeT);
     m.classList.remove('closing');
     m.getAnimations && m.querySelector('.card') && m.querySelector('.card').getAnimations().forEach(a => a.cancel());
@@ -2804,9 +2937,10 @@
 
   /* ---------- the living pictures ---------- */
   function mapGL() {
+    if (!settings.gl) return null;
     if (mapView.glTried) return mapView.gl && mapView.gl.ok ? mapView.gl : null;
     mapView.glTried = true;
-    if (!GLON || !WaterGL.ok) return null;
+    if (!useGPU()) return null;
     try {
       const inst = WaterGL.create(), c = document.createElement('canvas');
       if (inst.init(c)) mapView.gl = inst;
@@ -3139,12 +3273,73 @@
   ui.pearlBtn.addEventListener('click', () => openShop());
   ui.netBtn.addEventListener('click', () => Tank.open({ check: true }));
   ui.baitBtn.addEventListener('click', () => openShop('bait'));
-  $('#btn-sound').addEventListener('click', () => {
+  function toggleSound() {
     save.sound = !save.sound;
     persist();
     unlockAudio();
     Sound.setEnabled(save.sound);
     updateHUD();
+    syncSettingsUI();
+  }
+  $('#btn-sound').addEventListener('click', toggleSound);
+  $('#btn-settings').addEventListener('click', e => openSettings(e.currentTarget));
+
+  /* ================= Settings =================
+     Graphics: the rich renderer (the shimmering water, lit fish and glass, all drawn on the GPU) can
+     be turned off for the simpler 2D look of the original game, which is lighter on a phone; the frame
+     rate can be halved to 30 to save battery; the picture can be drawn at a lower sharpness; and the
+     moving sky and weather can be lightened. Comfort: motion can be reduced (menus and flourishes
+     settle without moving, as on a device set to reduce motion), the screen shake and vibration turned
+     off, and the sound. Account: signing in and out, as in the account sheet. Every change applies at
+     once, and is kept on this device. */
+  const canGPU = () => GLON && WaterGL.ok;
+  function settingsHTML() {
+    const sw = (key, on, dis) => `<button type="button" class="switch" role="switch" aria-checked="${!!on}" data-set="${key}" aria-labelledby="set-${key}"${dis ? ' disabled' : ''}></button>`;
+    const seg = (key, opts, val) => `<div class="seg" role="radiogroup" aria-labelledby="set-${key}" data-seg="${key}" style="--n:${opts.length};--at:${Math.max(0, opts.findIndex(o => o[0] === val))}">${opts.map(([v, label]) => `<button type="button" role="radio" aria-checked="${v === val}" data-set="${key}" data-v="${v}">${label}</button>`).join('')}</div>`;
+    const row = (key, title, note, ctrl, cls = '') => `<div class="set-row ${cls}"><span class="set-text"><b id="set-${key}">${title}</b><small>${note}</small></span>${ctrl}</div>`;
+    const gpu = canGPU();
+    return `<section class="set-group"><h3>Graphics</h3><div class="set-list">
+        ${row('gl', 'Rich graphics', gpu ? 'Shimmering water, glowing light and glassy fish. Turn off for the simpler 2D look: lighter on your phone and its battery.' : 'This device can’t show them, so the simpler 2D look is used.', sw('gl', gpu && settings.gl, !gpu), gpu ? '' : 'off')}
+        ${row('fps', 'Frame rate', '30 a second saves battery', seg('fps', [[60, '60'], [30, '30']], settings.fps), 'stack')}
+        ${row('sharp', 'Sharpness', 'Lower draws fewer pixels: smoother on older phones', seg('sharp', [['auto', 'Full'], ['low', 'Lower']], settings.sharp), 'stack')}
+        ${row('lite', 'Lighter scenery', 'Less work for the moving sky and weather', sw('lite', settings.lite))}
+      </div></section>
+      <section class="set-group"><h3>Comfort</h3><div class="set-list">
+        ${row('motion', 'Reduce motion', 'Menus and flourishes settle in place instead of moving. Off follows your device.', sw('motion', settings.motion === 'reduce'))}
+        ${row('shake', 'Shake & vibration', 'The jolt when a fish strikes, and your phone’s buzz', sw('shake', settings.shake))}
+        ${row('sound', 'Sound', 'Music and the sounds of the water', sw('sound', save.sound))}
+      </div></section>
+      ${Sync.enabled ? '<section class="set-group"><h3>Account</h3><div class="set-list set-acct"><div class="sync-pane"></div></div></section>' : ''}
+      <div class="set-foot"><button type="button" class="text-btn" data-set="reset">Back to the defaults</button></div>`;
+  }
+  const setBody = $('#settings-body');
+  function openSettings(from) {
+    setBody.innerHTML = settingsHTML();
+    Sync.render();
+    openModal('#m-settings', from);
+  }
+  // the switches and choices follow the settings in place (so each slides rather than redraws)
+  function syncSettingsUI() {
+    if ($('#m-settings').hidden) return;
+    const val = { gl: canGPU() && settings.gl, lite: settings.lite, motion: settings.motion === 'reduce', shake: settings.shake, sound: save.sound };
+    setBody.querySelectorAll('.switch').forEach(b => b.setAttribute('aria-checked', String(!!val[b.dataset.set])));
+    setBody.querySelectorAll('.seg').forEach(g => {
+      const opts = [...g.querySelectorAll('button')], cur = String(settings[g.dataset.seg]);
+      opts.forEach((b, i) => { b.setAttribute('aria-checked', String(b.dataset.v === cur)); if (b.dataset.v === cur) g.style.setProperty('--at', i); });
+    });
+  }
+  setBody.addEventListener('click', e => {
+    const b = e.target.closest('[data-set]');
+    if (!b || b.disabled) return;
+    const k = b.dataset.set;
+    if (k === 'sound') { toggleSound(); return; }
+    if (k === 'reset') Object.assign(settings, SET_DEFAULT);
+    else if (b.dataset.v !== undefined) settings[k] = k === 'fps' ? Number(b.dataset.v) : b.dataset.v;
+    else if (k === 'motion') settings.motion = settings.motion === 'reduce' ? 'device' : 'reduce';
+    else settings[k] = !settings[k];
+    Sound.play('click');
+    applySettings();
+    syncSettingsUI();
   });
   ui.reelIn.addEventListener('click', () => { if (G.phase === 'waiting') { Sound.play('click'); startRetrieve(); } });
   $('#intro-go').addEventListener('click', () => closeModal('#m-intro'));
@@ -3174,6 +3369,8 @@
     getSave: () => save,
     levelOf: xp => levelFromXp(xp).level,
     fmt, toast, openModal, closeModal,
+    // every cloud (the wheel's, the scrapbook's, the aquarium's, the market's) opens the account sheet
+    openAccount: el => { if (canUseMenus()) openModal('#m-cloud', el); },
     play: (name, ...a) => Sound.play(name, ...a),
     busy: () => ['bite', 'reeling'].includes(G.phase) || (revealState && !$('#m-reveal').hidden),
     // the thank-you for signing in, once
@@ -3184,6 +3381,79 @@
       toast(`☁️ Your progress now follows you to every device. Here are ${fmt(n)} Moonpearls to say thank you!`, '#e8c46c', 6000);
     },
   });
+
+  /* ================= A reminder to sign in =================
+     Signing in keeps a player's progress safe and takes it to every device, and the first time brings
+     1,500 Moonpearls as a thank-you. A player who has fished a good while without an account is
+     reminded, gently: at a calm moment (no fish on the line, no menu open) a card slips down from
+     beside the wheel, with the pearls, the Google button and "Not now", and leaves by itself after a
+     while (its thin line running down shows how long; it waits while touched). The first comes after
+     eight minutes of play and five fish; the next after 25 more minutes, then an hour, then two hours,
+     and no more after that. Only time playing counts (the game in view and touched in the last two
+     minutes), kept on this device. Signing in, anywhere, ends them. */
+  const NAG_KEY = 'tidesong.nag.v1', NAG_FIRST = 8 * 60, NAG_GAPS = [25 * 60, 60 * 60, 120 * 60], NAG_LIFE = 16;
+  const nag = { secs: 0, n: 0, next: NAG_FIRST };
+  try { Object.assign(nag, JSON.parse(localStorage.getItem(NAG_KEY)) || {}); } catch (e) { /* storage unavailable */ }
+  const saveNag = () => { try { localStorage.setItem(NAG_KEY, JSON.stringify({ secs: Math.round(nag.secs), n: nag.n, next: Math.round(nag.next) })); } catch (e) { /* storage unavailable */ } };
+  const nagEl = $('#sync-nag');
+  let nagInput = Date.now(), nagTick = 0, nagSaved = nag.secs, nagT = 0, nagLast = 0;
+  document.addEventListener('pointerdown', () => { nagInput = Date.now(); }, true);
+  window.addEventListener('keydown', () => { nagInput = Date.now(); }, true);
+  const nagApplies = () => Sync.enabled && !Sync.signedIn && Sync.bonusOpen;
+  function syncNag() {
+    // (time by the clock, not by frames: a slow phone plays as long as a fast one; a pause of over a
+    // second, the game in the background or the phone asleep, does not count)
+    const now = performance.now(), rdt = nagLast ? Math.min(1, (now - nagLast) / 1000) : 0;
+    nagLast = now;
+    if (!nagEl.hidden && (['bite', 'reeling', 'landing'].includes(G.phase) || modalOpen() || wheel.open)) hideNag();
+    if (document.hidden || !save.intro || nag.n > NAG_GAPS.length || !nagApplies()) return;
+    if (Date.now() - nagInput < 120000) nag.secs += rdt;
+    if (nag.secs - nagSaved > 15) { nagSaved = nag.secs; saveNag(); }
+    if ((nagTick -= rdt) > 0) return;
+    nagTick = 1;
+    if (!nagEl.hidden || nag.secs < nag.next || save.total < 5) return;
+    if (!['idle', 'waiting'].includes(G.phase) || G.pt < 2 || modalOpen() || wheel.open || Tank.isOpen || mapView.open || G.t < bondBusy) return;
+    showNag();
+  }
+  function showNag() {
+    nag.n += 1;
+    nag.next = nag.secs + (NAG_GAPS[nag.n - 1] || 1e9);
+    saveNag();
+    // (Firebase comes now, so the sign-in window can open straight from the tap)
+    Sync.warm();
+    const B = fmt(Sync.BONUS), first = nag.n === 1;
+    const p = Sync.providers.includes('google') ? 'google' : Sync.providers[0];
+    const name = { google: 'Google', facebook: 'Facebook', apple: 'Apple' }[p] || 'your account';
+    nagEl.innerHTML = `<div class="sn-head"><span class="sn-pearls" aria-hidden="true"><i class="pearl"></i><i class="pearl"></i><i class="pearl"></i></span>
+        <span><h3 id="sn-title">${first ? 'Keep your catch safe' : `Your ${B} Moonpearls are waiting`}</h3><p><i class="pearl" aria-hidden="true"></i>+${B} for signing in</p></span></div>
+      <p class="sn-body">${first ? `You’ve landed ${fmt(save.total)} fish! Sign in to keep them, your pearls and your progress safe, and to play on any phone or computer. We’ll add ${B} Moonpearls to your purse as a thank-you.` : `Sign in to keep everything you’ve caught safe and play on any device. The ${B} thank-you pearls are yours the first time.`}</p>
+      <div class="sn-acts">${Sync.inApp ? '<button type="button" class="secondary-btn" data-nag="how">How to sign in</button>' : Sync.button(p, `Sign in with ${name}`, `data-nag="${p}"`)}<button type="button" class="text-btn" data-nag="later">Not now</button></div>
+      <i class="sn-timer" aria-hidden="true" style="--life:${NAG_LIFE}s"></i>`;
+    clearTimeout(nagT);
+    nagEl.hidden = false;
+    nagEl.classList.remove('out', 'in');
+    void nagEl.offsetWidth;
+    nagEl.classList.add('in');
+    Sound.play('nudge', 'book');
+    // (with motion reduced, there is no line running down to time it)
+    if (UIFX.reduced()) nagT = setTimeout(hideNag, NAG_LIFE * 1000);
+  }
+  function hideNag() {
+    if (nagEl.hidden || nagEl.classList.contains('out')) return;
+    clearTimeout(nagT);
+    nagEl.classList.remove('in');
+    nagEl.classList.add('out');
+    nagT = setTimeout(() => { nagEl.hidden = true; nagEl.classList.remove('out'); }, UIFX.reduced() ? 0 : 320);
+  }
+  nagEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-nag]');
+    if (!b) return;
+    if (b.dataset.nag === 'later') { Sound.play('click'); hideNag(); }
+    else if (b.dataset.nag === 'how') { hideNag(); openModal('#m-cloud', b); }
+    else { Sync.signIn(b.dataset.nag); hideNag(); }
+  });
+  nagEl.addEventListener('animationend', e => { if (e.target.classList.contains('sn-timer') && !UIFX.reduced()) hideNag(); });
+  Sync.onChange(() => { if (!nagApplies()) hideNag(); });
 
   Tank.tipsOn($('#m-book')); Tank.tipsOn($('#m-intro'));
 
@@ -3216,18 +3486,29 @@
     canUse: canUseMenus,
     openShop: tab => { closeModal('#m-tank'); setTimeout(() => openShop(tab), 320); },
   });
+  Tank.setGL(settings.gl);
+  Scenes.lite = settings.lite;
+
+  function applySettings() {
+    UIFX.setReduced(settings.motion === 'reduce');
+    FishGL.enabled = settings.gl;
+    Tank.setGL(settings.gl);
+    Scenes.lite = settings.lite || perf.lowered >= 2;
+    resize();
+    saveSettings();
+  }
 
   /* ================= Sizing + loop ================= */
   function resize() {
     const was = L && { W, H, hor: L.horizon };
     W = window.innerWidth; H = window.innerHeight;
     const dpr = window.devicePixelRatio || 1;
-    DPR = Math.max(1, Math.min(dpr, 2, qual.dpr, Math.sqrt(4.2e6 / Math.max(1, W * H))));
+    DPR = Math.max(1, Math.min(dpr, settings.sharp === 'low' ? 1 : 2, qual.dpr, Math.sqrt(4.2e6 / Math.max(1, W * H))));
     canvas.width = Math.round(W * DPR);
     canvas.height = Math.round(H * DPR);
     L = Scenes.layout(W, H);
-    if (GLON) {
-      const want = coarse ? Math.min(dpr, 1.5) : Math.min(dpr, 1.75);
+    if (useGPU()) {
+      const want = settings.sharp === 'low' ? 0.8 : coarse ? Math.min(dpr, 1.5) : Math.min(dpr, 1.75);
       glScale = Math.min(qual.gl, Math.max(0.75, Math.min(want, Math.sqrt(3.0e6 / Math.max(1, W * H)))));
       dynScale = Math.min(1, glScale);
       WaterGL.resize(W * glScale, H * glScale);
@@ -3244,13 +3525,13 @@
 
   /* Keep the painted scenery in step with the renderer in use (GPU, or 2D after a lost context). */
   function syncScene(force) {
-    const useGL = GLON && WaterGL.ok;
+    const useGL = useGPU();
     const rebuilt = Scenes.ensure(save.loc, W, H, useGL ? glScale : DPR, useGL);
     if (useGL && (rebuilt || force || sceneGL !== true)) WaterGL.setScene(Scenes.bg, Scenes.mask, Scenes.glMeta(L));
     sceneGL = useGL;
   }
   function sceneMode() {
-    const useGL = GLON && WaterGL.ok;
+    const useGL = useGPU();
     if (useGL !== sceneGL) syncScene(true);
     waterCanvas.hidden = !useGL;
     return useGL;
@@ -3268,11 +3549,11 @@
     const avg = perf.acc / perf.n;
     perf.acc = 0; perf.n = 0;
     if (avg <= 1 / 42 || perf.lowered >= 7) return;
-    if (GLON && WaterGL.ok && glScale > 0.72) qual.gl = Math.max(0.7, glScale * 0.82);
+    if (useGPU() && glScale > 0.72) qual.gl = Math.max(0.7, glScale * 0.82);
     else if (DPR > 1.05) qual.dpr = Math.max(1, DPR * 0.8);
     else return;
     perf.lowered += 1;
-    Scenes.lite = perf.lowered >= 2;
+    Scenes.lite = settings.lite || perf.lowered >= 2;
     resize();
   }
 
@@ -3280,6 +3561,8 @@
   function frame(now) {
     // the next frame is queued first, so an error anywhere below can never stop the game
     requestAnimationFrame(frame);
+    // (Settings › Frame rate: 30 a second skips every other screen refresh)
+    if (settings.fps === 30 && now - last < 1000 / 34) return;
     const raw = Math.max(0, (now - last) / 1000);
     // (G.timeScale slows the lake, the fish and everything in it for the TA-DA; G.rdt is real time)
     const rdt = Math.min(0.05, raw), dt = rdt * (G.timeScale || 1);
@@ -3319,6 +3602,8 @@
     unlockAll() { save.xp = Math.max(save.xp, xpToReach(Gear.TOP_LEVEL)); persist(); updateHUD(); },
     reset() { save = fresh(); persist(); location.reload(); },
     badges(ids) { Badges.grant(ids); return `${Object.keys(save.ach.got).length} badges earned`; },
+    // the sign-in reminder now, at the next calm moment (as if enough time had passed)
+    nagNow() { nag.n = Math.min(nag.n, NAG_GAPS.length); nag.next = 0; nagTick = 0; return nagApplies() ? 'Reminder due' : 'Not shown: signed in, or the pearls are already given'; },
     nudgeNow(kind) { const N = NUDGES[kind]; if (N && N.st) { N.st.wait = 0; nudgeAt = -1e9; } },
     get state() { return { t: G.t, phase: G.phase, save: JSON.parse(JSON.stringify(save)), reel: G.reel && { progress: G.reel.progress, band: G.reel.band.x, width: G.reel.band.w, mods: G.reel.mods, fish: G.reel.fish.shown, inBand: G.reel.inBand, el: G.reel.el, best: G.reel.best, strain: G.reel.strain }, shadow: FS && { ...FS }, shoal: SHOAL.map(S => ({ x: S.x, y: S.y, k: +S.k.toFixed(3), mode: S.mode, alpha: +S.alpha.toFixed(3), taker: S.taker })), wait: G.wait && { eager: G.wait.eager, spooked: G.wait.spooked, taker: !!G.wait.taker, next: G.wait.next && { id: G.wait.next.id, cm: G.wait.next.fish.cm } }, lastBite: G.lastBite, bob: G.phase === 'reeling' ? { ...G.entry } : bobPos(), tip: rodTip(), cast: G.cast && { k: G.cast.k, struck: G.cast.obj ? G.cast.obj.kind : null, hit: G.cast.hit ? G.cast.hit.t : -1 } }; },
   };

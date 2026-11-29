@@ -23,6 +23,7 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 ## Contents
 
 - [Playing](#playing)
+- [The wheel and the settings](#the-wheel-and-the-settings)
 - [How a catch works](#how-a-catch-works)
 - [The five waters](#the-five-waters)
 - [The fish](#the-fish)
@@ -53,6 +54,33 @@ Then visit `http://localhost:8000`.
 | Cast | Click the water where you'd like the bobber to land, or press Space for a cast wherever it goes | Tap the water where you'd like it to land |
 | Push the green band right | Hold the mouse button or Space | Hold anywhere |
 | Let the band drift left | Release | Lift your finger |
+
+## The wheel and the settings
+
+The game's menus live in one button at the top right, a ship's helm. Pressed, the helm turns, a disc
+of dark glass opens out of it, and six menus ride out along its rim one after another, from beside
+the helm round to below it, each settling into place with a little give, its name alongside: the
+**Market**, the **Journal**, the **Scrapbook**, your **Account**, the **Settings** and the **Sound**
+(which switches in place, so the wheel stays open). Choosing one gives it a little flash as the wheel
+gathers back in and its menu grows out of it; closing that menu gathers it back into the helm. A tap
+anywhere else closes the wheel (without casting), as does Escape or a fish taking the bait. With a
+keyboard, Enter opens it on the first menu and the arrow keys go round the rim. The helm clicks like
+a ship's wheel as it turns. Anything waiting inside (new badges) glows on the helm, and nudges it.
+
+**Settings** (the gear on the wheel) apply at once and are kept on the device:
+
+| Setting | What it does |
+| --- | --- |
+| Rich graphics | On: the WebGL water, light, bloom and lit fish, in the lake, the map and the aquariums. Off: the simpler 2D renderer of the original game, lighter on a phone and its battery. Greyed out on a device without WebGL. |
+| Frame rate | 60 or 30 a second (30 skips every other screen refresh, to save battery) |
+| Sharpness | Full, or Lower (the picture drawn at one pixel per screen point, and the GPU scene at 0.8): smoother on older phones |
+| Lighter scenery | The thinner snow and the every-other-frame sky that the frame-rate governor otherwise uses only when it has to |
+| Reduce motion | Menus and flourishes settle in place instead of moving, as on a device set to reduce motion (off follows the device) |
+| Shake & vibration | The screen's jolt when a fish strikes and the phone's buzz |
+| Sound | Music and the sounds of the water |
+
+The settings also hold the account panel (signing in and out, and copying a save), as described in
+[Playing on every device](#playing-on-every-device).
 
 ## How a catch works
 
@@ -630,7 +658,7 @@ pieces a grand tank full of fish, where the first of them pays back in about a w
 
 ![The scrapbook's On the Line page, with earned medals and pencilled-in ones still to earn, and the Master Angler badge up close](docs/screenshots/scrapbook.jpg)
 
-The ribbon-medal button at the top right opens the scrapbook: 140 badges on nine pages (First Casts,
+The ribbon medal on the wheel (top right) opens the scrapbook: 140 badges on nine pages (First Casts,
 On the Line, Field Journal, Driftwood Market, Tackle Box, The Aquarium, Friends & Mates, Seasons and
 Secrets). Earned badges are stuck onto the page as medals. The rest are pencilled in, with progress for
 the counting ones ("37 / 50"). Tap a badge to admire it up close. It sways gently, tilts toward your
@@ -918,10 +946,11 @@ leaping fish are lit by it:
 Phones render the scene at reduced resolution, and a governor lowers it further if the frame rate
 stays under about 42 frames a second: first the GPU scene's resolution, then the 2D canvas's (the
 only canvas without WebGL), and from the second step the snow thins a little and the live sky layer
-is refreshed every other frame. It never acts while the aquarium is open. Without WebGL, or with
-`#nogl` in the URL, the game falls back to a 2D renderer, which paints the aurora at half resolution a
-dozen times a second and draws the snow in four batches. Measured with software rendering (where the
-shaders' cost shows most, as on an older phone's GPU), Frostveil runs about twice as fast as before
+is refreshed every other frame. It never acts while the aquarium is open. Without WebGL, with
+**Rich graphics** off in the settings, or with `#nogl` in the URL, the game uses a 2D renderer, which
+paints the aurora at half resolution a dozen times a second and draws the snow in four batches.
+Measured with software rendering (where the shaders' cost shows most, as on an older phone's GPU),
+Frostveil runs about twice as fast as before
 and every other water about two thirds faster, with frames that match the old ones pixel for pixel
 to within half a shade.
 
@@ -947,7 +976,7 @@ and then lit on the GPU by `js/tank-gl.js`:
   passing fish leans it gently aside and it sways back. Planted tanks bead tiny oxygen bubbles from
   leaf tips, and motes drift in the water.
 
-Without WebGL (or with `#nogl`) the tanks keep their 2D light shafts, caustics and glass. Like the
+Without WebGL (or with Rich graphics off, or `#nogl`) the tanks keep their 2D light shafts, caustics and glass. Like the
 lake, a tank that keeps missing about 38 frames a second renders at a lower resolution.
 
 ### Interface
@@ -1112,11 +1141,12 @@ its page, grade, glyph, what it measures and its goal. `GLYPH` holds the engrave
 
 Players can sign in with Google (Facebook and Apple are built in and switched on in `PROVIDERS` at the
 top of `js/sync.js` once they are set up in Firebase) and their progress follows them between
-devices. It is offered quietly in two places: a row under **Start fishing** on the welcome card, and
-a cloud button in the Scrapbook's header (with a tiny pearl on it until the bonus is claimed) that
-opens a small panel to sign in, or, once signed in, shows the account, when it last synced and a
-**Sign out** button, with a note once the thank-you pearls have arrived. Signing in gives **1,500
-Moonpearls**, once. They belong to the account's progress, whichever device it comes from: every save
+devices. It is offered on the welcome card (a row under **Start fishing**), on the wheel (**Account**),
+in the settings, and as a cloud button in the headers of the market, the aquarium and the scrapbook
+(each with a tiny pearl on it until the bonus is claimed). Every cloud opens the account sheet: why to
+sign in, the **Sign in with Google** button and the pearls, or, once signed in, the account, when it
+last synced and a **Sign out** button, with a note once the thank-you pearls have arrived. Signing in
+gives **1,500 Moonpearls**, once. They belong to the account's progress, whichever device it comes from: every save
 the cloud keeps has had them, so a save sent up without them (a first sign-in, or another device's
 progress chosen over the one that had them) gets them then, and a save that has had them never gets
 them again, from any account. A sign-in that had to go by redirect (a browser that blocks the
@@ -1134,6 +1164,15 @@ sign-in window) is picked up when the page comes back.
   Writes are transactions that only replace the version the device last saw, so a device never
   overwrites newer progress from another without asking, and the question never interrupts a catch.
 - **Signing out** keeps the progress on that device and stops syncing it.
+- **A reminder:** a player who has fished a good while without signing in is reminded, gently. At a
+  calm moment (no fish on the line, no menu open) a card slips down from beside the wheel with the
+  pearls on it ("Keep your catch safe … We'll add 1,500 Moonpearls to your purse as a thank-you"), a
+  **Sign in with Google** button and **Not now**; it leaves by itself after 16 seconds, a thin line
+  along its foot running down to show how long (it waits while touched). The first comes after eight
+  minutes of play and five fish, the next after 25 more minutes, then an hour, then two hours, and no
+  more after that. Only time playing counts (the game in view and touched in the last two minutes),
+  kept on the device (`tidesong.nag.v1`). Signing in, anywhere, ends them; in an app's own browser it
+  offers **How to sign in** instead, which opens the account sheet.
 - **Setting up Firebase:** enable Google under Authentication → Sign-in method, add the site's domain
   (`vuvrtroopers.github.io`) under Authentication → Settings → Authorized domains, create the Firestore
   database and paste `firestore.rules` into its Rules tab.
@@ -1142,7 +1181,7 @@ sign-in window) is picked up when the page comes back.
 
 Google won't sign in inside an app's own browser (Snapchat's, Instagram's, Facebook's, TikTok's and
 the like), so a game opened from a link in one of those apps can't be saved to an account there. The
-cloud panel in the scrapbook has **Copy save** and **Paste a save** for that, and in an app's browser
+account sheet has **Copy save** and **Paste a save** for that, and in an app's browser
 it says so in place of the sign-in buttons (the welcome card offers **Open in browser**).
 
 - **Copy save** shows the whole save as one dense code (compressed and written in letters and
@@ -1190,6 +1229,7 @@ In the browser console:
 | `Tank.settle(Date.now() + 6 * 3600e3)` | Lets six hours pass for the tanks (pearls and bonds), then open one |
 | `Tidesong.badges()` | Earns every badge, to see all the medals; `Tidesong.badges(['first-catch'])` earns just those |
 | `Badges.open('level-60')` | Opens the scrapbook at a badge |
+| `Tidesong.nagNow()` | Brings the sign-in reminder at the next calm moment (for a player with five fish, not signed in) |
 | `Tidesong.reset()` | Wipes the save |
 
 ## Browser support

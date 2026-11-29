@@ -340,10 +340,10 @@ const Sync = (() => {
   const OUT_ICO = '<svg class="ln-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 5.5h5v5M18.5 5.5l-7.5 7.5"/><path d="M16.5 13.5v4.3a1.7 1.7 0 0 1-1.7 1.7H6.2a1.7 1.7 0 0 1-1.7-1.7V9.2a1.7 1.7 0 0 1 1.7-1.7h4.3"/></svg>';
   const DEVICE = '<svg class="sync-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/></svg>';
   const BONUS_CHIP = `<span class="sync-bonus" data-tip="A thank-you for signing in: once per player"><i class="pearl" aria-hidden="true"></i>+${(1500).toLocaleString('en-US')}</span>`;
-  const buttons = () => [
-    PROVIDERS.google && `<button type="button" class="sync-prov google" data-sync="google">${G_LOGO}<span>Google</span></button>`,
-    PROVIDERS.facebook && `<button type="button" class="sync-prov facebook" data-sync="facebook">${F_LOGO}<span>Facebook</span></button>`,
-    PROVIDERS.apple && `<button type="button" class="sync-prov apple" data-sync="apple">${A_LOGO}<span>Apple</span></button>`,
+  const buttons = (long = false) => [
+    PROVIDERS.google && `<button type="button" class="sync-prov google" data-sync="google">${G_LOGO}<span>${long ? 'Sign in with ' : ''}Google</span></button>`,
+    PROVIDERS.facebook && `<button type="button" class="sync-prov facebook" data-sync="facebook">${F_LOGO}<span>${long ? 'Sign in with ' : ''}Facebook</span></button>`,
+    PROVIDERS.apple && `<button type="button" class="sync-prov apple" data-sync="apple">${A_LOGO}<span>${long ? 'Sign in with ' : ''}Apple</span></button>`,
   ].filter(Boolean).join('');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const bonusOpen = () => !hasBonus(api.getSave());
@@ -365,31 +365,32 @@ const Sync = (() => {
           : `<span class="sync-lead">${CLOUD}Play on all your devices</span><span class="sync-provs">${buttons()}</span>${bonusOpen() ? BONUS_CHIP : ''}`;
       }
     }
-    // the scrapbook's cloud button, and its little panel
-    const btn = document.getElementById('book-sync');
-    if (btn) {
+    // the cloud buttons (the wheel's, the scrapbook's, the aquarium's, the market's): the cloud, ticked
+    // once you are signed in, with a pearl on it while the thank-you pearls are still waiting
+    document.querySelectorAll('.cloud-btn').forEach(btn => {
       btn.hidden = !enabled();
       btn.classList.toggle('on', signedIn);
       btn.classList.toggle('err', signedIn && failed);
-      btn.innerHTML = (signedIn ? CLOUD_OK : CLOUD) + (!signedIn && bonusOpen() ? '<i class="sync-dot pearl" aria-hidden="true"></i>' : '');
-      btn.setAttribute('aria-label', signedIn ? 'Synced to your account' : 'Play on all your devices');
-      btn.setAttribute('aria-expanded', String(popOpen));
-    }
-    const pop = document.getElementById('sync-pop');
-    if (pop) {
-      pop.hidden = !popOpen;
-      if (popOpen) pop.innerHTML = signedIn
-        ? `<p class="sp-who">${CLOUD_OK}<span><b>${esc(meta.name || 'Signed in')}</b><small>${failed ? 'Can’t reach the cloud right now: your progress is safe here and will sync later' : meta.syncedAt ? `Synced ${ago(meta.syncedAt)}` : 'Syncing…'}</small></span></p>
-           ${hasBonus(api.getSave()) ? `<p class="sp-got"><i class="pearl" aria-hidden="true"></i>+${(BONUS).toLocaleString('en-US')} thank-you pearls received</p>` : ''}
-           <button type="button" class="secondary-btn sp-out" data-sync="out">Sign out</button>${SAVE_ROW}`
-        : `<p class="sp-lead">${CLOUD}<b>Play on all your devices</b></p>${inApp ? IN_APP : `<span class="sync-provs">${buttons()}</span>${bonusOpen() ? BONUS_CHIP : ''}`}${SAVE_ROW}`;
-    }
+      const ico = btn.querySelector('.cb-ico') || btn;
+      ico.innerHTML = (signedIn ? CLOUD_OK : CLOUD) + (!signedIn && bonusOpen() ? '<i class="sync-dot pearl" aria-hidden="true"></i>' : '');
+      btn.setAttribute('aria-label', signedIn ? 'Your account: synced' : 'Play on all your devices');
+    });
+    // the account panel, wherever it is shown (its own sheet, and the settings)
+    const pane = paneHTML(signedIn);
+    document.querySelectorAll('.sync-pane').forEach(el => { if (el.dataset.html !== pane) { el.innerHTML = pane; el.dataset.html = pane; } });
     for (const f of sub) f();
   }
-  function togglePop(open) {
-    popOpen = open === undefined ? !popOpen : open;
-    if (popOpen) warm();
-    render();
+  /* The account panel: signed in, who as, when it last synced, and signing out; otherwise why to sign
+     in (every device, and progress kept safe), the sign-in button and the thank-you pearls. Copying a
+     save out and pasting one in are there either way. */
+  function paneHTML(signedIn) {
+    if (signedIn) return `<div class="sp-who">${CLOUD_OK}<span><b>${esc(meta.name || 'Signed in')}</b><small>${failed ? 'Can’t reach the cloud right now: your progress is safe here and will sync later' : meta.syncedAt ? `Synced ${ago(meta.syncedAt)}` : 'Syncing…'}</small></span></div>
+           <p class="sp-why">Your fish, pearls and progress are kept in your account, and follow you to any phone or computer you sign in on.</p>
+           ${hasBonus(api.getSave()) ? `<p class="sp-got"><i class="pearl" aria-hidden="true"></i>+${(BONUS).toLocaleString('en-US')} thank-you pearls received</p>` : ''}
+           <button type="button" class="secondary-btn sp-out" data-sync="out">Sign out</button>${SAVE_ROW}`;
+    return `<div class="sp-lead">${CLOUD}<b>Play on all your devices</b></div>
+           <p class="sp-why">Sign in to keep your fish, pearls and progress safe, and pick up where you left off on any phone or computer.</p>
+           ${inApp ? IN_APP + `<a class="secondary-btn sync-out" href="${esc(outHref())}">${OUT_ICO}Open in browser</a>` : `<span class="sync-provs">${buttons(true)}</span>${bonusOpen() ? `<p class="sp-bonus">${BONUS_CHIP}<span>a thank-you, the first time you sign in</span></p>` : ''}`}${SAVE_ROW}`;
   }
   function onClick(e) {
     const b = e.target.closest('[data-sync]');
@@ -404,24 +405,30 @@ const Sync = (() => {
   function init(a) {
     api = a;
     document.getElementById('intro-sync')?.addEventListener('click', onClick);
-    document.getElementById('sync-pop')?.addEventListener('click', onClick);
+    // the account panes, and every cloud button (which opens the account sheet)
+    document.addEventListener('click', e => {
+      if (e.target.closest('.sync-pane')) { onClick(e); return; }
+      const cb = e.target.closest('.cloud-btn');
+      if (cb) { e.stopPropagation(); warm(); api.openAccount(cb); }
+    });
     document.getElementById('sync-choose')?.addEventListener('click', onChoose);
     document.getElementById('save-io')?.addEventListener('click', onIO);
     document.getElementById('save-io')?.addEventListener('input', onIOInput);
-    document.getElementById('book-sync')?.addEventListener('click', e => { e.stopPropagation(); togglePop(); });
-    document.addEventListener('click', e => { if (popOpen && !e.target.closest('#sync-pop, #book-sync')) togglePop(false); });
-    document.addEventListener('keydown', e => { if (popOpen && e.key === 'Escape') { e.stopImmediatePropagation(); togglePop(false); } }, true);
     render();
     // a player who signed in before: follow their account from the start
     if ((meta.uid || meta.pending) && enabled()) ready().catch(() => { failed = true; render(); });
     let note = null;
     try { note = sessionStorage.getItem(NOTE_KEY); sessionStorage.removeItem(NOTE_KEY); } catch (e) { /* storage unavailable */ }
     if (note === 'loaded') setTimeout(() => api.toast('Your progress from your other device is here.', '#9fe3b0', 4200), 900);
-    if (note === 'imported') setTimeout(() => api.toast(meta.uid ? 'Your save is loaded, and is going up to your account.' : 'Your save is loaded. Sign in from the scrapbook’s cloud to keep it safe.', '#9fe3b0', 5200), 900);
+    if (note === 'imported') setTimeout(() => api.toast(meta.uid ? 'Your save is loaded, and is going up to your account.' : 'Your save is loaded. Sign in from the cloud in the menu to keep it safe.', '#9fe3b0', 5200), 900);
   }
 
   return {
-    init, changed, warm, render, togglePop, encode, decode, inApp,
+    init, changed, warm, render, encode, decode, inApp, signIn, outHref,
+    // a sign-in button of the house style, for elsewhere in the game (the reminder)
+    button: (p, text, attr = '') => PROVIDERS[p] ? `<button type="button" class="sync-prov ${p}" ${attr}>${{ google: G_LOGO, facebook: F_LOGO, apple: A_LOGO }[p]}<span>${esc(text)}</span></button>` : '',
+    get providers() { return Object.keys(PROVIDERS).filter(k => PROVIDERS[k]); },
+    get enabled() { return enabled(); }, get bonusOpen() { return !!api && bonusOpen(); }, BONUS,
     frozen: false,
     onChange: f => sub.add(f),
     get signedIn() { return !!(user || meta.uid); },

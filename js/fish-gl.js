@@ -261,6 +261,7 @@ const FishGL = (() => {
      o.fit, o.fill: framing; o.still: no motion; o.light: scene light (studio light by default);
      o.gloss, o.shine: multiply the material's gloss and highlight tightness; o.sweepAt, o.sweepAmt: a
      shine run across the body at a set place and strength. */
+  let enabled = true;
   function render(id, t, w, h, o = {}) {
     if (!src) { src = document.createElement('canvas'); sctx = src.getContext('2d'); }
     w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h));
@@ -268,8 +269,9 @@ const FishGL = (() => {
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     sctx.clearRect(0, 0, w, h);
     FishArt.drawFitted(sctx, id, t, w / 2, h / 2, w * (o.fit ?? 0.9), h * (o.fit ?? 0.86), { fill: o.fill });
+    if (!enabled) return src;
     return eng.light(src, mat(id), t, o.light, { still: o.still, gloss: o.gloss, shine: o.shine, sweepAt: o.sweepAt, sweepAmt: o.sweepAmt });
   }
 
-  return { render, get ok() { return eng.ok; } };
+  return { render, get ok() { return enabled && eng.ok; }, set enabled(v) { enabled = !!v; }, get enabled() { return enabled; } };
 })();
