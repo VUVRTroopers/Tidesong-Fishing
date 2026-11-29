@@ -623,6 +623,8 @@
 
   function toIdle() {
     setPhase('idle');
+    if (G.land) endTada(G.land);
+    G.timeScale = 1;
     if (FS) { FS.mode = 'sink'; FS.gone = true; FS = null; }
     G.hooked = null; G.reel = null; G.land = null; G.cast = null; G.wait = null;
     G.biteFx = null; G.staged = false; G.enterAt = null;
@@ -1167,13 +1169,13 @@
     Flourish.draw(ctx, 'water', L, G.t);
     drawAim();
     const landing = G.phase === 'landing';
-    if (landing) G.land.pose = hoistPose();
+    if (landing) { G.land.pose = hoistPose(); G.land.bmp = hoistBitmap(); }
     drawLine(gpu);
     drawDrops();
     if (landing) drawHoistWater();
     Scenes.drawFront(ctx, L, G.t);
     // out of the water the fish is near, in front of the shore; the rod in the hands is nearer still
-    if (landing) drawHoistAir();
+    if (landing) { drawTada(false); drawHoistAir(); drawTada(true); }
     Gear.paintRod(ctx, save.equip.rod, L.rodBase, rodTip(), G.rodBend, G.t, L.m, G.spin, { light: lit, line: save.equip.line });
     Scenes.drawAir(ctx, L, G.t);
     Flourish.draw(ctx, 'front', L, G.t);
@@ -1332,54 +1334,79 @@
   }
 
   /* ================= The catch =================
-     Landing a fish plays in four beats.
+     Landing a fish plays in five beats.
      Heave: the rod hauls back and bends hard, the line snaps bar-taut and the water boils where it goes in.
      Burst: the fish breaks the surface nose first, in a crown of spray with a column of white water
        chasing it up (a bigger fish shakes the view a little; rarer ones flash their colour, the rarest
        the whole sky).
      Hoist: a weight on the line (see "The hoist happens in a small 3D world" below): it leaps clear and
-       is swung up into the air by its mouth, coming toward you, so it grows as it nears; drops and is
-       caught by the line; and swings below the rod tip, its body hanging from the hook like a second
-       weight. It fights all the way, curling and twisting and flinging spray, in its rarity's glow, and
-       the rod bends as hard as the line pulls. A glint runs over it as it comes up to hang.
-     Into the card: it leaves the line (the float springs back up to the rod tip) and flies into the
-       catch card, levelling out as the card grows around it from where it hung, and the card's
-       details settle in one after another.
-     A tap during the hoist hurries it to the card. With reduced motion the fish simply appears where
-     it hangs and the card opens without the flight. */
-  const HOIST = { burst: 0.2, open: 1.3, perTier: 0.07, fly: 0.56 };
-  const hoistOpenAt = Ld => Ld.calm ? 0.6 : HOIST.open + HOIST.perTier * RARITIES[Ld.rarity].tier;
-  // how hard it fights on the line: nothing under water, wild as it breaks out, settling as it hangs,
-  // and stilling just before it leaves the line for the card
+       is swung up into the air by its mouth, coming toward you, so it grows as it nears, its body
+       hanging from the hook like a second weight. It fights all the way, curling and flinging spray, in
+       its rarity's glow, and the rod bends as hard as the line pulls (jolting as it takes the weight). It
+       reads as a solid, wet body: lit by the scene's light held still as it turns, glistening, with a
+       shadow and a reflection on the water below it and a blur when it moves fast.
+     TA-DA (see TADA): at the top of its swing time slows, light blooms and a ring spreads, sparks
+       scatter, a shine runs over it and the view leans in, all the more the rarer the fish.
+     Into the card: as time picks up again it leaves the line (the float springs back up to the rod
+       tip) and flies on into the catch card, levelling out as the card grows around it from where it
+       was, and the card's details settle in one after another.
+     A tap at any point hurries it to the card, cutting the slow motion short. With reduced motion the
+     fish simply appears where it hangs and the card opens without the flight. */
+  const HOIST = { burst: 0.2, fly: 0.56 };
+  /* The TA-DA. At the top of its swing into the air time slows for a moment: light blooms behind the
+     fish and rays turn there, a ring of its rarity's colour spreads out, sparks scatter, a shine runs
+     across its body, the view leans in toward it and (for rarer fish) the edges darken. Then, as time
+     picks up again, it leaves the line and flies into the card. All of it grows with rarity.
+     slow: how slow time gets; hold: how long it stays slowest (seconds as you see them); zoom: how far
+     the view leans in; rays, ring, flash, vig (the darkened edges): strengths; sparks: how many. */
+  const TADA = [
+    { slow: 0.6, hold: 0.1, zoom: 0.015, rays: 0.3, ring: 0.65, flash: 0.4, vig: 0, sparks: 10 },
+    { slow: 0.48, hold: 0.18, zoom: 0.025, rays: 0.55, ring: 0.85, flash: 0.5, vig: 0.1, sparks: 14 },
+    { slow: 0.36, hold: 0.3, zoom: 0.04, rays: 0.8, ring: 1, flash: 0.6, vig: 0.22, sparks: 20 },
+    { slow: 0.27, hold: 0.42, zoom: 0.055, rays: 0.9, ring: 1.2, flash: 0.75, vig: 0.34, sparks: 28 },
+    { slow: 0.2, hold: 0.52, zoom: 0.07, rays: 1, ring: 1.4, flash: 0.9, vig: 0.42, sparks: 36 },
+  ];
+  const TADA_IN = 0.08, TADA_OUT = 0.35;
+  // how hard it fights on the line: nothing under water, wild as it breaks out, settling as it goes
   function hoistThrash(t) {
     const Ld = G.land;
     if (t < HOIST.burst || !Ld || Ld.calm) return 0;
-    const calm = Ld.hurry ? 1 : clamp((hoistOpenAt(Ld) - t) / 0.2, 0, 1);
-    return (0.22 + 0.78 * Math.exp(-2.2 * (t - HOIST.burst))) * (0.35 + 0.65 * calm);
+    return 0.25 + 0.75 * Math.exp(-2 * (t - HOIST.burst));
   }
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
   // a fish's drawing at scale s (pixels per unit of its drawing) fitted to a w×h frame
   const artScale = (id, w, h, fit) => { const b = FishArt.BOX[id]; return Math.min(w * fit / (b[1] - b[0]), h * fit / (b[3] - b[2])) * 0.92; };
+  /* The scene's light turned into the fish's own frame: the fish's drawing is lit and then turned, so
+     without this its sheen would turn with it, like a printed picture. With it, the light stays where
+     the light is and the sheen slides across the body as the fish turns, which reads as a solid,
+     rounded body rather than a flat one. */
+  function lightFor(Lt, ang, face) {
+    const d = Lt.dir, ca = Math.cos(ang), sa = Math.sin(ang);
+    return Object.assign({}, Lt, { dir: [(d[0] * ca - d[1] * sa) * face, d[0] * sa + d[1] * ca, d[2]] });
+  }
 
-  /* Paint a fish at drawing scale s (pixels per unit of its drawing), centred on its drawing, at the
-     context's current transform. With bend = { curl, amp, wave } its body bends along its spine: the
-     head (on the right) stays as it is, held by the hook, and the body curves away behind it more and
-     more toward the tail, curl being how far the tail is turned (radians) and amp a ripple running down
-     it (a tail beat). The bend is drawn in thin columns, each sheared to follow the spine, with every
+  /* The lit fish at drawing scale s (pixels per unit of its drawing), as a canvas of our own, ready to
+     draw once or several times (the fish, its reflection, its trail): { cv, w, h, pad } with w×h its
+     drawing's frame and pad the room above and below for a bend (CSS pixels). look: wetness and a shine
+     pass (see FishGL.render). With bend = { curl, amp, wave } its body bends along its spine: the head
+     (on the right) stays as it is, held by the hook, and the body curves away behind it more and more
+     toward the tail, curl being how far the tail is turned (radians) and amp a ripple running down it
+     (a tail beat). The bend is drawn in thin columns, each sheared to follow the spine, with every
      column edge on a whole pixel so the joins never show. */
   let bendCv = null, stageCv = null;
-  function paintFish(c, id, t, s, light, bend) {
+  function fishBitmap(id, t, s, light, bend, look) {
     const b = FishArt.BOX[id], w = (b[1] - b[0]) * s / 0.92 / 0.9, h = (b[3] - b[2]) * s / 0.92 / 0.9;
-    if (w < 2 || h < 2) return;
-    const img = FishGL.render(id, t, w * DPR, h * DPR, { fit: 0.9, light });
-    if (!bend || (Math.abs(bend.curl) < 0.01 && bend.amp < 0.01)) { c.drawImage(img, -w / 2, -h / 2, w, h); return; }
-    const iw = img.width, ih = img.height, pad = Math.ceil(Math.max(ih * 0.3, iw * 0.32));
+    if (w < 2 || h < 2) return null;
+    const img = FishGL.render(id, t, w * DPR, h * DPR, Object.assign({ fit: 0.9, light }, look));
+    const iw = img.width, ih = img.height;
     if (!bendCv) { bendCv = document.createElement('canvas'); stageCv = document.createElement('canvas'); }
     if (stageCv.width !== iw || stageCv.height !== ih) { stageCv.width = iw; stageCv.height = ih; }
-    if (bendCv.width !== iw || bendCv.height !== ih + 2 * pad) { bendCv.width = iw; bendCv.height = ih + 2 * pad; }
-    // (one copy of the lit fish, rather than drawing every column straight from the GPU's canvas)
+    // (a copy of our own: the GPU's canvas is shared, and drawing many pieces straight from it is slow)
     const sx = stageCv.getContext('2d');
     sx.clearRect(0, 0, iw, ih); sx.drawImage(img, 0, 0);
+    if (!bend || (Math.abs(bend.curl) < 0.01 && bend.amp < 0.01)) return { cv: stageCv, w, h, pad: 0, iw, ih, ip: 0 };
+    const pad = Math.ceil(Math.max(ih * 0.3, iw * 0.32));
+    if (bendCv.width !== iw || bendCv.height !== ih + 2 * pad) { bendCv.width = iw; bendCv.height = ih + 2 * pad; }
     const x = bendCv.getContext('2d');
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.clearRect(0, 0, iw, ih + 2 * pad);
@@ -1400,9 +1427,10 @@
       X = Xl; Y = Yl; phi += dphi;
     }
     x.setTransform(1, 0, 0, 1, 0, 0);
-    const k = h / ih;
-    c.drawImage(bendCv, 0, 0, iw, ih + 2 * pad, -w / 2, -h / 2 - pad * k, w, h + 2 * pad * k);
+    return { cv: bendCv, w, h, pad: pad * h / ih, iw, ih, ip: pad };
   }
+  const drawBitmap = (c, B) => c.drawImage(B.cv, 0, 0, B.iw, B.ih + 2 * B.ip, -B.w / 2, -B.h / 2 - B.pad, B.w, B.h + 2 * B.pad);
+  function paintFish(c, id, t, s, light, bend, look) { const B = fishBitmap(id, t, s, light, bend, look); if (B) drawBitmap(c, B); }
 
   /* The hoist happens in a small 3D world seen through the scene's own camera (eye 1.2 m above the
      water, looking at the horizon), so a fish nearer the eye draws larger and lower. The rod tip stands
@@ -1415,7 +1443,7 @@
   const to3 = (s, Z) => { const f = camF(); return { x: (s.x - W / 2) * Z / f, y: HC.eye - (s.y - L.horizon) * Z / f, z: Z }; };
   const to2 = p => { const f = camF(); return { x: W / 2 + f * p.x / p.z, y: L.horizon + f * (HC.eye - p.y) / p.z, k: f / p.z }; };
   // how long it looks, in metres (a little larger than life for small fish, a little smaller for the giants)
-  const showLen = Ld => clamp(0.18 + (Ld.cm || 40) / 100 * 0.4, 0.28, 0.5);
+  const showLen = Ld => clamp(0.24 + (Ld.cm || 40) / 100 * 0.5, 0.36, 0.66);
 
   function startSim(Ld) {
     const tipS = rodTip(), f = camF();
@@ -1430,7 +1458,7 @@
 
   function stepSim(Ld, dt) {
     const S = Ld.sim, T = to3(rodTip(), HC.tip), n = Math.min(16, Math.max(1, Math.ceil(dt * 240))), h = dt / n;
-    const thr = hoistThrash(G.pt), tall = FishArt.BOX[Ld.id], upright = (tall[3] - tall[2]) > (tall[1] - tall[0]) * 1.1;
+    const thr = hoistThrash(G.pt), tall = FishArt.BOX[Ld.id], upright = (tall[3] - tall[2]) > (tall[1] - tall[0]) * 1.1, sz = Ld.size ?? 0.4;
     for (let i = 0; i < n; i++) {
       S.tau += h;
       const k = Math.min(1, S.tau / HC.reel), len = S.len0 + (HC.hang - S.len0) * (1 - Math.pow(1 - k, 2.2));
@@ -1451,6 +1479,9 @@
       S.load += (Math.min(4, pull) - S.load) * Math.min(1, h * 12);
       S.V = { x: (N.x - S.P.x) / h, y: (N.y - S.P.y) / h, z: (N.z - S.P.z) / h };
       S.P = N;
+      // the top of its swing into the air: the moment for the TA-DA
+      if (S.apex == null && S.tau > 0.12 && S.V.y <= 0 && S.vy0 > 0) S.apex = S.tau;
+      S.vy0 = S.V.y;
       // the body hangs from the mouth like a second weight: gravity pulls it down, it trails behind
       // when the mouth is jerked about, and the fish's own fight flings it from side to side
       const m = to2(N);
@@ -1463,21 +1494,27 @@
       S.ms = m;
       const g = 9.8 * m.k, lb = Math.max(6, showLen(Ld) * m.k * 0.42), lim = g * 3;
       const ax = clamp(S.ma.x, -lim, lim), ay = clamp(S.ma.y, -lim, lim), sb = Math.sin(S.beta), cb = Math.cos(S.beta);
-      S.ph += h * TAU * (2.5 + 0.9 * Math.sin(S.tau * 3.3 + 1));
-      const fight = thr * (upright ? 40 : 95) * Math.sin(S.ph);
+      // it kicks one way and the other: a bigger fish slower and heavier, a small one quick
+      S.ph += h * TAU * ((2.6 - 1.1 * sz) + 0.7 * Math.sin(S.tau * 3.3 + 1));
+      const fight = thr * (upright ? 40 : 95) * (1 - 0.4 * sz) * Math.sin(S.ph);
       S.bv += ((g * cb + ax * sb - ay * cb) / lb + fight - 3.2 * S.bv) * h;
       S.beta += S.bv * h;
     }
+    // the rod jolts as the line takes its weight, more for a heavier fish
+    const jump = S.load - (S.load0 ?? S.load);
+    if (jump > 0.15) G.flexV += L.m * 0.8 * jump * (0.8 + 0.5 * sz);
+    S.load0 = S.load;
   }
 
   /* Where the fish is this moment: its mouth on the line (m), its middle (c), how it is turned (ang,
-     face: 1 facing right, -1 left, sy: a little twist on the line), its size (s, and len, its longest
+     face: 1 facing right, -1 left), its size (s, and len, its longest
      side on screen), how its body is bent, where the float is and where the water is beneath it. */
   function hoistPose() {
     const Ld = G.land, tip = rodTip(), b = FishArt.BOX[Ld.id];
     if (!Ld.sim) startSim(Ld);
     const S = Ld.sim;
-    if (Ld.calm) { const T = to3(tip, HC.tip); S.P = { x: T.x, y: T.y - HC.hang, z: T.z }; S.beta = Math.PI / 2 + (Ld.from.x >= tip.x ? -0.45 : 0.45); }
+    // (with reduced motion it simply hangs on the line, a little way out beyond the rod tip, clear of the jetty)
+    if (Ld.calm) { const T = to3(tip, HC.tip); S.P = { x: T.x, y: T.y - 0.12, z: T.z + 1.3 }; S.beta = Math.PI / 2 + (Ld.from.x >= tip.x ? -0.45 : 0.45); }
     const mm = to2(S.P), m = { x: mm.x, y: mm.y }, len = showLen(Ld) * mm.k, s = len / Math.max(b[1] - b[0], b[3] - b[2]);
     const body = S.beta, head = body + Math.PI;
     // which way it faces only changes once it has clearly turned over, so it never flickers when it hangs straight down
@@ -1487,9 +1524,10 @@
     const thr = hoistThrash(G.pt), upright = (b[3] - b[2]) > (b[1] - b[0]) * 1.1, bk = upright ? 0.25 : 1;
     // long, slender fish (an eel, an oarfish) writhe more
     const writhe = clamp(((b[1] - b[0]) / (b[3] - b[2]) - 2.2) / 2, 0, 1);
-    // it curls one way then the other with each kick, its tail beating fast, and twists a little on the line
-    const bend = Ld.calm ? null : { curl: thr * 1.1 * (1 + 0.6 * writhe) * Math.sin(S.ph + 0.9) * bk, amp: (0.1 + 0.22 * thr + 0.22 * writhe * thr) * bk, wave: Ld.ft * TAU * 1.6 };
-    const sy = 1 - 0.2 * thr * (0.5 + 0.5 * Math.sin(S.ph * 0.5 + 0.6));
+    // it curls one way then the other with each kick, its tail beating; a heavier fish curls less
+    const heavy = 1 - 0.35 * (Ld.size ?? 0.4);
+    const bend = Ld.calm ? null : { curl: thr * 0.8 * heavy * (1 + 0.6 * writhe) * Math.sin(S.ph + 0.9) * bk, amp: (0.08 + 0.16 * thr + 0.2 * writhe * thr) * heavy * bk, wave: Ld.ft * TAU * 1.6 };
+    const sy = 1;
     // the float rides the line a little above the hook
     const dl = Math.max(1, Math.hypot(tip.x - m.x, tip.y - m.y)), fb = Math.min(L.m * 0.06, dl * 0.4);
     const bob = { x: m.x + (tip.x - m.x) / dl * fb, y: m.y + (tip.y - m.y) / dl * fb };
@@ -1502,14 +1540,77 @@
     Ld.ft += dt * (Ld.shown ? 1 : 1 + 2.2 * hoistThrash(t));
     if (Ld.calm) {
       if (!Ld.burst) { Ld.burst = true; Ld.burstAt = G.t; ripple(Ld.from.x, Ld.from.y, 2, 1.4); Sound.play('landed', Ld.rarity); }
-    } else if (t < HOIST.burst) {
+      if (!Ld.shown && t >= 0.6) handOff(Ld);
+      return;
+    }
+    if (t < HOIST.burst) {
       // the water boils where the line goes in
       if (Math.random() < dt * 45) G.drops.push({ x: Ld.from.x + rand(-1, 1) * L.m * 0.02, y: Ld.from.y, vx: rand(-60, 60), vy: -rand(60, 170), t: 0, floor: Ld.from.y + 2, r: rand(0.8, 1.8) });
     } else {
       if (!Ld.burst) burstOut(Ld, tier);
-      if (!Ld.shown) { const was = Math.sin(Ld.sim.ph); stepSim(Ld, dt); shedDrops(Ld, dt, was); }
+      if (!Ld.shown) {
+        const was = Math.sin(Ld.sim.ph);
+        stepSim(Ld, dt); shedDrops(Ld, dt, was);
+        // (a fish that never quite rises gets its moment all the same)
+        if (Ld.sim.apex == null && Ld.sim.tau >= 0.55) Ld.sim.apex = Ld.sim.tau;
+        if (!Ld.tada && Ld.sim.apex != null && !Ld.hurry) startTada(Ld, tier);
+      }
     }
-    if (!Ld.shown && (t >= hoistOpenAt(Ld) || (Ld.hurry && t >= HOIST.burst + 0.3))) handOff(Ld);
+    if (Ld.tada) stepTada(Ld, dt);
+    // into the card as time picks up again; a tap goes there at once
+    const ready = Ld.tada && Ld.tada.rt >= TADA_IN + Ld.tada.cfg.hold + 0.1;
+    if (!Ld.shown && (ready || (Ld.hurry && t >= HOIST.burst + 0.15) || t > 3)) handOff(Ld);
+  }
+
+  function startTada(Ld, tier) {
+    const P = hoistPose(), cfg = TADA[tier], col = RARITIES[Ld.rarity].color;
+    const T = Ld.tada = { at: G.t, rt: 0, cfg, tier, x: P.c.x, y: P.c.y, len: P.len, env: 0, sparks: [] };
+    for (let i = 0; i < cfg.sparks; i++) {
+      // (from a ring around it, so the fish itself stays clear)
+      const a = rand(0, TAU), v = rand(0.35, 1) * P.len * 3.2, r0 = P.len * rand(0.42, 0.6);
+      T.sparks.push({ x: P.c.x + Math.cos(a) * r0, y: P.c.y + Math.sin(a) * r0 * 0.8, vx: Math.cos(a) * v, vy: Math.sin(a) * v - P.len * 0.6, life: rand(0.55, 1.1), t: 0, r: rand(0.035, 0.07) * P.len * (1 + 0.15 * tier), col: i % 3 === 0 ? '#ffffff' : col });
+    }
+    for (const el of [canvas, $('#water')]) el.style.transformOrigin = `${Math.round(P.c.x)}px ${Math.round(P.c.y)}px`;
+    Sound.play('tada', tier);
+    // the music of the catch starts here, its chord landing as the card arrives
+    Sound.play('landed', Ld.rarity, true);
+    buzz(tier >= 3 ? [30, 40, 60] : tier >= 1 ? 30 : 15);
+    if (tier >= 4) shake(4);
+  }
+  // how strongly the moment shows: it swells in, holds, and fades (in seconds as you see them)
+  function tadaEnv(T) {
+    const r = T.rt, h = T.cfg.hold;
+    let e = r < 0.25 ? easeOut(r / 0.25) : r < 0.25 + h ? 1 : 1 - clamp((r - 0.25 - h) / 0.7, 0, 1) ** 2;
+    if (T.cut) e *= clamp(1 - (r - T.cutAt) / 0.25, 0, 1);
+    return Math.max(0, e);
+  }
+  function stepTada(Ld, dt) {
+    const T = Ld.tada, c = T.cfg;
+    if (T.done) return;
+    T.rt += G.rdt || dt;
+    for (const sp of T.sparks) {
+      sp.t += dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt;
+      const d = Math.max(0, 1 - 2.4 * dt);
+      sp.vx *= d; sp.vy = sp.vy * d + T.len * 1.4 * dt;
+    }
+    // time slows, holds, and picks up again
+    let k = 1;
+    if (!T.cut && !UIFX.reduced()) {
+      if (T.rt < TADA_IN) k = lerp(1, c.slow, easeOut(T.rt / TADA_IN));
+      else if (T.rt < TADA_IN + c.hold) k = c.slow;
+      else { const u = clamp((T.rt - TADA_IN - c.hold) / TADA_OUT, 0, 1); k = lerp(c.slow, 1, u * u * (3 - 2 * u)); }
+    }
+    G.timeScale = k;
+    // the view leans in toward it and back out
+    T.env = tadaEnv(T);
+    const z = UIFX.reduced() ? 0 : c.zoom * T.env;
+    for (const el of [canvas, $('#water')]) el.style.scale = z > 0.0005 ? (1 + z).toFixed(4) : '';
+    if (T.env <= 0 && T.rt > TADA_IN + c.hold + TADA_OUT && T.sparks.every(sp => sp.t >= sp.life)) endTada(Ld);
+  }
+  function endTada(Ld) {
+    if (Ld && Ld.tada) Ld.tada.done = true;
+    G.timeScale = 1;
+    for (const el of [canvas, $('#water')]) el.style.scale = '';
   }
 
   // the fish breaks the surface
@@ -1528,8 +1629,6 @@
     for (let i = 0; i < Math.round(9 * s); i++) G.drops.push({ x: p.x + rand(-5, 5), y: p.y, vx: rand(-50, 50) * sq, vy: -rand(380, 600) * Math.sqrt(s) * sq, t: 0, floor: p.y + 2, r: rand(1.3, 3) });
     ripple(p.x, p.y, 3, 2.2 + tier * 0.2);
     Sound.play('burst', Ld.size ?? 0.4, tier);
-    // the music of a catch rises with the fish, its chord landing as it reaches the top
-    Sound.play('landed', Ld.rarity, true);
     buzz(tier >= 3 ? [45, 40, 70] : 40);
     shake(Math.min(7, 1.2 + (Ld.size ?? 0.4) * 2.5 + tier * 0.9));
     G.flexV -= L.m * 1.4;
@@ -1571,6 +1670,7 @@
   // the fish leaves the line for the card
   function handOff(Ld) {
     Ld.shown = true;
+    if (Ld.hurry) { G.timeScale = 1; if (Ld.tada) { Ld.tada.cut = true; Ld.tada.cutAt = Ld.tada.rt; } }
     const P = hoistPose(), o = onScreen(P.c);
     Ld.openAt = P.c;
     Ld.loose = { at: G.t, bob: P.bob };
@@ -1578,7 +1678,9 @@
     G.pend.a = clamp(Math.atan2(P.bob.x - P.tip.x, P.bob.y - P.tip.y), -1.1, 1.1); G.pend.v = 0;
     G.flexV -= L.m * 1.6;
     if (!Ld.calm) {
-      Ld.fly = { t0: G.t, from: { x: o.x, y: o.y, ang: P.ang, face: P.face, s: P.s, sy: P.sy, bend: P.bend }, light: lit };
+      // it carries on the way it was moving as it sets off
+      const mv = Ld.sim ? Ld.sim.mv : { x: 0, y: 0 }, vm = Math.hypot(mv.x, mv.y), vk = vm > 1400 ? 1400 / vm : 1;
+      Ld.fly = { t0: G.t, from: { x: o.x, y: o.y, ang: P.ang, face: P.face, s: P.s, sy: 1, bend: P.bend, v: { x: mv.x * vk, y: mv.y * vk }, wet: hoistWet(Ld) }, light: lit };
       Sound.play('swoop');
     }
     openReveal(Ld, 'catch');
@@ -1588,6 +1690,7 @@
   function drawHoistWater() {
     const Ld = G.land, p = Ld.from, tier = RARITIES[Ld.rarity].tier;
     if (Ld.calm) return;
+    if (Ld.burst && !Ld.loose) drawUnder(Ld);
     const ps = persp(p.y) * Math.sqrt(L.m / 700), sz = 0.85 + 0.35 * (Ld.size ?? 0.4) + 0.06 * tier;
     ctx.save();
     if (!Ld.burst) {
@@ -1698,19 +1801,119 @@
       }
       ctx.beginPath(); ctx.rect(0, 0, W, P.water + 1); ctx.clip();
     }
-    ctx.translate(P.c.x, P.c.y); ctx.rotate(P.ang); ctx.scale(P.face, P.sy);
-    paintFish(ctx, Ld.id, Ld.ft, P.s, lit, P.bend);
-    ctx.restore();
-    // a glint runs over it as it comes up to hang
-    const gk = (Ld.sim ? Ld.sim.tau - HC.reel + 0.12 : -1) / 0.42;
-    if (!Ld.calm && gk > 0 && gk < 1) {
-      const ca = Math.cos(P.ang), sa = Math.sin(P.ang), lx = P.face * lerp(-0.2, 0.28, gk) * P.len, ly = -0.1 * P.len;
-      const gx = P.c.x + ca * lx - sa * ly, gy = P.c.y + sa * lx + ca * ly, r = P.len * 0.09 * Math.sin(gk * Math.PI);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      FishArt.sparkle(ctx, gx, gy, r, '#ffffff', 0.95 * Math.sin(gk * Math.PI));
-      FishArt.sparkle(ctx, gx, gy, r * 0.45, RARITIES[Ld.rarity].color, 0.8 * Math.sin(gk * Math.PI));
-      ctx.restore();
+    const B = Ld.bmp;
+    if (B) {
+      // moving fast, it leaves a faint blur of where it just was
+      const S = Ld.sim, speed = S ? Math.hypot(S.mv.x, S.mv.y) : 0, ta = clamp((speed - 500) / 2200, 0, 0.3) * (G.timeScale || 1);
+      if (ta > 0.01) for (let i = 1; i < Ld.trail.length; i++) {
+        const q = Ld.trail[i];
+        ctx.save(); ctx.globalAlpha *= ta * (1 - i / Ld.trail.length);
+        ctx.translate(q.x, q.y); ctx.rotate(q.ang); ctx.scale(q.face, 1); drawBitmap(ctx, B);
+        ctx.restore();
+      }
+      ctx.translate(P.c.x, P.c.y); ctx.rotate(P.ang); ctx.scale(P.face, 1);
+      drawBitmap(ctx, B);
     }
+    ctx.restore();
+  }
+
+  /* How wet it is: dripping as it leaves the water, drying over a couple of seconds (glossier when wet). */
+  const hoistWet = Ld => Ld.calm ? 0.3 : Ld.burstAt == null ? 1 : Math.exp(-Math.max(0, G.t - Ld.burstAt) / 2.2);
+  /* This frame's picture of the fish (drawn as the fish, its trail and its reflection): lit by the
+     scene's light held still in the world, wet, and with a shine run across it at the TA-DA. */
+  function hoistBitmap() {
+    const Ld = G.land, P = Ld.pose;
+    if (Ld.loose || (!Ld.burst && !Ld.calm)) return null;
+    const wet = hoistWet(Ld), look = { gloss: 1 + 0.9 * wet, shine: 1 - 0.25 * wet };
+    const T = Ld.tada;
+    if (T && !T.done) {
+      const k = clamp((G.t - T.at) / 0.5, 0, 1);
+      if (k > 0 && k < 1) { look.sweepAt = -0.7 + 2.6 * easeOut(k); look.sweepAmt = (0.9 + 0.15 * T.tier) * Math.sin(k * Math.PI); }
+    }
+    Ld.trail = Ld.trail || [];
+    Ld.trail.unshift({ x: P.c.x, y: P.c.y, ang: P.ang, face: P.face });
+    if (Ld.trail.length > 4) Ld.trail.length = 4;
+    return fishBitmap(Ld.id, Ld.ft, P.s, lightFor(lit, P.ang, P.face), P.bend, look);
+  }
+
+  /* Below it, while it is over open water: a soft shadow on the surface and its reflection in it, both
+     fading as it rises (its reflection is its mirror image about the water level at its own distance). */
+  function drawUnder(Ld) {
+    const P = Ld.pose, B = Ld.bmp, S = Ld.sim;
+    if (!B || !S || Ld.calm) return;
+    const yw = P.water, k = P.len / showLen(Ld), hc = Math.max(0, S.P.y - (P.c.y - P.m.y) / k);
+    if (yw <= L.horizon + 2 || yw > H + P.len) return;
+    ctx.save();
+    const sh = 0.26 * clamp(1 - hc / 1.6, 0, 1);
+    if (sh > 0.01) {
+      const rx = P.len * 0.5, g = ctx.createRadialGradient(P.c.x, yw, 0, P.c.x, yw, rx);
+      g.addColorStop(0, `rgba(2,10,16,${sh})`); g.addColorStop(1, 'rgba(2,10,16,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(P.c.x, yw, rx, rx * 0.22, 0, 0, TAU); ctx.fill();
+    }
+    const ra = 0.3 * clamp(1 - hc / 2.4, 0.2, 1);
+    ctx.beginPath(); ctx.rect(0, Math.max(yw, L.horizon), W, H); ctx.clip();
+    ctx.globalAlpha = ra;
+    ctx.translate(P.c.x, 2 * yw - P.c.y); ctx.rotate(-P.ang); ctx.scale(P.face, -1);
+    drawBitmap(ctx, B);
+    ctx.restore();
+  }
+
+  /* The TA-DA as it is drawn: behind the fish (front false) the darkened edges, a bloom of light and
+     turning rays; in front, the spreading ring, the sparks and a flash at the instant. Once the fish
+     has left for the card, the glow fades where it was. */
+  function drawTada(front) {
+    const Ld = G.land, T = Ld && Ld.tada;
+    if (!T || T.done) return;
+    const c = T.cfg, env = T.env || 0, tau = G.t - T.at, col = RARITIES[Ld.rarity].color, len = T.len;
+    if (!Ld.loose && Ld.pose) { T.x = Ld.pose.c.x; T.y = Ld.pose.c.y; }
+    const x = T.x, y = T.y;
+    ctx.save();
+    if (!front) {
+      if (c.vig > 0 && env > 0.01) {
+        const g = ctx.createRadialGradient(x, y, len * 1.2, x, y, Math.hypot(W, H) * 0.75);
+        g.addColorStop(0, 'rgba(3,6,14,0)'); g.addColorStop(1, `rgba(3,6,14,${c.vig * env})`);
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      const fl = c.flash * Math.exp(-tau / 0.4) + 0.25 * c.flash * env;
+      if (fl > 0.01) {
+        const R = len * (1.1 + 0.25 * T.tier), g = ctx.createRadialGradient(x, y, 0, x, y, R);
+        g.addColorStop(0, `rgba(255,255,255,${0.38 * fl})`); g.addColorStop(0.3, FishArt.hexA(col, 0.36 * fl)); g.addColorStop(1, FishArt.hexA(col, 0));
+        ctx.fillStyle = g; ctx.fillRect(x - R, y - R, R * 2, R * 2);
+      }
+      const ra = c.rays * env;
+      if (ra > 0.01) {
+        const n = 10 + 2 * T.tier, R = len * (1.6 + 0.35 * T.tier), rot = G.t * 0.35;
+        const g = ctx.createRadialGradient(x, y, len * 0.15, x, y, R);
+        g.addColorStop(0, FishArt.hexA(col, 0.26 * ra)); g.addColorStop(0.5, FishArt.hexA(col, 0.1 * ra)); g.addColorStop(1, FishArt.hexA(col, 0));
+        ctx.fillStyle = g;
+        for (let i = 0; i < n; i++) {
+          const a = rot + i * TAU / n, w = TAU / n * (0.22 + 0.12 * Math.sin(i * 2.3));
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, R * (0.75 + 0.25 * Math.sin(i * 1.7)), a - w, a + w); ctx.closePath(); ctx.fill();
+        }
+      }
+    } else {
+      const rk = tau / 0.75;
+      if (rk < 1) {
+        const r = len * (0.35 + 1.9 * c.ring * easeOut(rk));
+        ctx.strokeStyle = FishArt.hexA(col, 0.85 * (1 - rk)); ctx.lineWidth = Math.max(1, len * 0.04 * (1 - rk));
+        ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+        if (T.tier >= 2) {
+          const r2 = len * (0.3 + 1.4 * c.ring * easeOut(Math.max(0, rk - 0.12) / 0.88));
+          ctx.strokeStyle = `rgba(255,255,255,${0.55 * (1 - rk)})`; ctx.lineWidth = Math.max(1, len * 0.02 * (1 - rk));
+          ctx.beginPath(); ctx.arc(x, y, r2, 0, TAU); ctx.stroke();
+        }
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      for (const sp of T.sparks) {
+        const k = sp.t / sp.life;
+        if (k < 1) FishArt.sparkle(ctx, sp.x, sp.y, sp.r * (1 - k * 0.5), sp.col, (1 - k) * (0.6 + 0.4 * Math.sin(sp.t * 30 + sp.r)));
+      }
+      const fk = tau / 0.14;
+      if (fk < 1) { ctx.fillStyle = `rgba(255,255,255,${0.18 * c.flash * (1 - fk)})`; ctx.fillRect(0, 0, W, H); }
+    }
+    ctx.restore();
   }
 
   /* The flight into the card, on a layer over the menus: from where the fish hung to the card's own
@@ -1734,7 +1937,9 @@
     const zoom = r.width / (rv.clientWidth || r.width);
     const to = { x: r.left + r.width / 2, y: r.top + r.height / 2 + Math.sin(G.t * 1.4) * 3 * zoom, s: artScale(Ld.id, rv.clientWidth * 0.96, rv.clientHeight * 0.94, 0.92) };
     const A = F.from, lift = Math.sin(k * Math.PI) * Math.min(L.m * 0.1, Math.hypot(to.x - A.x, to.y - A.y) * 0.25);
-    const px = lerp(A.x, to.x, e), py = lerp(A.y, to.y, e) - lift;
+    // (it carries on the way it was moving at first, its own momentum giving way to the flight)
+    const v = A.v || { x: 0, y: 0 }, hb = k * (1 - k) * (1 - k) * HOIST.fly * 0.6;
+    const px = lerp(A.x, to.x, e) + v.x * hb, py = lerp(A.y, to.y, e) - lift + v.y * hb;
     const s = A.s * Math.pow(Math.max(0.01, to.s) / A.s, e);
     const ang = A.ang * (1 - e);
     const len = s * (FishArt.BOX[Ld.id][1] - FishArt.BOX[Ld.id][0]);
@@ -1747,8 +1952,12 @@
     }
     // it straightens out and stops twisting as it goes
     const bend = A.bend && { curl: A.bend.curl * (1 - e), amp: A.bend.amp * (1 - e), wave: Ld.ft * TAU * 1.6 };
-    x.translate(px, py); x.rotate(ang); x.scale(A.face, lerp(A.sy || 1, 1, e));
-    paintFish(x, Ld.id, Ld.ft, s, flyLight(F.light, e), bend);
+    x.translate(px, py); x.rotate(ang); x.scale(A.face, 1);
+    // the lake's light held still in the world as it turns, becoming the card's own light as it arrives
+    const Lm = flyLight(F.light, e);
+    const lt = Lm && Object.assign({}, Lm, { dir: lightFor(Lm, ang, A.face).dir.map((d, i) => lerp(d, Lm.dir[i], e)) });
+    const wet = (A.wet || 0) * (1 - e);
+    paintFish(x, Ld.id, Ld.ft, s, lt, bend, { gloss: 1 + 0.9 * wet, shine: 1 - 0.25 * wet });
   }
   // from the lake's light into the card's soft studio light
   const STUDIO_FISH = { dir: [-0.5, 0.62, 0.72], key: [1, 1, 1], amb: [0.64, 0.64, 0.64] };
@@ -2764,7 +2973,9 @@
     // the next frame is queued first, so an error anywhere below can never stop the game
     requestAnimationFrame(frame);
     const raw = Math.max(0, (now - last) / 1000);
-    const dt = Math.min(0.05, raw);
+    // (G.timeScale slows the lake, the fish and everything in it for the TA-DA; G.rdt is real time)
+    const rdt = Math.min(0.05, raw), dt = rdt * (G.timeScale || 1);
+    G.rdt = rdt;
     governQuality(raw);
     last = now;
     G.t += dt; G.pt += dt;
@@ -2778,7 +2989,7 @@
     if (G.land && G.land.fly) drawFly();
     if (revealState && !$('#m-reveal').hidden) drawReveal();
     if (Shop.isOpen()) Shop.paint(G.t);
-    Tank.frame(dt);
+    Tank.frame(rdt);
   }
 
   /* ================= Dev helpers (console or #dev) ================= */

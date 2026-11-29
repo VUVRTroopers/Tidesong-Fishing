@@ -677,6 +677,19 @@ const Sound = (() => {
       }
     },
 
+    /* The TA-DA, as the fish shows itself at the top of its swing: a shimmer sweeping up into a quick
+       glassy strike of the water's chord, more notes and longer-ringing the rarer the fish; Epic and up
+       add a deep swell beneath, Legendary and up a low rumble of water. */
+    tada(tier = 0) {
+      const H = harmony();
+      noise({ type: 'bandpass', f: 2200, f1: 7200, fTime: 0.22, q: 1.3, a: 0.16, d: 0.22, gain: 0.026 + 0.006 * tier, wet: 0.4 });
+      const notes = H.voicing(72, 3 + tier);
+      notes.forEach((n, i) => bell(midi(n), { t: 0.05 + i * 0.028, a: 0.004, gain: 0.019 - i * 0.0012, dur: 1.5 + tier * 0.35, partials: GLASS, pan: (i / Math.max(1, notes.length - 1) - 0.5) * 0.7, wet: 0.42, beat: false }));
+      pluck(midi(notes[0] - 12), { t: 0.05, gain: 0.034 + 0.004 * tier, dur: 1.6, bright: 0.28, wet: 0.3 });
+      if (tier >= 2) osc(84, { t: 0.03, a: 0.012, d: 0.55 + tier * 0.15, glide: 46, glideTime: 0.5, gain: 0.045 + 0.015 * tier, lp: 280, wet: 0.2 });
+      if (tier >= 3) noise({ kind: 'brown', type: 'lowpass', f: 300, f1: 80, t: 0.03, a: 0.05, d: 1.2 + 0.3 * tier, gain: 0.07, wet: 0.35 });
+    },
+
     /* The fish leaving the line for the catch card: a soft rush of air rising into the card. */
     swoop() {
       noise({ type: 'bandpass', f: 450, f1: 1700, fTime: 0.42, q: 1.1, a: 0.16, d: 0.32, gain: 0.07, pan: -0.2, panTo: 0.1, panTime: 0.45, wet: 0.28, lp2: 3000 });
@@ -1484,7 +1497,7 @@ const Sound = (() => {
   /* How far (in cents) each effect's take may wander in pitch: most a little, small clicks and splashes
      more, and anything tuned to a melody (the singing geodes) not at all. */
   // the music that answers the water's pad (bites, the meter, landings, rewards) stays in tune with it
-  const SPREAD = { bond: 0, geode: 0, blessing: 4, gate: 6, landed: 0, levelUp: 0, unlock: 0, badge: 0, meterSet: 0, nudge: 0, deco: 0, decoPlace: 3, escape: 2, bite: 3, coin: 2, buy: 2, release: 3, open: 3, equip: 3,
+  const SPREAD = { tada: 0, bond: 0, geode: 0, blessing: 4, gate: 6, landed: 0, levelUp: 0, unlock: 0, badge: 0, meterSet: 0, nudge: 0, deco: 0, decoPlace: 3, escape: 2, bite: 3, coin: 2, buy: 2, release: 3, open: 3, equip: 3,
     click: 30, glass: 20, plop: 20, splashIn: 25, burst: 20, heave: 18, swoop: 16, thud: 22, gulp: 30, boop: 25, flakes: 25, pebbles: 25 };
   const play = (name, ...args) => {
     if (!ctx || !enabled || !S[name]) return;

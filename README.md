@@ -93,20 +93,33 @@ Then visit `http://localhost:8000`.
    column of white water chasing it up. A big fish shakes the view a little; Epic and rarer fish flash
    their colour as they break out, and an Extreme one lights the whole sky for a moment. The hoist is
    simulated rather than scripted: the fish is a weight on the line, which the reel shortens while
-   gravity swings it. It leaps clear and is swung up into the air on the line by its mouth, coming
-   toward you (so it grows as it nears, through the scene's own perspective), then drops, is caught
-   by the line and swings below the rod tip. Its body hangs from the hook like a second weight,
-   trailing when the line jerks it and settling head-up. It fights the whole way: it curls one way
-   and the other with each kick, its tail beating and its body twisting on the line, and the kicks
-   fling spray off its tail. Long, slender fish writhe more. The rod bends as hard as the line pulls,
-   so it dips at the bottom of each swing and eases as the fish flies. The float rides the line above
-   the hook, the fish glows in its rarity's colours, and a glint runs over it as it comes up to hang.
-   The music of the catch climbs as it rises and lands its chord as it gets there. Then the fish
-   leaves the line (the float springs back up to the rod tip) and flies into the catch card,
-   straightening out, levelling and taking on the card's light, as the card grows around it from where
-   it hung. The card's details settle in one after another: the rarity is stamped on first, then the
-   name and each figure. The whole landing takes about a second and a half, a beat longer for rarer
-   fish. A tap during it hurries the fish to the card.
+   gravity swings it, so it is swung up into the air by its mouth and comes toward you (growing as it
+   nears, through the scene's own perspective), its body hanging from the hook like a second weight
+   and trailing when the line jerks it. It fights the whole way, curling one way and the other with
+   each kick and flinging spray off its tail; a bigger fish kicks slower and heavier, and the rod jolts
+   as the line takes its weight. It reads as a solid, wet body: the scene's light stays still while
+   the fish turns, so its sheen slides across it; it glistens wet as it leaves the water and dries over
+   a couple of seconds; over open water it casts a soft shadow and shows its reflection; and moving
+   fast it leaves a faint blur.
+
+   **The TA-DA.** At the top of its swing into the air, time slows: light blooms behind the fish and
+   rays turn there, a ring of its rarity's colour spreads out, sparks scatter, a shine runs across its
+   body, the view leans in toward it and a bright chord rings. Then, as time picks up again, it leaves
+   the line (the float springs back to the rod tip) and flies on into the catch card, carrying its own
+   momentum, straightening out, levelling and taking on the card's light as the card grows around it.
+   The music of the catch starts at the TA-DA and lands its chord as the card arrives, and the card's
+   details settle in one after another, the rarity stamped on first. It all grows with rarity:
+
+   | Rarity | Time slows to | Held | View leans in | Also |
+   | --- | --- | --- | --- | --- |
+   | Common | 60% | 0.1 s | 1.5% | a soft bloom, ring and sparks |
+   | Rare | 48% | 0.18 s | 2.5% | faint rays, the edges darken a little |
+   | Epic | 36% | 0.3 s | 4% | rays, a second ring, a deep swell under the chord |
+   | Legendary | 27% | 0.42 s | 5.5% | strong rays and darkened edges, a rumble of water |
+   | Extreme | 20% | 0.52 s | 7% | the most of everything, and the view shakes |
+
+   The whole landing takes about a second (a little longer for rarer fish). A tap at any point skips
+   straight to the card, cutting the slow motion short.
 5. **Keep, sell or release.** Every catch has a weight, a length and a price.
 
 A bite never announces its rarity: the cue and the slider look the same for every fish, and a shadow

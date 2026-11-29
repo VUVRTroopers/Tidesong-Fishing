@@ -39,7 +39,7 @@ void main() {
 varying vec2 vUv;
 uniform sampler2D uSrc, uH;
 uniform vec2 uPx;
-uniform float uTime, uGloss, uShine, uIrid, uMetal, uScale, uBend, uBack, uCaust, uSweep, uNorm, uDetail, uDel, uScaleSize;
+uniform float uTime, uGloss, uShine, uIrid, uMetal, uScale, uBend, uBack, uCaust, uSweep, uSweepAt, uNorm, uDetail, uDel, uScaleSize;
 uniform vec3 uRim, uLightDir, uKey, uAmb;
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
@@ -88,7 +88,7 @@ void main() {
   vec2 cp = uv * vec2(7.0, 4.5);
   float ca = sin(cp.x * 3.1 + uTime * 1.3 + sin(cp.y * 2.3 + uTime)) * sin(cp.y * 2.7 - uTime * 1.1 + sin(cp.x * 1.7 - uTime * 0.7));
   col += vec3(0.85, 1.0, 1.0) * pow(max(ca, 0.0), 3.0) * uCaust * smoothstep(0.25, 0.6, h);
-  float sw = fract(uTime * 0.16) * 2.6 - 0.8;
+  float sw = uSweepAt > -5.0 ? uSweepAt : fract(uTime * 0.16) * 2.6 - 0.8;
   col += mix(vec3(1.0, 0.98, 0.92), uKey, 0.5) * exp(-pow((uv.x + uv.y * 0.45 - sw) / 0.07, 2.0)) * uSweep * smoothstep(0.15, 0.5, h);
   gl_FragColor = vec4(col * c.a, c.a);
 }`;
@@ -190,9 +190,12 @@ void main() {
         bind(pr, 0, texSrc, 'uSrc'); bind(pr, 1, hB.t, 'uH');
         gl.uniform2f(pr.u('uPx'), 1 / w, 1 / h);
         gl.uniform1f(pr.u('uTime'), t % 1000);
-        gl.uniform1f(pr.u('uGloss'), M.gloss); gl.uniform1f(pr.u('uShine'), M.shine); gl.uniform1f(pr.u('uIrid'), M.irid);
+        // o.gloss, o.shine: a wet fish just out of the water is glossier, its highlights broader
+        gl.uniform1f(pr.u('uGloss'), M.gloss * (o.gloss || 1)); gl.uniform1f(pr.u('uShine'), M.shine * (o.shine || 1)); gl.uniform1f(pr.u('uIrid'), M.irid);
         gl.uniform1f(pr.u('uMetal'), M.metal); gl.uniform1f(pr.u('uScale'), M.scale || 0); gl.uniform1f(pr.u('uBend'), o.still ? 0 : M.bend || 0);
-        gl.uniform1f(pr.u('uBack'), M.back); gl.uniform1f(pr.u('uCaust'), o.still ? 0 : M.caust || 0); gl.uniform1f(pr.u('uSweep'), o.still ? 0 : M.sweep || 0);
+        gl.uniform1f(pr.u('uBack'), M.back); gl.uniform1f(pr.u('uCaust'), o.still ? 0 : M.caust || 0); gl.uniform1f(pr.u('uSweep'), o.sweepAmt != null ? o.sweepAmt : o.still ? 0 : M.sweep || 0);
+        // o.sweepAt: run the shine across at a set place (from about -0.8 to 1.8) instead of on its own timer
+        gl.uniform1f(pr.u('uSweepAt'), o.sweepAt != null ? o.sweepAt : -10);
         gl.uniform1f(pr.u('uNorm'), M.norm); gl.uniform1f(pr.u('uDetail'), M.detail);
         gl.uniform1f(pr.u('uDel'), Math.max(1.5, rad * 0.45));
         gl.uniform1f(pr.u('uScaleSize'), Math.max(4, Math.min(w, h) * 0.05));
@@ -255,7 +258,9 @@ const FishGL = (() => {
   const mat = id => Object.assign({}, BASE[SPECIES[id].rarity], OVR[id] || {});
 
   /* Paint and light a species into a w×h (device pixel) canvas and return it.
-     o.fit, o.fill: framing; o.still: no motion; o.light: scene light (studio light by default). */
+     o.fit, o.fill: framing; o.still: no motion; o.light: scene light (studio light by default);
+     o.gloss, o.shine: multiply the material's gloss and highlight tightness; o.sweepAt, o.sweepAmt: a
+     shine run across the body at a set place and strength. */
   function render(id, t, w, h, o = {}) {
     if (!src) { src = document.createElement('canvas'); sctx = src.getContext('2d'); }
     w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h));
@@ -263,7 +268,7 @@ const FishGL = (() => {
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     sctx.clearRect(0, 0, w, h);
     FishArt.drawFitted(sctx, id, t, w / 2, h / 2, w * (o.fit ?? 0.9), h * (o.fit ?? 0.86), { fill: o.fill });
-    return eng.light(src, mat(id), t, o.light, { still: o.still });
+    return eng.light(src, mat(id), t, o.light, { still: o.still, gloss: o.gloss, shine: o.shine, sweepAt: o.sweepAt, sweepAmt: o.sweepAmt });
   }
 
   return { render, get ok() { return eng.ok; } };
