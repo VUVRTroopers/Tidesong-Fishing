@@ -73,8 +73,8 @@ a ship's wheel as it turns. Anything waiting inside (new badges) glows on the he
 | --- | --- |
 | Rich graphics | On: the WebGL water, light, bloom and lit fish, in the lake, the map and the aquariums. Off: the simpler 2D renderer of the original game, lighter on a phone and its battery. Greyed out on a device without WebGL. |
 | Frame rate | 60 or 30 a second (30 skips every other screen refresh, to save battery) |
-| Sharpness | Full, or Lower (the picture drawn at one pixel per screen point, and the GPU scene at 0.8): smoother on older phones |
-| Lighter scenery | The thinner snow and the every-other-frame sky that the frame-rate governor otherwise uses only when it has to |
+| Sharpness | Full, or Lower (the picture drawn at one pixel per screen point, the GPU scene at 0.8, and Frostveil's aurora from a small texture): smoother on older phones |
+| Lighter scenery | The thinner snow, the every-other-frame sky and the small aurora texture that the frame-rate governor otherwise uses only when it has to |
 | Reduce motion | Menus and flourishes settle in place instead of moving, as on a device set to reduce motion (off follows the device) |
 | Shake & vibration | The screen's jolt when a fish strikes and the phone's buzz |
 | Sound | Music and the sounds of the water |
@@ -908,12 +908,14 @@ The sky and water render in WebGL behind a 2D canvas:
   from casts, bites and splashes, and a glitter path under the sun or moon.
 - **Light:** bloom on bright light, god rays, horizon haze, a vignette and dithering. Foliage
   sways in the wind.
-- **The aurora** over Frostveil is drawn by its own small shader pass into a low-resolution texture
-  each frame (it is soft and slow, and costly per pixel), which the sky, its reflection in the water
-  and the green light on the ice all sample, so it costs a fraction of drawing it at full resolution
-  and looks the same. Curtains of fine, shimmering rays hang
-  from bright lower edges, fold across the sky and burn brighter where they fold. Each runs from
-  green to violet, with slow pulses of light travelling along it. It blooms, mirrors in the water
+- **The aurora** over Frostveil is drawn by its own shader pass into a texture each frame, which the
+  sky, its reflection in the water and the green light on the ice all sample, so it is drawn once
+  rather than for the sky and its reflection apart. At the highest settings (Full sharpness, Lighter
+  scenery off, and the governor not past its first step) the texture is as fine as the scene itself,
+  so the rays stay crisp; otherwise it is a small one (at most 640 by 200), a fraction of the cost,
+  whose magnified rays step a little along the curtains' lower edges. Curtains of fine, shimmering
+  rays hang from bright lower edges, fold across the sky and burn brighter where they fold. Each runs
+  from green to violet, with slow pulses of light travelling along it. It blooms, mirrors in the water
   and casts a faint green light on the ice and the haze.
 - **Fish:** each painted fish is lit as a three-dimensional material, with volume, specular
   highlights, rim light, iridescence, scale relief, caustics and a swimming wave.

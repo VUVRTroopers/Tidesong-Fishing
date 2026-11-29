@@ -1,6 +1,7 @@
 /* Tidesong — WebGL sky and water renderer.
    Draws behind the 2D canvas. Per frame:
-   0. Frostveil only: the aurora, into a small texture.
+   0. Frostveil only: the aurora, into its own texture (at the scene's own resolution at the highest
+      settings, else a small one: see auroraDetail).
    1. scene pass: analytic dithered sky (with the aurora) + painted scenery + live sky layer, and perspective water with
       multi-frequency waves, mirrored reflections that distort more toward the foreground, ripple rings,
       a sun/moon glitter path, sky glints and horizon haze. Wind sways masked foliage.
@@ -17,6 +18,9 @@ const WaterGL = (() => {
     const tex = {};
     let fb = null;
     let W = 0, H = 0;
+    // the aurora's texture: at the highest settings as fine as the scene itself, so its rays stay crisp
+    // (magnified from the small one, their lower edges step); otherwise small and cheap
+    let auHi = false;
     let meta = null;
     let lastScene = null;
     const MAX_RIP = 10;
@@ -463,6 +467,9 @@ void main() {
       for (let i = 0; i < Math.min(MAX_FISH, fishes.length); i++) { fishData.set(fishes[i], i * 4); fishBData.set(fishBs[i], i * 4); }
 
       if (m.aurora > 0) {
+        const aw = Math.ceil(auHi ? Math.min(2560, W) : Math.max(256, Math.min(640, W * 0.5)));
+        const ah = Math.ceil(auHi ? Math.min(1440, Math.max(200, H * m.hor)) : 200);
+        if (fb.au.w !== aw || fb.au.h !== ah) { gl.deleteTexture(fb.au.t); gl.deleteFramebuffer(fb.au.f); fb.au = target(aw, ah); }
         pass(P.au, fb.au, pr => {
           gl.uniform1f(pr.u('uAspect'), W / H);
           gl.uniform1f(pr.u('uTime'), t);
@@ -522,7 +529,10 @@ void main() {
       });
     }
 
-    return { init, resize, setScene, use, render, MAX_FISH, get ok() { return ok; }, get canvas() { return canvas; } };
+    return {
+      init, resize, setScene, use, render, MAX_FISH, get ok() { return ok; }, get canvas() { return canvas; },
+      get auroraDetail() { return auHi; }, set auroraDetail(v) { auHi = !!v; },
+    };
   }
   /* The game's own renderer, and create() for another on a canvas of its own (the map's living
      pictures of each water use one, keeping each water's scenery loaded as a scene of its own). */

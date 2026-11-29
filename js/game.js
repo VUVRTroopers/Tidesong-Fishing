@@ -3512,6 +3512,9 @@
       glScale = Math.min(qual.gl, Math.max(0.75, Math.min(want, Math.sqrt(3.0e6 / Math.max(1, W * H)))));
       dynScale = Math.min(1, glScale);
       WaterGL.resize(W * glScale, H * glScale);
+      // Frostveil's aurora as fine as the scene at the highest settings (Full sharpness, Lighter scenery
+      // off, and the governor not yet past its first step); otherwise the small, cheap texture
+      WaterGL.auroraDetail = settings.sharp !== 'low' && !Scenes.lite;
     }
     syncScene(true);
     // the fish below keep their places on the water
