@@ -11,23 +11,24 @@
 'use strict';
 
 const WaterGL = (() => {
-  let gl = null, canvas = null, ok = false, precision = 'mediump';
-  let P = null, buf = null;
-  const tex = {};
-  let fb = null;
-  let W = 0, H = 0;
-  let meta = null;
-  let lastScene = null;
-  const MAX_RIP = 10;
-  const ripData = new Float32Array(MAX_RIP * 4);
-  // the fish shadows under the surface: the one on the line and the others swimming about
-  const MAX_FISH = 6;
-  const fishData = new Float32Array(MAX_FISH * 4), fishBData = new Float32Array(MAX_FISH * 4);
+  function make() {
+    let gl = null, canvas = null, ok = false, precision = 'mediump';
+    let P = null, buf = null;
+    const tex = {};
+    let fb = null;
+    let W = 0, H = 0;
+    let meta = null;
+    let lastScene = null;
+    const MAX_RIP = 10;
+    const ripData = new Float32Array(MAX_RIP * 4);
+    // the fish shadows under the surface: the one on the line and the others swimming about
+    const MAX_FISH = 6;
+    const fishData = new Float32Array(MAX_FISH * 4), fishBData = new Float32Array(MAX_FISH * 4);
 
-  const VS = `attribute vec2 aPos; varying vec2 vUv; varying vec2 vFb;
+    const VS = `attribute vec2 aPos; varying vec2 vUv; varying vec2 vFb;
 void main() { vFb = aPos * 0.5 + 0.5; vUv = vec2(vFb.x, 1.0 - vFb.y); gl_Position = vec4(aPos, 0.0, 1.0); }`;
 
-  const FS_SCENE = `
+    const FS_SCENE = `
 varying vec2 vUv;
 uniform sampler2D uBg, uDyn, uMask;
 uniform vec2 uRes;
@@ -197,9 +198,9 @@ void main() {
   gl_FragColor = vec4(col + dith, 1.0);
 }`;
 
-  /* The aurora alone, over the sky's height, into a small texture: three curtains hanging from bright
-     lower edges that fold slowly across the sky, woven from fine vertical rays. */
-  const FS_AURORA = `
+    /* The aurora alone, over the sky's height, into a small texture: three curtains hanging from bright
+       lower edges that fold slowly across the sky, woven from fine vertical rays. */
+    const FS_AURORA = `
 varying vec2 vUv;
 uniform float uAspect, uTime, uHor, uAurora;
 float h1(float n) { return fract(sin(n) * 43758.5453); }
@@ -255,7 +256,7 @@ void main() {
   gl_FragColor = vec4(aurora(vec2(vUv.x, vUv.y * uHor)) * 0.5, auAmb(vUv.x) / 1.5);
 }`;
 
-  const FS_BRIGHT = `
+    const FS_BRIGHT = `
 varying vec2 vFb;
 uniform sampler2D uTex;
 uniform vec2 uPx;
@@ -267,7 +268,7 @@ void main() {
   gl_FragColor = vec4(c * (max(l - uThr, 0.0) / max(l, 1e-3)) * 2.2, 1.0);
 }`;
 
-  const FS_BLUR = `
+    const FS_BLUR = `
 varying vec2 vFb;
 uniform sampler2D uTex;
 uniform vec2 uDir;
@@ -278,12 +279,12 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-  const FS_COPY = `
+    const FS_COPY = `
 varying vec2 vFb;
 uniform sampler2D uTex;
 void main() { gl_FragColor = vec4(texture2D(uTex, vFb).rgb, 1.0); }`;
 
-  const FS_RAYS = `
+    const FS_RAYS = `
 varying vec2 vFb;
 uniform sampler2D uTex;
 uniform vec2 uLightFb;
@@ -297,7 +298,7 @@ void main() {
   gl_FragColor = vec4(acc / 12.0, 1.0);
 }`;
 
-  const FS_FINAL = `
+    const FS_FINAL = `
 varying vec2 vUv;
 varying vec2 vFb;
 uniform sampler2D uScene, uB1, uB2, uRays;
@@ -312,199 +313,220 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-  function shader(type, src) {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader failed');
-    return s;
-  }
-  function program(fs) {
-    const p = gl.createProgram();
-    gl.attachShader(p, shader(gl.VERTEX_SHADER, VS));
-    gl.attachShader(p, shader(gl.FRAGMENT_SHADER, `precision ${precision} float;\n${fs}`));
-    gl.bindAttribLocation(p, 0, 'aPos');
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'link failed');
-    const cache = {};
-    return { p, u: n => (n in cache ? cache[n] : (cache[n] = gl.getUniformLocation(p, n))) };
-  }
-  function newTexture() {
-    const t = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
-    return t;
-  }
-  function target(w, h) {
-    w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h));
-    const t = newTexture();
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    const f = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-    return { t, f, w, h };
-  }
-  function freeTargets() {
-    if (!fb) return;
-    for (const k in fb) { gl.deleteTexture(fb[k].t); gl.deleteFramebuffer(fb[k].f); }
-    fb = null;
-  }
-  function upload(t, source) {
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  }
-
-  function setup() {
-    const hf = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
-    precision = hf && hf.precision > 0 ? 'highp' : 'mediump';
-    P = {
-      scene: program(FS_SCENE), bright: program(FS_BRIGHT), blur: program(FS_BLUR),
-      copy: program(FS_COPY), rays: program(FS_RAYS), final: program(FS_FINAL), au: program(FS_AURORA),
-    };
-    buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    tex.bg = newTexture(); tex.dyn = newTexture(); tex.mask = newTexture();
-    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    fb = null; W = H = 0;
-  }
-
-  function init(c) {
-    canvas = c;
-    try {
-      gl = c.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'default' });
-      if (!gl) return false;
-      setup();
-    } catch (e) {
-      gl = null; ok = false;
-      return false;
+    function shader(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader failed');
+      return s;
     }
-    c.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; });
-    c.addEventListener('webglcontextrestored', () => {
-      try { setup(); ok = true; if (lastScene) setScene(...lastScene); } catch (e) { ok = false; }
-    });
-    ok = true;
-    return true;
-  }
+    function program(fs) {
+      const p = gl.createProgram();
+      gl.attachShader(p, shader(gl.VERTEX_SHADER, VS));
+      gl.attachShader(p, shader(gl.FRAGMENT_SHADER, `precision ${precision} float;\n${fs}`));
+      gl.bindAttribLocation(p, 0, 'aPos');
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'link failed');
+      const cache = {};
+      return { p, u: n => (n in cache ? cache[n] : (cache[n] = gl.getUniformLocation(p, n))) };
+    }
+    function newTexture() {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+      return t;
+    }
+    function target(w, h) {
+      w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h));
+      const t = newTexture();
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      return { t, f, w, h };
+    }
+    function freeTargets() {
+      if (!fb) return;
+      for (const k in fb) { gl.deleteTexture(fb[k].t); gl.deleteFramebuffer(fb[k].f); }
+      fb = null;
+    }
+    function upload(t, source) {
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    }
 
-  function resize(w, h) {
-    if (!gl) return;
-    w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h));
-    if (w === W && h === H && fb) return;
-    canvas.width = w; canvas.height = h; W = w; H = h;
-    freeTargets();
-    fb = {
-      scene: target(W, H),
-      bright: target(W / 4, H / 4), qa: target(W / 4, H / 4), qb: target(W / 4, H / 4),
-      ea: target(W / 8, H / 8), eb: target(W / 8, H / 8), rays: target(W / 4, H / 4),
-      // fine vertical rays need a few hundred columns; the curtains are smooth top to bottom
-      au: target(Math.max(256, Math.min(640, W * 0.5)), 200),
-    };
-  }
+    function setup() {
+      const hf = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+      precision = hf && hf.precision > 0 ? 'highp' : 'mediump';
+      P = {
+        scene: program(FS_SCENE), bright: program(FS_BRIGHT), blur: program(FS_BLUR),
+        copy: program(FS_COPY), rays: program(FS_RAYS), final: program(FS_FINAL), au: program(FS_AURORA),
+      };
+      buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      tex.dyn = newTexture();
+      // (any scenes loaded before were lost with the old context)
+      scenes.clear(); curScene = null;
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+      fb = null; W = H = 0;
+    }
 
-  /* bg: painted scenery with a transparent sky. mask: wind-sway amounts. m: per-scene uniforms. */
-  function setScene(bg, mask, m) {
-    lastScene = [bg, mask, m];
-    if (!ok) return;
-    upload(tex.bg, bg);
-    upload(tex.mask, mask);
-    meta = m;
-  }
+    function init(c) {
+      canvas = c;
+      try {
+        gl = c.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'default' });
+        if (!gl) return false;
+        setup();
+      } catch (e) {
+        gl = null; ok = false;
+        return false;
+      }
+      c.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; });
+      c.addEventListener('webglcontextrestored', () => {
+        try { setup(); ok = true; if (lastScene) setScene(...lastScene); } catch (e) { ok = false; }
+      });
+      ok = true;
+      return true;
+    }
 
-  function pass(pr, out, fn) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.f : null);
-    gl.viewport(0, 0, out ? out.w : W, out ? out.h : H);
-    gl.useProgram(pr.p);
-    fn(pr);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
-  function bind(pr, unit, t, name) {
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.uniform1i(pr.u(name), unit);
-  }
+    function resize(w, h) {
+      if (!gl) return;
+      w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h));
+      if (w === W && h === H && fb) return;
+      canvas.width = w; canvas.height = h; W = w; H = h;
+      freeTargets();
+      fb = {
+        scene: target(W, H),
+        bright: target(W / 4, H / 4), qa: target(W / 4, H / 4), qb: target(W / 4, H / 4),
+        ea: target(W / 8, H / 8), eb: target(W / 8, H / 8), rays: target(W / 4, H / 4),
+        // fine vertical rays need a few hundred columns; the curtains are smooth top to bottom
+        au: target(Math.max(256, Math.min(640, W * 0.5)), 200),
+      };
+    }
 
-  /* o: { t, dyn (canvas), ripples: [[x,y,age,maxR] uv units], bob: [x,y,visible,radius],
-          fish: up to MAX_FISH of [x, y, length, heading], fishB: the same fish's [opacity, tail phase, depth, tail swing] } */
-  function render(o) {
-    if (!ok || !meta || !fb) return;
-    const m = meta, t = o.t % 1000;
-    // the live sky layer can skip a frame (on slow devices it is refreshed every other frame)
-    if (o.dyn) upload(tex.dyn, o.dyn);
-    ripData.fill(0);
-    const rips = o.ripples || [];
-    for (let i = 0; i < Math.min(MAX_RIP, rips.length); i++) ripData.set(rips[i], i * 4);
-    fishData.fill(0); fishBData.fill(0);
-    const fishes = o.fish || [], fishBs = o.fishB || [];
-    for (let i = 0; i < Math.min(MAX_FISH, fishes.length); i++) { fishData.set(fishes[i], i * 4); fishBData.set(fishBs[i], i * 4); }
+    /* bg: painted scenery with a transparent sky. mask: wind-sway amounts. m: per-scene uniforms.
+       key: a renderer can keep several scenes loaded, each with its own textures; the last one set (or
+       chosen with use) is the one drawn. */
+    const scenes = new Map();
+    let curScene = null;
+    function setScene(bg, mask, m, key = 'main') {
+      if (key === 'main') lastScene = [bg, mask, m];
+      if (!ok) return;
+      let sc = scenes.get(key);
+      if (!sc) { sc = { bg: newTexture(), mask: newTexture(), meta: null }; scenes.set(key, sc); }
+      upload(sc.bg, bg);
+      upload(sc.mask, mask);
+      sc.meta = m; curScene = sc; meta = m;
+    }
+    // draw a scene already loaded (false if it is not, as after the GPU loses its context)
+    function use(key) {
+      const sc = scenes.get(key);
+      if (!sc) return false;
+      curScene = sc; meta = sc.meta;
+      return true;
+    }
 
-    if (m.aurora > 0) {
-      pass(P.au, fb.au, pr => {
+    function pass(pr, out, fn) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.f : null);
+      gl.viewport(0, 0, out ? out.w : W, out ? out.h : H);
+      gl.useProgram(pr.p);
+      fn(pr);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    function bind(pr, unit, t, name) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.uniform1i(pr.u(name), unit);
+    }
+
+    /* o: { t, dyn (canvas), ripples: [[x,y,age,maxR] uv units], bob: [x,y,visible,radius],
+            fish: up to MAX_FISH of [x, y, length, heading], fishB: the same fish's [opacity, tail phase, depth, tail swing] } */
+    function render(o) {
+      if (!ok || !meta || !fb || !curScene) return;
+      const m = meta, t = o.t % 1000;
+      // the live sky layer can skip a frame (on slow devices it is refreshed every other frame)
+      if (o.dyn) upload(tex.dyn, o.dyn);
+      ripData.fill(0);
+      const rips = o.ripples || [];
+      for (let i = 0; i < Math.min(MAX_RIP, rips.length); i++) ripData.set(rips[i], i * 4);
+      fishData.fill(0); fishBData.fill(0);
+      const fishes = o.fish || [], fishBs = o.fishB || [];
+      for (let i = 0; i < Math.min(MAX_FISH, fishes.length); i++) { fishData.set(fishes[i], i * 4); fishBData.set(fishBs[i], i * 4); }
+
+      if (m.aurora > 0) {
+        pass(P.au, fb.au, pr => {
+          gl.uniform1f(pr.u('uAspect'), W / H);
+          gl.uniform1f(pr.u('uTime'), t);
+          gl.uniform1f(pr.u('uHor'), m.hor);
+          gl.uniform1f(pr.u('uAurora'), m.aurora);
+        });
+      }
+      pass(P.scene, fb.scene, pr => {
+        bind(pr, 0, curScene.bg, 'uBg'); bind(pr, 1, tex.dyn, 'uDyn'); bind(pr, 2, curScene.mask, 'uMask'); bind(pr, 3, fb.au.t, 'uAu');
+        gl.uniform2f(pr.u('uRes'), W, H);
         gl.uniform1f(pr.u('uAspect'), W / H);
         gl.uniform1f(pr.u('uTime'), t);
         gl.uniform1f(pr.u('uHor'), m.hor);
-        gl.uniform1f(pr.u('uAurora'), m.aurora);
+        gl.uniform1f(pr.u('uDynH'), m.hor);
+        for (let i = 0; i < 5; i++) gl.uniform3fv(pr.u('uSky' + i), m.sky[i]);
+        gl.uniform4fv(pr.u('uSkyOff'), m.skyOff);
+        gl.uniform2fv(pr.u('uLight'), m.light);
+        gl.uniform3fv(pr.u('uLightCol'), m.lightCol);
+        gl.uniform1f(pr.u('uHaloA'), m.haloA);
+        gl.uniform1f(pr.u('uHaloR'), m.haloR);
+        gl.uniform3fv(pr.u('uW0'), m.water[0]); gl.uniform3fv(pr.u('uW1'), m.water[1]); gl.uniform3fv(pr.u('uW2'), m.water[2]);
+        gl.uniform1f(pr.u('uRefl'), m.refl);
+        gl.uniform1f(pr.u('uGlint'), m.glint);
+        gl.uniform1f(pr.u('uSway'), m.sway);
+        gl.uniform1f(pr.u('uHaze'), m.haze);
+        gl.uniform3fv(pr.u('uHazeCol'), m.hazeCol);
+        gl.uniform4fv(pr.u('uRip[0]'), ripData);
+        gl.uniform4fv(pr.u('uBob'), o.bob || [0, 0, 0, 0]);
+        gl.uniform4fv(pr.u('uFish[0]'), fishData);
+        gl.uniform4fv(pr.u('uFishB[0]'), fishBData);
+        gl.uniform1f(pr.u('uAurora'), m.aurora || 0);
+      });
+      pass(P.bright, fb.bright, pr => {
+        bind(pr, 0, fb.scene.t, 'uTex');
+        gl.uniform2f(pr.u('uPx'), 1 / W, 1 / H);
+        gl.uniform1f(pr.u('uThr'), m.bloomThr);
+      });
+      pass(P.blur, fb.qa, pr => { bind(pr, 0, fb.bright.t, 'uTex'); gl.uniform2f(pr.u('uDir'), 1.4 / fb.qa.w, 0); });
+      pass(P.blur, fb.qb, pr => { bind(pr, 0, fb.qa.t, 'uTex'); gl.uniform2f(pr.u('uDir'), 0, 1.4 / fb.qb.h); });
+      pass(P.copy, fb.ea, pr => bind(pr, 0, fb.qb.t, 'uTex'));
+      pass(P.blur, fb.eb, pr => { bind(pr, 0, fb.ea.t, 'uTex'); gl.uniform2f(pr.u('uDir'), 1.6 / fb.eb.w, 0); });
+      pass(P.blur, fb.ea, pr => { bind(pr, 0, fb.eb.t, 'uTex'); gl.uniform2f(pr.u('uDir'), 0, 1.6 / fb.ea.h); });
+      if (m.rays > 0) {
+        pass(P.rays, fb.rays, pr => {
+          bind(pr, 0, fb.bright.t, 'uTex');
+          gl.uniform2f(pr.u('uLightFb'), m.light[0], 1 - m.light[1]);
+          gl.uniform1f(pr.u('uDensity'), 0.85);
+        });
+      }
+      pass(P.final, null, pr => {
+        bind(pr, 0, fb.scene.t, 'uScene'); bind(pr, 1, fb.qb.t, 'uB1'); bind(pr, 2, fb.ea.t, 'uB2'); bind(pr, 3, fb.rays.t, 'uRays');
+        gl.uniform1f(pr.u('uA1'), m.bloom1);
+        gl.uniform1f(pr.u('uA2'), m.bloom2);
+        gl.uniform1f(pr.u('uAR'), m.rays);
+        gl.uniform1f(pr.u('uVig'), m.vignette);
+        gl.uniform1f(pr.u('uTime'), t);
       });
     }
-    pass(P.scene, fb.scene, pr => {
-      bind(pr, 0, tex.bg, 'uBg'); bind(pr, 1, tex.dyn, 'uDyn'); bind(pr, 2, tex.mask, 'uMask'); bind(pr, 3, fb.au.t, 'uAu');
-      gl.uniform2f(pr.u('uRes'), W, H);
-      gl.uniform1f(pr.u('uAspect'), W / H);
-      gl.uniform1f(pr.u('uTime'), t);
-      gl.uniform1f(pr.u('uHor'), m.hor);
-      gl.uniform1f(pr.u('uDynH'), m.hor);
-      for (let i = 0; i < 5; i++) gl.uniform3fv(pr.u('uSky' + i), m.sky[i]);
-      gl.uniform4fv(pr.u('uSkyOff'), m.skyOff);
-      gl.uniform2fv(pr.u('uLight'), m.light);
-      gl.uniform3fv(pr.u('uLightCol'), m.lightCol);
-      gl.uniform1f(pr.u('uHaloA'), m.haloA);
-      gl.uniform1f(pr.u('uHaloR'), m.haloR);
-      gl.uniform3fv(pr.u('uW0'), m.water[0]); gl.uniform3fv(pr.u('uW1'), m.water[1]); gl.uniform3fv(pr.u('uW2'), m.water[2]);
-      gl.uniform1f(pr.u('uRefl'), m.refl);
-      gl.uniform1f(pr.u('uGlint'), m.glint);
-      gl.uniform1f(pr.u('uSway'), m.sway);
-      gl.uniform1f(pr.u('uHaze'), m.haze);
-      gl.uniform3fv(pr.u('uHazeCol'), m.hazeCol);
-      gl.uniform4fv(pr.u('uRip[0]'), ripData);
-      gl.uniform4fv(pr.u('uBob'), o.bob || [0, 0, 0, 0]);
-      gl.uniform4fv(pr.u('uFish[0]'), fishData);
-      gl.uniform4fv(pr.u('uFishB[0]'), fishBData);
-      gl.uniform1f(pr.u('uAurora'), m.aurora || 0);
-    });
-    pass(P.bright, fb.bright, pr => {
-      bind(pr, 0, fb.scene.t, 'uTex');
-      gl.uniform2f(pr.u('uPx'), 1 / W, 1 / H);
-      gl.uniform1f(pr.u('uThr'), m.bloomThr);
-    });
-    pass(P.blur, fb.qa, pr => { bind(pr, 0, fb.bright.t, 'uTex'); gl.uniform2f(pr.u('uDir'), 1.4 / fb.qa.w, 0); });
-    pass(P.blur, fb.qb, pr => { bind(pr, 0, fb.qa.t, 'uTex'); gl.uniform2f(pr.u('uDir'), 0, 1.4 / fb.qb.h); });
-    pass(P.copy, fb.ea, pr => bind(pr, 0, fb.qb.t, 'uTex'));
-    pass(P.blur, fb.eb, pr => { bind(pr, 0, fb.ea.t, 'uTex'); gl.uniform2f(pr.u('uDir'), 1.6 / fb.eb.w, 0); });
-    pass(P.blur, fb.ea, pr => { bind(pr, 0, fb.eb.t, 'uTex'); gl.uniform2f(pr.u('uDir'), 0, 1.6 / fb.ea.h); });
-    if (m.rays > 0) {
-      pass(P.rays, fb.rays, pr => {
-        bind(pr, 0, fb.bright.t, 'uTex');
-        gl.uniform2f(pr.u('uLightFb'), m.light[0], 1 - m.light[1]);
-        gl.uniform1f(pr.u('uDensity'), 0.85);
-      });
-    }
-    pass(P.final, null, pr => {
-      bind(pr, 0, fb.scene.t, 'uScene'); bind(pr, 1, fb.qb.t, 'uB1'); bind(pr, 2, fb.ea.t, 'uB2'); bind(pr, 3, fb.rays.t, 'uRays');
-      gl.uniform1f(pr.u('uA1'), m.bloom1);
-      gl.uniform1f(pr.u('uA2'), m.bloom2);
-      gl.uniform1f(pr.u('uAR'), m.rays);
-      gl.uniform1f(pr.u('uVig'), m.vignette);
-      gl.uniform1f(pr.u('uTime'), t);
-    });
-  }
 
-  return { init, resize, setScene, render, MAX_FISH, get ok() { return ok; } };
+    return { init, resize, setScene, use, render, MAX_FISH, get ok() { return ok; }, get canvas() { return canvas; } };
+  }
+  /* The game's own renderer, and create() for another on a canvas of its own (the map's living
+     pictures of each water use one, keeping each water's scenery loaded as a scene of its own). */
+  const main = make();
+  main.create = make;
+  return main;
 })();

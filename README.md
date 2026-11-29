@@ -234,7 +234,29 @@ water where your odds are best.
 
 Most signature fish are found only in their home water. You can fish your way through the five waters
 quickly, but every one of them keeps something you will have missed, so the journal keeps calling you
-back. On the map, each water's card lists its fish, with the ones you have not caught yet shown as "???".
+back. On the map, each water's card shows how many of its fish you have found (see The map, below).
+
+### The map
+
+The map (the place name, top left) shows each water as a card with a living picture of it: the same
+renderer as the game, running in the card, so each water's sky, scenery swaying in the wind and
+reflecting water move just as they do when you are there, with its own mist, fireflies, gulls and
+clouds, snow and aurora, or lanterns. Its name and hour sit over the picture. **Tap the picture** (or
+Travel here) to go there; tapping the water you are at simply takes you back to fishing. A water not
+yet open is grey and still under a lock, with the level it opens at.
+
+**New waters open before your eyes.** The first time you open the map after reaching a new water, its
+card starts grey and still under the lock; then the lock wiggles and springs open, light sweeps across
+the picture, the colour floods in and the world starts to move, slowly at first, with a chime, and a
+"Newly opened" badge. (A save from before this has seen every water it had already reached.)
+
+**Its fish, on hover or tap.** Below each picture, a ring and a count show how many of the water's fish
+you have found. Hover over it (or tap it) for a panel with the bite odds by rarity and every fish that
+lives there, grouped by rarity: the ones you have caught as themselves, lit as in the journal (tap one
+for its page), and the rest as silhouettes. It stays compact however many fish a water holds.
+
+The pictures move at 30 frames a second (15 with the 2D painter alone), only while they are on screen,
+and the lake behind the map rests while it is open.
 
 <details>
 <summary>All 58 species by rarity</summary>

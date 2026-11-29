@@ -657,7 +657,8 @@ const Scenes = (() => {
         ctx.globalAlpha = 1;
       }
     }
-    if (typeof Flourish !== 'undefined') Flourish.draw(ctx, 'sky', L, t);
+    // (the game's rare moments belong to the water you are at, not to the map's pictures of the others)
+    if (typeof Flourish !== 'undefined' && !inVista) Flourish.draw(ctx, 'sky', L, t);
   }
 
   /* The live sky layer for the GPU renderer, drawn into its own canvas (sky region only). */
@@ -964,30 +965,28 @@ const Scenes = (() => {
     }
   }
 
-  /* One still frame for the map previews. */
-  function preview(canvas, id, dpr) {
-    const w = canvas.clientWidth || 300, h = canvas.clientHeight || 120;
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const saved = cur;
-    // previews are drawn as if the screen were wide so the scenery reads well in a short strip
-    const vw = Math.max(w, h * 1.8), vh = vw / 1.8;
-    cur = { id, w: vw, h: vh, scale: 1, gl: false, bg: buildBg(id, vw, vh, 1, false).bg, mask: null, parts: makeParticles(id, layout(vw, vh)), version: 0 };
-    const L = layout(vw, vh);
-    ctx.save();
-    ctx.translate(-(vw - w) / 2, -(L.horizon - h * 0.55));
-    ctx.drawImage(cur.bg, 0, 0, vw, vh);
-    drawSky(ctx, L, 8);
-    drawWater(ctx, L, 8);
-    drawSurface(ctx, L, 8);
-    drawAir(ctx, L, 8);
-    ctx.restore();
-    cur = saved;
+  /* A living picture of a water, for the map: its own scenery and particles, laid out as a view of w×h
+     (in the game's own units, so everything keeps its in-game proportions) and painted at `scale`.
+     glMode: scenery with a clear sky for the GPU renderer (then dyn and meta feed it, and front draws
+     what goes over it); otherwise back draws the whole picture with the 2D painter. Each call borrows
+     the painter for a moment and gives it back to the game's own water. */
+  let inVista = false;
+  function vista(id, w, h, scale, glMode) {
+    const L = layout(w, h), b = buildBg(id, w, h, scale, glMode);
+    const st = { id, w, h, scale, gl: glMode, bg: b.bg, mask: b.mask, parts: makeParticles(id, L), version: 0 };
+    const run = fn => { const saved = cur; cur = st; inVista = true; try { return fn(); } finally { cur = saved; inVista = false; } };
+    return {
+      id, L, bg: b.bg, mask: b.mask, gl: glMode,
+      step: (dt, t) => run(() => update(dt, L, t)),
+      dyn: t => run(() => renderDyn(L, t, scale)),
+      meta: () => run(() => glMeta(L)),
+      back: (ctx, t) => run(() => { ctx.drawImage(st.bg, 0, 0, L.w, L.h); drawSky(ctx, L, t); drawWater(ctx, L, t); }),
+      front: (ctx, t) => run(() => { drawSurface(ctx, L, t); drawAir(ctx, L, t); }),
+    };
   }
 
   return {
-    layout, ensure, update, preview, renderDyn, glMeta, lighting, pads, obstacles, knock, drawSurface,
+    layout, ensure, update, vista, renderDyn, glMeta, lighting, pads, obstacles, knock, drawSurface,
     set lite(v) { lite = !!v; }, get lite() { return lite; },
     _cloudSprite: (seed, w) => cloudSprite(seed, w),
     drawBack(ctx, L, t) { ctx.drawImage(cur.bg, 0, 0, L.w, L.h); drawSky(ctx, L, t); drawWater(ctx, L, t); drawSurface(ctx, L, t); },

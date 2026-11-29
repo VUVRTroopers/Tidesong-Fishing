@@ -31,6 +31,7 @@
     v: 2, xp: 0, loc: 'mistwillow', caught: {}, total: 0, sound: true, intro: false,
     pearls: 0, net: [], netTier: 0, uid: 1, gifts: [],
     fullWarned: 0, // the aquarium room the "full" reminder was last shown at (0: not full since)
+    mapSeen: null, // the waters you have seen open on the map (a newly opened one opens before your eyes)
     ach: null, // badges and the scrapbook (js/badges.js fills this in)
     // the aquariums: when they were last looked after, the pearls on each tank's sand, bonds between fish,
     // mates, each fish's unfinished pearl, when each tank was fed, and which tank was last looked at
@@ -81,6 +82,8 @@
     if (s.equip.bait && !(s.bait[s.equip.bait] > 0)) s.equip.bait = null;
     s.netTier = clamp(s.netTier | 0, 0, TANKS.length - 1);
     s.fullWarned = Math.max(0, s.fullWarned | 0);
+    // (a save from before the map showed waters opening has seen every water it has open)
+    if (!Array.isArray(s.mapSeen)) s.mapSeen = LOCATIONS.filter(l => levelFromXp(s.xp).level >= l.level).map(l => l.id);
     // decorations: known pieces only, each in a tank that is owned (or the storeroom, -1), and never
     // more in a tank than it has room for (the extras go to the storeroom)
     {
@@ -207,6 +210,7 @@
   const HOLD_KEYS = new Set([' ', 'Spacebar', 'ArrowUp', 'ArrowRight', 'w', 'W', 'd', 'D']);
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
+      if (mapView.pop && modalStack[modalStack.length - 1] === $('#m-map')) { closeFishPop(); return; }
       const top = modalStack[modalStack.length - 1];
       if (top && !catchPending(top)) closeModal(top, true);
       return;
@@ -2483,6 +2487,7 @@
     if (m.id === 'm-shop') { updateHUD(); if (revealOpen()) renderRevealActions(); }
     if (m.id === 'm-tank') { Tank.onClosed(); updateHUD(); if (revealOpen()) renderRevealActions(); }
     if (m.id === 'm-book') Badges.onClosed();
+    if (m.id === 'm-map') mapClosed();
     if (!quiet) Sound.play('click');
   }
   const revealOpen = () => !$('#m-reveal').hidden && revealState && revealState.mode === 'catch';
@@ -2682,6 +2687,22 @@
   }
 
   /* ---------- map ---------- */
+  /* The map of waters. Each water is a card with a living picture of it: the same renderer as the game
+     (its own sky, scenery swaying in the wind, reflecting water, its mist, fireflies, gulls, snow or
+     lanterns), running in the card, its name and hour over the picture. Tap the picture, or the button,
+     to travel there (tapping where you are just closes the map). A water not yet open is grey and still
+     under a lock; the first time you look at one after it opens, it opens before your eyes: the lock
+     springs open, light sweeps across, the colour floods in and the world starts to move. Below each
+     picture, a line about the water and how many of its fish you have found; tap that (or hover over it)
+     for the bite odds and every fish there, by rarity: the ones you have caught as themselves (tap one
+     for its page in the journal), the rest as silhouettes.
+     The pictures run at 30 frames a second, only while they are on screen, and the lake behind the map
+     rests meanwhile. */
+  const VISTA = { w: 960, h: 600 }; // the view each picture shows, in the game's own units (16:10)
+  const mapView = { open: false, cards: [], gl: null, glTried: false, obs: null, acc: 0, built: new Map(), pop: null };
+  const LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  const FISH_SVG = '<svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12c2.6-3.6 7.4-4.6 11.2-1.6l3.8-2.6v8.4l-3.8-2.6C10.9 16.6 6.1 15.6 3.5 12z"/><circle cx="7.4" cy="11.4" r=".9"/></svg>';
+  const speciesAt = loc => { const out = []; for (const r of RARITY_ORDER) for (const id in (loc.fish[r] || {})) out.push(id); return out; };
   function oddsText(loc) {
     const odds = rarityOdds(loc, null);
     return RARITY_ORDER.filter(r => odds[r]).map(r => ({ r, pct: odds[r], label: odds[r] >= 1 ? Math.round(odds[r]) + '%' : odds[r].toFixed(1) + '%' }));
@@ -2691,41 +2712,76 @@
     const root = $('#places');
     root.innerHTML = '';
     const level = lvl().level;
+    if (!Array.isArray(save.mapSeen)) save.mapSeen = LOCATIONS.filter(l => level >= l.level).map(l => l.id);
+    if (mapView.obs) mapView.obs.disconnect();
+    mapView.cards = [];
     for (const loc of LOCATIONS) {
       const open = level >= loc.level, here = loc.id === save.loc;
+      // opened since you last looked at the map: it opens before your eyes
+      const fresh = open && !save.mapSeen.includes(loc.id);
+      const species = speciesAt(loc), found = species.filter(id => save.caught[id]).length;
       const card = document.createElement('article');
-      card.className = 'place' + (open ? '' : ' locked') + (here ? ' here' : '');
-      const odds = oddsText(loc);
-      const species = [];
-      for (const r of RARITY_ORDER) for (const id in (loc.fish[r] || {})) species.push(id);
+      card.className = 'place' + (open && !fresh ? '' : ' locked') + (here ? ' here' : '') + (fresh ? ' fresh' : '');
+      card.dataset.loc = loc.id;
+      const say = here ? `${loc.name}: you are fishing here` : open ? `Travel to ${loc.name}` : `${loc.name}: opens at level ${loc.level}`;
+      const ring = 2 * Math.PI * 7, frac = species.length ? found / species.length : 0;
+      const pal = Scenes.palette(loc.id), sky = pal.sky.map(s => s[1]), water = pal.water.map(s => s[1]);
+      const tint = `linear-gradient(to bottom, ${sky[0]}, ${sky[sky.length - 1]} 47%, ${water[0]} 47%, ${water[water.length - 1]})`;
       card.innerHTML = `
-        <canvas class="place-art" data-loc="${loc.id}" aria-hidden="true"></canvas>
+        <div class="vista" role="button" tabindex="0" aria-label="${say}" style="background:${tint}">
+          <canvas class="vista-cv" aria-hidden="true"></canvas>
+          <div class="vista-shade" aria-hidden="true"></div>
+          <div class="vista-title"><h3>${loc.name}</h3><span>${loc.time}</span></div>
+          ${here ? '<span class="vista-badge here">You are here</span>' : ''}
+          ${!open || fresh ? `<span class="vista-lock" aria-hidden="true">${LOCK_SVG}</span>` : ''}
+          ${open && !here ? '<span class="vista-go" aria-hidden="true">Travel<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>' : ''}
+        </div>
         <div class="place-body">
-          <div class="place-head"><h3>${loc.name}</h3><span class="place-when">${loc.time}</span></div>
           <p class="place-blurb">${loc.blurb}</p>
-          <div class="odds" role="img" aria-label="Bite odds: ${odds.map(o => `${RARITIES[o.r].name} ${o.label}`).join(', ')}">
-            ${odds.map(o => `<i style="flex:${Math.max(o.pct, 1.5)};background:${RARITIES[o.r].color}"></i>`).join('')}
+          <div class="place-foot">
+            <button type="button" class="fish-pill" aria-haspopup="dialog" aria-expanded="false" aria-label="Fish of ${loc.name}: ${found} of ${species.length} found. Show the fish and bite odds">
+              <svg class="fp-ring" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7"/><circle class="fp-done" cx="9" cy="9" r="7" style="stroke-dasharray:${(frac * ring).toFixed(2)} ${ring.toFixed(2)}"/></svg>
+              <span><b>${found}</b>/${species.length} fish found</span>
+            </button>
+            <span class="place-act"></span>
           </div>
-          <div class="odds-legend">${odds.filter(o => o.r !== 'common').map(o => `<span><b style="color:${RARITIES[o.r].color}">${RARITIES[o.r].name}</b> ${o.label}</span>`).join('')}</div>
-          <div class="chips">${species.map(id => {
-            const known = !!save.caught[id];
-            return `<span class="chip${known ? '' : ' unknown'}"><i style="background:${RARITIES[SPECIES[id].rarity].color}"></i>${known ? SPECIES[id].name : '???'}</span>`;
-          }).join('')}</div>
-          <div class="place-foot"></div>
         </div>`;
-      const foot = card.querySelector('.place-foot');
-      if (here) {
-        foot.innerHTML = '<span class="here-pill">You are fishing here</span>';
-      } else if (open) {
+      const act = card.querySelector('.place-act');
+      if (here) act.innerHTML = '<span class="here-pill">You are fishing here</span>';
+      else if (open) {
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'secondary-btn'; b.textContent = `Travel to ${loc.name}`;
+        b.type = 'button'; b.className = 'secondary-btn'; b.textContent = 'Travel here';
+        b.setAttribute('aria-label', `Travel to ${loc.name}`);
         b.addEventListener('click', () => travel(loc.id));
-        foot.appendChild(b);
-      } else {
-        foot.innerHTML = `<span class="lock-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Opens at level ${loc.level} · ${fmt(Math.max(0, xpToReach(loc.level) - save.xp))} XP to go</span>`;
-      }
+        act.appendChild(b);
+      } else act.innerHTML = `<span class="lock-pill">${LOCK_SVG}Level ${loc.level} · ${fmt(Math.max(0, xpToReach(loc.level) - save.xp))} XP to go</span>`;
+      const C = { loc, el: card, cv: card.querySelector('.vista-cv'), open, here, fresh, visible: false, t: 8 + Math.random() * 20, rate: open && !fresh ? 1 : 0, drawn: false, v: null };
+      const vista = card.querySelector('.vista');
+      vista.addEventListener('click', () => onVista(C));
+      vista.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onVista(C); } });
+      fishPill(card.querySelector('.fish-pill'), C);
+      mapView.cards.push(C);
       root.appendChild(card);
     }
+    // only the pictures on screen are kept moving
+    const sheet = $('#m-map .sheet');
+    mapView.obs = 'IntersectionObserver' in window ? new IntersectionObserver(es => {
+      for (const e of es) { const C = mapView.cards.find(c => c.el.querySelector('.vista') === e.target); if (C) C.visible = e.isIntersecting; }
+    }, { root: sheet, threshold: 0.01 }) : null;
+    for (const C of mapView.cards) { if (mapView.obs) mapView.obs.observe(C.el.querySelector('.vista')); else C.visible = true; }
+  }
+
+  // the picture: travel there; where you are, back to fishing; a closed water's lock gives a little shake
+  function onVista(C) {
+    if (C.unlocking) return;
+    if (!C.open || C.el.classList.contains('locked')) {
+      const lk = C.el.querySelector('.vista-lock');
+      if (lk && lk.animate && !UIFX.reduced()) lk.animate([{ rotate: '0deg' }, { rotate: '-12deg' }, { rotate: '10deg' }, { rotate: '-6deg' }, { rotate: '0deg' }], { duration: 420, easing: 'ease-out' });
+      Sound.play('deny');
+      return;
+    }
+    if (C.here) { closeModal('#m-map'); return; }
+    travel(C.loc.id);
   }
 
   function openMap() {
@@ -2734,8 +2790,239 @@
     buildMap();
     openModal('#m-map');
     Sound.play('open');
-    requestAnimationFrame(() => document.querySelectorAll('.place-art').forEach(c => Scenes.preview(c, c.dataset.loc, Math.min(2, window.devicePixelRatio || 1))));
+    mapView.open = true; mapView.acc = 1;
+    // waters opened since you last looked open before your eyes, one after another
+    const fresh = mapView.cards.filter(c => c.fresh);
+    if (fresh.length) setTimeout(() => unlockNext(fresh), 650);
   }
+  function mapClosed() {
+    mapView.open = false;
+    closeFishPop(true);
+    if (mapView.obs) mapView.obs.disconnect();
+    for (const C of mapView.cards) C.visible = false;
+  }
+
+  /* ---------- the living pictures ---------- */
+  function mapGL() {
+    if (mapView.glTried) return mapView.gl && mapView.gl.ok ? mapView.gl : null;
+    mapView.glTried = true;
+    if (!GLON || !WaterGL.ok) return null;
+    try {
+      const inst = WaterGL.create(), c = document.createElement('canvas');
+      if (inst.init(c)) mapView.gl = inst;
+    } catch (e) { mapView.gl = null; }
+    return mapView.gl;
+  }
+  // the picture of a water at this size, built once and kept (building one is a little slow: at most one a frame)
+  function vistaFor(C, mayBuild) {
+    const r = C.cv.getBoundingClientRect(), dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const pw = Math.max(2, Math.round(r.width * dpr)), ph = Math.max(2, Math.round(r.height * dpr));
+    if (r.width < 4) return null;
+    const gl = !!mapGL(), key = `${C.loc.id}|${pw}x${ph}|${gl ? 'gl' : '2d'}`;
+    let v = mapView.built.get(key);
+    if (!v) {
+      if (!mayBuild) return null;
+      v = Scenes.vista(C.loc.id, VISTA.w, VISTA.h, pw / VISTA.w, gl);
+      v.key = key; v.pw = pw; v.ph = ph;
+      mapView.built.set(key, v);
+      mapView.builds = (mapView.builds || 0) + 1;
+      if (mapView.built.size > 12) mapView.built.delete(mapView.built.keys().next().value);
+    }
+    if (C.cv.width !== pw || C.cv.height !== ph) { C.cv.width = pw; C.cv.height = ph; C.drawn = false; }
+    return v;
+  }
+  function paintVista(C, v) {
+    const x = C.cv.getContext('2d'), k = v.pw / VISTA.w, gi = v.gl ? mapGL() : null;
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    if (gi) {
+      gi.resize(v.pw, v.ph);
+      if (!gi.use(v.key)) gi.setScene(v.bg, v.mask, v.meta(), v.key);
+      gi.render({ t: C.t, dyn: v.dyn(C.t) });
+      x.drawImage(gi.canvas, 0, 0, v.pw, v.ph);
+    } else {
+      x.clearRect(0, 0, v.pw, v.ph);
+      x.setTransform(k, 0, 0, k, 0, 0);
+      v.back(x, C.t);
+    }
+    x.setTransform(k, 0, 0, k, 0, 0);
+    v.front(x, C.t);
+    if (!C.drawn) C.cv.classList.add('live');
+    C.drawn = true;
+  }
+  function mapFrame(rdt) {
+    const M = mapView;
+    if (!M.open || $('#m-map').hidden) return;
+    M.acc += rdt;
+    const gpu = !!mapGL();
+    if (M.acc < (gpu ? 1 / 30 : 1 / 15)) return;
+    const step = Math.min(0.15, M.acc);
+    M.acc = 0;
+    // (while something is open over the map, such as a fish's page, the pictures rest)
+    if (modalStack[modalStack.length - 1] !== $('#m-map')) return;
+    const builds = M.builds || 0;
+    // (the 2D painter is slower: there, the pictures take turns, two at a time)
+    const due = M.cards.filter(C => C.visible && !(C.drawn && C.rate <= 0));
+    let turn = due;
+    if (!gpu && due.length > 2) {
+      M.turn = ((M.turn || 0) + 2) % due.length;
+      turn = [due[M.turn], due[(M.turn + 1) % due.length]];
+      for (const C of due) if (!C.drawn && !turn.includes(C)) turn.push(C);
+    }
+    for (const C of due) {
+      // a closed water is drawn once, still; an open one lives (its clock runs even on the ticks it rests)
+      const dt = step * C.rate;
+      if (!turn.includes(C)) { C.lag = (C.lag || 0) + dt; continue; }
+      const v = vistaFor(C, (M.builds || 0) === builds);
+      if (!v) continue;
+      const d = dt + (C.lag || 0);
+      C.lag = 0;
+      if (d > 0) { C.t += d; v.step(Math.min(0.2, d), C.t); }
+      paintVista(C, v);
+    }
+  }
+
+  /* ---------- a water opening before your eyes ---------- */
+  function unlockNext(list) {
+    const C = list.shift();
+    if (!C || !mapView.open) return;
+    const go = () => {
+      unlockCard(C);
+      if (list.length) setTimeout(() => unlockNext(list), 1900);
+    };
+    // brought into view first if it is further down
+    const sheet = $('#m-map .sheet'), r = C.el.getBoundingClientRect(), s = sheet.getBoundingClientRect();
+    if (r.top < s.top + 40 || r.bottom > s.bottom - 20) {
+      C.el.scrollIntoView({ behavior: UIFX.reduced() ? 'auto' : 'smooth', block: 'center' });
+      setTimeout(go, UIFX.reduced() ? 50 : 700);
+    } else go();
+  }
+  function unlockCard(C) {
+    const el = C.el;
+    C.unlocking = true;
+    if (!save.mapSeen.includes(C.loc.id)) { save.mapSeen.push(C.loc.id); persist(); }
+    const done = () => {
+      el.classList.remove('locked', 'unlocking', 'fresh');
+      const lk = el.querySelector('.vista-lock');
+      if (lk) lk.remove();
+      if (!el.querySelector('.vista-badge')) el.querySelector('.vista').insertAdjacentHTML('beforeend', '<span class="vista-badge new">Newly opened</span>');
+      C.unlocking = false; C.rate = 1;
+    };
+    if (UIFX.reduced()) { done(); Sound.play('unlock'); return; }
+    el.classList.add('unlocking');
+    // the lock wiggles and springs open; then light sweeps across as the colour floods in and the world
+    // begins to move, slowly at first
+    setTimeout(() => { Sound.play('unlock'); el.classList.remove('locked'); }, 520);
+    const t0 = performance.now();
+    const ramp = () => {
+      const k = (performance.now() - t0 - 520) / 1400;
+      C.rate = k <= 0 ? 0 : Math.min(1, k * k);
+      if (k < 1 && mapView.open) requestAnimationFrame(ramp);
+    };
+    requestAnimationFrame(ramp);
+    setTimeout(done, 1900);
+  }
+
+  /* ---------- the fish of a water, on hover or tap ---------- */
+  function fishPill(btn, C) {
+    let hoverT = null;
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const P = mapView.pop;
+      if (P && P.C === C && P.pinned) { closeFishPop(); return; }
+      if (P && P.C === C) { P.pinned = true; return; }
+      openFishPop(C, btn, true);
+    });
+    // with a mouse, hovering is enough
+    btn.addEventListener('pointerenter', e => {
+      if (e.pointerType !== 'mouse') return;
+      clearTimeout(hoverT);
+      hoverT = setTimeout(() => { if (!mapView.pop || mapView.pop.C !== C) openFishPop(C, btn, false); }, 160);
+    });
+    btn.addEventListener('pointerleave', e => {
+      if (e.pointerType !== 'mouse') return;
+      clearTimeout(hoverT);
+      scheduleHoverClose(C);
+    });
+  }
+  function scheduleHoverClose(C) {
+    const P = mapView.pop;
+    if (!P || P.C !== C || P.pinned) return;
+    clearTimeout(P.closeT);
+    P.closeT = setTimeout(() => { if (mapView.pop === P && !P.pinned && !P.inside) closeFishPop(); }, 260);
+  }
+  function openFishPop(C, anchor, pinned) {
+    closeFishPop(true);
+    const loc = C.loc, sheet = $('#m-map .sheet'), odds = oddsText(loc), species = speciesAt(loc);
+    const found = species.filter(id => save.caught[id]).length;
+    const el = document.createElement('div');
+    el.className = 'fish-pop';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', `Fish of ${loc.name}`);
+    let h = `<div class="fp-head"><b>Fish of ${loc.name}</b><span>${found} of ${species.length} found</span></div>
+      <div class="odds" role="img" aria-label="Bite odds: ${odds.map(o => `${RARITIES[o.r].name} ${o.label}`).join(', ')}">${odds.map(o => `<i style="flex:${Math.max(o.pct, 1.5)};background:${RARITIES[o.r].color}"></i>`).join('')}</div>
+      <div class="odds-legend">${odds.map(o => `<span><b style="color:${RARITIES[o.r].color}">${RARITIES[o.r].name}</b> ${o.label}</span>`).join('')}</div>`;
+    for (const r of RARITY_ORDER) {
+      const ids = Object.keys(loc.fish[r] || {});
+      if (!ids.length) continue;
+      const got = ids.filter(id => save.caught[id]).length;
+      h += `<section class="fp-group" style="--rc:${RARITIES[r].color}"><h4><i></i>${RARITIES[r].name}<span>${got} of ${ids.length}</span></h4><div class="fp-grid">`;
+      for (const id of ids) {
+        const known = !!save.caught[id];
+        h += known
+          ? `<button type="button" class="fp-fish caught" data-id="${id}" title="${SPECIES[id].name}"><canvas width="1" height="1"></canvas><span>${SPECIES[id].name}</span></button>`
+          : `<div class="fp-fish unknown" data-id="${id}" title="Not caught yet"><canvas width="1" height="1"></canvas><span>???</span></div>`;
+      }
+      h += '</div></section>';
+    }
+    el.innerHTML = h;
+    sheet.appendChild(el);
+    // placed just below the pill, within the sheet, growing out of it
+    const a = anchor.getBoundingClientRect(), s = sheet.getBoundingClientRect();
+    const w = el.offsetWidth, left = clamp(a.left - s.left + sheet.scrollLeft - 6, 10, sheet.clientWidth - w - 10);
+    el.style.left = `${left}px`;
+    el.style.top = `${a.bottom - s.top + sheet.scrollTop + 8}px`;
+    el.style.setProperty('--ox', `${Math.round(a.left - s.left - left + a.width / 2)}px`);
+    // the fish: caught ones lit, as in the journal; the rest as silhouettes
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    el.querySelectorAll('.fp-fish').forEach(t => {
+      const cv = t.querySelector('canvas'), cw = 52, ch = 30;
+      cv.width = cw * dpr; cv.height = ch * dpr;
+      const x = cv.getContext('2d'), id = t.dataset.id;
+      if (t.classList.contains('caught')) x.drawImage(FishGL.render(id, 2, cw * dpr, ch * dpr, { fit: 0.96, still: true }), 0, 0);
+      else {
+        FishArt.drawFitted(x, id, 2, cw * dpr / 2, ch * dpr / 2, cw * dpr * 0.94, ch * dpr * 0.94);
+        x.globalCompositeOperation = 'source-in';
+        x.fillStyle = 'rgba(128,150,172,0.26)'; x.fillRect(0, 0, cv.width, cv.height);
+      }
+    });
+    el.addEventListener('click', e => {
+      const b = e.target.closest('.fp-fish.caught');
+      if (b) { Sound.play('open'); openReveal({ id: b.dataset.id }, 'view', 'map'); }
+    });
+    const P = { el, C, anchor, pinned, inside: false, closeT: null };
+    el.addEventListener('pointerenter', () => { P.inside = true; clearTimeout(P.closeT); });
+    el.addEventListener('pointerleave', e => { P.inside = false; if (e.pointerType === 'mouse') scheduleHoverClose(C); });
+    mapView.pop = P;
+    anchor.setAttribute('aria-expanded', 'true');
+    anchor.classList.add('on');
+    if (pinned) Sound.play('click');
+  }
+  function closeFishPop(instant) {
+    const P = mapView.pop;
+    if (!P) return;
+    mapView.pop = null;
+    clearTimeout(P.closeT);
+    P.anchor.setAttribute('aria-expanded', 'false');
+    P.anchor.classList.remove('on');
+    if (instant || UIFX.reduced()) { P.el.remove(); return; }
+    P.el.classList.add('out');
+    setTimeout(() => P.el.remove(), 190);
+  }
+  // a tap anywhere else closes it
+  document.addEventListener('pointerdown', e => {
+    const P = mapView.pop;
+    if (P && !P.el.contains(e.target) && !P.anchor.contains(e.target) && !e.target.closest('#m-reveal')) closeFishPop();
+  }, true);
 
   function travel(id) {
     if (id === save.loc) return;
@@ -2975,7 +3262,7 @@
   const perf = { acc: 0, n: 0, lowered: 0 };
   function governQuality(rawDt) {
     // (not while the aquarium is open: it covers the lake, and its own cost is not the lake's)
-    if (document.hidden || Tank.isOpen || rawDt <= 0 || rawDt > 0.25) return;
+    if (document.hidden || Tank.isOpen || mapView.open || rawDt <= 0 || rawDt > 0.25) return;
     perf.acc += rawDt; perf.n += 1;
     if (perf.acc < 2) return;
     const avg = perf.acc / perf.n;
@@ -3001,8 +3288,9 @@
     last = now;
     G.t += dt; G.pt += dt;
     update(dt);
-    // the aquarium fills the screen while it is open, so the lake behind it can rest
-    if (!Tank.isOpen) {
+    // the aquarium fills the screen while it is open, and the map shows each water itself, so the lake
+    // behind them can rest
+    if (!Tank.isOpen && !mapView.open) {
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       render();
     }
@@ -3010,6 +3298,7 @@
     if (G.land && G.land.fly) drawFly();
     if (revealState && !$('#m-reveal').hidden) drawReveal();
     if (Shop.isOpen()) Shop.paint(G.t);
+    if (mapView.open) mapFrame(rdt);
     Tank.frame(rdt);
   }
 

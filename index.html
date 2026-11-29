@@ -581,39 +581,108 @@
   .text-btn:hover { color: var(--ink); }
 
   /* map */
-  .places { display: grid; gap: 12px; }
-  .place {
-    display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); border-radius: 18px; overflow: hidden;
-    background: var(--panel-fill); box-shadow: var(--panel-edge);
-  }
+  /* the map of waters: a card for each, with a living picture of it (see buildMap) */
+  .places { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+  .place { position: relative; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: var(--panel-fill); box-shadow: var(--panel-edge); }
   .place.here { box-shadow: var(--panel-edge), var(--jade-ring); }
-  .place-art { display: block; width: 100%; height: 100%; min-height: 150px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3); }
-  .place.locked .place-art { filter: grayscale(0.75) brightness(0.5); }
-  .place-body { padding: 14px 16px 16px; display: grid; gap: 8px; min-width: 0; align-content: start; }
-  .place-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
-  .place-head h3 { font-family: var(--display); font-weight: 600; font-size: 21px; margin: 0; }
-  .place-when { font-family: var(--display); font-style: italic; font-size: 14px; color: var(--ink-faint); }
-  .place-blurb { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-soft); }
-  .place.locked .place-head h3, .place.locked .place-blurb { opacity: 0.75; }
+  .vista { position: relative; aspect-ratio: 16 / 10; overflow: hidden; cursor: pointer; background: #0c1824; outline: none; -webkit-tap-highlight-color: transparent; }
+  .vista:focus-visible { box-shadow: inset 0 0 0 2px var(--brass); }
+  .vista-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: transform 0.7s cubic-bezier(.2, .8, .2, 1), filter 1.3s ease, opacity 0.45s ease; }
+  .vista-cv.live { opacity: 1; }
+  .place:not(.locked) .vista:hover .vista-cv, .place:not(.locked) .vista:focus-visible .vista-cv { transform: scale(1.035); }
+  .place:not(.locked) .vista:active .vista-cv { transform: scale(1.015); transition-duration: 0.15s; }
+  .vista-shade { position: absolute; inset: auto 0 0 0; height: 58%; pointer-events: none; background: linear-gradient(to top, rgba(4, 9, 16, 0.8), rgba(4, 9, 16, 0.32) 48%, rgba(4, 9, 16, 0)); }
+  .vista-title { position: absolute; left: 14px; right: 14px; bottom: 10px; display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; pointer-events: none; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65); }
+  .vista-title h3 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 22px; line-height: 1.1; color: #fff; }
+  .vista-title span { font-family: var(--display); font-style: italic; font-size: 13.5px; color: rgba(236, 242, 250, 0.82); white-space: nowrap; }
+  .vista-badge { position: absolute; top: 10px; left: 10px; padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.02em; pointer-events: none; }
+  .vista-badge.here { color: #d9ffe6; background: rgba(30, 90, 60, 0.72); box-shadow: inset 0 0 0 1px rgba(150, 226, 168, 0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .vista-badge.new { color: var(--on-brass); background: var(--brass-fill); box-shadow: var(--brass-edge); animation: newBadge 0.5s cubic-bezier(.2, .9, .3, 1.3) both; }
+  @keyframes newBadge { from { opacity: 0; transform: scale(0.6); } }
+  .vista-go {
+    position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 3px; padding: 6px 8px 6px 12px; border-radius: 999px; pointer-events: none;
+    font-size: 12.5px; font-weight: 800; color: var(--on-brass); background: var(--brass-fill); box-shadow: var(--brass-edge), 0 4px 12px rgba(0, 0, 0, 0.3); text-shadow: var(--engrave);
+    opacity: 0; transform: translateY(-4px); transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+  .vista-go svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .vista:hover .vista-go, .vista:focus-visible .vista-go { opacity: 1; transform: none; }
+  @media (hover: none) { .vista-go { opacity: 0.94; transform: none; } }
+  /* a water not yet open: grey and still, under a lock */
+  .place.locked .vista { cursor: default; background: #1a2129 !important; }
+  .place.locked .vista-cv { filter: grayscale(1) brightness(0.48) contrast(0.92); }
+  .place.locked .vista-title h3 { color: rgba(236, 240, 248, 0.72); }
+  .vista-lock {
+    position: absolute; left: 50%; top: 42%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(8, 14, 22, 0.55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 6px 18px rgba(0, 0, 0, 0.4); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  }
+  .vista-lock svg, .lock-pill svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .vista-lock svg { width: 26px; height: 26px; color: rgba(236, 240, 248, 0.88); overflow: visible; }
+  /* ...opening before your eyes: the lock wiggles, springs open and is gone; light sweeps across as the
+     colour floods in (the world starts to move as it does, from the script) */
+  .place.unlocking .vista-lock { animation: lockOpen 1s cubic-bezier(.3, .7, .3, 1) both; }
+  .place.unlocking .vista-lock .shackle { animation: shackleUp 0.22s ease-out 0.42s both; transform-box: fill-box; transform-origin: 85% 100%; }
+  @keyframes lockOpen { 8%, 24% { transform: rotate(-9deg); } 16%, 32% { transform: rotate(9deg); } 42% { transform: none; } 55% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.7); } }
+  @keyframes shackleUp { to { transform: translateY(-3.5px) rotate(28deg); } }
+  .place.unlocking .vista-cv { transition: filter 1.5s ease 0.05s, transform 0.7s ease, opacity 0.45s ease; }
+  .place.unlocking .vista::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at 50% 42%, rgba(255, 246, 214, 0.55), rgba(255, 246, 214, 0) 45%), linear-gradient(105deg, transparent 32%, rgba(255, 250, 232, 0.4) 48%, rgba(255, 250, 232, 0.12) 54%, transparent 66%);
+    background-size: 100% 100%, 260% 100%; animation: unlockLight 1.4s ease-out 0.45s both;
+  }
+  @keyframes unlockLight { from { opacity: 0; background-position: 0 0, 120% 0; } 18% { opacity: 1; } to { opacity: 0; background-position: 0 0, -60% 0; } }
+  .place.fresh .place-act { opacity: 0; }
+  .place-act { transition: opacity 0.5s ease 0.3s; }
+  .place-body { padding: 12px 14px 14px; display: grid; gap: 11px; align-content: start; flex: 1; }
+  .place-blurb { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-soft); }
+  .place-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap; margin-top: auto; }
+  .place-act .secondary-btn { padding: 8px 15px; }
+  /* how many of its fish you have found (tap or hover for all of them, and the bite odds) */
+  .fish-pill {
+    display: inline-flex; align-items: center; gap: 7px; border: 0; padding: 6px 12px 6px 7px; border-radius: 999px; cursor: pointer;
+    font-size: 12.5px; font-weight: 700; color: var(--ink-soft); font-variant-numeric: tabular-nums; background: var(--well-fill); box-shadow: var(--well-edge);
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+  .fish-pill b { color: var(--ink); font-size: 13.5px; font-weight: 800; }
+  .fish-pill:hover, .fish-pill.on { color: var(--ink); background-color: rgba(232, 196, 108, 0.1); }
+  .fp-ring { width: 18px; height: 18px; flex: none; transform: rotate(-90deg); }
+  .fp-ring circle { fill: none; stroke-width: 2.4; stroke: rgba(255, 255, 255, 0.12); }
+  .fp-ring .fp-done { stroke: var(--brass); stroke-linecap: round; }
+  .here-pill { font-size: 13px; font-weight: 800; color: var(--reed); letter-spacing: 0.02em; }
+  .lock-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .lock-pill svg { width: 15px; height: 15px; }
+  /* the fish of a water: the bite odds, then every fish there by rarity */
+  .fish-pop {
+    position: absolute; z-index: 6; box-sizing: border-box; width: min(372px, calc(100% - 20px)); max-height: min(60vh, 520px); overflow: auto; overscroll-behavior: contain;
+    padding: 14px 14px 16px; border-radius: 18px; background: var(--grain), var(--slab-deep); background-color: rgba(13, 21, 31, 0.94);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 0 0 1px rgba(2, 7, 12, 0.55), 0 18px 44px rgba(0, 0, 0, 0.5);
+    transform-origin: var(--ox, 30px) 0; animation: fpIn 0.26s cubic-bezier(.2, .9, .3, 1.08) both;
+  }
+  .fish-pop.out { animation: fpOut 0.18s ease-in both; }
+  @keyframes fpIn { from { opacity: 0; transform: translateY(-6px) scale(0.92); } }
+  @keyframes fpOut { to { opacity: 0; transform: translateY(-4px) scale(0.96); } }
+  .fp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .fp-head b { font-family: var(--display); font-size: 17px; font-weight: 600; }
+  .fp-head span { font-size: 12.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .fish-pop .odds-legend { margin-top: 6px; }
   .odds { display: flex; gap: 2px; height: 7px; border-radius: 4px; overflow: hidden; padding: 1px; background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05); }
   .odds i:first-child { border-radius: 3px 0 0 3px; } .odds i:last-child { border-radius: 0 3px 3px 0; }
   .odds i { display: block; height: 100%; }
   .odds-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
   .odds-legend b { font-weight: 800; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 10px 5px 8px; border-radius: 999px; background: var(--pebble-fill); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.2); }
-  .chip i { width: 7px; height: 7px; border-radius: 50%; display: block; box-shadow: inset 0 -1px 1px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(0, 0, 0, 0.2); }
-  .chip.unknown { background: var(--well-fill); box-shadow: var(--well-edge); }
-  .chip.unknown { color: var(--ink-faint); font-weight: 600; }
-  .place-foot { margin-top: 2px; display: flex; }
-  .here-pill { font-size: 13px; font-weight: 800; color: var(--reed); letter-spacing: 0.02em; }
-  .lock-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
-  .lock-pill svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; }
-  @media (max-width: 600px) {
-    .sheet { padding: 18px 16px 20px; }
-    .place { grid-template-columns: 1fr; }
-    .place-art { height: 104px; min-height: 0; }
-  }
+  .fp-group { margin-top: 13px; }
+  .fp-group h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--rc); }
+  .fp-group h4 i { width: 7px; height: 7px; border-radius: 50%; background: var(--rc); box-shadow: 0 0 6px var(--rc); }
+  .fp-group h4 span { margin-left: auto; color: var(--ink-faint); letter-spacing: 0.02em; text-transform: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .fp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+  .fp-fish { display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 6px 3px 6px; border: 0; border-radius: 11px; font: inherit; font-size: 10.5px; font-weight: 700; line-height: 1.15; color: var(--ink-soft); background: var(--well-fill); box-shadow: var(--well-edge); }
+  .fp-fish canvas { width: 52px; height: 30px; display: block; }
+  .fp-fish span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fp-fish.caught { cursor: pointer; transition: background-color 0.15s ease, transform 0.15s ease; }
+  .fp-fish.caught:hover { background-color: rgba(255, 255, 255, 0.05); transform: translateY(-1px); }
+  .fp-fish.unknown { color: var(--ink-faint); }
+  @media (max-width: 600px) { .sheet { padding: 18px 16px 20px; } .vista-title h3 { font-size: 20px; } }
+  @media (prefers-reduced-motion: reduce) { .vista-cv, .place.unlocking .vista-cv { transition: none; } .fish-pop, .vista-badge.new { animation: none; } }
 
   /* journal */
   .journal { display: grid; gap: 20px; }
