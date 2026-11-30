@@ -115,7 +115,9 @@ The settings also hold the account panel (signing in and out, and copying a save
    where it kicks off hard, and breathes when it holds still. Inside your band it warms, glowing and
    giving off sparks, with a pulse of light on each step the ring fills; outside it cools back to plain
    gold. All of this follows how the line actually moves, so a calm fish looks calm and a wild one
-   looks wild, without giving its rarity away.
+   looks wild, without giving its rarity away. With reduced motion the line keeps only its wake (its
+   motion blur, so a darting line still reads as smooth movement rather than a strobe); the lean,
+   breathing, ripples and sparks rest.
 4. **The landing.** Fill the ring and the rod hauls back and bends hard, the line snaps bar-taut and
    the water boils where it goes in. Then the fish bursts out nose first, in a crown of spray with a
    column of white water chasing it up. A big fish shakes the view a little; Epic and rarer fish flash

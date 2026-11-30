@@ -2402,11 +2402,13 @@
     mk.setProperty('--heat', M.heat.toFixed(3));
     mk.setProperty('--flash', M.flash.toFixed(3));
     mk.setProperty('--bs', (breathe * (1 + 0.22 * M.heat + 0.25 * M.flash)).toFixed(3));
-    // the wake: about the stretch of slider crossed in the last 70 ms, fading out behind it
-    const tr = ui.mkTrail.style, len = reduced ? 0 : Math.min(72, sp * M.w * 0.07);
+    // the wake: about the stretch of slider crossed in the last 70 ms, fading out behind it. It stays with
+    // reduced motion too: it adds no movement, and it is the line's motion blur (a thin line darting
+    // several pixels a frame without it reads as a jumpy strobe, as if frames were dropped)
+    const tr = ui.mkTrail.style, len = Math.min(72, sp * M.w * 0.07);
     tr.left = left;
     tr.width = `${len.toFixed(1)}px`;
-    tr.opacity = reduced ? '0' : (clamp((sp - 0.1) / 0.8, 0, 1) * (0.7 + 0.3 * M.heat)).toFixed(3);
+    tr.opacity = (clamp((sp - 0.1) / 0.8, 0, 1) * (0.7 + 0.3 * M.heat)).toFixed(3);
     tr.transform = `scaleX(${M.vs > 0 ? -1 : 1})`;
     const au = ui.mkAura.style;
     au.left = left;
