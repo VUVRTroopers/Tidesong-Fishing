@@ -1,14 +1,14 @@
 # Tidesong Fishing
 
-A calm, hand-crafted fishing game for phone and desktop browsers. Cast into five enchanted waters,
+A calm, hand-crafted fishing game for phone and desktop browsers. Cast into six enchanted waters,
 wait for a bite, then hold to keep the gold fish marker inside your green band until the ring fills.
 
 ![A reel fight at Mistwillow Pond: the rod bends, the fish's shadow swims beneath the surface and the catch ring fills](docs/screenshots/reel-fight.jpg)
 
 - **No build step, no server, no assets.** Open `index.html` and play. Every fish, rod and lake is
   drawn in code, and every sound is synthesised with the Web Audio API.
-- **58 species** across five waters, from a pond Bluegill to a Bottlenose Dolphin and the elusive
-  Dragon Fish.
+- **150 species** across six waters, from a pond Bluegill to a Narwhal, the elusive Dragon Fish and,
+  far out in Sirensong Cove, the Red-Headed Mermaid.
 - **WebGL water and lighting** with reflections, ripples, bloom and god rays, plus a 2D fallback for
   devices without WebGL.
 - **A market of 88 pieces of gear** in seven themes on one tier ladder. Every tier offers several
@@ -16,7 +16,7 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - **A living aquarium** for the fish you keep: six tanks from a glass bowl to a moonlit palace, all
   kept as you buy them, where fish explore, meet, make friends and sometimes mates, and every one of
   them slowly makes pearls, about twice as many when they are well fed and among friends.
-- **140 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
+- **144 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
   to moon, with secrets to find.
 - **Progress saves automatically** in the browser.
 
@@ -25,7 +25,7 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - [Playing](#playing)
 - [The wheel and the settings](#the-wheel-and-the-settings)
 - [How a catch works](#how-a-catch-works)
-- [The five waters](#the-five-waters)
+- [The six waters](#the-six-waters)
 - [The fish](#the-fish)
 - [The Driftwood Market](#the-driftwood-market)
 - [The aquarium](#the-aquarium)
@@ -242,11 +242,23 @@ and length too. The shadows only play it out:
 The shadows live in `js/game.js` under "The fish below" (`SHOAL`, `stirShoal()`, `newcomer()`), and
 WebGL draws up to six at once (`MAX_FISH` in `js/water-gl.js`).
 
-## The five waters
+## The six waters
 
 Each water opens at a fishing level and has its own fish, odds, light, sounds and rare moments: a
 frog hopping onto a lily pad, a gull sweeping past, dolphins leaping past the reef, a whale breaching
-under the aurora.
+under the aurora, a mermaid's tail far out in the moonlight.
+
+- **Sirensong Cove** (Series 2, level 20) lies beyond Dragonmere: a hidden cove at moonrise under an
+  indigo, violet and rose sky. Sea stacks and a weathered sea arch stand in the water on one side, a
+  broken colonnade of white marble is sunk to its knees in the middle distance, and a lighthouse on
+  the headland turns its beam, flaring as it swings toward you. The tide glows: sparks of blue-green
+  light in the water brighten as each swell rolls in, and motes of sea-glow drift over it. Old glass
+  fishing floats bob in their nets (a cast that lands on one knocks it with a clear glass ring).
+  Its sounds are the sea breathing in and out of a cove that echoes off the rocks, shells chiming in
+  the breeze, a bell buoy far off and, now and then, singing from somewhere past the rocks. Its rare
+  moments are a wave of living light rolling across the water, shooting stars, leaping fish and,
+  rarest, a mermaid's sea-green tail rising out of the swell, rolling over and slipping back under,
+  with a few notes of her song rising where she went down.
 
 - **Leaping fish and dolphins** follow a single arc that begins and ends below the water, the body
   always pointing along its flight, so they nose out and dive back in head first. Under the surface
@@ -276,12 +288,21 @@ under the aurora.
 | Coralspire Lagoon | Level 6 | Golden afternoon | Common 64%, Rare 26%, Epic 8.7%, Legendary 1.3% |
 | Frostveil Fjord | Level 10 | Aurora night | Common 60%, Rare 27%, Epic 11%, Legendary 2% |
 | Dragonmere Sanctum | Level 15 | Crimson moon | Common 52%, Rare 30%, Epic 14.6%, Legendary 2.8%, Extreme 0.6% |
+| Sirensong Cove | Level 20 | Moonrise | Common 46%, Rare 31%, Epic 18%, Legendary 4%, Extreme 1% |
+
+A catch pays the same for its rarity, size and weight wherever it is made; the deeper waters simply
+turn up rarer fish more often. On average a bite is worth about 18 Moonpearls and 13 XP in
+Mistwillow, 25 and 16 in Lanternfen, 52 and 24 in Coralspire, 62 and 28 in Frostveil, 110 and 41 in
+Dragonmere, and 151 and 52 in Sirensong Cove.
 
 ## The fish
 
-Fifty-eight species: 26 Common, 17 Rare, 12 Epic, 2 Legendary and 1 Extreme. Every water has its own
-signature fish, and each species bites most often at its home water, so completing the journal means
-fishing all five. The journal shows a silhouette of every fish you have not caught yet, with the
+A hundred and fifty species: 64 Common, 42 Rare, 32 Epic, 10 Legendary and 2 Extreme. The first 58
+came with the game; Series 2 brought 92 more, spread through every water (each of the five first
+waters gained a dozen or more of its own, with new Legendaries in Coralspire, Frostveil and
+Dragonmere) and a new water of their own, Sirensong Cove. Every water has its own signature fish,
+and each species bites most often at its home water, so completing the journal means fishing all
+six. The journal shows a silhouette of every fish you have not caught yet, with the
 water where your odds are best.
 
 | Water | Signature fish |
@@ -292,7 +313,31 @@ water where your odds are best.
 | Frostveil Fjord | Cod, Arctic Char, Herring, Sculpin, Sturgeon, Halibut, Wolffish, Oarfish, Crystal Icefish, **Penguin** (Legendary) |
 | Dragonmere Sanctum | Temple Goldfish, Dojo Loach, Paradise Fish, Snakehead, Siamese Tigerfish, Swordfish, Flowerhorn, **Dragon Fish** (Extreme) |
 
-Most signature fish are found only in their home water. You can fish your way through the five waters
+Series 2's newcomers, by home water:
+
+| Water | Series 2 |
+| --- | --- |
+| Mistwillow Pond | Rudd, Bream, Dace, Chub, Eurasian Minnow, Gudgeon, Pumpkinseed, Bleak, Black Crappie, Zander, Muskellunge, Golden Orfe, Peach Blossom Jellyfish, Golden Trout |
+| Lanternfen Marsh | Neon and Glowlight Tetras, Marbled Hatchetfish, Fancy Guppy, Chain Pickerel, Black Sailfin Molly, Bowfin, Red-bellied Piranha, Clown Knifefish, Ornate Bichir, Electric Eel, Turquoise Discus, Arapaima |
+| Coralspire Lagoon | Blue Damselfish, Green Chromis, Lyretail Anthias, Yellow Watchman Goby, Bicolor Blenny, Banggai Cardinalfish, Sergeant Major, Bird Wrasse, Yellow Boxfish, Moorish Idol, Porcupinefish, Bluespine Unicornfish, Pinnate Batfish, Spotted Moray, Leafy Sea Dragon, Ribbon Eel, Emperor Angelfish, Flamboyant Cuttlefish, Napoleon Wrasse, **Manta Ray** and **Green Sea Turtle** (Legendary) |
+| Frostveil Fjord | Capelin, Haddock, Mackerel, Pollock, Redfish, Lumpfish, Monkfish, Spotted Ratfish, Lingcod, Sea Angel, Greenland Shark, Lion's Mane Jellyfish, **Narwhal** (Legendary) |
+| Dragonmere Sanctum | Medaka, Rosy Bitterling, White Cloud Minnow, Ayu, Pearl Gourami, Celestial Pearl Danio, Hi-fin Banded Shark, Giant Gourami, Mekong Giant Catfish, Red Cap Oranda, Butterfly Koi, Golden Mahseer, **Chinese Giant Salamander** and **Dragon Gate Carp** (Legendary) |
+| Sirensong Cove | Garibaldi, Sardine, Gilthead Sea Bream, Grey Mullet, Flying Gurnard, John Dory, Red Scorpionfish, Conger Eel, Stargazer, Chambered Nautilus, Mimic Octopus, Painted Frogfish, Firefly Squid, **Ocean Sunfish**, **Opah** and **Coelacanth** (Legendary), **Red-Headed Mermaid** (Extreme) |
+
+The Emperor Penguin now lives only in Frostveil Fjord. The Red-Headed Mermaid is the game's second
+Extreme catch, and the only one not a fish: copper-red waves of hair parted in the middle, brown eyes
+and a warm smile, a black top printed with pink, coral, yellow and green flowers, and a tail of
+sea-green and gold. She glows in her own Extreme light (sea-green and coral, with bubbles rising
+through it where the Dragon Fish has flames and embers), and in the aquarium she sings when touched:
+notes rise around her and the fish nearby come to listen. Two mermaids become the dearest of
+friends, never mates.
+
+Anglers who played before Series 2 are greeted once, on their next visit, with a card that it has
+arrived (150 species to collect and a brand-new fishing hole, without giving away what they are),
+and the new water's card on the map says **Brand new** until they first travel there. Weights under
+100 g read in grams (a coin-sized jellyfish weighs a few grams, not "0.00 kg").
+
+Most signature fish are found only in their home water. You can fish your way through the six waters
 quickly, but every one of them keeps something you will have missed, so the journal keeps calling you
 back. On the map, each water's card shows how many of its fish you have found (see The map, below).
 
@@ -319,15 +364,15 @@ The pictures move at 30 frames a second (15 with the 2D painter alone), only whi
 and the lake behind the map rests while it is open.
 
 <details>
-<summary>All 58 species by rarity</summary>
+<summary>All 150 species by rarity</summary>
 
 | Rarity | Species |
 | --- | --- |
-| Common | Trout, Salmon, Pomfret, Catfish, Crucian, Tilapia, Carp, Bluegill, Perch, Roach, Tench, Mudskipper, Lanternfish, Killifish (Lyretail), Glassfish (Ghost), Clownfish, Red Snapper, Blue Tang, Butterflyfish (Copperband), Cod, Arctic Char, Herring, Sculpin, Goldfish, Loach (Dojo), Paradise Fish |
-| Rare | Pufferfish, Grouper, Pike, Barracuda, Bass, Gar (Longnose), Eel, Archerfish, Paddlefish, Lionfish, Parrotfish (Queen), Triggerfish (Picasso), Sturgeon, Halibut, Wolffish, Snakehead, Tigerfish (Siamese) |
-| Epic | Koi, Flying Fish (Sting Ray), Angelfish, Axolotl, Betta, Anglerfish, Seahorse, Mandarinfish, Oarfish, Icefish (Crystal), Swordfish, Flowerhorn |
-| Legendary | Penguin (Emperor), Dolphin (Bottlenose) |
-| Extreme | Dragon Fish (Arowana) |
+| Common | Trout, Salmon, Pomfret, Catfish, Crucian, Tilapia, Carp, Bluegill, Perch, Roach, Tench, Mudskipper, Lanternfish, Killifish (Lyretail), Glassfish (Ghost), Clownfish, Red Snapper, Blue Tang (Regal), Butterflyfish (Copperband), Cod, Arctic Char, Herring, Sculpin, Goldfish (Temple Ryukin), Loach (Dojo), Paradise Fish, Rudd, Bream, Dace, Chub, Minnow (Eurasian), Gudgeon, Pumpkinseed, Bleak, Crappie (Black), Neon Tetra, Glowlight Tetra, Hatchetfish (Marbled), Guppy (Fancy), Pickerel (Chain), Molly (Black Sailfin), Damselfish (Blue), Chromis (Green), Anthias (Lyretail), Goby (Yellow Watchman), Blenny (Bicolor), Cardinalfish (Banggai), Sergeant Major, Wrasse (Bird), Capelin, Haddock, Mackerel, Pollock, Redfish (Ocean Perch), Medaka (Ricefish), Bitterling (Rosy), White Cloud (Mountain Minnow), Ayu (Sweetfish), Gourami (Pearl), Danio (Celestial Pearl), Garibaldi, Sardine, Sea Bream (Gilthead), Mullet (Grey) |
+| Rare | Pufferfish, Grouper, Pike, Barracuda, Bass (Largemouth), Gar (Longnose), Eel (Glowfen), Archerfish, Paddlefish, Lionfish, Parrotfish (Queen), Triggerfish (Picasso), Sturgeon, Halibut, Wolffish, Snakehead, Tigerfish (Siamese), Zander, Muskellunge, Golden Orfe, Bowfin, Piranha (Red-bellied), Knifefish (Clown), Bichir (Ornate), Moray Eel (Spotted), Boxfish (Yellow), Moorish Idol, Porcupinefish, Unicornfish (Bluespine), Batfish (Pinnate), Lumpfish, Monkfish, Ratfish (Spotted), Lingcod, Hi-fin Shark (Banded), Giant Gourami, Giant Catfish (Mekong), Gurnard (Flying), John Dory, Scorpionfish (Red), Conger Eel, Stargazer |
+| Epic | Koi, Flying Fish (Sting Ray), Angelfish, Axolotl (Leucistic), Betta (Fighting Fish), Anglerfish (Lantern), Seahorse (Golden), Mandarinfish, Oarfish, Icefish (Crystal), Swordfish, Flowerhorn, Jellyfish (Peach Blossom), Golden Trout, Electric Eel, Discus (Turquoise), Arapaima, Sea Dragon (Leafy), Ribbon Eel, Emperor Angelfish, Cuttlefish (Flamboyant), Napoleon Wrasse (Humphead), Sea Angel, Greenland Shark, Jellyfish (Lion's Mane), Oranda (Red Cap), Butterfly Koi, Mahseer (Golden), Nautilus (Chambered), Octopus (Mimic), Frogfish (Painted), Firefly Squid |
+| Legendary | Penguin (Emperor), Dolphin (Bottlenose), Manta Ray, Sea Turtle (Green), Narwhal, Giant Salamander (Chinese), Dragon Gate Carp, Ocean Sunfish (Mola), Moonfish (Opah), Coelacanth |
+| Extreme | Dragon Fish (Arowana), Mermaid (Red-Headed) |
 
 </details>
 
@@ -537,13 +582,16 @@ between them:
 The game explains almost none of what follows; players find it by watching and touching.
 
 - **Every species has a temperament** (`TR` in `js/tank.js`): the depth it likes, its pace, and
-  flags such as schooling, shy, playful, territorial, foraging, curious, glowing, lurking, upright
-  or bottom-walking. These steer where it swims, which decor it visits and how it meets others.
+  flags such as schooling, shy, playful, territorial, foraging, curious, glowing, lurking, upright,
+  bottom-walking or drifting like a jellyfish (upright, rising a little with every pulse of its bell).
+  Bodies that do not bend (a shell, a box, a disc, wings seen from above) swim without the body wave. These steer where it swims, which decor it visits and how it meets others.
 - **Decor is lived in.** Shy fish slip into hiding places, foragers rummage in the sand, seahorses
   hold on to stems, clownfish nestle in the anemone, playful fish ride bubble streams, nudge moss
   balls along and swim through arches and gates, and fish brush plants aside as they pass.
 - **Touch matters.** Each species reacts in its own way when tapped (pufferfish puff up, archerfish
-  spit, dolphins loop and blow a ring, axolotls blush, flatfish bury themselves). Tapping the
+  spit, dolphins loop and blow a ring, axolotls blush, flatfish bury themselves, jellyfish flush with
+  light and pulse away upward, octopuses and cuttlefish leave a cloud of ink, the electric eel
+  crackles and every fish near it scatters, and the mermaid sings). Tapping the
   water draws curious fish and scatters shy ones, a finger trailed through the water is followed,
   and most decor does something when touched.
 - **Fish meet.** When two fish come close they may greet, circle, swim together, play tag, boop,
@@ -689,7 +737,7 @@ pieces a grand tank full of fish, where the first of them pays back in about a w
 
 ![The scrapbook's On the Line page, with earned medals and pencilled-in ones still to earn, and the Master Angler badge up close](docs/screenshots/scrapbook.jpg)
 
-The ribbon medal on the wheel (top right) opens the scrapbook: 140 badges on nine pages (First Casts,
+The ribbon medal on the wheel (top right) opens the scrapbook: 144 badges on nine pages (First Casts,
 On the Line, Field Journal, Driftwood Market, Tackle Box, The Aquarium, Friends & Mates, Seasons and
 Secrets). Earned badges are stuck onto the page as medals. The rest are pencilled in, with progress for
 the counting ones ("37 / 50"). Tap a badge to admire it up close. It sways gently, tilts toward your
@@ -772,7 +820,7 @@ recorded (fish lost, meals served, streaks, trophy sizes, days played) start cou
 | Unbreakable | Pearl | Land 200 fish in a row without one getting away. |
 | Untouchable | Pearl | Land a Legendary or Extreme fish without it ever slipping out of your band. |
 
-**Field Journal** (17)
+**Field Journal** (21)
 
 | Badge | Grade | To earn it |
 | --- | --- | --- |
@@ -786,13 +834,17 @@ recorded (fish lost, meals served, streaks, trophy sizes, days played) start cou
 | Field Notes | Bronze | Discover 10 species. |
 | Naturalist | Silver | Discover 25 species. |
 | Ichthyologist | Gold | Discover 40 species. |
-| Every Fish in the Sea | Moon | Discover all 58 species. |
-| Five Waters | Silver | Catch a fish in all five waters. |
+| Fifty-Eight and Counting | Pearl | Discover 58 species. |
+| Marine Biologist | Pearl | Discover 100 species. |
+| Every Fish in the Sea | Moon | Discover all 150 species. |
+| Five Waters | Silver | Catch a fish in five different waters. |
+| Every Water | Gold | Catch a fish in all 6 waters. |
 | Mistwillow Journal | Silver | Discover every species that lives in Mistwillow Pond. |
 | Lanternfen Journal | Gold | Discover every species that lives in Lanternfen Marsh. |
 | Coralspire Journal | Gold | Discover every species that lives in Coralspire Lagoon. |
 | Frostveil Journal | Gold | Discover every species that lives in Frostveil Fjord. |
 | Dragonmere Journal | Pearl | Discover every species that lives in Dragonmere Sanctum. |
+| Sirensong Journal | Moon | Discover every species that lives in Sirensong Cove. |
 
 **Driftwood Market** (18)
 
@@ -1149,13 +1201,15 @@ Sound can be muted from the top bar.
 ```text
 index.html          Page markup and all styling (HUD, reel slider and ring, panels)
 js/
-  data.js           Rarities, species, the five waters and their odds, reel tuning, XP curve
+  data.js           Rarities, species, the six waters and their odds, reel tuning, XP curve
   audio.js          Synthesised sound: instruments, water, creatures, spaces, ambience and the fight
   voices.js         The gear's own voices: each line's cast, each bobber's landing, each rod's reel
-  fish-art.js       Procedural drawings of all 58 species and their rarity auras
+  fish-art.js       Procedural drawings of the first 58 species, their rarity auras and the shared painting kit
+  fish-art2.js      Series 2: the 92 newer species, painted with the same kit (a fish painter, fin and tail
+                    shapes, patterns, eels) and their boxes, measured over a swim cycle
   fish-gl.js        WebGL lighting engine for painted sprites (fish and bobbers)
   flourish.js       Rare per-water moments (frog, gull, dolphins, owl, whale, dragon and more)
-  scenes.js         The five painted, animated waters and each water's light
+  scenes.js         The six painted, animated waters and each water's light
   water-gl.js       WebGL sky and water, underwater fish shadow, bloom, god rays, haze
   gear.js           Rod, bobber and line catalogue, and the code that draws and lights bobbers and lines
   rods.js           Rod modelling: materials, baked surfaces, lighting, guides, reels, ornaments, effects

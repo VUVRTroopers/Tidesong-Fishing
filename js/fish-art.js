@@ -127,7 +127,7 @@ const FishArt = (() => {
 
   /* Fin from a path builder. fan: [fx, fy, colour, count] draws radiating rays clipped to the fin. */
   function fin(ctx, build, fill, o = {}) {
-    let B = build;
+    let B = build, X = null;
     if (POSE !== null && curBox) {
       // find the fin's root (where its outline starts, on the body), then swing it from there by its role:
       // pectoral fins (forward, mid-body) row; fins along the back ripple; fins along the belly sweep
@@ -137,7 +137,8 @@ const FishArt = (() => {
       if (piv) {
         const [x0, x1, y0, y1] = curBox, xn = (piv[0] - (x0 + x1) / 2) / ((x1 - x0) / 2), yn = (piv[1] - (y0 + y1) / 2) / ((y1 - y0) / 2);
         const pect = xn > 0.05 && Math.abs(yn) < 0.5, a = pect ? POSE * 0.34 : yn < 0 ? -POSE * 0.09 : POSE * 0.13, k = 1 + (pect ? 0.08 : 0.04) * POSE;
-        B = () => { ctx.save(); ctx.translate(piv[0], piv[1]); ctx.rotate(a); ctx.scale(k, 1 / Math.sqrt(k)); ctx.translate(-piv[0], -piv[1]); build(); ctx.restore(); };
+        X = () => { ctx.translate(piv[0], piv[1]); ctx.rotate(a); ctx.scale(k, 1 / Math.sqrt(k)); ctx.translate(-piv[0], -piv[1]); };
+        B = () => { ctx.save(); X(); build(); ctx.restore(); };
       }
     }
     B();
@@ -153,6 +154,8 @@ const FishArt = (() => {
       }
       ctx.restore();
     }
+    // markings on the fin (spots, bands), clipped to it and swung with it
+    if (o.deco) { ctx.save(); B(); ctx.clip(); if (X) X(); o.deco(); ctx.restore(); }
     if (o.edge) { B(); ctx.strokeStyle = o.edge; ctx.lineWidth = o.ew || 1; ctx.stroke(); }
   }
 
@@ -2645,10 +2648,13 @@ const FishArt = (() => {
     ctx.restore();
   }
 
-  function aura(ctx, rarity, t, R) {
+  /* A few catches glow in their own colours: the mermaid's Extreme light is the tide's, sea-green and
+     coral, with bubbles rising through it where the dragon's has flames and embers. */
+  const AURA = { mermaid: { rays: 'rgba(110,240,214,0.22)', tongue: ['rgba(120,244,220,0.34)', 'rgba(255,150,190,0.12)', 'rgba(255,150,190,0)'], bubbles: true } };
+  function aura(ctx, rarity, t, R, id) {
     const tier = RARITIES[rarity].tier;
     if (tier === 0) return;
-    const col = RARITIES[rarity].color;
+    const col = RARITIES[rarity].color, th = AURA[id];
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = rg(ctx, 0, 0, 0, 0, 0, R, [[0, hexA(col, 0.22 + tier * 0.05)], [0.5, hexA(col, 0.08 + tier * 0.02)], [1, hexA(col, 0)]]);
@@ -2656,7 +2662,7 @@ const FishArt = (() => {
     if (tier >= 2) rays(ctx, t * 0.12, 10, R * 0.95, hexA(col, 0.1));
     if (tier >= 3) rays(ctx, t * 0.22, 16, R * 1.2, hexA(col, 0.2));
     if (tier >= 4) {
-      rays(ctx, -t * 0.16, 11, R * 1.3, 'rgba(255,80,90,0.2)');
+      rays(ctx, -t * 0.16, 11, R * 1.3, th ? th.rays : 'rgba(255,80,90,0.2)');
       // flame tongues licking outward
       for (let i = 0; i < 14; i++) {
         const a = (i / 14) * TAU + Math.sin(t * 0.5 + i) * 0.1;
@@ -2664,7 +2670,7 @@ const FishArt = (() => {
         const ca = Math.cos(a), sa = Math.sin(a);
         const x0 = ca * R * 0.32, y0 = sa * R * 0.26;
         const x1 = ca * len, y1 = sa * len * 0.8;
-        ctx.fillStyle = rg(ctx, x0, y0, 0, x0, y0, len * 0.8, [[0, 'rgba(255,120,60,0.35)'], [0.6, 'rgba(255,60,60,0.12)'], [1, 'rgba(255,40,40,0)']]);
+        ctx.fillStyle = rg(ctx, x0, y0, 0, x0, y0, len * 0.8, th ? [[0, th.tongue[0]], [0.6, th.tongue[1]], [1, th.tongue[2]]] : [[0, 'rgba(255,120,60,0.35)'], [0.6, 'rgba(255,60,60,0.12)'], [1, 'rgba(255,40,40,0)']]);
         ctx.beginPath();
         ctx.moveTo(x0 - sa * 22, y0 + ca * 22);
         ctx.quadraticCurveTo(x1 * 0.8 - sa * 10 + Math.sin(t * 5 + i) * 8, y1 * 0.8 + ca * 10, x1, y1);
@@ -2683,11 +2689,17 @@ const FishArt = (() => {
       sparkle(ctx, Math.cos(a) * rr, Math.sin(a) * rr * 0.72, size, i % 3 === 0 ? col : '#ffffff', tw * (0.5 + tier * 0.12));
     }
     if (tier >= 4) {
-      // rising embers
+      // rising embers (or bubbles)
       for (let i = 0; i < 18; i++) {
         const ph = (t * (0.18 + (i % 5) * 0.03) + i / 18) % 1;
         const x = Math.sin(i * 7.3) * R * 0.8 + Math.sin(t + i) * 6;
         const y = R * 0.6 - ph * R * 1.3;
+        if (th && th.bubbles) {
+          const r = 1.8 + (i % 3) * 1.1, a = Math.sin(ph * Math.PI) * 0.85;
+          circle(ctx, x, y, r); ctx.strokeStyle = `rgba(210,255,245,${a})`; ctx.lineWidth = 1; ctx.stroke();
+          circle(ctx, x - r * 0.35, y - r * 0.35, r * 0.3); ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fill();
+          continue;
+        }
         ctx.fillStyle = `rgba(255,${150 + (i % 3) * 40},80,${(1 - ph) * 0.8})`;
         circle(ctx, x, y, 1.4 + (i % 3) * 0.6); ctx.fill();
       }
@@ -2703,7 +2715,7 @@ const FishArt = (() => {
     ctx.save();
     ctx.translate(x, y);
     if (o.rotate) ctx.rotate(o.rotate);
-    if (o.aura) aura(ctx, SPECIES[id].rarity, t, o.auraR || Math.max(w, h) * 0.55);
+    if (o.aura) aura(ctx, SPECIES[id].rarity, t, o.auraR || Math.max(w, h) * 0.55, id);
     ctx.scale(s * (o.flip ? -1 : 1), s);
     ctx.translate(-(box[0] + box[1]) / 2, -(box[2] + box[3]) / 2);
     ctx.lineJoin = 'round';
@@ -2719,7 +2731,7 @@ const FishArt = (() => {
     if (tier > 0 && o.aura !== false) {
       ctx.save();
       ctx.translate(x, y);
-      aura(ctx, SPECIES[id].rarity, t, o.auraR || Math.max(w, h) * 0.6);
+      aura(ctx, SPECIES[id].rarity, t, o.auraR || Math.max(w, h) * 0.6, id);
       ctx.restore();
       ctx.save();
       ctx.globalCompositeOperation = 'destination-in';
@@ -2735,5 +2747,13 @@ const FishArt = (() => {
   /* Draw a species at the current transform, unfitted (used to measure drawings). */
   function drawRaw(ctx, id, t) { curBox = BOX[id]; ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ART[id](ctx, t); ctx.restore(); }
 
-  return { drawFitted, drawShowcase, drawRaw, aura, sparkle, BOX, hexA, set pose(p) { POSE = p; } };
+  /* Series 2 (js/fish-art2.js) paints with the same hand: the helpers, and a way in for each new species. */
+  const kit = {
+    TAU, seeded, lg, rg, hexA, circle, bodyPath, clipTo, shadeBody, bodyShade, tailPath, tail, fin, eye, gill, line, spots, scales,
+    through, ribbon, ribbonRays, sparkle, bodyEdge, edgeY, spiny,
+    get pose() { return POSE; },
+  };
+  function add(id, fn, box) { ART[id] = fn; BOX[id] = box; }
+
+  return { drawFitted, drawShowcase, drawRaw, aura, sparkle, BOX, hexA, kit, add, has: id => !!ART[id], set pose(p) { POSE = p; } };
 })();

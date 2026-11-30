@@ -1125,6 +1125,36 @@
     background: linear-gradient(180deg, #fff8e4 10%, var(--brass) 95%); -webkit-background-clip: text; background-clip: text; color: transparent;
   }
   .intro-tag { font-family: var(--display); font-size: 17px; color: var(--ink-soft); margin: 10px auto 22px; max-width: 30ch; line-height: 1.45; text-wrap: balance; }
+  /* what's new (Series 2): a moonlit band of mystery fish over the news */
+  .whatsnew { width: min(100%, 440px); padding: 0; overflow: hidden auto; text-align: center; }
+  .wn-art { position: relative; height: 168px; background: linear-gradient(180deg, #141a3e 0%, #3a2c6a 45%, #8e5488 78%, #e2908a 100%); }
+  .wn-art canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .wn-art::after { content: ''; position: absolute; inset: auto 0 0; height: 56px; background: linear-gradient(to bottom, rgba(24,37,49,0), rgba(24,37,49,0.96)); pointer-events: none; }
+  .wn-ribbon {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 1; padding: 6px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: var(--on-brass); background: var(--brass-fill); box-shadow: var(--brass-edge), 0 6px 18px rgba(0, 0, 0, 0.35);
+    animation: wnRibbon 0.7s 0.25s cubic-bezier(.2, .9, .3, 1.35) both;
+  }
+  @keyframes wnRibbon { from { opacity: 0; transform: translateX(-50%) translateY(-8px) scale(0.7); } }
+  .wn-body { padding: 4px 24px 24px; position: relative; }
+  .wn-title {
+    font-family: var(--display); font-weight: 500; font-style: italic; font-size: clamp(30px, 8vw, 38px); line-height: 1.15; margin: 0;
+    background: linear-gradient(180deg, #fff8e4 10%, var(--brass) 95%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .wn-tag { font-family: var(--display); font-size: 16px; color: var(--ink-soft); margin: 8px auto 18px; max-width: 30ch; line-height: 1.45; text-wrap: balance; }
+  .wn-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .wn-tile {
+    display: grid; gap: 2px; padding: 14px 10px 12px; border-radius: 18px; background: rgba(255, 255, 255, 0.05);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.06); animation: wnTile 0.6s cubic-bezier(.2, .9, .3, 1.2) both;
+  }
+  .wn-tile:nth-child(1) { animation-delay: 0.35s; } .wn-tile:nth-child(2) { animation-delay: 0.5s; }
+  @keyframes wnTile { from { opacity: 0; transform: translateY(10px) scale(0.96); } }
+  .wn-tile b { font-family: var(--display); font-weight: 600; font-size: 40px; line-height: 1.05; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, #fff8e4 10%, var(--brass) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .wn-hole b { background: linear-gradient(180deg, #e8fffa 10%, #7ae6d0 95%); -webkit-background-clip: text; background-clip: text; letter-spacing: 0.04em; }
+  .wn-tile span { font-size: 13px; font-weight: 800; color: var(--ink-soft); }
+  .wn-hint { font-size: 14px; line-height: 1.5; color: var(--ink-soft); margin: 0 auto 20px; max-width: 34ch; text-wrap: balance; }
+  .wn-acts { display: grid; justify-items: center; gap: 8px; }
+  @media (prefers-reduced-motion: reduce) { .wn-ribbon, .wn-tile { animation: none; } }
   .steps { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 14px; text-align: left; counter-reset: step; }
   .steps li { counter-increment: step; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: start; font-size: 14.5px; line-height: 1.5; color: var(--ink-soft); }
   .steps li::before {
@@ -2005,7 +2035,7 @@
   <div class="modal" id="m-intro" hidden role="dialog" aria-modal="true" aria-labelledby="intro-title">
     <div class="card intro">
       <h1 class="intro-title" id="intro-title">Tidesong</h1>
-      <p class="intro-tag">Five enchanted waters, fifty-eight kinds of fish, one very unusual penguin and a dolphin who came to say hello.</p>
+      <p class="intro-tag">Six enchanted waters, a hundred and fifty kinds of fish, one very unusual penguin, a dolphin who came to say hello, and somewhere out past the rocks, a song.</p>
       <div class="rarity-row" aria-label="Rarities">
         <span style="color:#bfe0c9">Common</span><span style="color:#86c9f7">Rare</span><span style="color:#c8a2ff">Epic</span><span style="color:#ffd46e">Legendary</span><span style="color:#ff6f86">Extreme</span>
       </div>
@@ -2018,6 +2048,26 @@
       </ol>
       <button class="primary-btn" id="intro-go" type="button" data-autofocus>Start fishing</button>
       <div class="sync-row" id="intro-sync" hidden></div>
+    </div>
+  </div>
+
+  <!-- what's new: shown once to anglers who were here before Series 2 -->
+  <div class="modal" id="m-new" hidden role="dialog" aria-modal="true" aria-labelledby="new-title">
+    <div class="card whatsnew">
+      <div class="wn-art" aria-hidden="true"><canvas></canvas><span class="wn-ribbon">Brand new</span></div>
+      <div class="wn-body">
+        <h2 class="wn-title" id="new-title">The tide has turned</h2>
+        <p class="wn-tag">So much has washed into Tidesong while you were away.</p>
+        <div class="wn-tiles">
+          <div class="wn-tile"><b class="wn-num" data-from="58" data-to="150">150</b><span>species to collect</span></div>
+          <div class="wn-tile wn-hole"><b class="wn-new">NEW</b><span>fishing hole to discover</span></div>
+        </div>
+        <p class="wn-hint">Somewhere past Dragonmere a new water waits for you. Sailors swear they hear singing there.</p>
+        <div class="wn-acts">
+          <button class="primary-btn" id="new-go" type="button" data-autofocus>Cast off</button>
+          <button class="text-btn" id="new-map" type="button">Open the map</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -2043,6 +2093,7 @@
 <script src="js/audio.js"></script>
 <script src="js/voices.js"></script>
 <script src="js/fish-art.js"></script>
+<script src="js/fish-art2.js"></script>
 <script src="js/fish-gl.js"></script>
 <script src="js/flourish.js"></script>
 <script src="js/scenes.js"></script>

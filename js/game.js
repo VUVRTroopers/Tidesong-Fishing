@@ -56,6 +56,8 @@
   const SAVE_KEY = 'tidesong.save.v1';
   const fresh = () => ({
     v: 2, xp: 0, loc: 'mistwillow', caught: {}, total: 0, sound: true, intro: false,
+    s2: true, // Series 2's news has been seen (a new angler finds it all new anyway)
+    newSeen: [], // brand-new waters you have been to (until then their map card says so)
     pearls: 0, net: [], netTier: 0, uid: 1, gifts: [],
     fullWarned: 0, // the aquarium room the "full" reminder was last shown at (0: not full since)
     mapSeen: null, // the waters you have seen open on the map (a newly opened one opens before your eyes)
@@ -76,6 +78,9 @@
     const base = fresh();
     if (!d || typeof d !== 'object') return base;
     const s = Object.assign(base, d);
+    // an angler from before Series 2 has its news to see (one who never got past the welcome has not)
+    if (d.s2 === undefined) s.s2 = !d.intro;
+    if (!Array.isArray(s.newSeen)) s.newSeen = [];
     for (const k of ['bait', 'owned', 'equip', 'stats', 'records']) s[k] = Object.assign(fresh()[k], d[k] || {});
     if (!Array.isArray(s.net)) s.net = [];
     if (!Array.isArray(s.gifts)) s.gifts = [];
@@ -418,7 +423,7 @@
      bounces, slides or drops off it into the water beside it. */
   const IMPACT = {
     ice: { hold: 0.05, dur: 0.42, arc: 0.04 }, leaf: { hold: 0.42, dur: 0.34, arc: 0.004 },
-    paper: { hold: 0.12, dur: 0.36, arc: 0.025 }, wood: { hold: 0, dur: 0.34, arc: 0.012 },
+    paper: { hold: 0.12, dur: 0.36, arc: 0.025 }, wood: { hold: 0, dur: 0.34, arc: 0.012 }, glass: { hold: 0.04, dur: 0.4, arc: 0.03 },
   };
   function impact() {
     const C = G.cast, o = C.obj, I = IMPACT[o.kind] || IMPACT.ice, r = bobR() * persp(o.y);
@@ -434,7 +439,7 @@
     Scenes.knock(o.f, G.t, o.kind === 'wood' ? 0.8 : 1);
     ripple(o.x, o.y, 2, Math.min(1.4, o.rx / (L.m * 0.05)) * 0.8);
     // what flies off it: chips of ice, beads of water off a leaf, a splinter or two of wood
-    const bits = { ice: ['rgba(230,245,255,0.95)', 9, 1.2], leaf: ['rgba(225,245,255,0.85)', 6, 0.9], wood: ['rgba(150,110,70,0.9)', 4, 0.9], paper: ['rgba(255,220,170,0.7)', 3, 0.6] }[o.kind];
+    const bits = { ice: ['rgba(230,245,255,0.95)', 9, 1.2], leaf: ['rgba(225,245,255,0.85)', 6, 0.9], wood: ['rgba(150,110,70,0.9)', 4, 0.9], paper: ['rgba(255,220,170,0.7)', 3, 0.6], glass: ['rgba(200,245,255,0.9)', 6, 1] }[o.kind];
     if (bits) for (let i = 0; i < bits[1]; i++) G.drops.push({ x: C.to.x, y: C.to.y, vx: rand(-90, 90) * bits[2], vy: -rand(60, 170) * bits[2], t: 0, floor: o.y + o.ry, r: rand(0.8, 1.8), col: bits[0] });
   }
 
@@ -1889,7 +1894,7 @@
     // (lit on the GPU until its card arrives; then painted, so the two never share the lighting canvas)
     if (G.pt < LEAP.card && FishGL.ok) {
       ctx.translate(x, y); ctx.rotate(Ld.dir * vy * 0.6);
-      if (tier >= 2) FishArt.aura(ctx, Ld.rarity, G.t, size * 0.8);
+      if (tier >= 2) FishArt.aura(ctx, Ld.rarity, G.t, size * 0.8, Ld.id);
       if (Ld.dir < 0) ctx.scale(-1, 1);
       const img = FishGL.render(Ld.id, G.t, size * DPR, size * 0.7 * DPR, { fit: 1, light: lit });
       ctx.drawImage(img, -size / 2, -size * 0.35, size, size * 0.7);
@@ -2003,7 +2008,7 @@
     const ga = Ld.calm ? 1 : clamp((since - 0.1) / 0.4, 0, 1);
     if (tier >= 1 && ga > 0) {
       ctx.save(); ctx.translate(P.c.x, P.c.y); ctx.globalAlpha *= ga;
-      FishArt.aura(ctx, Ld.rarity, G.t, P.len * (0.55 + 0.08 * tier));
+      FishArt.aura(ctx, Ld.rarity, G.t, P.len * (0.55 + 0.08 * tier), Ld.id);
       ctx.restore();
     }
     // still coming out nose first: what is under the surface beneath it is not seen yet, and the water
@@ -2678,6 +2683,7 @@
     else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (m.id === 'm-reveal') afterReveal();
     if (m.id === 'm-intro') { save.intro = true; persist(); unlockAudio(); }
+    if (m.id === 'm-new') { save.s2 = true; persist(); unlockAudio(); newsArt.stop(); }
     if (m.id === 'm-shop') { updateHUD(); if (revealOpen()) renderRevealActions(); }
     if (m.id === 'm-tank') { Tank.onClosed(); updateHUD(); if (revealOpen()) renderRevealActions(); }
     if (m.id === 'm-book') Badges.onClosed();
@@ -2710,7 +2716,7 @@
       $('#rv-new').hidden = !data.first;
       $('#rv-title').textContent = 'You caught';
       $('#rv-stats').innerHTML =
-        cell('Weight', `${data.kg.toFixed(2)} kg`, data.heavier ? 'Heaviest yet' : '') +
+        cell('Weight', kgText(data.kg), data.heavier ? 'Heaviest yet' : '') +
         cell(measure, `${Math.round(data.cm)} cm`, data.longer ? 'Longest yet' : '') +
         cell('Worth', pearlsHTML(data.value));
       xpLine.textContent = `+${fmt(data.xp + data.bonus)} XP${data.bonus ? `, including a ${fmt(data.bonus)} XP discovery bonus` : ''}`;
@@ -2720,7 +2726,7 @@
       $('#rv-title').textContent = 'Fish journal';
       $('#rv-stats').innerHTML =
         cell('Caught', fmt(rec.n)) +
-        cell('Heaviest', `${(rec.best || 0).toFixed(2)} kg`) +
+        cell('Heaviest', kgText(rec.best || 0)) +
         cell(`Best ${measure.toLowerCase()}`, rec.len ? `${Math.round(rec.len)} cm` : '—');
       xpLine.innerHTML = `${rec.sold ? `Sold ${fmt(rec.sold)}` : 'None sold yet'}${rec.top ? ` · most valuable ${pearlsHTML(rec.top)}` : ''}`;
       const where = whereFound(data.id).map(l => l.name).join(', ');
@@ -2926,7 +2932,7 @@
           <canvas class="vista-cv" aria-hidden="true"></canvas>
           <div class="vista-shade" aria-hidden="true"></div>
           <div class="vista-title"><h3>${loc.name}</h3><span>${loc.time}</span></div>
-          ${here ? '<span class="vista-badge here">You are here</span>' : ''}
+          ${here ? '<span class="vista-badge here">You are here</span>' : loc.series === 2 && open && !fresh && !(save.newSeen || []).includes(loc.id) ? '<span class="vista-badge new">Brand new</span>' : ''}
           ${!open || fresh ? `<span class="vista-lock" aria-hidden="true">${LOCK_SVG}</span>` : ''}
           ${open && !here ? '<span class="vista-go" aria-hidden="true">Travel<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>' : ''}
         </div>
@@ -3226,6 +3232,7 @@
     Sound.play('travel');
     setTimeout(() => {
       save.loc = id;
+      if (locById(id).series === 2) { if (!Array.isArray(save.newSeen)) save.newSeen = []; if (!save.newSeen.includes(id)) save.newSeen.push(id); }
       persist();
       syncScene(true);
       resetShoal();
@@ -3247,7 +3254,7 @@
       cell('Fish sold', fmt(s.sold), s.released ? `${fmt(s.released)} released` : '') +
       cell('Moonpearls earned', pearlsHTML(s.earned)) +
       cell('Rarest catch', r.rarest ? `<b style="color:${RARITIES[SPECIES[r.rarest.id].rarity].color}">${RARITIES[SPECIES[r.rarest.id].rarity].name}</b>` : '—', r.rarest ? name(r.rarest.id) : '') +
-      cell('Heaviest', r.heaviest ? `${r.heaviest.kg.toFixed(2)} kg` : '—', r.heaviest ? name(r.heaviest.id) : '') +
+      cell('Heaviest', r.heaviest ? kgText(r.heaviest.kg) : '—', r.heaviest ? name(r.heaviest.id) : '') +
       cell('Longest', r.longest ? `${Math.round(r.longest.cm)} cm` : '—', r.longest ? name(r.longest.id) : '') +
       cell('Most valuable', r.priciest ? pearlsHTML(r.priciest.value) : '—', r.priciest ? name(r.priciest.id) : '');
   }
@@ -3273,7 +3280,7 @@
         if (rec) { card.type = 'button'; card.addEventListener('click', () => { Sound.play('open'); openReveal({ id }, 'view', 'journal'); }); }
         card.innerHTML = `<canvas data-fish="${id}" data-known="${rec ? 1 : 0}" aria-hidden="true"></canvas>
           <span class="jname">${rec ? sp.name : '???'}</span>
-          <span class="jmeta">${rec ? `×${fmt(rec.n)} · ${(rec.best || 0).toFixed(2)} kg${rec.len ? ` · ${Math.round(rec.len)} cm` : ''}` : `Best odds: ${bestWater(id).name}`}</span>`;
+          <span class="jmeta">${rec ? `×${fmt(rec.n)} · ${kgText(rec.best || 0)}${rec.len ? ` · ${Math.round(rec.len)} cm` : ''}` : `Best odds: ${bestWater(id).name}`}</span>`;
         grid.appendChild(card);
       }
       root.appendChild(sec);
@@ -3722,12 +3729,74 @@
     bar.querySelector('[data-pearls]').addEventListener('click', () => { window.Tidesong.addPearls(50000); flashWallet(); });
   }
 
+  /* ================= Series 2: the news, once, for anglers who were here before it =================
+     A band of moonlit water with mystery fish drifting through it (silhouettes only, rimmed in their
+     rarity's light: nothing is given away), the species count climbing to its new total, and word of a
+     new fishing hole somewhere past Dragonmere. */
+  const newsArt = (() => {
+    const PARADE = ['mantaray', 'oranda', 'lionsmane', 'narwhal', 'seadragon', 'discus', 'octopus', 'molamola', 'idol', 'gatecarp', 'nautilus', 'batfish', 'coelacanth', 'frogfish', 'opah', 'seaturtle', 'emperorangel', 'butterflykoi'];
+    let raf = 0, sil = null, fish = [], t0 = 0;
+    function silhouettes(dpr) {
+      return PARADE.filter(id => SPECIES[id] && FishArt.has(id)).map(id => {
+        const b = FishArt.BOX[id], bw = b[1] - b[0], bh = b[3] - b[2], h = 46, w = Math.round(h * Math.min(2.6, bw / bh));
+        const c = document.createElement('canvas'); c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr);
+        const x = c.getContext('2d'); x.scale(dpr, dpr);
+        FishArt.drawFitted(x, id, 1.3, w / 2, h / 2, w, h, { fill: 1 });
+        x.globalCompositeOperation = 'source-in'; x.fillStyle = '#0a1426'; x.fillRect(0, 0, w, h);
+        return { c, w, h, col: RARITIES[SPECIES[id].rarity].color };
+      });
+    }
+    function start() {
+      const box = $('#m-new .wn-art'), cv = box.querySelector('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1);
+      const W2 = box.clientWidth || 440, H2 = box.clientHeight || 168;
+      cv.width = Math.round(W2 * dpr); cv.height = Math.round(H2 * dpr);
+      const x = cv.getContext('2d');
+      if (!sil) sil = silhouettes(dpr);
+      fish = sil.map((s, i) => ({ s, x: (i / sil.length) * (W2 + 160) - 80, y: H2 * (0.42 + ((i * 37) % 11) / 22), k: 0.55 + ((i * 53) % 9) / 18, ph: i * 1.7 })).sort((a, b) => a.k - b.k);
+      const calm = UIFX.reduced();
+      t0 = performance.now();
+      const frame = now => {
+        const t = (now - t0) / 1000;
+        x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W2, H2);
+        // the moon, its path on the water, and drifting motes of light
+        const mx = W2 * 0.72, my = H2 * 0.3;
+        let g = x.createRadialGradient(mx, my, 0, mx, my, 70); g.addColorStop(0, 'rgba(255,246,230,0.55)'); g.addColorStop(1, 'rgba(255,246,230,0)');
+        x.fillStyle = g; x.fillRect(0, 0, W2, H2);
+        x.fillStyle = '#fff6ea'; x.beginPath(); x.arc(mx, my, 15, 0, Math.PI * 2); x.fill();
+        x.fillStyle = 'rgba(16,20,56,0.55)'; x.fillRect(0, H2 * 0.56, W2, H2);
+        for (let i = 0; i < 14; i++) { const y = H2 * 0.58 + i * 6, w = 8 + i * 3; x.fillStyle = `rgba(255,236,220,${0.25 - i * 0.015})`; x.fillRect(mx - w / 2 + Math.sin(t * 1.3 + i) * 3, y, w, 1.2); }
+        for (const f of fish) {
+          if (!calm) f.x -= 18 * f.k * (1 / 60);
+          if (f.x < -f.s.w - 20) f.x = W2 + 20;
+          const y = f.y + Math.sin(t * 1.2 + f.ph) * 3, w = f.s.w * f.k, h = f.s.h * f.k;
+          x.save(); x.globalAlpha = 0.5 + 0.5 * f.k; x.shadowColor = f.s.col; x.shadowBlur = 10;
+          x.translate(f.x + w / 2, y); x.scale(-1, 1); x.drawImage(f.s.c, -w / 2, -h / 2, w, h);
+          x.restore();
+        }
+        for (let i = 0; i < 18; i++) { const px = (i * 97 + t * 8) % W2, py = H2 - ((t * (10 + i % 5 * 4) + i * 23) % H2), a = 0.3 + 0.3 * Math.sin(t * 2 + i); x.fillStyle = `rgba(200,255,240,${a})`; x.beginPath(); x.arc(px, py, 1.1, 0, Math.PI * 2); x.fill(); }
+        if (!calm) raf = requestAnimationFrame(frame);
+      };
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+      // the count climbs to its new total
+      const num = $('#m-new .wn-num'), from = +num.dataset.from, to = +num.dataset.to;
+      if (calm) { num.textContent = to; return; }
+      num.textContent = from;
+      const c0 = performance.now() + 550, dur = 1500;
+      const count = now => { const k = Math.min(1, Math.max(0, (now - c0) / dur)), e = 1 - Math.pow(1 - k, 3); num.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(count); else { num.closest('.wn-tile').classList.add('takes'); Sound.play('unlock'); } };
+      requestAnimationFrame(count);
+    }
+    return { start, stop() { cancelAnimationFrame(raf); raf = 0; } };
+  })();
+  $('#new-go').addEventListener('click', () => closeModal('#m-new'));
+  $('#new-map').addEventListener('click', () => { closeModal('#m-new', true); setTimeout(openMap, 320); });
+
   /* ================= Boot ================= */
   resize();
   Flourish.setLocation(save.loc, 0);
   updateHUD();
   toIdle();
   if (!save.intro) { openModal('#m-intro'); Sync.warm(); }
+  else if (!save.s2) { openModal('#m-new'); requestAnimationFrame(() => newsArt.start()); }
   if (save.marketGift) {
     const gift = save.marketGift;
     delete save.marketGift;

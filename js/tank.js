@@ -19,7 +19,8 @@ const Tank = (() => {
   /* ================= Temperaments =================
      zone: where in the water a fish likes to be (t top, m middle, b bottom); spd: cruising pace;
      flags: S schools, Y shy, P playful, T territorial, F forages, C curious, G glows, A lurks and ambushes,
-     H likes a hiding place, V swims upright, W walks the bottom, E long, eel-like body;
+     H likes a hiding place, V swims upright, W walks the bottom, E long, eel-like body, J drifts like a
+     jellyfish (upright, pulsing, and never perches);
      react: what it does when touched. */
   const TR = {
     trout: ['m', 1.1, 'C', 'dart'], salmon: ['m', 1.2, '', 'leap'], pomfret: ['m', 1.0, 'S', 'flash'],
@@ -43,16 +44,51 @@ const Tank = (() => {
     icefish: ['m', 0.65, 'G', 'glide'], swordfish: ['m', 1.6, '', 'dart'], flowerhorn: ['m', 0.9, 'TC', 'flare'],
     penguin: ['m', 1.5, 'PC', 'penguin'], dolphin: ['m', 1.4, 'PC', 'loop'],
     dragonfish: ['m', 1.0, 'GP', 'ember'],
+    // Series 2
+    rudd: ['t', 1.1, 'S', 'flash'], bream: ['b', 0.75, 'FS', 'nuzzle'], dace: ['m', 1.3, 'S', 'dart'], chub: ['m', 1.0, 'C', 'gulp'],
+    minnow: ['m', 1.3, 'SY', 'dart'], gudgeon: ['b', 0.9, 'FS', 'dart'], pumpkinseed: ['m', 0.9, 'TC', 'flare'], bleak: ['t', 1.4, 'S', 'flash'],
+    crappie: ['m', 0.9, 'SH', 'dart'], neon: ['m', 1.3, 'SG', 'flash'], glowlight: ['m', 1.2, 'SG', 'glow'], hatchetfish: ['t', 1.2, 'S', 'leap'],
+    guppy: ['t', 1.1, 'PC', 'wiggle'], pickerel: ['m', 1.1, 'AH', 'dart'], molly: ['m', 0.9, 'FP', 'nuzzle'],
+    damsel: ['m', 1.1, 'T', 'flare'], chromis: ['m', 1.2, 'S', 'flash'], anthias: ['m', 1.1, 'SP', 'wiggle'], goby: ['b', 0.8, 'HW', 'bury'],
+    blenny: ['b', 0.9, 'CW', 'hop'], banggai: ['m', 0.5, 'SY', 'glide'], sergeant: ['m', 1.1, 'ST', 'dart'], wrasse: ['m', 1.3, 'PC', 'wiggle'],
+    capelin: ['m', 1.4, 'S', 'flash'], haddock: ['b', 0.9, 'FS', 'gulp'], mackerel: ['m', 1.5, 'S', 'dart'], pollock: ['m', 1.2, 'S', 'dart'],
+    redfish: ['b', 0.6, 'Y', 'glide'], medaka: ['t', 1.1, 'S', 'dart'], bitterling: ['m', 1.0, 'SC', 'flash'], whitecloud: ['t', 1.2, 'S', 'flash'],
+    ayu: ['m', 1.3, 'T', 'dart'], gourami: ['m', 0.7, 'C', 'nuzzle'], danio: ['m', 1.0, 'SY', 'flash'],
+    garibaldi: ['m', 0.9, 'T', 'flare'], sardine: ['t', 1.5, 'S', 'flash'], seabream: ['m', 1.0, 'S', 'dart'], mullet: ['t', 1.1, 'S', 'leap'],
+    zander: ['b', 1.0, 'AY', 'dart'], muskie: ['m', 1.2, 'A', 'dart'], orfe: ['t', 1.2, 'SC', 'flash'], bowfin: ['b', 0.7, 'HT', 'gulp'],
+    piranha: ['m', 1.2, 'S', 'gulp'], knifefish: ['m', 0.6, 'YH', 'glide'], bichir: ['b', 0.6, 'HE', 'curl'], moray: ['b', 0.6, 'HAE', 'gulp'],
+    boxfish: ['m', 0.6, 'C', 'wiggle'], idol: ['m', 0.9, 'S', 'glide'], porcupinefish: ['m', 0.5, 'C', 'puff'], unicornfish: ['m', 1.1, 'S', 'dart'],
+    batfish: ['m', 0.6, 'CY', 'glide'], lumpfish: ['b', 0.4, 'CH', 'wiggle'], monkfish: ['b', 0.35, 'AH', 'gulp'], ratfish: ['b', 0.7, 'YG', 'glide'],
+    lingcod: ['b', 0.8, 'AT', 'gulp'], hifin: ['m', 0.8, 'F', 'glide'], giantgourami: ['m', 0.6, 'C', 'nuzzle'], mekong: ['b', 0.6, 'F', 'gulp'],
+    gurnard: ['b', 0.6, 'WC', 'flare'], johndory: ['m', 0.5, 'A', 'gulp'], scorpionfish: ['b', 0.3, 'AH', 'flare'], conger: ['b', 0.6, 'HE', 'curl'],
+    stargazer: ['b', 0.4, 'AH', 'bury'],
+    pondjelly: ['m', 0.35, 'JG', 'pulse'], goldentrout: ['m', 1.2, 'C', 'leap'], electriceel: ['b', 0.6, 'GHE', 'zap'], discus: ['m', 0.7, 'SY', 'glide'],
+    arapaima: ['m', 0.8, 'A', 'gulp'], seadragon: ['m', 0.25, 'Y', 'curl'], ribboneel: ['b', 0.5, 'HE', 'gulp'], emperorangel: ['m', 0.8, 'T', 'glide'],
+    cuttlefish: ['b', 0.5, 'WC', 'ink'], humphead: ['m', 0.7, 'C', 'nuzzle'], seaangel: ['m', 0.4, 'JG', 'pulse'], greenlandshark: ['b', 0.35, '', 'glide'],
+    lionsmane: ['m', 0.3, 'JG', 'pulse'], oranda: ['m', 0.6, 'CP', 'nuzzle'], butterflykoi: ['m', 0.7, 'C', 'nuzzle'], mahseer: ['m', 1.1, 'C', 'leap'],
+    nautilus: ['m', 0.4, 'Y', 'glide'], octopus: ['b', 0.6, 'HC', 'ink'], frogfish: ['b', 0.3, 'WA', 'gulp'], fireflysquid: ['m', 0.9, 'SG', 'glow'],
+    mantaray: ['m', 0.9, 'C', 'loop'], seaturtle: ['m', 0.6, 'C', 'glide'], narwhal: ['m', 1.0, 'PC', 'loop'], salamander: ['b', 0.3, 'WH', 'gulp'],
+    gatecarp: ['m', 1.0, 'GP', 'leap'], molamola: ['m', 0.4, 'C', 'flash'], opah: ['m', 1.2, '', 'flash'], coelacanth: ['b', 0.45, 'HY', 'glide'],
+    mermaid: ['m', 1.0, 'PCG', 'sing'],
   };
-  const GLOW = { lanternfish: '#8ff4ff', glassfish: '#cfeeff', anglerfish: '#b8ffe8', icefish: '#bfe4ff', dragonfish: '#ffb05a' };
-  const AIR = new Set(['gar', 'snakehead', 'betta', 'paradise', 'mudskipper', 'axolotl']);
+  const GLOW = {
+    lanternfish: '#8ff4ff', glassfish: '#cfeeff', anglerfish: '#b8ffe8', icefish: '#bfe4ff', dragonfish: '#ffb05a',
+    neon: '#6ae8ff', glowlight: '#ff9a60', pondjelly: '#ffd0b0', lionsmane: '#ffb070', seaangel: '#ffc0b0', electriceel: '#a8e8ff',
+    fireflysquid: '#6ac8ff', ratfish: '#9affc8', gatecarp: '#ffc860', mermaid: '#a8fff0',
+  };
+  const AIR = new Set(['gar', 'snakehead', 'betta', 'paradise', 'mudskipper', 'axolotl', 'bowfin', 'bichir', 'electriceel', 'arapaima', 'gourami', 'giantgourami', 'seaturtle', 'narwhal']);
+  // bodies that do not bend as they swim (a shell, a box, a disc, a frond-covered dragon, wings seen from above)
+  const RIGID = new Set(['penguin', 'puffer', 'seahorse', 'boxfish', 'porcupinefish', 'lumpfish', 'seaturtle', 'nautilus', 'frogfish', 'molamola', 'seadragon', 'mantaray']);
+  // the swift and the playful who sometimes lap the whole tank
+  const LAPS = new Set(['penguin', 'dolphin', 'dragonfish', 'swordfish', 'flyingfish', 'mantaray', 'narwhal', 'opah', 'mermaid']);
   const TALL = new Set(['angelfish', 'seahorse', 'penguin', 'lionfish', 'pomfret', 'butterflyfish', 'mandarin']);
   const traits = id => {
     const t = TR[id] || ['m', 1, '', 'dart'];
     const f = t[2];
-    return { zone: t[0], spd: t[1], flags: f, react: t[3], S: f.includes('S'), Y: f.includes('Y'), P: f.includes('P'), T: f.includes('T'), F: f.includes('F'), C: f.includes('C'), G: f.includes('G'), A: f.includes('A'), H: f.includes('H'), V: f.includes('V'), W: f.includes('W'), E: f.includes('E') };
+    return { zone: t[0], spd: t[1], flags: f, react: t[3], S: f.includes('S'), Y: f.includes('Y'), P: f.includes('P'), T: f.includes('T'), F: f.includes('F'), C: f.includes('C'), G: f.includes('G'), A: f.includes('A'), H: f.includes('H'), V: f.includes('V'), W: f.includes('W'), E: f.includes('E'), J: f.includes('J') };
   };
   function temperament(id) {
+    if (id === 'mermaid') return 'Playful, curious and always singing';
     const t = traits(id), bits = [];
     if (t.P) bits.push('playful');
     if (t.C) bits.push('curious');
@@ -63,6 +99,8 @@ const Tank = (() => {
     if (t.F && bits.length < 2) bits.push('always rummaging');
     if (t.G && bits.length < 2) bits.push('softly aglow');
     if (t.H && !t.Y && bits.length < 2) bits.push('fond of a hiding place');
+    if (t.J && bits.length < 3) bits.push('drifting and dreamy');
+    if (t.W && bits.length < 2) bits.push('happiest walking the bottom');
     if (t.spd >= 1.3 && bits.length < 3) bits.push('quick');
     if (t.spd <= 0.5 && bits.length < 3) bits.push('unhurried');
     if (!bits.length) bits.push('easy-going');
@@ -102,7 +140,8 @@ const Tank = (() => {
     dirty = true;
     if ((cur < 50) !== (nv < 50) || (cur < 80) !== (nv < 80)) compDirty = true;
     if (cur < 80 && nv >= 80) badge('bestie');
-    if (nv >= 100 && a.id === b.id && !S.mates[a.uid] && !S.mates[b.uid]) {
+    // (two mermaids are the dearest of friends, never mates)
+    if (nv >= 100 && a.id === b.id && a.id !== 'mermaid' && !S.mates[a.uid] && !S.mates[b.uid]) {
       S.mates[a.uid] = b.uid; S.mates[b.uid] = a.uid; compDirty = true;
       badge('couple', { id: a.id });
       if (live) celebrate(a, b);
@@ -612,14 +651,15 @@ const Tank = (() => {
       }
       if (tr.W && p.kind !== 'hide' && p.kind !== 'nibble') w = 0;
       if (tr.V && !['perch', 'hide', 'shade'].includes(p.kind)) w *= 0.2;
+      if (tr.J && !['gather', 'glow', 'shade'].includes(p.kind)) w *= 0.15;
       add(w, () => visit(f, p));
     }
-    if (sc.balls && !tr.V) add(tr.P ? 1.4 : tr.C ? 0.5 : 0.08, () => { const b = pick(sc.balls); f.poi = { kind: 'ball', ball: b }; go(f, 'poi', rand(6, 10), b.x, floorAt(b.x) - b.r); });
+    if (sc.balls && !tr.V && !tr.J) add(tr.P ? 1.4 : tr.C ? 0.5 : 0.08, () => { const b = pick(sc.balls); f.poi = { kind: 'ball', ball: b }; go(f, 'poi', rand(6, 10), b.x, floorAt(b.x) - b.r); });
     if (tr.F || tr.W) add(tr.W ? 3 : 2, () => { const [x] = spot(f); go(f, 'forage', rand(6, 12), x, floorAt(x) - f.hh); });
     if (AIR.has(f.id) || (tr.zone === 't' && !tr.W)) add(0.6, () => go(f, 'surface', rand(3, 5), f.x + rand(-2, 2) * f.len, sc.surf + f.hh * 0.6));
     if (tr.react === 'leap') add(0.35, () => { go(f, 'surface', 5, f.x + f.face * f.len * 3, sc.surf + f.hh, 1.6); f.wantLeap = true; });
     if (sc.target && f.id === 'archerfish') add(7, () => go(f, 'aim', 7, sc.target.x - f.face * f.len * 0.5, sc.surf + f.hh * 1.4, 1.2));
-    if (['penguin', 'dolphin', 'dragonfish', 'swordfish', 'flyingfish'].includes(f.id)) add(0.9, () => lap(f, 1.9));
+    if (LAPS.has(f.id)) add(0.9, () => lap(f, 1.9));
     const friends = bondsOf(f.uid).filter(b => b.v >= 50 && byUid(b.uid));
     if (friends.length) add(mateOf(f.uid) !== undefined ? 2.6 : 1.2, () => {
       const g = byUid(friends[0].v > 100 || Math.random() < 0.6 ? friends[0].uid : pick(friends).uid);
@@ -813,7 +853,9 @@ const Tank = (() => {
     const dx = f.tx - f.x, dy = f.ty - f.y, d = Math.hypot(dx, dy) || 1;
     const arrive = clamp(d / (f.len * 1.1), 0, 1);
     let dvx = dx / d * sp * arrive, dvy = dy / d * sp * arrive;
-    if (!f.tr.V && !f.tr.E && f.state !== 'loop' && f.state !== 'leap') dvy = clamp(dvy, -sp * 0.65, sp * 0.65);
+    if (!f.tr.V && !f.tr.J && !f.tr.E && f.state !== 'loop' && f.state !== 'leap') dvy = clamp(dvy, -sp * 0.65, sp * 0.65);
+    // a jellyfish rises a little with every pulse of its bell, and sinks between
+    if (f.tr.J) dvy += (Math.sin(f.wave) - 0.15) * base * 0.7;
     for (const o of fish) {
       if (o === f || o.leaving || (f.int && f.int === o.int)) continue;
       const ox = f.x - o.x, oy = f.y - o.y, r = (f.len + o.len) * 0.3;
@@ -838,7 +880,7 @@ const Tank = (() => {
     const v = Math.hypot(f.vx, f.vy);
     if (f.faceLock <= 0 && !(f.react && f.react.kind === 'spin')) { if (f.vx > base * 0.14) f.face = 1; else if (f.vx < -base * 0.14) f.face = -1; }
     f.flip += (f.face - f.flip) * Math.min(1, dt * 6.5);
-    const tilt = f.tr.V || f.tr.W ? 0 : clamp(Math.atan2(f.vy, Math.abs(f.vx) + base * 0.3) * 0.85, -0.55, 0.55);
+    const tilt = f.tr.V || f.tr.W || f.tr.J ? 0 : clamp(Math.atan2(f.vy, Math.abs(f.vx) + base * 0.3) * 0.85, -0.55, 0.55);
     // a fish pitching up or down arches its body into the climb
     f.arch += (clamp((tilt - f.tilt) * 1.6, -0.45, 0.45) - f.arch) * Math.min(1, dt * 6);
     f.tilt += (tilt - f.tilt) * Math.min(1, dt * 4);
@@ -850,7 +892,7 @@ const Tank = (() => {
     f.pvx = f.vx; f.pvy = f.vy;
     const effort = clamp(0.2 + sr * 0.55 + accel * 0.6 + Math.abs(f.face - f.flip) * 0.3 + (f.boost > 1.6 ? 0.35 : 0), 0.18, 1.6);
     f.effort += (effort - f.effort) * Math.min(1, dt * 4);
-    const kind = f.tr.V ? 3.4 : f.id === 'puffer' ? 2.6 : f.tr.E ? 0.75 : 1;
+    const kind = f.tr.V ? 3.4 : f.tr.J ? 1.3 : f.id === 'puffer' ? 2.6 : f.tr.E ? 0.75 : 1;
     f.wave += dt * TAU * kind * (0.5 + f.effort * 1.15) * clamp(Math.sqrt(9 / f.lenU), 0.6, 1.5);
     f.chew = Math.max(0, f.chew - dt * 1.3);
     f.sr = sr;
@@ -883,7 +925,7 @@ const Tank = (() => {
     if (a.id === 'dolphin') o.push(['ring', 3]);
     if (a.len < b.len * 0.55 && !A.T) o.push(['clean', b.len > a.len * 1.8 ? 2 : 0.5]);
     if (a.id === 'anglerfish' && b.len < a.len * 0.9) o.push(['lure', 4]);
-    if (a.id === 'dragonfish' || b.id === 'dragonfish') o.push(['escort', 3]);
+    if (a.id === 'dragonfish' || b.id === 'dragonfish' || a.id === 'mermaid' || b.id === 'mermaid') o.push(['escort', 3]);
     if (same && A.S) o.push(['swimwith', 2]);
     if (a.id === 'penguin' || b.id === 'penguin') o.push(['tag', 2]);
     o.push(['greet', 2], ['circle', 1.1]);
@@ -932,14 +974,14 @@ const Tank = (() => {
         break;
       }
       case 'swimwith': case 'escort': {
-        const lead = I.kind === 'escort' && b.id === 'dragonfish' ? b : a, fol = lead === a ? b : a;
+        const lead = I.kind === 'escort' && (b.id === 'dragonfish' || b.id === 'mermaid') ? b : a, fol = lead === a ? b : a;
         if (!I.goal || Math.hypot(lead.x - I.goal[0], lead.y - I.goal[1]) < lead.len) I.goal = spot(lead, lead.tr.zone === 'b' && !fol.tr.W ? 'm' : lead.tr.zone);
         lead.tx = I.goal[0]; lead.ty = I.goal[1]; lead.boost = 0.9;
         const side = I.side || (I.side = Math.random() < 0.5 ? 1 : -1);
         fol.tx = lead.x - lead.face * lead.len * 0.3; fol.ty = lead.y + side * (lead.dh + fol.dh) * 0.38; fol.boost = 1.4;
         fol.tz = lead.tz;
         if (mateOf(a.uid) === b.uid && (I.hT -= dt) <= 0) { I.hT = rand(1.4, 2.6); heart((a.x + b.x) / 2, Math.min(a.y, b.y) - U * 2, 0.6); }
-        if (I.kind === 'escort' && Math.random() < dt * 6) ember(fol.x, fol.y, 1);
+        if (I.kind === 'escort' && Math.random() < dt * 6) { if (lead.id === 'mermaid') { if (Math.random() < 0.35) note(lead.x + lead.face * lead.len * 0.35, lead.y - lead.dh * 0.4); else TankEnv.bubble(sc, fol.x, fol.y, U * rand(0.15, 0.3), { z: fol.z }); } else ember(fol.x, fol.y, 1); }
         break;
       }
       case 'tag': {
@@ -1015,7 +1057,7 @@ const Tank = (() => {
   }
 
   /* ================= Touch ================= */
-  const RDUR = { dart: 1, leap: 3, flash: 0.9, gulp: 1, nuzzle: 4, hop: 1.1, glow: 2.6, wiggle: 1.3, glide: 2.8, flare: 2, bury: 5, curl: 2, spin: 1.3, puff: 4, squirt: 1.2, bubble: 4.5, blush: 2.4, penguin: 3, loop: 2.4, ember: 2.4 };
+  const RDUR = { dart: 1, leap: 3, flash: 0.9, gulp: 1, nuzzle: 4, hop: 1.1, glow: 2.6, wiggle: 1.3, glide: 2.8, flare: 2, bury: 5, curl: 2, spin: 1.3, puff: 4, squirt: 1.2, bubble: 4.5, blush: 2.4, penguin: 3, loop: 2.4, ember: 2.4, pulse: 2.2, ink: 1.4, zap: 1.6, sing: 4.2 };
   function reactTo(f, x, y) {
     f.taps = f.taps.filter(t => T - t < 4);
     f.taps.push(T);
@@ -1051,6 +1093,22 @@ const Tank = (() => {
       case 'penguin': f.trail = 3; lap(f, 2.7); break;
       case 'loop': f.lc = [f.x + f.face * f.len * 0.3, f.y - f.len * 1.05]; f.lr = f.len * 1.05; f.trail = 2.5; go(f, 'loop', 2.2, f.x, f.y, 2.2); break;
       case 'ember': f.glow = 1; ember(f.x, f.y, 18); for (const o of fish) if (o !== f && isFree(o) && Math.hypot(o.x - f.x, o.y - f.y) < U * 30 && Math.random() < 0.6) startInteraction(f, o, 'escort'); break;
+      // a jellyfish (or sea angel) flushes with light and pulses itself up and away
+      case 'pulse': f.glow = 1; go(f, 'wander', 2.2, clamp(f.x + rand(-0.6, 0.6) * f.len, sc.swim.x0 + f.len, sc.swim.x1 - f.len), Math.max(sc.swim.y0 + f.hh, f.y - f.len * 1.6), 2); break;
+      // an octopus or cuttlefish leaves a cloud of ink where it was, and is gone
+      case 'ink': inkCloud(f.x - f.face * f.len * 0.2, f.y); flee(f, x, y, 1.2, 3.2); break;
+      // the electric eel lights up and crackles, and every fish near it scatters
+      case 'zap':
+        f.glow = 1; bolts(f);
+        for (const o of fish) if (o !== f && !o.leaving && !o.free && Math.hypot(o.x - f.x, o.y - f.y) < U * 26) { o.flash = 1; flee(o, f.x, f.y, rand(0.8, 1.2), 2.8); }
+        break;
+      // the mermaid sings: notes rise around her, and the fish nearby come to listen
+      case 'sing':
+        f.glow = 1; go(f, 'idle', 4, f.x, f.y);
+        for (let i = 0; i < 6; i++) setTimeout(() => { if (isOpen && !f.leaving) note(f.x + f.flip * f.len * 0.35, f.y - f.dh * 0.4); }, i * 520);
+        for (const o of fish) if (o !== f && isFree(o) && !o.tr.W && Math.hypot(o.x - f.x, o.y - f.y) < U * 45) { const a = rand(0, TAU); go(o, 'gather', rand(4, 6), clamp(f.x + Math.cos(a) * f.len * 0.9, sc.swim.x0 + o.len, sc.swim.x1 - o.len), clamp(f.y + Math.sin(a) * f.len * 0.5, sc.swim.y0 + o.hh, floorAt(f.x) - o.hh), 1.2); o.face = Math.sign(f.x - o.x) || o.face; o.faceLock = 2; }
+        if (Math.random() < 0.5) heart(f.x, f.y - f.dh * 0.7, 0.7);
+        break;
     }
   }
   function endReact(f) {
@@ -1295,6 +1353,16 @@ const Tank = (() => {
   function heart(x, y, s = 1) { spawn({ kind: 'heart', x, y, s, t: 0, ph: rand(0, TAU) }); }
   function sparkle(x, y, col, n = 3, s = 1) { for (let i = 0; i < n; i++) spawn({ kind: 'spark', x: x + rand(-1, 1) * U * 2 * s, y: y + rand(-1, 1) * U * 1.5 * s, col, s: s * rand(0.6, 1.1), t: 0, life: rand(0.5, 0.9) }); }
   function ember(x, y, n) { for (let i = 0; i < n; i++) spawn({ kind: 'ember', x: x + rand(-1, 1) * U, y: y + rand(-1, 1) * U, vx: rand(-1, 1) * U * 6, vy: rand(-1, 0.3) * U * 5, t: 0, life: rand(0.8, 1.6) }); }
+  function note(x, y) { spawn({ kind: 'note', x, y, vx: rand(-0.6, 1) * U * 1.6, s: rand(0.8, 1.15), two: Math.random() < 0.4, ph: rand(0, TAU), t: 0, life: rand(2, 2.8) }); }
+  function inkCloud(x, y) { for (let i = 0; i < 7; i++) spawn({ kind: 'ink', x: x + rand(-1, 1) * U * 1.5, y: y + rand(-1, 1) * U, vx: rand(-1, 1) * U * 1.2, vy: rand(-1, 0.4) * U, r: U * rand(1.4, 2.6), t: 0, life: rand(2.6, 3.6) }); }
+  function bolts(f) {
+    for (let i = 0; i < 7; i++) {
+      const a = rand(0, TAU), L = f.len * rand(0.5, 1.1), pts = [[f.x + rand(-0.4, 0.4) * f.len, f.y]];
+      for (let k = 1; k <= 5; k++) pts.push([pts[0][0] + Math.cos(a) * L * k / 5 + rand(-1, 1) * U * 0.9, pts[0][1] + Math.sin(a) * L * k / 5 + rand(-1, 1) * U * 0.9]);
+      spawn({ kind: 'bolt', pts, t: 0, life: rand(0.25, 0.5), delay: i * 0.06 });
+    }
+    sparkle(f.x, f.y, '#cff4ff', 6);
+  }
   function puffSand(x, y, s) { const col = sc.id === 'reef' ? '232,214,170' : sc.id === 'palace' ? '170,180,240' : sc.id === 'bowl' ? '220,200,230' : '170,150,110'; for (let i = 0; i < 6 * s; i++) spawn({ kind: 'sand', x: x + rand(-1, 1) * U, y: y - U * 0.3, vx: rand(-1, 1) * U * 5, vy: -rand(1, 3.5) * U, t: 0, life: rand(0.8, 1.4), col }); }
   function ripple(x, y, s = 1) { spawn({ kind: 'ripple', x, y, s, t: 0 }); }
   function splash(x, size) {
@@ -1347,6 +1415,9 @@ const Tank = (() => {
         case 'sand': p.x += p.vx * dt; p.y += p.vy * dt; p.vy += U * 3 * dt; p.vx *= Math.exp(-dt * 2.5); dead = p.t > p.life; break;
         case 'ripple': dead = p.t > 1.1; break;
         case 'ember': p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= U * 2 * dt; dead = p.t > p.life; break;
+        case 'note': p.y -= U * 2.6 * dt; p.x += (p.vx + Math.sin(p.t * 2.4 + p.ph) * U * 1.2) * dt; dead = p.t > p.life || p.y < sc.surf; break;
+        case 'ink': p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-dt); p.vy *= Math.exp(-dt); p.r += U * 1.5 * dt; dead = p.t > p.life; break;
+        case 'bolt': dead = p.t > p.life + (p.delay || 0); break;
         case 'drop': p.x += p.vx * dt; p.y += p.vy * dt; p.vy += U * 55 * dt; dead = p.vy > 0 && p.y > sc.surf; break;
         case 'tap': dead = p.t > 0.8; break;
       }
@@ -1394,7 +1465,7 @@ const Tank = (() => {
     if (Math.abs(flip) < 0.1) flip = flip < 0 ? -0.1 : 0.1;
     let rot = f.tilt + Math.sin(T * 24) * 0.12 * f.wobble;
     if (f.react && f.react.kind === 'curl') rot += Math.sin(f.react.t * 7) * 0.5 * (1 - f.react.t / f.react.dur);
-    if (f.tr.V) rot += Math.sin(T * 1.1 + f.uid) * 0.06 + Math.sin(f.wave * 0.5) * 0.03;
+    if (f.tr.V || f.tr.J) rot += Math.sin(T * 1.1 + f.uid) * 0.06 + Math.sin(f.wave * 0.5) * 0.03;
     if (f.id === 'penguin' || f.id === 'puffer') rot += Math.sin(f.wave) * 0.04 * f.effort;
     // after a mouthful: a quick little shake of the head as it chews
     if (f.chew > 0) { rot += Math.sin(T * 26) * 0.04 * f.chew; h *= 1 + Math.sin(T * 26) * 0.025 * f.chew; }
@@ -1403,7 +1474,7 @@ const Tank = (() => {
     c.translate(f.x, f.y);
     c.scale(flip, 1);
     c.rotate(rot);
-    const bends = !(f.tr.V || f.id === 'penguin' || f.id === 'puffer' || f.id === 'seahorse') && w >= 14;
+    const bends = !(f.tr.V || f.tr.J || RIGID.has(f.id)) && w >= 14;
     if (!bends) c.drawImage(img, -w / 2, -h / 2, w, h);
     else {
       // the body as a strip of slices along a wave that runs from head to tail: the head stays steady, the
@@ -1651,6 +1722,26 @@ const Tank = (() => {
         case 'heart': { const a = Math.min(1, p.t * 4) * (1 - Math.max(0, p.t - 1.3) / 0.7), s = U * 1.1 * p.s * (0.7 + Math.min(0.3, p.t)); c.save(); c.globalAlpha = a; c.shadowColor = 'rgba(255,120,170,0.8)'; c.shadowBlur = U * 1.2; heartPath(c, p.x, p.y, s); c.fillStyle = '#ff8ab4'; c.fill(); c.restore(); break; }
         case 'spark': { const k = p.t / p.life; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.sin(k * Math.PI); star(c, p.x, p.y, U * 0.9 * p.s, p.col); c.restore(); break; }
         case 'ember': { const k = p.t / p.life; c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(255,${150 + Math.round(80 * (1 - k))},80,${1 - k})`; c.beginPath(); c.arc(p.x, p.y, U * 0.35 * (1 - k * 0.5), 0, TAU); c.fill(); c.restore(); break; }
+        case 'note': {
+          // a little musical note in gold, rocking as it rises
+          const k = p.t / p.life, a = Math.min(1, p.t * 3) * (1 - Math.max(0, k - 0.6) / 0.4), s = U * 0.55 * p.s;
+          c.save(); c.globalAlpha = a; c.translate(p.x, p.y); c.rotate(Math.sin(p.t * 3 + p.ph) * 0.2);
+          c.shadowColor = 'rgba(255,220,140,0.9)'; c.shadowBlur = U * 0.8; c.fillStyle = '#ffe6a0'; c.strokeStyle = '#ffe6a0'; c.lineWidth = s * 0.35; c.lineCap = 'round';
+          c.beginPath(); c.ellipse(0, 0, s, s * 0.72, -0.4, 0, TAU); c.fill();
+          c.beginPath(); c.moveTo(s * 0.9, -s * 0.2); c.lineTo(s * 0.9, -s * 3.2);
+          if (p.two) { c.lineTo(s * 3.4, -s * 3.8); c.lineTo(s * 3.4, -s * 0.8); c.stroke(); c.beginPath(); c.ellipse(s * 2.5, -s * 0.6, s, s * 0.72, -0.4, 0, TAU); c.fill(); }
+          else { c.quadraticCurveTo(s * 2.4, -s * 2.4, s * 2, -s * 1.2); c.stroke(); }
+          c.restore(); break;
+        }
+        case 'ink': { const k = p.t / p.life, a = 0.5 * (1 - k) * Math.min(1, p.t * 5); const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, `rgba(30,22,34,${a})`); g.addColorStop(1, 'rgba(30,22,34,0)'); c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill(); break; }
+        case 'bolt': {
+          const tt = p.t - (p.delay || 0);
+          if (tt < 0) break;
+          const a = 1 - tt / p.life;
+          c.save(); c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round'; c.lineCap = 'round';
+          for (const [w, col] of [[U * 0.5, `rgba(120,200,255,${0.35 * a})`], [U * 0.16, `rgba(235,250,255,${a})`]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); p.pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
+          c.restore(); break;
+        }
         case 'text': { const a = 1 - Math.max(0, p.t - 0.8) / 0.6; c.save(); c.globalAlpha = a; c.font = `800 ${Math.round(U * 2.2)}px Nunito, system-ui, sans-serif`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(10,20,30,0.7)'; c.strokeText(`+${p.v}`, p.x, p.y); c.fillStyle = '#ffe9a8'; c.fillText(`+${p.v}`, p.x, p.y); c.restore(); break; }
         case 'ring': { const a = (1 - p.t / p.life) * 0.85; c.save(); c.translate(p.x, p.y); c.rotate(-0.15); c.beginPath(); c.ellipse(0, 0, p.r * 0.42, p.r, 0, 0, TAU); c.strokeStyle = `rgba(225,245,255,${a})`; c.lineWidth = Math.max(1.5, U * 0.5); c.stroke(); c.restore(); break; }
         case 'jet': { const k = p.t / 0.6; c.save(); c.strokeStyle = `rgba(220,245,255,${0.9 * (1 - k)})`; c.lineWidth = Math.max(1.2, U * 0.35); c.lineCap = 'round'; c.beginPath(); const e = Math.min(1, k * 2.2); c.moveTo(p.x, p.y); c.quadraticCurveTo(lerp(p.x, p.tx, 0.4), Math.min(p.y, p.ty) - U * 3, lerp(p.x, p.tx, e), lerp(p.y, p.ty, e)); c.stroke(); c.restore(); break; }
@@ -1710,7 +1801,7 @@ const Tank = (() => {
       think(f, dt);
       f.puff = f.react && f.react.kind === 'puff' ? Math.min(1, f.puff + dt * 3) : Math.max(0, f.puff - dt * (f.int && f.int.kind === 'puff' ? 0 : 0.5));
       f.flare = f.int && f.int.kind === 'flare' ? f.flare : f.react && f.react.kind === 'flare' ? 1 : Math.max(0, f.flare - dt * 1.5);
-      f.glow = f.react && ['glow', 'ember'].includes(f.react.kind) ? 1 : Math.max(0, f.glow - dt * 0.6);
+      f.glow = f.react && ['glow', 'ember', 'pulse', 'zap', 'sing'].includes(f.react.kind) ? 1 : Math.max(0, f.glow - dt * 0.6);
       f.wobble = Math.max(0, f.wobble - dt * 0.9); f.gulp = Math.max(0, f.gulp - dt * 2.2); f.flash = Math.max(0, f.flash - dt * 1.6);
       f.blush = Math.max(0, f.blush - dt * 0.35); f.trail = Math.max(0, f.trail - dt);
       if (f.cocoon > 0 && !(f.react && f.react.kind === 'bubble')) f.cocoon = Math.max(0, f.cocoon - dt * 2);
@@ -1747,7 +1838,7 @@ const Tank = (() => {
       const P = poi ? [poi] : sc.pois.filter(p => p.kind === 'through' && !p.deco);
       if (!P.length) return;
       const p = pick(P), s0 = p.path[0];
-      const line = fish.filter(f => isFree(f) && !f.tr.W && !f.tr.V).sort((a, b) => Math.hypot(a.x - s0[0], a.y - s0[1]) - Math.hypot(b.x - s0[0], b.y - s0[1])).slice(0, n);
+      const line = fish.filter(f => isFree(f) && !f.tr.W && !f.tr.V && !f.tr.J).sort((a, b) => Math.hypot(a.x - s0[0], a.y - s0[1]) - Math.hypot(b.x - s0[0], b.y - s0[1])).slice(0, n);
       line.forEach((f, i) => { visit(f, p); f.boost = 1.25 - i * 0.04; f.dur = 24; });
     },
     look(x, y, secs) { for (const f of fish) if (!f.leaving && !f.free && f.state !== 'social') { go(f, 'look', secs * rand(0.8, 1.3), f.x, f.y, 0.3); f.face = Math.sign(x - f.x) || f.face; f.faceLock = secs; } },
@@ -2061,7 +2152,7 @@ const Tank = (() => {
         <div class="fc-title"><h3>${esc(sp.name)}</h3>${tags.map(t => `<em class="tag">${t}</em>`).join('')}</div>
         <button type="button" class="fc-close" data-tk="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
-      <p class="fc-meta"><i class="dot"></i>${R.name} · ${rec.kg.toFixed(2)} kg · ${Math.round(rec.cm)} cm</p>
+      <p class="fc-meta"><i class="dot"></i>${R.name} · ${kgText(rec.kg)} · ${Math.round(rec.cm)} cm</p>
       <p class="fc-mood">${temperament(f.id)}</p>
       ${happyHTML}
       ${bondHTML ? `<ul class="fc-bonds">${bondHTML}</ul>` : ''}
@@ -2134,7 +2225,7 @@ const Tank = (() => {
             <canvas class="fr-art" data-fish="${f.id}" aria-hidden="true"></canvas>
             <div class="fr-main">
               <button type="button" class="fr-name fr-link" data-tk="show" data-uid="${f.uid}">${esc(sp.name)}${mate ? `<span class="fr-heart" role="img" aria-label="${miss ? 'misses its mate' : 'has a mate'}">${heartSVG(!!miss)}</span>` : ''}${tags.map(t => `<em class="tag">${t}</em>`).join('')}</button>
-              <span class="fr-meta"><i class="dot"></i>${R.name} · ${f.kg.toFixed(2)} kg · ${Math.round(f.cm)} cm<span class="fr-mood" role="img" aria-label="${esc(`${moodName(md.mult)}, about ${rateWord(rate)} pearls an hour`)}"><i class="mi"${tipAttr(`${moodName(md.mult)} · pearls ×${md.mult.toFixed(1)}`)}>${faceSVG(moodKey(md.mult))}</i><span class="pgauge sm"${tipAttr(`About ${rateWord(rate)} pearls an hour`)}>${gaugeHTML(rate)}</span></span></span>
+              <span class="fr-meta"><i class="dot"></i>${R.name} · ${kgText(f.kg)} · ${Math.round(f.cm)} cm<span class="fr-mood" role="img" aria-label="${esc(`${moodName(md.mult)}, about ${rateWord(rate)} pearls an hour`)}"><i class="mi"${tipAttr(`${moodName(md.mult)} · pearls ×${md.mult.toFixed(1)}`)}>${faceSVG(moodKey(md.mult))}</i><span class="pgauge sm"${tipAttr(`About ${rateWord(rate)} pearls an hour`)}>${gaugeHTML(rate)}</span></span></span>
             </div>
             <span class="fr-val">${pearlsHTML(f.value)}</span>
             <div class="fr-act">

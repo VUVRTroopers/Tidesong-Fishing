@@ -144,6 +144,8 @@ const Sound = (() => {
     coralspire: { dur: 1.8, damp: 7000, pre: 0.012, build: 0.02 },
     frostveil:  { dur: 5.2, damp: 4200, pre: 0.03, build: 0.3, early: [[0.21, 1.0], [0.44, 0.7], [0.7, 0.45]] },
     dragonmere: { dur: 4.4, damp: 3300, pre: 0.04, build: 0.08, early: [[0.08, 0.5], [0.15, 0.3]] },
+    // the cove: sound comes back off the sea stacks and the headland
+    sirensong:  { dur: 3.9, damp: 4300, pre: 0.026, build: 0.06, early: [[0.13, 0.42], [0.27, 0.28], [0.41, 0.16]] },
   };
   function makeIR(sp) {
     const sr = ctx.sampleRate, len = Math.floor(sr * sp.dur), b = ctx.createBuffer(2, len, sr);
@@ -576,6 +578,12 @@ const Sound = (() => {
         wood(midi(52), { gain: 0.075, dur: 0.32, pan, wet: 0.3 });
         wood(midi(45), { t: 0.02, gain: 0.04, dur: 0.4, pan, wet: 0.3 });
         noise({ type: 'bandpass', f: 700, q: 1.5, a: 0.001, d: 0.05, gain: 0.03, pan });
+      } else if (kind === 'glass') {
+        // a glass float: a hollow knock and a clear ring
+        wood(midi(72), { gain: 0.04, dur: 0.12, pan, wet: 0.25 });
+        bell(midi([88, 86, 91][pickV('glassKnock', 3)]), { gain: 0.026, dur: 1.2, partials: GLASS, pan, wet: 0.4 });
+        bell(midi(100), { t: 0.02, gain: 0.008, dur: 0.5, partials: GLASS, pan, wet: 0.35, beat: false });
+        bubble(rand(700, 900), { t: 0.06, dur: 0.04, gain: 0.012, pan });
       } else {
         noise({ type: 'bandpass', f: 1700, f1: 900, q: 0.8, a: 0.002, d: 0.07, gain: 0.035, pan, wet: 0.2 });
         wood(midi(67), { gain: 0.02, dur: 0.1, pan, wet: 0.2 });
@@ -930,6 +938,22 @@ const Sound = (() => {
     puff() { osc(260, { type: 'triangle', glide: 540, a: 0.02, hold: 0.18, d: 0.2, gain: 0.026, wet: 0.2 }); bubble(rand(300, 380), { t: 0.05, dur: 0.1, gain: 0.018 }); },
     boop() { bubble(rand(600, 820), { dur: 0.07, gain: 0.03 }); pluck(midi([86, 88, 84, 91][pickV('boop', 4)]), { gain: 0.012, dur: 0.6, wet: 0.3 }); },
     gulp(tier = 0) { bubble(rand(240, 380) * (1 - tier * 0.05), { dur: rand(0.05, 0.09), gain: 0.024, wet: 0.25 }); },
+    /* The mermaid's song: a few wordless notes, each sliding up into place with a singer's vibrato, a softer
+       voice an octave below; o.gain scales it, o.pan places it, o.far puts it out across the water. */
+    siren(o = {}) {
+      const P = [[[76, 0.34], [79, 0.3], [81, 0.52], [84, 0.38], [81, 0.8]], [[74, 0.3], [76, 0.3], [79, 0.46], [76, 0.3], [74, 0.9]],
+        [[81, 0.36], [79, 0.3], [76, 0.44], [79, 0.36], [72, 0.9]], [[79, 0.3], [81, 0.3], [84, 0.5], [86, 0.34], [84, 0.9]]][pickV('siren', 4)];
+      const g = (o.gain ?? 1) * 0.024, wet = o.far ? 0.85 : 0.62, pan = o.pan ?? rand(-0.25, 0.25);
+      const R = o.dest ? { dest: o.dest, verb: o.verb, lp: o.far ? 3200 : undefined } : {};
+      let t = o.t || 0;
+      for (const [n, d] of P) {
+        const f = midi(n);
+        osc(f * 0.97, { ...R, t, glide: f, glideTime: 0.09, a: 0.07, hold: d * 0.7, d: 0.42, gain: g, pan, wet, vib: [5.4, 16] });
+        osc(f / 2, { ...R, t: t + 0.02, type: 'warm', a: 0.1, hold: d * 0.6, d: 0.4, gain: g * 0.32, pan, wet });
+        t += d;
+      }
+      bell(midi(P[P.length - 1][0] + 12), { ...R, t: t - 0.4, gain: g * 0.4, dur: 2.4, partials: GLASS, pan, wet: 0.7, beat: false });
+    },
     mates() { const v = pickV('mates', 3); [[76, 81, 84, 88], [74, 79, 83, 86], [72, 76, 79, 84]][v].forEach((n, i) => pluck(midi(n), { t: i * 0.11, gain: 0.04, dur: 1.6, wet: 0.35 })); bell(midi([93, 91, 96][v]), { t: 0.5, gain: 0.02, dur: 2.4, partials: GLASS, wet: 0.5 }); },
     shy() { osc(900, { type: 'triangle', glide: 480, a: 0.005, d: 0.16, gain: 0.014, wet: 0.2 }); },
     squirt() { noise({ type: 'bandpass', f: 2600, f1: 1600, q: 1.5, a: 0.004, d: 0.12, gain: 0.03, wet: 0.15 }); bubble(1100, { t: 0.3, dur: 0.04, gain: 0.02 }); },
@@ -966,6 +990,16 @@ const Sound = (() => {
         case 'penguin': noise({ type: 'bandpass', f: 700, f1: 1800, fTime: 0.3, q: 1, a: 0.03, d: 0.3, gain: 0.03, pan, wet: 0.2 }); pluck(midi(86), { t: 0.1, gain: 0.03, dur: 0.6, wet: 0.25 }); pluck(midi(91), { t: 0.18, gain: 0.03, dur: 0.6, wet: 0.25 }); break;
         case 'loop': osc(1300, { curve: Float32Array.from([1300, 1900, 1500, 2100, 1700, 2300]), curveTime: 0.45, a: 0.02, hold: 0.35, d: 0.12, gain: 0.012, pan, wet: 0.4 }); break;
         case 'ember': for (let i = 0; i < 10; i++) noise({ t: i * rand(0.02, 0.06), kind: 'white', type: 'bandpass', f: rand(1800, 3800), q: 3, a: 0.001, d: 0.012, gain: 0.02, pan: rand(-0.4, 0.4), wet: 0.2 }); bell(midi(72), { gain: 0.02, dur: 2, wet: 0.5 }); break;
+        // a jellyfish's pulse: a soft glassy bloom and a bubble
+        case 'pulse': bell(midi([86, 88, 84][pickV('pulse', 3)]), { gain: 0.016, dur: 1.8, partials: GLASS, pan, wet: 0.65 }); bubble(rand(380, 460), { t: 0.12, dur: 0.08, gain: 0.016, pan }); break;
+        // ink: a muffled puff of water, then the jet away
+        case 'ink': noise({ type: 'lowpass', f: 620, f1: 260, fTime: 0.3, q: 0.7, a: 0.01, d: 0.32, gain: 0.04, pan, wet: 0.2 }); noise({ t: 0.12, type: 'bandpass', f: 900, f1: 2000, fTime: 0.2, q: 1, a: 0.02, d: 0.2, gain: 0.02, pan, wet: 0.15 }); break;
+        // the eel's charge: a buzz and a crackle
+        case 'zap':
+          osc(110, { type: 'sawtooth', a: 0.005, hold: 0.12, d: 0.25, gain: 0.01, pan, wet: 0.2, vib: [34, 600] });
+          for (let i = 0; i < 12; i++) noise({ t: i * rand(0.015, 0.04), kind: 'white', type: 'bandpass', f: rand(3000, 6500), q: 4, a: 0.001, d: 0.01, gain: 0.024, pan: pan + rand(-0.2, 0.2), wet: 0.15 });
+          break;
+        case 'sing': S.siren({ pan }); break;
         default: S.boop();
       }
     },
@@ -1231,6 +1265,15 @@ const Sound = (() => {
       wind: { level: 0.009, f: 600, q: 1.2 },
       events: { windchime: [3.5, 8], gong: [18, 32], crackle: [6, 12], plink: [10, 18] },
     },
+    // Sirensong Cove: the sea breathing in and out of a cove, a bell buoy far off, shells chiming in the
+    // breeze, and now and then, from somewhere out past the rocks, singing
+    sirensong: {
+      key: 0,
+      chords: [[45, 52, 60, 64, 71], [41, 48, 57, 64, 67], [43, 50, 59, 62, 69], [48, 55, 64, 67, 74]], pad: 0.011,
+      water: { level: 0.055, cut: 720, laps: [0.5, 1.5], lap: 0.03 },
+      wind: { level: 0.012, f: 650, q: 0.7 },
+      events: { surf: [6, 11], shellchime: [6, 13], buoy: [11, 21], siren: [28, 52], plink: [10, 18] },
+    },
   };
 
   /* Ambient events: (h, t) where t is seconds from now. */
@@ -1307,6 +1350,18 @@ const Sound = (() => {
       bell(midi(38), { t, gain: 0.07, dur: 7, a: 0.012, beat: false, partials: [[1, 1, 1], [1.006, 0.7, 0.95], [2.02, 0.35, 0.55], [2.97, 0.22, 0.4], [4.1, 0.1, 0.25]], dest: h.in, verb: h.verb, wet: 0.6 });
       noise({ t, kind: 'brown', type: 'lowpass', f: 300, a: 0.005, d: 0.25, gain: 0.05, dest: h.in, verb: h.verb, wet: 0.4 });
     },
+    shellchime(h, t) {
+      // strings of shells chiming in the sea breeze
+      const notes = [84, 86, 88, 91, 93, 96], n = 2 + Math.floor(Math.random() * 3), pan = rand(-0.7, 0.7);
+      for (let i = 0; i < n; i++) bell(midi(pick(notes)), { t: t + i * rand(0.08, 0.22), gain: 0.012, dur: 1.8, partials: GLASS, pan: pan + rand(-0.15, 0.15), dest: h.in, verb: h.verb, wet: 0.55, lp: 7000 });
+    },
+    buoy(h, t) {
+      // a bell buoy rocking somewhere out on the swell: one stroke, and sometimes a second
+      const pan = rand(-0.6, 0.6), o = { dest: h.in, verb: h.verb, wet: 0.7, lp: 2600, partials: TUBE, pan };
+      bell(midi(64), { ...o, t, gain: 0.028, dur: 4 });
+      if (Math.random() < 0.6) bell(midi(64), { ...o, t: t + rand(1.1, 1.8), gain: 0.018, dur: 3.5 });
+    },
+    siren(h, t) { S.siren({ t, gain: 0.45, far: true, pan: rand(-0.7, 0.7), dest: h.in, verb: h.verb }); },
     crackle(h, t) {
       // the floating lanterns' flames crackling
       const pan = rand(-0.8, 0.8), n = 5 + Math.floor(Math.random() * 10);

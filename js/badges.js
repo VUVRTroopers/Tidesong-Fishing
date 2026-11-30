@@ -31,7 +31,7 @@ const Badges = (() => {
   const PAGES = [
     { id: 'first', name: 'First Casts', sub: 'Your very first days by the water.', color: '#5fae7f' },
     { id: 'line', name: 'On the Line', sub: 'Catches, fights and feats of the reel.', color: '#4f9bd0' },
-    { id: 'journal', name: 'Field Journal', sub: 'Rarities, species and the five waters.', color: '#8a6ad6' },
+    { id: 'journal', name: 'Field Journal', sub: 'Rarities, species and the six waters.', color: '#8a6ad6' },
     { id: 'market', name: 'Driftwood Market', sub: 'Selling, earning and letting go.', color: '#cf9a36' },
     { id: 'tackle', name: 'Tackle Box', sub: 'Gear, bait and the collections.', color: '#cf6f42' },
     { id: 'aquarium', name: 'The Aquarium', sub: 'Tanks, meals, pearls and hidden treasure.', color: '#3fa7a1' },
@@ -164,12 +164,15 @@ const Badges = (() => {
   add('journal', 'Rarities', 3, 'gem', 'epic-50', 'Epic Haul', 'Catch 50 Epic fish.', 'epic', 50, { face: 'epic', ser: 'epic', n: 50 });
   add('journal', 'Rarities', 4, 'gem', 'legendary-10', 'Living Legend', 'Catch 10 Legendary fish.', 'legendary', 10, { face: 'legendary', ser: 'legendary', n: 10 });
   add('journal', 'Rarities', 5, 'gem', 'extreme-5', 'Dragon Tamer', 'Catch 5 Extreme fish.', 'extreme', 5, { face: 'extreme', ser: 'extreme', n: 5 });
-  ladder('journal', 'Species', 'species', 'book', 'species', [[10, 1, 'Field Notes'], [25, 2, 'Naturalist'], [40, 3, 'Ichthyologist'], [NSPECIES, 5, 'Every Fish in the Sea']],
+  // (each step's id is its count, so the 58 that once meant "every species" keeps its place, and badges
+  // already earned stay earned)
+  ladder('journal', 'Species', 'species', 'book', 'species', [[10, 1, 'Field Notes'], [25, 2, 'Naturalist'], [40, 3, 'Ichthyologist'], [58, 4, 'Fifty-Eight and Counting'], [100, 4, 'Marine Biologist'], [NSPECIES, 5, 'Every Fish in the Sea']],
     n => (n === NSPECIES ? `Discover all ${n} species.` : `Discover ${n} species.`));
-  add('journal', 'The five waters', 2, 'compass', 'five-waters', 'Five Waters', 'Catch a fish in all five waters.', 'waters', LOCATIONS.length, { ser: 'waters' });
-  const JG = { mistwillow: 2, lanternfen: 3, coralspire: 3, frostveil: 3, dragonmere: 4 };
+  add('journal', 'The six waters', 2, 'compass', 'five-waters', 'Five Waters', 'Catch a fish in five different waters.', 'waters', 5, { ser: 'waters' });
+  add('journal', 'The six waters', 3, 'compass', 'six-waters', 'Every Water', `Catch a fish in all ${LOCATIONS.length} waters.`, 'waters', LOCATIONS.length, { ser: 'waters' });
+  const JG = { mistwillow: 2, lanternfen: 3, coralspire: 3, frostveil: 3, dragonmere: 4, sirensong: 5 };
   for (const L of LOCATIONS) {
-    add('journal', 'The five waters', JG[L.id] || 3, 'waves', `journal-${L.id}`, `${L.name.split(' ')[0]} Journal`,
+    add('journal', 'The six waters', JG[L.id] || 3, 'waves', `journal-${L.id}`, `${L.name.split(' ')[0]} Journal`,
       `Discover every species that lives in ${L.name}.`, M => M[`jw.${L.id}`] || 0, LOC_SPECIES[L.id].length);
   }
 

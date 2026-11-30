@@ -66,7 +66,7 @@ const Board = (() => {
   const SHOW = {
     n: v => fmt(Math.round(v)),
     lvl: v => `Lv ${api.levelOf(v)}`,
-    kg: v => `${(+v).toFixed(2)} kg`,
+    kg: v => kgText(+v),
     cm: v => `${Math.round(v * 10) / 10} cm`,
     pearl,
     pct: v => `${(+v).toFixed(1)}%`,
@@ -390,7 +390,7 @@ const Board = (() => {
       body.innerHTML = `<div class="lb-sp-head" style="--rc:${R.color}">
           <button type="button" class="secondary-btn lb-back" data-lb="species-back">${ICO.back}All fish</button>
           <canvas class="lb-sp-art" data-fish="${sp}" data-known="${rec ? 1 : 0}" aria-hidden="true"></canvas>
-          <span class="lb-sp-who"><b>${rec ? esc(S.name) : 'Not yet caught'}</b><small style="color:${R.color}">${R.name}${rec ? ` · your best ${(rec.best || 0).toFixed(2)} kg${rec.len ? `, ${Math.round(rec.len * 10) / 10} cm` : ''}` : ''}</small></span>
+          <span class="lb-sp-who"><b>${rec ? esc(S.name) : 'Not yet caught'}</b><small style="color:${R.color}">${R.name}${rec ? ` · your best ${kgText(rec.best || 0)}${rec.len ? `, ${Math.round(rec.len * 10) / 10} cm` : ''}` : ''}</small></span>
         </div>` + speciesBoards(sp).map(d => boardHTML(d, false)).join('') + footHTML();
       drawArt(body);
       for (const d of speciesBoards(sp)) fill(body.querySelector(`.lb-board[data-k="${d.k}"]`), d, t, false);
@@ -404,7 +404,7 @@ const Board = (() => {
         const rec = s.caught[id];
         html += `<button type="button" class="lb-sp${rec ? '' : ' unknown'}" data-sp="${id}" aria-label="${rec ? esc(SPECIES[id].name) : 'A fish not yet caught'}: its leaderboards">
           <canvas data-fish="${id}" data-known="${rec ? 1 : 0}" aria-hidden="true"></canvas>
-          <b>${rec ? esc(SPECIES[id].name) : '???'}</b><small>${rec ? `${(rec.best || 0).toFixed(2)} kg` : 'not yet caught'}</small></button>`;
+          <b>${rec ? esc(SPECIES[id].name) : '???'}</b><small>${rec ? kgText(rec.best || 0) : 'not yet caught'}</small></button>`;
       }
       html += '</div></section>';
     }

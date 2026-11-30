@@ -704,6 +704,116 @@ const Flourish = (() => {
       draw(ctx, L, s) { drawWhale(ctx, s); },
     },
 
+    /* Far out in Sirensong Cove, a mermaid's tail: a swirl on the water, then a sea-green tail rising out of
+       it, its fluke spread against the moonlight, rolling over and slipping back under with barely a splash;
+       a moment later, from where she went down, a few notes of her song rise and fade. */
+    siren: {
+      layer: 'water',
+      start(L) {
+        const p = waterSpot(L, 0.05, 0.2), kk = persp(L, p.y);
+        return { x: p.x, wy: p.y, kk, z: L.m * 0.075 * kk, dir: Math.random() < 0.5 ? -1 : 1, dur: 6.4, drops: [] };
+      },
+      tick(s) {
+        const dt = Math.max(0, s.age - (s.last ?? s.age));
+        s.last = s.age;
+        if (s.age > 0.15 && !s.a) { s.a = 1; api.ripple(s.x, s.wy, 2, 0.7 * s.kk); }
+        if (s.age > 0.9 && !s.b) { s.b = 1; api.play('siren', { far: true, gain: 0.8 }); }
+        if (s.age > 3.15 && !s.c) { s.c = 1; api.ripple(s.x + s.dir * s.z * 0.6, s.wy, 3, 1 * s.kk); api.splash({ x: s.x + s.dir * s.z * 0.6, y: s.wy }, 0.35 * s.kk); }
+        // water running off the fluke while it is up
+        if (s.tip && s.age > 1.2 && s.age < 3 && Math.random() < dt * 24) s.drops.push({ x: s.tip.x + rand(-1, 1) * s.z * 0.5, y: s.tip.y, vy: 0 });
+        for (const d of s.drops) { d.vy += s.z * 9 * dt; d.y += d.vy * dt; }
+        s.drops = s.drops.filter(d => d.y < s.wy);
+      },
+      draw(ctx, L, s) {
+        const a = s.age, z = s.z;
+        let up = 0;
+        if (a > 0.6 && a < 3.25) up = a < 1.6 ? ease((a - 0.6) / 1.0) : a < 2.5 ? 1 : 1 - ease((a - 2.5) / 0.75);
+        const lean = s.dir * (a < 2.5 ? 0.12 + Math.sin(a * 2) * 0.04 : 0.16 + ((a - 2.5) / 0.75) * 0.95);
+        // a dark shape under the water, and moonlight glancing off the swirl
+        if (a < 3.6) {
+          const k = Math.min(1, a / 0.6) * (a > 3 ? 1 - (a - 3) / 0.6 : 1);
+          ctx.save(); ctx.translate(s.x, s.wy + z * 0.1); ctx.scale(1, 0.25);
+          ctx.fillStyle = `rgba(10,30,40,${0.35 * k})`; ctx.beginPath(); ctx.ellipse(0, 0, z * 1.1, z * 0.7, 0, 0, TAU); ctx.fill();
+          ctx.restore();
+          glowDot(ctx, s.x, s.wy, z * 1.2, '120,240,230', 0.18 * k);
+        }
+        if (up > 0.01) {
+          const H = z * 2.1 * up, bx = s.x + Math.sin(lean) * H, by = s.wy - Math.cos(lean) * H;
+          s.tip = { x: bx, y: by };
+          ctx.save();
+          ctx.beginPath(); ctx.rect(0, 0, L.w, s.wy); ctx.clip();
+          // the tail: sea-green scales catching the moon along one side
+          const w0 = z * 0.3, w1 = z * 0.11, nx = Math.cos(lean), ny = Math.sin(lean);
+          ctx.beginPath();
+          ctx.moveTo(s.x - w0, s.wy + 2);
+          ctx.quadraticCurveTo(s.x - w0 * 0.6 + (bx - s.x) * 0.5, s.wy - H * 0.45, bx - nx * w1, by - ny * w1);
+          ctx.lineTo(bx + nx * w1, by + ny * w1);
+          ctx.quadraticCurveTo(s.x + w0 * 0.6 + (bx - s.x) * 0.5, s.wy - H * 0.45, s.x + w0, s.wy + 2);
+          ctx.closePath();
+          const g = ctx.createLinearGradient(s.x - w0, 0, s.x + w0, 0);
+          g.addColorStop(0, '#0f3e44'); g.addColorStop(0.55, '#1c7a72'); g.addColorStop(1, '#6ee0c4');
+          ctx.fillStyle = g; ctx.fill();
+          ctx.strokeStyle = 'rgba(255,220,140,0.5)'; ctx.lineWidth = Math.max(0.8, z * 0.02); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,225,150,0.35)'; ctx.lineWidth = Math.max(0.6, z * 0.012);
+          for (let i = 1; i < 6; i++) { const k = i / 6, cx = lerp(s.x, bx, k), cy = lerp(s.wy, by, k), w = lerp(w0, w1, k); ctx.beginPath(); ctx.arc(cx, cy, w * 0.8, Math.PI * 0.15 + lean, Math.PI * 0.85 + lean); ctx.stroke(); }
+          // the fluke, two flowing lobes, translucent and edged in gold
+          ctx.save(); ctx.translate(bx, by); ctx.rotate(lean);
+          const fl = Math.sin(a * 3) * 0.08;
+          for (const sd of [-1, 1]) {
+            ctx.beginPath(); ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(sd * z * 0.3, -z * 0.15, sd * z * 0.9, -z * (0.55 + fl), sd * z * 1.15, -z * (0.35 + fl));
+            ctx.bezierCurveTo(sd * z * 0.8, -z * 0.2, sd * z * 0.4, -z * 0.02, 0, z * 0.08);
+            ctx.closePath();
+            const fg = ctx.createLinearGradient(0, 0, sd * z * 1.1, -z * 0.4);
+            fg.addColorStop(0, 'rgba(30,150,138,0.95)'); fg.addColorStop(0.6, 'rgba(80,210,180,0.8)'); fg.addColorStop(1, 'rgba(255,214,120,0.85)');
+            ctx.fillStyle = fg; ctx.fill();
+            ctx.strokeStyle = 'rgba(255,214,120,0.85)'; ctx.lineWidth = Math.max(0.8, z * 0.02); ctx.stroke();
+          }
+          ctx.restore();
+          ctx.restore();
+          glowDot(ctx, bx, by, z * 1.2, '200,255,240', 0.25 * up);
+        }
+        ctx.fillStyle = 'rgba(220,250,255,0.85)';
+        for (const d of s.drops) { ctx.beginPath(); ctx.arc(d.x, d.y, Math.max(0.8, z * 0.025), 0, TAU); ctx.fill(); }
+        // the notes of her song, rising from where she went down
+        for (let i = 0; i < 4; i++) {
+          const k = (a - 3.3 - i * 0.4) / 2;
+          if (k <= 0 || k >= 1) continue;
+          const nx2 = s.x + s.dir * z * 0.6 + Math.sin(k * 5 + i) * z * 0.35, ny2 = s.wy - z * 0.4 - k * z * 2.6, al = Math.sin(k * Math.PI), r = Math.max(1.2, z * 0.08);
+          ctx.fillStyle = `rgba(255,230,160,${al})`; ctx.strokeStyle = `rgba(255,230,160,${al})`; ctx.lineWidth = Math.max(0.8, r * 0.35);
+          ctx.beginPath(); ctx.ellipse(nx2, ny2, r, r * 0.72, -0.4, 0, TAU); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(nx2 + r * 0.9, ny2 - r * 0.2); ctx.lineTo(nx2 + r * 0.9, ny2 - r * 3.2); ctx.quadraticCurveTo(nx2 + r * 2.4, ny2 - r * 2.4, nx2 + r * 2, ny2 - r * 1.2); ctx.stroke();
+          glowDot(ctx, nx2, ny2, r * 4, '255,220,150', 0.3 * al);
+        }
+      },
+    },
+
+    /* A swell of living light rolling across the cove: crest after crest of blue-green fire, brightest
+       where the wave is breaking, sweeping from one side to the other and fading. */
+    glowwave: {
+      layer: 'water',
+      start() { return { dir: Math.random() < 0.5 ? 1 : -1, d0: rand(0.04, 0.12), dur: 5 }; },
+      tick(s) { if (!s.a) { s.a = 1; api.play('shimmer'); } },
+      draw(ctx, L, s, t) {
+        const k = s.age / s.dur, fade = Math.sin(Math.PI * Math.min(1, k * 1.15));
+        const xc = (s.dir > 0 ? lerp(-0.25, 1.25, k) : lerp(1.25, -0.25, k)) * L.w;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+        for (let i = 0; i < 5; i++) {
+          const d = s.d0 + i * 0.13 + k * 0.08;
+          if (d > 0.9) continue;
+          const y0 = L.horizon + Math.pow(d, 1.2) * (L.h - L.horizon), kk = persp(L, y0), span = L.w * 0.42 * (0.6 + kk * 0.5);
+          const g = ctx.createLinearGradient(xc - span, 0, xc + span, 0);
+          g.addColorStop(0, 'rgba(90,230,255,0)'); g.addColorStop(0.5, `rgba(150,250,255,${0.75 * fade})`); g.addColorStop(1, 'rgba(90,230,255,0)');
+          ctx.strokeStyle = g; ctx.lineWidth = Math.max(1, 2.6 * kk);
+          ctx.beginPath();
+          for (let x = xc - span; x <= xc + span; x += 8) { const y = y0 + Math.sin(x * 0.025 + t * 1.4 + i) * 3 * kk; x === xc - span ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+          ctx.stroke();
+          ctx.lineWidth = Math.max(3, 10 * kk); ctx.globalAlpha = 0.25; ctx.stroke(); ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+      },
+    },
+
     crane: {
       layer: 'sky',
       start(L) {
@@ -785,6 +895,7 @@ const Flourish = (() => {
     coralspire: [['gull', 30, 60], ['dolphins', 45, 85], ['fishjump', 50, 95]],
     frostveil: [['shootingstar', 25, 55], ['whale', 55, 100], ['fishjump', 55, 100]],
     dragonmere: [['crane', 45, 85], ['dragon', 150, 260], ['fishjump', 45, 90]],
+    sirensong: [['glowwave', 28, 55], ['siren', 60, 110], ['shootingstar', 35, 70], ['fishjump', 50, 95]],
   };
 
   function init(a) { api = a; }

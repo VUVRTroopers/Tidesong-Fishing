@@ -255,6 +255,49 @@ const FishGL = (() => {
     mandarin: { scale: 0.0, irid: 0.24, gloss: 0.7, detail: 1.2 }, icefish: { scale: 0.0, irid: 0.3, metal: 0.3, back: 1.1, detail: 1.0 },
     flowerhorn: { scale: 0.2, irid: 0.2, metal: 0.35 },
   };
+  // Series 2: silver fish shine and shimmer, slick ones gloss without scales, the clear ones (jellies, the
+  // sea angel) let the light through, and anything not built like a fish keeps still in the shader
+  Object.assign(OVR, {
+    rudd: { scale: 0.3, irid: 0.14, metal: 0.4 }, bream: { scale: 0.2, metal: 0.35 }, dace: { irid: 0.3, metal: 0.58, scale: 0.3 }, chub: { scale: 0.2 },
+    minnow: { scale: 0.2 }, gudgeon: { scale: 0.1, detail: 1.4 }, pumpkinseed: { scale: 0.2, irid: 0.16 }, bleak: { irid: 0.36, metal: 0.64, scale: 0.3 },
+    crappie: { scale: 0.1, detail: 1.4 }, neon: { scale: 0.0, irid: 0.3, gloss: 0.7, detail: 1.1 }, glowlight: { scale: 0.0, back: 1.1, irid: 0.2, detail: 1.0 },
+    hatchetfish: { metal: 0.6, irid: 0.3, scale: 0.2 }, guppy: { scale: 0.0, irid: 0.26, back: 0.9 }, pickerel: { scale: 0.2, detail: 1.5 },
+    molly: { scale: 0.1, gloss: 0.6, irid: 0.14 }, damsel: { scale: 0.2, irid: 0.22, gloss: 0.65 }, chromis: { irid: 0.24, scale: 0.2 },
+    anthias: { scale: 0.25, irid: 0.14 }, goby: { scale: 0.0, gloss: 0.62, detail: 1.2 }, blenny: { scale: 0.0, gloss: 0.6, detail: 1.1 },
+    banggai: { scale: 0.0, metal: 0.4, irid: 0.16, detail: 1.2 }, sergeant: { scale: 0.2 }, wrasse: { scale: 0.3, irid: 0.2 },
+    capelin: { irid: 0.26, metal: 0.5, scale: 0.25 }, haddock: { scale: 0.15, detail: 1.3 }, mackerel: { irid: 0.34, metal: 0.55, scale: 0.0 },
+    pollock: { scale: 0.2 }, redfish: { scale: 0.3 }, medaka: { scale: 0.2, back: 0.8 }, bitterling: { irid: 0.3, metal: 0.45, scale: 0.2 },
+    whitecloud: { scale: 0.1, irid: 0.18 }, ayu: { scale: 0.2, irid: 0.14 }, gourami: { scale: 0.0, irid: 0.22, metal: 0.35 },
+    danio: { scale: 0.0, gloss: 0.6, detail: 1.2 }, garibaldi: { scale: 0.2, gloss: 0.62 }, sardine: { irid: 0.36, metal: 0.62, scale: 0.25 },
+    seabream: { metal: 0.5, irid: 0.2, scale: 0.2 }, mullet: { metal: 0.4, scale: 0.25 },
+    zander: { scale: 0.3 }, muskie: { scale: 0.2, detail: 1.5 }, orfe: { metal: 0.5, irid: 0.18, scale: 0.3 }, bowfin: { scale: 0.0, detail: 1.3 },
+    piranha: { metal: 0.45, irid: 0.2, scale: 0.2 }, knifefish: { scale: 0.0, metal: 0.4, irid: 0.2, bend: 0.0 }, bichir: { scale: 0.0, detail: 1.8, bend: 0.0 },
+    moray: { scale: 0.0, gloss: 0.7, shine: 26, bend: 0.0, detail: 1.2 }, boxfish: { scale: 0.0, bend: 0.0, gloss: 0.7, detail: 1.0 },
+    idol: { scale: 0.0, bend: 0.0, gloss: 0.6, detail: 1.1 }, porcupinefish: { scale: 0.0, bend: 0.0, detail: 1.2 }, unicornfish: { scale: 0.0, detail: 1.1 },
+    batfish: { scale: 0.0, bend: 0.0, gloss: 0.55 }, lumpfish: { scale: 0.0, bend: 0.0, detail: 1.4 }, monkfish: { scale: 0.0, gloss: 0.55, detail: 1.3 },
+    ratfish: { scale: 0.0, bend: 0.0, irid: 0.34, metal: 0.4 }, lingcod: { scale: 0.0, detail: 1.4 }, hifin: { scale: 0.1, bend: 0.0 },
+    giantgourami: { scale: 0.2 }, mekong: { scale: 0.0, gloss: 0.66, metal: 0.3 }, gurnard: { scale: 0.0, bend: 0.0, irid: 0.2, detail: 1.2 },
+    johndory: { scale: 0.0, metal: 0.45, irid: 0.14, bend: 0.0 }, scorpionfish: { scale: 0.0, detail: 1.5 },
+    conger: { scale: 0.0, gloss: 0.72, shine: 28, bend: 0.0, detail: 1.1 }, stargazer: { scale: 0.0, detail: 1.4 },
+    pondjelly: { scale: 0.0, bend: 0.0, back: 1.4, gloss: 0.9, shine: 50, irid: 0.3, metal: 0.0, norm: 1.0, detail: 0.8 },
+    goldentrout: { scale: 0.2, metal: 0.4, irid: 0.16 }, electriceel: { scale: 0.0, bend: 0.0, gloss: 0.76, shine: 30, detail: 1.1 },
+    discus: { scale: 0.0, bend: 0.0, irid: 0.3 }, arapaima: { scale: 0.0, detail: 1.6 }, seadragon: { scale: 0.0, bend: 0.0, detail: 1.4, back: 1.0 },
+    ribboneel: { scale: 0.0, bend: 0.0, gloss: 0.78, detail: 1.0 }, emperorangel: { scale: 0.0, bend: 0.0, irid: 0.2, gloss: 0.66 },
+    cuttlefish: { scale: 0.0, bend: 0.0, irid: 0.3, gloss: 0.66, back: 1.0 }, humphead: { scale: 0.0, detail: 1.4 },
+    seaangel: { scale: 0.0, bend: 0.0, back: 1.5, gloss: 0.9, shine: 50, irid: 0.34, metal: 0.0, norm: 1.0, detail: 0.8 },
+    greenlandshark: { scale: 0.0, bend: 0.006, gloss: 0.5, metal: 0.05, irid: 0.04 },
+    lionsmane: { scale: 0.0, bend: 0.0, back: 1.3, gloss: 0.85, shine: 46, irid: 0.24, metal: 0.0, norm: 1.0, detail: 0.9 },
+    oranda: { scale: 0.0, bend: 0.0, metal: 0.3, irid: 0.16 }, butterflykoi: { scale: 0.0, bend: 0.0, metal: 0.55, irid: 0.2 },
+    mahseer: { scale: 0.0, metal: 0.55, detail: 1.7 }, nautilus: { scale: 0.0, bend: 0.0, gloss: 0.8, shine: 44, metal: 0.2, irid: 0.2, detail: 1.2 },
+    octopus: { scale: 0.0, bend: 0.0, gloss: 0.6, detail: 1.2 }, frogfish: { scale: 0.0, bend: 0.0, detail: 1.3 },
+    fireflysquid: { scale: 0.0, bend: 0.0, back: 1.1, irid: 0.24, detail: 1.0 },
+    mantaray: { gloss: 0.7, shine: 32, metal: 0.05, irid: 0.1 }, seaturtle: { detail: 1.8, metal: 0.05 },
+    narwhal: { gloss: 0.78, shine: 40, metal: 0.05, irid: 0.04, back: 0.2, detail: 1.0 }, salamander: { gloss: 0.7, shine: 22, metal: 0.0, irid: 0.02, detail: 1.4 },
+    gatecarp: { metal: 0.55, irid: 0.2, gloss: 0.75, shine: 40 }, molamola: { metal: 0.3, irid: 0.14, detail: 1.2 },
+    opah: { metal: 0.5, irid: 0.26, gloss: 0.7, shine: 36 }, coelacanth: { metal: 0.15, irid: 0.14, detail: 1.7 },
+    // the mermaid's skin must never look like metal
+    mermaid: { gloss: 0.42, shine: 30, metal: 0.08, irid: 0.1, scale: 0.0, bend: 0.0, back: 0.5, detail: 0.7, norm: 0.7, rim: [0.7, 1.0, 0.92] },
+  });
   const mat = id => Object.assign({}, BASE[SPECIES[id].rarity], OVR[id] || {});
 
   /* Paint and light a species into a w×h (device pixel) canvas and return it.

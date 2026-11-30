@@ -1,4 +1,4 @@
-/* Tidesong — painted, animated backdrops for the five fishing waters.
+/* Tidesong — painted, animated backdrops for the six fishing waters.
    Static scenery is rendered once per size into an offscreen canvas; water, sky motion
    and particles are drawn live each frame. */
 'use strict';
@@ -41,6 +41,13 @@ const Scenes = (() => {
     };
   }
 
+  /* A smooth path through points (quadratic midpoints); move: start a new subpath at the first. */
+  function through(ctx, pts, move) {
+    if (move) ctx.moveTo(pts[0][0], pts[0][1]); else ctx.lineTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length - 1; i++) ctx.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
+    const z = pts[pts.length - 1]; ctx.lineTo(z[0], z[1]);
+  }
+
   const PAL = {
     mistwillow: {
       sky: [[0, '#8fb4d6'], [0.5, '#d9d3d8'], [0.85, '#f6dccb'], [1, '#fbe8d2']],
@@ -76,6 +83,14 @@ const Scenes = (() => {
       light: { x: 0.68, y: 0.48, r: 0.085, rgb: '255,224,175', halo: 7, haloA: 0.55 }, glint: 0.55, refl: 0.6, glintRgb: '255,205,150', dock: 0.5,
       gl: { haze: 0.18, sway: 0, thr: 0.7, b1: 0.5, b2: 0.5, rays: 0.55, vig: 0.32 },
       lit: { dir: [0.45, 0.52, 0.72], key: [0.98, 0.84, 0.66], amb: [0.42, 0.28, 0.4], rim: [1, 0.5, 0.5], night: 0.8 },
+    },
+    // moonrise over a hidden cove: indigo overhead, violet and rose down to a peach horizon
+    sirensong: {
+      sky: [[0, '#121838'], [0.38, '#33296a'], [0.7, '#8e5488'], [0.9, '#e2908a'], [1, '#f6c29c']],
+      water: [[0, '#c08aa6'], [0.15, '#4a4c8e'], [0.55, '#1a2452'], [1, '#070b22']],
+      light: { x: 0.62, y: 0.34, r: 0.07, rgb: '255,246,230', halo: 6, haloA: 0.36 }, glint: 0.62, refl: 0.56, glintRgb: '230,240,255', dock: 0.35,
+      gl: { haze: 0.18, sway: 0, thr: 0.86, b1: 0.38, b2: 0.32, rays: 0.3, vig: 0.28 },
+      lit: { dir: [0.4, 0.5, 0.76], key: [0.94, 0.9, 0.98], amb: [0.42, 0.4, 0.58], rim: [0.6, 1, 0.92], night: 0.7 },
     },
   };
 
@@ -251,6 +266,70 @@ const Scenes = (() => {
     x.fillRect(cx - s * 0.006, y - s * 0.12, s * 0.012, s * 0.12);
   }
 
+  /* Sirensong Cove: a sea stack (a pillar of rock standing in the sea), lit along one edge by the moon. */
+  function seaStack(x, cx, base, w, h, seed, rimLeft) {
+    const rnd = seeded(seed), L = [], R = [];
+    for (let i = 0; i <= 10; i++) {
+      const k = i / 10, hw = w * (0.5 - k * 0.14) * (1 + (rnd() - 0.5) * 0.16);
+      L.push([cx - hw + (rnd() - 0.5) * w * 0.05, base - k * h]); R.push([cx + hw + (rnd() - 0.5) * w * 0.05, base - k * h]);
+    }
+    const path = () => {
+      x.beginPath(); x.moveTo(L[0][0], L[0][1]);
+      for (const p of L) x.lineTo(p[0], p[1]);
+      x.quadraticCurveTo(cx - w * 0.1, base - h - w * 0.16, cx + w * 0.12, base - h - w * 0.06);
+      x.lineTo(R[10][0], R[10][1]);
+      for (let i = 10; i >= 0; i--) x.lineTo(R[i][0], R[i][1]);
+      x.closePath();
+    };
+    path();
+    x.fillStyle = lg(x, cx - w * 0.6, 0, cx + w * 0.6, 0, rimLeft ? [[0, '#5c5690'], [0.18, '#2c2856'], [1, '#161432']] : [[0, '#161432'], [0.82, '#2c2856'], [1, '#5c5690']]);
+    x.fill();
+    x.save(); path(); x.clip();
+    // strata, and a few pale streaks of salt
+    for (let i = 1; i < 9; i++) { x.strokeStyle = `rgba(150,140,210,${0.1 + rnd() * 0.1})`; x.lineWidth = 1; const y = base - h * (i / 9) + (rnd() - 0.5) * 6; x.beginPath(); x.moveTo(cx - w, y); x.quadraticCurveTo(cx, y - 4 + rnd() * 8, cx + w, y + (rnd() - 0.5) * 6); x.stroke(); }
+    x.fillStyle = lg(x, 0, base - h * 0.12, 0, base, [[0, 'rgba(10,10,30,0)'], [1, 'rgba(10,10,30,0.5)']]); x.fillRect(cx - w, base - h * 0.12, w * 2, h * 0.12 + 2);
+    x.restore();
+    // the moonlit edge
+    x.strokeStyle = 'rgba(200,196,255,0.55)'; x.lineWidth = 1.6;
+    x.beginPath(); const E = rimLeft ? L : R; x.moveTo(E[1][0], E[1][1]); for (const p of E.slice(1)) x.lineTo(p[0], p[1]); x.stroke();
+    // a tuft of grass on top
+    x.fillStyle = '#1c2a32';
+    for (let i = 0; i < 6; i++) { const gx = cx - w * 0.2 + i * w * 0.08; x.beginPath(); x.moveTo(gx, base - h - w * 0.04); x.lineTo(gx + w * 0.03, base - h - w * (0.16 + rnd() * 0.08)); x.lineTo(gx + w * 0.06, base - h - w * 0.04); x.fill(); }
+  }
+  /* A broken colonnade of white marble, sunk to its knees in the cove. */
+  function colonnade(x, x0, base, colW, H, heights, seed) {
+    const rnd = seeded(seed);
+    heights.forEach((hk, i) => {
+      if (hk <= 0) return;
+      const cx = x0 + i * colW * 3.1, h = H * hk, w = colW;
+      const broken = hk < 0.95;
+      x.beginPath(); x.moveTo(cx - w / 2, base + 1); x.lineTo(cx - w / 2, base - h);
+      if (broken) { x.lineTo(cx - w * 0.2, base - h - w * 0.4); x.lineTo(cx + w * 0.05, base - h + w * 0.15); x.lineTo(cx + w / 2, base - h - w * 0.2); }
+      else x.lineTo(cx + w / 2, base - h);
+      x.lineTo(cx + w / 2, base + 1); x.closePath();
+      x.fillStyle = lg(x, cx - w / 2, 0, cx + w / 2, 0, [[0, '#8a82b2'], [0.45, '#d8d0ea'], [0.75, '#f4eefa'], [1, '#b4aad0']]); x.fill();
+      x.strokeStyle = 'rgba(90,80,130,0.35)'; x.lineWidth = 0.8;
+      for (let k = 1; k < 4; k++) { const fx = cx - w / 2 + (w * k) / 4; x.beginPath(); x.moveTo(fx, base); x.lineTo(fx, base - h + w * 0.3); x.stroke(); }
+      if (!broken) {
+        // its capital
+        x.fillStyle = '#ece6f6'; x.fillRect(cx - w * 0.75, base - h - w * 0.35, w * 1.5, w * 0.35);
+        x.fillStyle = 'rgba(90,80,130,0.35)'; x.fillRect(cx - w * 0.75, base - h - w * 0.05, w * 1.5, w * 0.06);
+      }
+      // weed and wet stone at the waterline
+      x.fillStyle = 'rgba(40,60,70,0.55)'; x.fillRect(cx - w / 2, base - h * 0.12 * (0.6 + rnd() * 0.6), w, h * 0.12 + 1);
+    });
+    // a fallen lintel resting across two standing columns
+    const a = heights.findIndex(h2 => h2 >= 0.95), b2 = heights.findIndex((h2, i) => i > a && h2 >= 0.95);
+    if (a >= 0 && b2 > a) {
+      const xa = x0 + a * colW * 3.1, xb = x0 + b2 * colW * 3.1, y = base - H * Math.min(heights[a], heights[b2]) - colW * 0.35;
+      x.fillStyle = lg(x, 0, y - colW * 0.7, 0, y, [[0, '#f6f0fc'], [1, '#a89ec8']]);
+      x.fillRect(xa - colW * 0.9, y - colW * 0.7, xb - xa + colW * 1.8, colW * 0.7);
+      x.strokeStyle = 'rgba(90,80,130,0.4)'; x.lineWidth = 1; x.strokeRect(xa - colW * 0.9, y - colW * 0.7, xb - xa + colW * 1.8, colW * 0.7);
+    }
+  }
+  /* The lighthouse on the headland: where its lamp is, for the beam drawn live in the sky. */
+  const lamp = L => { const s = Math.max(26, Math.min(L.h * 0.085, L.w * 0.1)); return { x: L.w * (L.portrait ? 0.9 : 0.885), y: L.horizon - L.h * 0.115 - s, s }; };
+
   const BG = {
     mistwillow(x, L, P, mk) {
       celestial(x, L, P, { halo: 10, haloA: 0.6 });
@@ -349,6 +428,56 @@ const Scenes = (() => {
       x.quadraticCurveTo(cw * 0.95, L.horizon - L.h * 0.04, cw * 1.1, L.horizon + 1); x.closePath(); x.fill();
       pagoda(x, cw * 0.42, top + 2, Math.max(70, L.h * 0.2), '#170819');
     },
+    sirensong(x, L, P) {
+      stars(x, L, 110, 21, L.horizon * 0.62, 0.85);
+      const c = celestial(x, L, P, { halo: 6, haloA: 0.36, disc: '#fff7ea' });
+      // the moon's face: soft grey seas and a pearl rim
+      x.save(); x.beginPath(); x.arc(c.cx, c.cy, c.r, 0, TAU); x.clip();
+      const rnd = seeded(91);
+      x.fillStyle = 'rgba(186,176,210,0.17)';
+      for (let i = 0; i < 6; i++) { x.beginPath(); x.ellipse(c.cx + (rnd() - 0.45) * c.r * 1.2, c.cy + (rnd() - 0.5) * c.r * 1.1, c.r * (0.12 + rnd() * 0.2), c.r * (0.1 + rnd() * 0.14), rnd() * 3, 0, TAU); x.fill(); }
+      x.fillStyle = rg(x, c.cx + c.r * 0.3, c.cy - c.r * 0.3, 0, c.r * 1.2, [[0, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)']]); x.fillRect(c.cx - c.r, c.cy - c.r, c.r * 2, c.r * 2);
+      x.restore();
+      // a rose glow along the far horizon, and the faint low islands far out
+      x.fillStyle = lg(x, 0, L.horizon - L.h * 0.07, 0, L.horizon, [[0, 'rgba(255,190,170,0)'], [1, 'rgba(255,196,176,0.32)']]);
+      x.fillRect(0, L.horizon - L.h * 0.07, L.w, L.h * 0.07);
+      ridge(x, L, L.horizon, L.h * 0.03, 41, 5, 'rgba(110,84,140,0.5)');
+      const H = L.horizon, h = L.h, W = L.w;
+      // the headland on the right, its lighthouse on the point
+      x.beginPath(); x.moveTo(W * 0.7, H + 1);
+      x.bezierCurveTo(W * 0.76, H - h * 0.03, W * 0.8, H - h * 0.1, W * 0.86, H - h * 0.115);
+      x.lineTo(W * 0.93, H - h * 0.13); x.quadraticCurveTo(W * 0.98, H - h * 0.14, W + 2, H - h * 0.16); x.lineTo(W + 2, H + 1); x.closePath();
+      x.fillStyle = lg(x, W * 0.7, 0, W, 0, [[0, '#4e4a86'], [0.12, '#26234c'], [1, '#14122c']]); x.fill();
+      x.strokeStyle = 'rgba(200,196,255,0.45)'; x.lineWidth = 1.4;
+      x.beginPath(); x.moveTo(W * 0.7, H + 1); x.bezierCurveTo(W * 0.76, H - h * 0.03, W * 0.8, H - h * 0.1, W * 0.86, H - h * 0.115); x.stroke();
+      const lp = lamp(L), ts = lp.s, tx = lp.x, tb = H - h * 0.118;
+      // the tower: white and maroon bands, tapering to a gallery and the lamp room
+      x.beginPath(); x.moveTo(tx - ts * 0.14, tb); x.lineTo(tx - ts * 0.09, tb - ts * 0.86); x.lineTo(tx + ts * 0.09, tb - ts * 0.86); x.lineTo(tx + ts * 0.14, tb); x.closePath();
+      x.fillStyle = lg(x, tx - ts * 0.14, 0, tx + ts * 0.14, 0, [[0, '#f0eaf6'], [0.6, '#c8c0dc'], [1, '#8a82aa']]); x.fill();
+      x.save(); x.clip(); x.fillStyle = 'rgba(120,34,52,0.9)';
+      for (let k = 0; k < 3; k++) x.fillRect(tx - ts * 0.2, tb - ts * (0.18 + k * 0.26), ts * 0.4, ts * 0.11);
+      x.restore();
+      x.fillStyle = '#2a2440'; x.fillRect(tx - ts * 0.14, tb - ts * 0.9, ts * 0.28, ts * 0.05);
+      x.fillStyle = '#ffe9b0'; x.fillRect(tx - ts * 0.075, tb - ts * 1.02, ts * 0.15, ts * 0.12);
+      x.fillStyle = '#2a2440'; x.beginPath(); x.moveTo(tx - ts * 0.1, tb - ts * 1.02); x.quadraticCurveTo(tx, tb - ts * 1.16, tx + ts * 0.1, tb - ts * 1.02); x.closePath(); x.fill();
+      // sea stacks and an arch on the left, and the sunken colonnade in the middle distance
+      const sw = Math.max(24, L.m * 0.07);
+      seaStack(x, W * 0.05, H + 2, sw * 1.5, h * (L.portrait ? 0.22 : 0.27), 4, false);
+      seaStack(x, W * 0.17, H + 2, sw * 1.05, h * (L.portrait ? 0.13 : 0.16), 6, false);
+      // the arch: a weathered span of rock with the sea worn right through it, the sky showing beneath
+      const aw = W * (L.portrait ? 0.2 : 0.13), ax0 = W * (L.portrait ? 0.25 : 0.245), ab = H + 2, ah = h * (L.portrait ? 0.052 : 0.105);
+      const ar = seeded(33), AP = (u, v, j = 0) => [ax0 + u * aw + (ar() - 0.5) * j * sw * 0.3, ab - v * ah + (ar() - 0.5) * j * sw * 0.2];
+      const outer = [[-0.08, 0], [-0.04, 0.42], [0.03, 0.78], [0.12, 0.95], [0.3, 1], [0.48, 0.96], [0.66, 1.03], [0.84, 0.9], [0.95, 0.68], [1.02, 0.38], [1.08, 0]].map(([u, v]) => AP(u, v, v > 0 ? 1 : 0));
+      const hole = [[0.3, 0], [0.31, 0.3], [0.4, 0.52], [0.53, 0.57], [0.64, 0.42], [0.69, 0]].map(([u, v]) => AP(u, v));
+      const arch = () => { x.beginPath(); x.moveTo(outer[0][0], outer[0][1]); for (const q of outer) x.lineTo(q[0], q[1]); x.closePath(); through(x, hole, true); x.closePath(); };
+      arch(); x.fillStyle = lg(x, ax0, 0, ax0 + aw, 0, [[0, '#16142f'], [0.6, '#29254f'], [1, '#4c4884']]); x.fill('evenodd');
+      x.save(); arch(); x.clip('evenodd');
+      for (let i = 1; i < 6; i++) { x.strokeStyle = 'rgba(150,140,210,0.14)'; x.lineWidth = 1; const y = ab - ah * (i / 6); x.beginPath(); x.moveTo(ax0 - sw, y); x.quadraticCurveTo(ax0 + aw / 2, y - 3, ax0 + aw + sw, y + 2); x.stroke(); }
+      x.fillStyle = lg(x, 0, ab - ah * 0.15, 0, ab, [[0, 'rgba(10,10,30,0)'], [1, 'rgba(10,10,30,0.5)']]); x.fillRect(ax0 - sw, ab - ah * 0.15, aw + sw * 2, ah * 0.15 + 2);
+      x.restore();
+      x.strokeStyle = 'rgba(200,196,255,0.5)'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(outer[6][0], outer[6][1]); for (const q of outer.slice(7)) x.lineTo(q[0], q[1]); x.stroke();
+      colonnade(x, W * (L.portrait ? 0.5 : 0.44), H + 1, Math.max(4, L.m * 0.011), h * 0.075, [1, 0.62, 1, 0.38, 0.8, 0.2], 7);
+    },
   };
 
   let GLB = false;
@@ -403,6 +532,13 @@ const Scenes = (() => {
       for (let i = 0; i < n(14); i++) P.list.push({ k: 'lantern', x: rnd() * L.w, y: rnd() * L.horizon, vy: 5 + rnd() * 9, s: 0.5 + rnd() * 0.8, ph: rnd() * TAU, age: 99 });
       for (let i = 0; i < n(18); i++) P.list.push({ k: 'petal', x: rnd() * L.w, y: rnd() * L.h, vy: 10 + rnd() * 14, r: 2 + rnd() * 2.5, ph: rnd() * TAU });
       for (let i = 0; i < 7; i++) P.fixed.push({ k: 'float', fx: rnd(), fy: 0.06 + rnd() * 0.6, s: 0.6 + rnd() * 0.7, ph: rnd() * TAU });
+    } else if (id === 'sirensong') {
+      // sparks of living light in the tide, a few moonlit wisps of cloud, glass floats adrift from old nets
+      for (let i = 0; i < n(70); i++) P.list.push({ k: 'glim', x: rnd() * L.w, fy: Math.pow(rnd(), 0.8), ph: rnd() * TAU, sp: 0.6 + rnd() * 1.4, vx: (rnd() - 0.5) * 6 });
+      for (let i = 0; i < 4; i++) P.list.push({ k: 'wisp', x: rnd() * L.w * 1.3, y: L.horizon * (0.18 + rnd() * 0.4), s: 0.6 + rnd() * 0.8, vx: 3 + rnd() * 4 });
+      for (let i = 0; i < n(14); i++) P.list.push({ k: 'seaglow', x: rnd() * L.w, y: L.horizon + rnd() * (L.h - L.horizon) * 0.7, ph: rnd() * TAU, r: 1 + rnd() * 1.6 });
+      const hues = ['120,220,190', '110,190,240', '230,200,120', '150,230,160'];
+      for (let i = 0; i < 5; i++) P.fixed.push({ k: 'glassfloat', fx: 0.12 + rnd() * 0.8, fy: 0.05 + rnd() * 0.55, s: 0.7 + rnd() * 0.5, ph: rnd() * TAU, hue: hues[i % hues.length] });
     }
     return P;
   }
@@ -456,6 +592,16 @@ const Scenes = (() => {
         case 'petal':
           p.y += p.vy * dt; p.x += (Math.sin(t * 1.1 + p.ph) * 20 + 10) * dt;
           if (p.y > L.h + 10) { p.y = -10; p.x = Math.random() * L.w; }
+          break;
+        case 'glim':
+          p.x += p.vx * dt; if (p.x < -10) p.x = L.w + 10; if (p.x > L.w + 10) p.x = -10;
+          break;
+        case 'wisp':
+          p.x += p.vx * dt; if (p.x > L.w + 260) p.x = -260;
+          break;
+        case 'seaglow':
+          p.x += Math.sin(t * 0.4 + p.ph) * 6 * dt + 3 * dt; p.y += Math.cos(t * 0.5 + p.ph) * 3 * dt;
+          if (p.x > L.w + 10) p.x = -10;
           break;
       }
     }
@@ -636,6 +782,36 @@ const Scenes = (() => {
         const x = ((t * (6 + i * 3) + i * L.w * 0.4) % (L.w * 1.6)) - L.w * 0.3;
         glow(ctx, '255,255,250', x, L.horizon - L.h * 0.01, L.w * 0.35, 0.18);
       }
+    } else if (id === 'sirensong') {
+      // thin clouds drifting across the moon's light, lit along their tops
+      for (const p of P.list) {
+        if (p.k !== 'wisp') continue;
+        const w = 220 * p.s * (L.m / 700), hh = w * 0.09;
+        ctx.save(); ctx.translate(p.x - 130, p.y); ctx.scale(1, 0.16);
+        ctx.fillStyle = rg(ctx, 0, 0, 0, w * 0.5, [[0, 'rgba(160,140,200,0.32)'], [0.6, 'rgba(140,120,190,0.16)'], [1, 'rgba(140,120,190,0)']]);
+        ctx.beginPath(); ctx.arc(0, 0, w * 0.5, 0, TAU); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = lg(ctx, 0, p.y - hh, 0, p.y, [[0, 'rgba(255,236,230,0.22)'], [1, 'rgba(255,236,230,0)']]);
+        ctx.beginPath(); ctx.ellipse(p.x - 130, p.y - hh * 0.2, w * 0.36, hh * 0.5, 0, 0, TAU); ctx.fill();
+      }
+      const rnd = seeded(23);
+      for (let i = 0; i < 12; i++) {
+        const x = rnd() * L.w, y = rnd() * L.horizon * 0.55, tw = Math.max(0, Math.sin(t * (0.7 + rnd()) + i * 2.3));
+        glow(ctx, '240,236,255', x, y, 5, tw * 0.75);
+      }
+      // the lighthouse: its beam turning, flaring as it swings toward you
+      const lp = lamp(L), turn = t * 0.75, face = Math.cos(turn), side = Math.sin(turn), ly = lp.y + lp.s * 0.06;
+      const reach = L.w * 0.55 * Math.abs(side), spread = L.h * 0.035;
+      if (reach > 4) {
+        const ex = lp.x + Math.sign(side) * -reach, a = 0.16 * Math.pow(Math.abs(side), 0.6);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = lg(ctx, lp.x, ly, ex, ly, [[0, `rgba(255,240,200,${a * 1.6})`], [0.4, `rgba(255,236,200,${a})`], [1, 'rgba(255,236,200,0)']]);
+        ctx.beginPath(); ctx.moveTo(lp.x, ly - 1.5); ctx.lineTo(ex, ly - spread); ctx.lineTo(ex, ly + spread * 0.7); ctx.lineTo(lp.x, ly + 1.5); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const flash = Math.pow(Math.max(0, face), 18);
+      glow(ctx, '255,236,190', lp.x, ly, lp.s * (0.35 + 1.6 * flash), 0.55 + 0.45 * flash);
+      glow(ctx, '255,250,235', lp.x, ly, lp.s * 0.12, 0.9);
     } else if (id === 'dragonmere') {
       for (const p of P.list) {
         if (p.k !== 'lantern') continue;
@@ -717,6 +893,7 @@ const Scenes = (() => {
       else if (f.k === 'floe') out.push({ f, kind: 'ice', x: x + s, y: y + 2 * s, rx: 45 * s, ry: 8 * s, top: y - 5 * s + d * 2 * s, s });
       else if (f.k === 'float') out.push({ f, kind: 'paper', x, y, rx: 11 * s, ry: 5 * s, top: y - 16 * s + d * 3 * s, s });
       else if (f.k === 'post') { const ph = L.m / 600 * f.s; out.push({ f, kind: 'wood', x, y, rx: 8 * ph, ry: 5 * ph, top: y - 50 * ph, post: true, s: ph }); }
+      else if (f.k === 'glassfloat') out.push({ f, kind: 'glass', x, y, rx: 13 * s, ry: 5 * s, top: y - 22 * s + d * 2 * s, s });
     }
     return out;
   }
@@ -791,6 +968,19 @@ const Scenes = (() => {
   /* Things floating on the water (drawn before the bobber/line). */
   function drawSurface(ctx, L, t) {
     const id = cur.id, P = cur.parts, wh = L.h - L.horizon;
+    if (id === 'sirensong') {
+      // the glowing tide: sparks of blue-green light in the water, brightening as each swell rolls in
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      P.list.forEach((p, i) => {
+        if (p.k !== 'glim' || (lite && i % 3 === 0)) return;
+        const y = L.horizon + 2 + Math.pow(p.fy, 1.3) * wh, k = 0.35 + (y - L.horizon) / wh, swell = 0.5 + 0.5 * Math.sin(t * 0.9 - y * 0.035);
+        const a = Math.pow(Math.max(0, Math.sin(t * p.sp + p.ph)), 2) * (0.25 + 0.75 * swell * swell);
+        if (a < 0.03) return;
+        glow(ctx, '90,220,255', p.x, y, 12 * k * (L.m / 700) + 3, a * 0.45);
+        glow(ctx, '210,255,255', p.x, y, 3 * k * (L.m / 700) + 1, a * 0.9);
+      });
+      ctx.restore();
+    }
     if (id === 'dragonmere') {
       for (const p of P.list) {
         if (p.k !== 'lantern' || p.age > 4.5) continue;
@@ -859,6 +1049,21 @@ const Scenes = (() => {
         ctx.beginPath(); ctx.moveTo(-44 * s, 2 * s); ctx.lineTo(-30 * s, -7 * s); ctx.lineTo(10 * s, -9 * s); ctx.lineTo(40 * s, -4 * s); ctx.lineTo(46 * s, 3 * s); ctx.lineTo(-20 * s, 6 * s); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#9fc3df'; ctx.beginPath(); ctx.moveTo(-44 * s, 2 * s); ctx.lineTo(46 * s, 3 * s); ctx.lineTo(30 * s, 8 * s); ctx.lineTo(-30 * s, 7 * s); ctx.closePath(); ctx.fill();
         ctx.restore();
+      } else if (f.k === 'glassfloat') {
+        // an old glass fishing float in its knotted net, catching the moonlight
+        const bob = Math.sin(t * 1.0 + f.ph) * 1.6, R = 11 * s, cy = y - R * 0.55 + bob;
+        ctx.fillStyle = `rgba(${f.hue},0.16)`; ctx.beginPath(); ctx.ellipse(x, y + 2 * s, R * 1.4, R * 0.32, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = `rgba(${f.hue},0.18)`;
+        for (let i = 0; i < 3; i++) ctx.fillRect(x - (R - i * 3 * s), y + (4 + i * 5) * s, (R - i * 3 * s) * 2, 1.2);
+        ctx.save(); ctx.translate(x, cy); ctx.rotate(Math.sin(t * 0.8 + f.ph) * 0.06 + kn * 0.3);
+        ctx.fillStyle = rg(ctx, -R * 0.35, -R * 0.35, 0, R * 1.1, [[0, 'rgba(255,255,255,0.75)'], [0.25, `rgba(${f.hue},0.75)`], [0.8, `rgba(${f.hue},0.55)`], [1, 'rgba(20,30,60,0.6)']]);
+        ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
+        ctx.strokeStyle = 'rgba(70,52,40,0.7)'; ctx.lineWidth = Math.max(0.8, s * 1.1);
+        for (const a of [-0.6, 0, 0.6]) { ctx.beginPath(); ctx.ellipse(0, 0, R * Math.abs(Math.cos(a + 0.8)) + 0.5, R, 0, 0, TAU); ctx.stroke(); }
+        ctx.beginPath(); ctx.ellipse(0, R * 0.2, R, R * 0.28, 0, 0, TAU); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(-R * 0.4, -R * 0.42, R * 0.2, R * 0.12, -0.6, 0, TAU); ctx.fill();
+        ctx.restore();
+        glow(ctx, '240,240,255', x - R * 0.4, cy - R * 0.4, R * 0.8, 0.35);
       } else if (f.k === 'float') {
         const bob = Math.sin(t * 1.1 + f.ph) * 1.5;
         glow(ctx, '255,170,90', x, y + 6 * s, 50 * s, 0.35);
@@ -955,6 +1160,14 @@ const Scenes = (() => {
             glow(ctx, '255,255,235', p.x, p.y, 2.6, a);
             ctx.globalCompositeOperation = 'source-over';
           }
+          break;
+        }
+        case 'seaglow': {
+          const a = 0.35 + 0.35 * Math.sin(t * 1.4 + p.ph);
+          ctx.globalCompositeOperation = 'lighter';
+          glow(ctx, '120,240,230', p.x, p.y, p.r * 6, a * 0.5);
+          glow(ctx, '230,255,250', p.x, p.y, p.r * 1.6, a);
+          ctx.globalCompositeOperation = 'source-over';
           break;
         }
         case 'petal':
