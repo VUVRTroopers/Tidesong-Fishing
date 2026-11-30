@@ -152,6 +152,12 @@ The settings also hold the account panel (signing in and out, and copying a save
    tap plays the rest a little faster (1.6× after one, up to 4×), slow motion and flight included, so
    the moment still plays out. Taps in the first moment after the catch (the fight's own taps carrying
    on) are not counted.
+
+   **With reduced motion** (the device's setting, or Reduce motion in the settings), the landing is
+   the classic leap of the game's first days instead: the fish springs out of the water where the line
+   went in, in a splash, and arcs once toward the middle of the screen (up a fifth of its height),
+   turning with its flight and fading as it comes down, while its card appears (0.72 s in), and the
+   float springs back to the rod tip. No hoist, slow motion, shaking or flight into the card.
 5. **Keep, sell or release.** Every catch has a weight, a length and a price.
 
 A bite never announces its rarity: the cue and the slider look the same for every fish, and a shadow
@@ -330,8 +336,8 @@ button, or from your pearls; the scrapbook, the journal, the map, the aquarium f
 gathers itself back into that button when it closes. A catch's card grows from where the fish hung on
 the line, with the fish flying into it, and when you decide, it goes where the fish went: into the Aquarium button if you keep
 it (the button swells to take it in), into the pearls in your wallet if you sell it, or back into the
-water if you let it go. With reduced motion, menus simply fade, and a landed fish simply appears on
-the line, with no burst, shaking or flight.
+water if you let it go. With reduced motion, menus simply fade, and a landed fish makes the classic
+leap out of the water while its card fades in, with no burst, shaking or flight.
 
 **Notifications glow, and now and then nudge.** A notification waiting behind a button lights a soft
 glow around it that breathes slowly: gold on the scrapbook for new badges, moonlight on the aquarium

@@ -617,14 +617,22 @@
       longer: !!prev && fish.cm > (prev.len || 0),
       leveled: after > before ? after : 0,
       unlocks: LOCATIONS.filter(l => l.level > before && l.level <= after),
-      ft: G.t, calm: UIFX.reduced(), // its own clock (it thrashes faster on the line); reduced motion
+      ft: G.t, calm: UIFX.reduced(), // its own clock (it thrashes faster on the line); reduced motion: the leap
       rt0: G.rt || 0, // when it was caught, in real time (see fastForward)
+      dir: from.x > W * 0.5 ? -1 : 1, // (the leap: toward the middle)
     };
     hideReel('won');
     setPhase('landing');
-    // the heave (see "The catch" below): the rod hauls back and the line snaps taut
-    Sound.play('heave', fish.size);
-    G.flexV += L.m * 2.2;
+    if (G.land.calm) {
+      // with reduced motion, the classic leap (see LEAP): out of the water in a splash, its shadow gone with it
+      if (FS) { FS.alpha = 0; FS.mode = 'sink'; FS.gone = true; FS = null; }
+      splash(from, 1.6);
+      Sound.play('burst', fish.size, 0);
+    } else {
+      // the heave (see "The catch" below): the rod hauls back and the line snaps taut
+      Sound.play('heave', fish.size);
+      G.flexV += L.m * 2.2;
+    }
     buzz(30);
   }
 
@@ -1268,7 +1276,7 @@
         // hauling back on the fish, holding its weight up, then springing back once it leaves the line
         const Ld = G.land, t = G.pt, wt = 0.85 + 0.3 * (Ld.size ?? 0.4) + 0.05 * RARITIES[Ld.rarity].tier, back = L.portrait ? -0.03 : -0.2; // (on a phone the rod barely swings back, keeping the fish toward the middle)
         if (Ld.loose) rate = 9;
-        else if (Ld.calm) { bend = 0.32; swing = back * 0.5; rate = 8; }
+        else if (Ld.calm) { bend = 0.25 * Math.max(0, 1 - t * 2); swing = -0.08 * Math.max(0, 1 - t * 1.5); rate = 8; }
         else if (t < HOIST.burst || !Ld.sim) { bend = 0.62 * wt + Math.sin(G.t * 41) * 0.03; swing = back * 0.8; rate = 16; }
         else {
           // the rod bends as hard as the line pulls: most while it is reeled up and at the bottom of each swing
@@ -1303,10 +1311,10 @@
     Flourish.draw(ctx, 'water', L, G.t);
     drawAim();
     const landing = G.phase === 'landing';
-    if (landing) { G.land.pose = hoistPose(); G.land.bmp = hoistBitmap(); }
+    if (landing && !G.land.calm) { G.land.pose = hoistPose(); G.land.bmp = hoistBitmap(); }
     drawLine(gpu);
     drawDrops();
-    if (landing) drawHoistWater();
+    if (landing) { drawHoistWater(); if (G.land.calm) drawLeap(); }
     Scenes.drawFront(ctx, L, G.t);
     // out of the water the fish is near, in front of the shore; the rod in the hands is nearer still
     if (landing) { drawTada(false); drawHoistAir(); drawTada(true); }
@@ -1675,9 +1683,9 @@
     const Ld = G.land, t = G.pt, tier = RARITIES[Ld.rarity].tier;
     Ld.ft += dt * (Ld.shown ? 1 : 1 + 2.2 * hoistThrash(t));
     if (Ld.calm) {
-      if (!Ld.burst) { Ld.burst = true; Ld.burstAt = G.t; ripple(Ld.from.x, Ld.from.y, 2, 1.4); Sound.play('landed', Ld.rarity); }
+      if (!Ld.burst) { Ld.burst = true; Ld.burstAt = G.t; }
       G.timeScale = ffOf(Ld);
-      if (!Ld.shown && t >= 0.6) handOff(Ld);
+      if (!Ld.shown && t >= LEAP.card) { Sound.play('landed', Ld.rarity); handOff(Ld); }
       return;
     }
     if (t < HOIST.burst) {
@@ -1823,6 +1831,14 @@
   // the fish leaves the line for the card
   function handOff(Ld) {
     Ld.shown = true;
+    if (Ld.calm) {
+      const p = leapAt(Ld, G.pt), tip = rodTip();
+      Ld.openAt = { x: p.x, y: p.y };
+      Ld.loose = { at: G.t, bob: { ...Ld.from } };
+      G.pend.a = clamp(Math.atan2(Ld.from.x - tip.x, Ld.from.y - tip.y), -1.1, 1.1); G.pend.v = 0;
+      openReveal(Ld, 'catch');
+      return;
+    }
     const P = hoistPose(), o = onScreen(P.c);
     Ld.openAt = P.c;
     Ld.loose = { at: G.t, bob: P.bob };
@@ -1836,6 +1852,34 @@
       Sound.play('swoop');
     }
     openReveal(Ld, 'catch');
+  }
+
+  /* With reduced motion, the classic leap of the game's first days: the fish springs out of the water
+     where the line went in, in one smooth arc toward the middle of the screen (up a fifth of the
+     screen's height and across a little), turning with its flight, and fades as it comes down, while
+     its card appears; no burst, slow motion or flight into the card. Lit by the lake's light. */
+  const LEAP = { dur: 0.95, card: 0.72 };
+  function leapAt(Ld, t) {
+    const k = clamp(t / LEAP.dur, 0, 1);
+    return { k, x: Ld.from.x + Ld.dir * W * 0.08 * k, y: Ld.from.y - Math.sin(k * Math.PI) * H * 0.2, vy: -Math.cos(k * Math.PI) };
+  }
+  function drawLeap() {
+    const Ld = G.land, { k, x, y, vy } = leapAt(Ld, G.pt);
+    if (k >= 1) return;
+    const tier = RARITIES[Ld.rarity].tier, size = L.m * (0.16 + tier * 0.025);
+    ctx.save();
+    ctx.globalAlpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : Math.min(1, k / 0.06);
+    // (lit on the GPU until its card arrives; then painted, so the two never share the lighting canvas)
+    if (G.pt < LEAP.card && FishGL.ok) {
+      ctx.translate(x, y); ctx.rotate(Ld.dir * vy * 0.6);
+      if (tier >= 2) FishArt.aura(ctx, Ld.rarity, G.t, size * 0.8);
+      if (Ld.dir < 0) ctx.scale(-1, 1);
+      const img = FishGL.render(Ld.id, G.t, size * DPR, size * 0.7 * DPR, { fit: 1, light: lit });
+      ctx.drawImage(img, -size / 2, -size * 0.35, size, size * 0.7);
+    } else {
+      FishArt.drawFitted(ctx, Ld.id, G.t, x, y, size, size * 0.7, { rotate: Ld.dir * vy * 0.6, flip: Ld.dir < 0, aura: tier >= 2, auraR: size * 0.8 });
+    }
+    ctx.restore();
   }
 
   // the water where it comes out: boiling, then the crown, the column and (for rarer fish) a flash
@@ -1920,7 +1964,12 @@
       line(tip, { x, y: y - bobTop() }, 0); drawBobber(x, y, false, 0);
       return;
     }
-    if (!Ld.burst && !Ld.calm) {
+    if (Ld.calm) {
+      // (the leap: the line runs down into the water where the fish went in)
+      line(tip, Ld.from, 0);
+      return;
+    }
+    if (!Ld.burst) {
       // the heave: the line drawn bar-taut into the boiling water, trembling
       line(tip, { x: Ld.from.x + Math.sin(G.t * 53) * 1.2, y: Ld.from.y }, 0);
       return;
