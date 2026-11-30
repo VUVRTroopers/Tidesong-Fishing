@@ -75,7 +75,7 @@ a ship's wheel as it turns. Anything waiting inside (new badges) glows on the he
 | Frame rate | 60 or 30 a second (30 skips every other screen refresh, to save battery) |
 | Sharpness | Full, or Lower (the picture drawn at one pixel per screen point, the GPU scene at 0.8, and Frostveil's aurora from a small texture): smoother on older phones |
 | Lighter scenery | The thinner snow, the every-other-frame sky and the small aurora texture that the frame-rate governor otherwise uses only when it has to |
-| Reduce motion | Menus and flourishes settle in place instead of moving, as on a device set to reduce motion (off follows the device) |
+| Reduce motion | Exactly two things, as on a device set to reduce motion (off follows the device): the menus (every sheet and card, the wheel, the sign-in card) fade and settle in place instead of moving, and a catch makes the classic leap instead of the hoist and TA-DA. Nothing else changes: the fight, its meter and timing, the bite, the glows and nudges, and the screen shake (which has its own switch) are the same for everyone |
 | Shake & vibration | The screen's jolt when a fish strikes and the phone's buzz |
 | Sound | Music and the sounds of the water |
 
@@ -115,9 +115,9 @@ The settings also hold the account panel (signing in and out, and copying a save
    where it kicks off hard, and breathes when it holds still. Inside your band it warms, glowing and
    giving off sparks, with a pulse of light on each step the ring fills; outside it cools back to plain
    gold. All of this follows how the line actually moves, so a calm fish looks calm and a wild one
-   looks wild, without giving its rarity away. With reduced motion the line keeps only its wake (its
-   motion blur, so a darting line still reads as smooth movement rather than a strobe); the lean,
-   breathing, ripples and sparks rest.
+   looks wild, without giving its rarity away. The wake is also the line's motion blur, so a darting
+   line reads as smooth movement rather than a strobe. The fight looks and plays exactly the same with
+   reduced motion.
 4. **The landing.** Fill the ring and the rod hauls back and bends hard, the line snaps bar-taut and
    the water boils where it goes in. Then the fish bursts out nose first, in a crown of spray with a
    column of white water chasing it up. A big fish shakes the view a little; Epic and rarer fish flash
@@ -351,8 +351,7 @@ Nudges come only at calm moments (no fish on the line, no menu open), never with
 other: the first about half a minute after a notification appears (a minute for a few pearls), and
 each one waits twice as long before the next, up to five minutes. A notification that only changes its
 count (one more badge, a few more pearls) keeps its place in the queue; one that grows more pressing (a
-full sand, new mates) starts sooner. With reduced motion the glow holds steady and a nudge is a
-brightening instead of a hop.
+full sand, new mates) starts sooner.
 
 **New friends and mates are always told.** When fish in your tanks become friends, best friends or
 mates while you are not watching them (while you fish, or while the game was closed), a little **+**

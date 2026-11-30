@@ -503,7 +503,8 @@
     ui.reel.hidden = false;
     G.enterAt = G.t;
     ui.reel.classList.remove('enter');
-    if (!UIFX.reduced()) { void ui.reel.offsetWidth; ui.reel.classList.add('enter'); }
+    // (for everyone: reduced motion changes only the menus and the landing, never the fight)
+    void ui.reel.offsetWidth; ui.reel.classList.add('enter');
     Sound.play('meterIn');
   }
   // how far the ring's fill has risen toward the meter's real level as it arrives (0 to 1)
@@ -1493,7 +1494,7 @@
        tip) and flies on into the catch card, levelling out as the card grows around it from where it
        was, and the card's details settle in one after another.
      Taps speed it along (see fastForward) rather than cutting it short. With reduced motion the fish
-     simply appears where it hangs and the card opens without the flight. */
+     makes the classic leap instead (see LEAP). */
   const HOIST = { burst: 0.2, fly: 0.56 };
   /* The TA-DA. At the top of its swing into the air time slows for a moment: light blooms behind the
      fish and rays turn there, a ring of its rarity's colour spreads out, sparks scatter, a shine runs
@@ -1756,7 +1757,7 @@
     }
     // time slows, holds, and picks up again
     let k = 1;
-    if (!UIFX.reduced()) {
+    {
       if (T.rt < TADA_IN) k = lerp(1, c.slow, easeOut(T.rt / TADA_IN));
       else if (T.rt < TADA_IN + c.hold) k = c.slow;
       else { const u = clamp((T.rt - TADA_IN - c.hold) / TADA_OUT, 0, 1); k = lerp(c.slow, 1, u * u * (3 - 2 * u)); }
@@ -1764,7 +1765,7 @@
     T.k = k;
     // the view leans in toward it and back out
     T.env = tadaEnv(T);
-    const z = UIFX.reduced() ? 0 : c.zoom * T.env;
+    const z = c.zoom * T.env;
     for (const el of [canvas, $('#water')]) el.style.scale = z > 0.0005 ? (1 + z).toFixed(4) : '';
     if (T.env <= 0 && T.rt > TADA_IN + c.hold + TADA_OUT && T.sparks.every(sp => sp.t >= sp.life)) endTada(Ld);
   }
@@ -1818,7 +1819,7 @@
 
   // the view shakes a little, as if the heave went through the jetty
   function shake(px) {
-    if (px < 0.5 || UIFX.reduced() || !settings.shake) return;
+    if (px < 0.5 || !settings.shake) return;
     const frames = [];
     for (let i = 0; i < 9; i++) {
       const a = px * Math.pow(1 - i / 9, 1.5);
@@ -2185,15 +2186,11 @@
     return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: W / 2, y: H * 0.85 };
   }
   function drawBiteMark() {
-    const B = G.biteFx, age = G.t - B.t0, reduced = UIFX.reduced();
+    const B = G.biteFx, age = G.t - B.t0;
     const r0 = Math.max(15, L.m * 0.027);
     if (G.phase === 'bite' || !B.home) { const b = bobPos(); B.home = { x: b.x, y: b.y - L.m * 0.1 }; }
     let x = B.home.x, y = B.home.y, s = 1, rot = 0, alpha = 1, fly = 0;
-    if (reduced) {
-      // no springing or flying: it simply shows, then fades as the meter takes over
-      alpha = clamp(1 - (age - 0.55) / 0.2, 0, 1);
-      if (alpha <= 0) { G.biteFx = null; return; }
-    } else if (age < BITE.fly0) {
+    if (age < BITE.fly0) {
       const k = clamp(age / BITE.pop, 0, 1);
       s = easeOutBack(k);
       rot = -0.2 * Math.cos(age * 17) * Math.exp(-age * 7);
@@ -2224,7 +2221,7 @@
       }
       ctx.restore();
     }
-    paintBiteMark(x, y, r0 * s, rot, alpha, reduced ? 1 : age, fly);
+    paintBiteMark(x, y, r0 * s, rot, alpha, age, fly);
   }
   function paintBiteMark(x, y, r, rot, alpha, age, fly) {
     if (r < 0.5) return;
@@ -2381,7 +2378,7 @@
     const acc = (M.vs - M.pv) / dt;
     M.pv = M.vs;
     M.as += (acc - M.as) * (1 - Math.exp(-dt / 0.05));
-    const reduced = UIFX.reduced(), sp = Math.abs(M.vs), left = (x * 100).toFixed(3) + '%';
+    const sp = Math.abs(M.vs), left = (x * 100).toFixed(3) + '%';
     // warmth builds while it is in the band and drains quickly once it isn't
     M.heat = R.inBand ? Math.min(1, M.heat + dt * 1.6) : M.heat * Math.exp(-dt / 0.12);
     // a hard kick (common fish almost never; the rarest often): a flare, and a ripple where it pushed off
@@ -2389,22 +2386,21 @@
     M.cool -= dt;
     if (M.armed && ka > 2.8 && M.cool <= 0) {
       M.armed = false; M.cool = 0.3; M.flash = Math.min(1, 0.4 + ka / 8);
-      if (!reduced) markerKick(left, Math.min(1, ka / 6));
+      markerKick(left, Math.min(1, ka / 6));
     } else if (ka < 1.5) M.armed = true;
     M.flash *= Math.exp(-dt / 0.16);
     // the lean: a damped spring pushed by the acceleration, so it lags, then swings past upright and settles
     const n = Math.min(20, Math.ceil(dt * 240)), h = dt / n;
     for (let i = 0; i < n; i++) { M.skv += (-M.sk * 260 - M.skv * 16 - M.as * 440) * h; M.sk += M.skv * h; }
-    const sk = reduced ? 0 : clamp(M.sk, -12, 12);
-    const breathe = reduced ? 1 : 1 + 0.07 * Math.sin(M.t * 5.2) * Math.max(0, 1 - sp / 0.35);
+    const sk = clamp(M.sk, -12, 12);
+    const breathe = 1 + 0.07 * Math.sin(M.t * 5.2) * Math.max(0, 1 - sp / 0.35);
     const mk = ui.marker.style;
     mk.transform = Math.abs(sk) > 0.05 ? `skewX(${sk.toFixed(2)}deg)` : '';
     mk.setProperty('--heat', M.heat.toFixed(3));
     mk.setProperty('--flash', M.flash.toFixed(3));
     mk.setProperty('--bs', (breathe * (1 + 0.22 * M.heat + 0.25 * M.flash)).toFixed(3));
-    // the wake: about the stretch of slider crossed in the last 70 ms, fading out behind it. It stays with
-    // reduced motion too: it adds no movement, and it is the line's motion blur (a thin line darting
-    // several pixels a frame without it reads as a jumpy strobe, as if frames were dropped)
+    // the wake: about the stretch of slider crossed in the last 70 ms, fading out behind it (it is also the
+    // line's motion blur: a thin line darting several pixels a frame without it reads as a jumpy strobe)
     const tr = ui.mkTrail.style, len = Math.min(72, sp * M.w * 0.07);
     tr.left = left;
     tr.width = `${len.toFixed(1)}px`;
@@ -2413,8 +2409,8 @@
     const au = ui.mkAura.style;
     au.left = left;
     au.opacity = (M.heat * 0.85).toFixed(3);
-    au.transform = `scale(${(0.82 + 0.18 * M.heat + (reduced ? 0 : 0.05 * Math.sin(M.t * 6))).toFixed(3)})`;
-    if (!reduced && R.inBand) {
+    au.transform = `scale(${(0.82 + 0.18 * M.heat + 0.05 * Math.sin(M.t * 6)).toFixed(3)})`;
+    if (R.inBand) {
       M.spark += dt * 5 * Math.pow(M.heat, 1.5);
       while (M.spark >= 1) { M.spark -= 1; markerSpark(M, x); }
     }
@@ -2436,7 +2432,7 @@
   }
   /* each step the ring fills, a soft pulse of light from the line: the same beat as the ring's bloom and chime */
   function markerPulse(k) {
-    if (UIFX.reduced() || !G.reel) return;
+    if (!G.reel) return;
     const el = document.createElement('i');
     el.className = 'mk-pulse';
     el.style.left = `${(G.reel.fish.shown * 100).toFixed(2)}%`;
@@ -2469,7 +2465,7 @@
      time; it glows more as it fills; and as it drains toward the red mark it fidgets, then shakes, then
      thumps with the heartbeat. A damped spring carries the blooms so they bounce rather than snap. */
   function ringFx(R, p, dt) {
-    const F = R.fx, reduced = UIFX.reduced();
+    const F = R.fx;
     F.t += dt;
     const step = Math.floor(p / 0.07);
     if (R.inBand && step > F.step) {
@@ -2494,7 +2490,6 @@
     ui.ring.style.setProperty('--glow', Math.min(1.4, 0.1 + 0.55 * fill + F.flash).toFixed(3));
     ui.ring.style.setProperty('--halo', Math.min(1, 0.6 * Math.pow(p, 2.2) * (R.inBand ? 1 : 0.35) + 0.7 * F.flash).toFixed(3));
     ui.ring.classList.toggle('draining', !R.inBand);
-    if (reduced) { ui.ring.style.transform = ''; return; }
     // fidget, then shake: two out-of-step wobbles so it never looks mechanical
     const sh = Math.pow(F.d, 1.4), t = F.t;
     const x = sh * 5.5 * (Math.sin(t * 41) * 0.6 + Math.sin(t * 67 + 1.3) * 0.4);
@@ -2505,7 +2500,6 @@
 
   /* A ripple of light that leaves the ring on each note; k (0–1) is how far along the catch is. */
   function ringWave(k, big) {
-    if (UIFX.reduced()) return;
     const w = document.createElement('i');
     w.className = 'ring-wave' + (big ? ' big' : '');
     w.style.setProperty('--k', k.toFixed(3));
@@ -2516,7 +2510,6 @@
   /* Take the reel away with a flourish: a burst when the fish is landed, a slump when it escapes. */
   function hideReel(kind) {
     clearTimeout(G.reelHideT);
-    if (UIFX.reduced()) { ui.reel.hidden = true; return; }
     ui.reel.classList.add(kind);
     if (kind === 'won') { ringWave(1, true); ringWave(1); }
     G.reelHideT = setTimeout(() => { ui.reel.hidden = true; ui.reel.classList.remove('won', 'lost'); ui.ring.style.transform = ''; }, 560);
@@ -2812,7 +2805,7 @@
   function onScreen(p) { if (!p) return null; const r = canvas.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y, el: null }; }
   // a button takes something in: a little swell and a flash of its glow
   function bump(b) {
-    if (!b || UIFX.reduced()) return;
+    if (!b) return;
     b.classList.remove('takes'); void b.offsetWidth; b.classList.add('takes');
     clearTimeout(b._takeT); b._takeT = setTimeout(() => b.classList.remove('takes'), 700);
   }
@@ -3339,9 +3332,10 @@
      Graphics: the rich renderer (the shimmering water, lit fish and glass, all drawn on the GPU) can
      be turned off for the simpler 2D look of the original game, which is lighter on a phone; the frame
      rate can be halved to 30 to save battery; the picture can be drawn at a lower sharpness; and the
-     moving sky and weather can be lightened. Comfort: motion can be reduced (menus and flourishes
-     settle without moving, as on a device set to reduce motion), the screen shake and vibration turned
-     off, and the sound. Account: signing in and out, as in the account sheet. Every change applies at
+     moving sky and weather can be lightened. Comfort: motion can be reduced (as on a device set to
+     reduce motion: the menus fade and settle in place rather than moving, and a catch makes the classic
+     leap; nothing else changes, least of all the fight), the screen shake and vibration turned off, and
+     the sound. Account: signing in and out, as in the account sheet. Every change applies at
      once, and is kept on this device. */
   const canGPU = () => GLON && WaterGL.ok;
   function settingsHTML() {
@@ -3356,7 +3350,7 @@
         ${row('lite', 'Lighter scenery', 'Less work for the moving sky and weather', sw('lite', settings.lite))}
       </div></section>
       <section class="set-group"><h3>Comfort</h3><div class="set-list">
-        ${row('motion', 'Reduce motion', 'Menus and flourishes settle in place instead of moving. Off follows your device.', sw('motion', settings.motion === 'reduce'))}
+        ${row('motion', 'Reduce motion', 'Menus settle in place instead of moving, and a catch makes a simple leap. Off follows your device.', sw('motion', settings.motion === 'reduce'))}
         ${row('shake', 'Shake & vibration', 'The jolt when a fish strikes, and your phone’s buzz', sw('shake', settings.shake))}
         ${row('sound', 'Sound', 'Music and the sounds of the water', sw('sound', save.sound))}
       </div></section>
