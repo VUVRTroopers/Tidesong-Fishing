@@ -2840,6 +2840,9 @@ const Tank = (() => {
     cv.addEventListener('pointerleave', () => { ptrTo[0] = 0.5; ptrTo[1] = 0.5; });
     layer = document.createElement('canvas'); lctx = layer.getContext('2d');
     cv.addEventListener('pointerdown', onDown);
+    // (a held finger gathers pearls: the browser's long press, and its buzz on Android, are stopped)
+    cv.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('pointermove', onMove);
     cv.addEventListener('pointerup', onUp);
     cv.addEventListener('pointercancel', () => { down = null; drag = null; });

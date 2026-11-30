@@ -78,11 +78,33 @@ a ship's wheel as it turns. Anything waiting inside (new badges) glows on the he
 | Sharpness | Full, or Lower (the picture drawn at one pixel per screen point, the GPU scene at 0.8, and Frostveil's aurora from a small texture): smoother on older phones |
 | Lighter scenery | The thinner snow, the every-other-frame sky and the small aurora texture that the frame-rate governor otherwise uses only when it has to |
 | Reduce motion | Exactly two things, as on a device set to reduce motion (off follows the device): the menus (every sheet and card, the wheel, the sign-in card) fade and settle in place instead of moving, and a catch makes the classic leap instead of the hoist and TA-DA. Nothing else changes: the fight, its meter and timing, the bite, the glows and nudges, and the screen shake (which has its own switch) are the same for everyone |
-| Shake & vibration | The screen's jolt when a fish strikes and the phone's buzz |
+| Screen shake | The jolt of the view when a big fish breaks the water |
+| Vibration | Off, Soft (the default) or Strong: the buzz in your hand at the game's moments (below). Choosing a strength plays a sample. Greyed out where the device or browser can't vibrate |
 | Sound | Music and the sounds of the water |
 
 The settings also hold the account panel (signing in and out, and copying a save), as described in
 [Playing on every device](#playing-on-every-device).
+
+**Vibration** (`js/haptics.js`) is the only way the game vibrates the phone, so Off means off. Each
+moment has its own feel: a sharp tug and a smaller one at a **bite**; a tick at each hard **kick** of
+the fish on the line (at most one every 0.35 s); a lub-dub **heartbeat** while the ring is nearly
+empty; a short pull at the **heave**; a thump as the fish **bursts** out (doubled for Epic, tripled
+for Legendary and Extreme); a tap at the **TA-DA** that grows with rarity into a flourish for
+Extreme; a let-down when a fish **escapes**; and a splash for the reduced-motion leap. How it gets
+to the hand differs by phone, and the game evens it out:
+
+- **Android** (Chrome, Samsung Internet, Edge): the Vibration API. A motor can only be told how long
+  to run, so Soft is about half the length of Strong, with no pulse over 22 ms (and none under 7 ms,
+  too short for some motors to spin up).
+- **iPhone**: Safari has no Vibration API, so the game flips a hidden switch control, which Safari
+  (iOS 18 and later) answers with a light tap: one tap on Soft, the whole pattern on Strong (and no
+  taps for the fight's little kicks on Soft). Apple doesn't promise to keep this working, so it is
+  tried quietly; where it doesn't work, nothing happens.
+- **Firefox and desktops** can't vibrate, and the setting says so.
+- **Holding to reel is a long press**, and Chrome on Android buzzes the phone for a long press by
+  itself (as it would before opening a menu), whatever the game's setting. The water (and the
+  aquarium's water, where a held finger gathers pearls) stops the browser's own gestures at the
+  touch, so that buzz never comes.
 
 ## How a catch works
 

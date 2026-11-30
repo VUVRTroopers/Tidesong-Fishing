@@ -28,11 +28,19 @@
      fps: 60, or 30 to save battery; sharp: 'auto', or 'low' for a lower resolution;
      lite: lighter scenery (fewer drifting things: snow, petals, lanterns);
      motion: 'device' (as the device asks), or 'reduce' (no slow motion, flights or springy menus);
-     shake: the view shaking and the phone buzzing at big moments. */
+     shake: the view shaking at big moments; haptics: the phone's vibration, 'off', 'soft' or 'strong'
+     (see js/haptics.js). */
   const SETTINGS_KEY = 'tidesong.settings.v1';
-  const SET_DEFAULT = { gl: true, fps: 60, sharp: 'auto', lite: false, motion: 'device', shake: true };
+  const SET_DEFAULT = { gl: true, fps: 60, sharp: 'auto', lite: false, motion: 'device', shake: true, haptics: 'soft' };
   const settings = Object.assign({}, SET_DEFAULT);
-  try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}); } catch (e) { /* storage unavailable */ }
+  try {
+    const kept = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
+    // (vibration had no switch of its own before: "Shake & vibration" off meant both)
+    if (!('haptics' in kept) && kept.shake === false) kept.haptics = 'off';
+    Object.assign(settings, kept);
+  } catch (e) { /* storage unavailable */ }
+  if (!['off', 'soft', 'strong'].includes(settings.haptics)) settings.haptics = SET_DEFAULT.haptics;
+  Haptics.level = settings.haptics;
   const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* storage unavailable */ } };
   // the lake on the GPU: available, and wanted
   const useGPU = () => GLON && WaterGL.ok && settings.gl;
@@ -201,7 +209,8 @@
     if (document.hidden) { Sound.suspend(); pointers.clear(); keyHold = false; }
     else { if (Sound.ready) Sound.resume(); if (!wakeLock) wakeTried = false; }
   });
-  function buzz(p) { if (!settings.shake) return; try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* not allowed here */ } }
+  // the phone's vibration, shaped to each moment (js/haptics.js; off, soft or strong in the settings)
+  const buzz = (name, arg) => Haptics.play(name, arg);
 
   /* ================= Input ================= */
   const pointers = new Set();
@@ -225,6 +234,11 @@
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('lostpointercapture', release);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
+  /* Holding a finger on the water is how you reel, and to the browser that is a long press: Chrome on
+     Android buzzes the phone for one (as it would before opening a menu), whatever the game's own
+     setting. The touch is the game's alone, so the browser's own gestures on the water (long press,
+     double-tap zoom, the magnifier) are stopped at the start. (The aquarium's water does the same.) */
+  canvas.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   window.addEventListener('blur', () => { pointers.clear(); keyHold = false; });
 
   const HOLD_KEYS = new Set([' ', 'Spacebar', 'ArrowUp', 'ArrowRight', 'w', 'W', 'd', 'D']);
@@ -471,7 +485,7 @@
     splash(bobPos(), 1);
     // The same cue for every fish: rarity shows only in how hard it fights.
     Sound.play('bite');
-    buzz(40);
+    buzz('bite');
     G.flexV += L.m * 1.4;
     setPrompt('Fish on!');
     ui.prompt.classList.remove('alert'); void ui.prompt.offsetWidth; ui.prompt.classList.add('alert');
@@ -635,7 +649,7 @@
       Sound.play('heave', fish.size);
       G.flexV += L.m * 2.2;
     }
-    buzz(30);
+    buzz(G.land.calm ? 'splash' : 'heave');
   }
 
   function escapeFish() {
@@ -643,6 +657,7 @@
     Badges.note('escape');
     if (FS) FS.bolt = FS.a + rand(-0.5, 0.5);
     Sound.play('escape');
+    buzz('escape');
     const p = { ...G.entry };
     splash(p, 1);
     G.bob.fx = p.x / W;
@@ -1738,7 +1753,7 @@
     Sound.play('tada', tier);
     // the music of the catch starts here, its chord landing as the card arrives
     Sound.play('landed', Ld.rarity, true);
-    buzz(tier >= 3 ? [30, 40, 60] : tier >= 1 ? 30 : 15);
+    buzz('tada', tier);
     if (tier >= 4) shake(4);
   }
   // how strongly the moment shows: it swells in, holds, and fades (in seconds as you see them)
@@ -1792,7 +1807,7 @@
     for (let i = 0; i < Math.round(9 * s); i++) G.drops.push({ x: p.x + rand(-5, 5), y: p.y, vx: rand(-50, 50) * sq, vy: -rand(380, 600) * Math.sqrt(s) * sq, t: 0, floor: p.y + 2, r: rand(1.3, 3) });
     ripple(p.x, p.y, 3, 2.2 + tier * 0.2);
     Sound.play('burst', Ld.size ?? 0.4, tier);
-    buzz(tier >= 3 ? [45, 40, 70] : 40);
+    buzz('burst', tier);
     shake(Math.min(7, 1.2 + (Ld.size ?? 0.4) * 2.5 + tier * 0.9));
     G.flexV -= L.m * 1.4;
   }
@@ -2388,6 +2403,7 @@
     if (M.armed && ka > 2.8 && M.cool <= 0) {
       M.armed = false; M.cool = 0.3; M.flash = Math.min(1, 0.4 + ka / 8);
       markerKick(left, Math.min(1, ka / 6));
+      buzz('kick');
     } else if (ka < 1.5) M.armed = true;
     M.flash *= Math.exp(-dt / 0.16);
     // the lean: a damped spring pushed by the acceleration, so it lags, then swings past upright and settles
@@ -2479,7 +2495,7 @@
     F.d += (near - F.d) * (1 - Math.exp(-dt * (near > F.d ? 6 : 3)));
     const beatOn = !R.inBand && clamp(1 - (R.progress - REEL_ESCAPE) / 0.18, 0, 1) > 0.55;
     F.beat -= dt;
-    if (beatOn && F.beat <= 0) { F.v -= 1.5; F.beat = 0.85; }
+    if (beatOn && F.beat <= 0) { F.v -= 1.5; F.beat = 0.85; buzz('beat'); }
     else if (!beatOn) F.beat = Math.min(F.beat, 0.2);
     // the spring: rests a touch smaller while draining, breathes when nearly full
     const rest = 1 - (R.inBand ? 0 : 0.03) + (R.inBand && p > 0.75 ? 0.012 * Math.sin(F.t * 9) * (p - 0.75) * 4 : 0);
@@ -3342,7 +3358,7 @@
   const canGPU = () => GLON && WaterGL.ok;
   function settingsHTML() {
     const sw = (key, on, dis) => `<button type="button" class="switch" role="switch" aria-checked="${!!on}" data-set="${key}" aria-labelledby="set-${key}"${dis ? ' disabled' : ''}></button>`;
-    const seg = (key, opts, val) => `<div class="seg" role="radiogroup" aria-labelledby="set-${key}" data-seg="${key}" style="--n:${opts.length};--at:${Math.max(0, opts.findIndex(o => o[0] === val))}">${opts.map(([v, label]) => `<button type="button" role="radio" aria-checked="${v === val}" data-set="${key}" data-v="${v}">${label}</button>`).join('')}</div>`;
+    const seg = (key, opts, val, dis) => `<div class="seg" role="radiogroup" aria-labelledby="set-${key}" data-seg="${key}" style="--n:${opts.length};--at:${Math.max(0, opts.findIndex(o => o[0] === val))}">${opts.map(([v, label]) => `<button type="button" role="radio" aria-checked="${v === val}" data-set="${key}" data-v="${v}"${dis ? ' disabled' : ''}>${label}</button>`).join('')}</div>`;
     const row = (key, title, note, ctrl, cls = '') => `<div class="set-row ${cls}"><span class="set-text"><b id="set-${key}">${title}</b><small>${note}</small></span>${ctrl}</div>`;
     const gpu = canGPU();
     return `<section class="set-group"><h3>Graphics</h3><div class="set-list">
@@ -3353,7 +3369,8 @@
       </div></section>
       <section class="set-group"><h3>Comfort</h3><div class="set-list">
         ${row('motion', 'Reduce motion', 'Menus settle in place instead of moving, and a catch makes a simple leap. Off follows your device.', sw('motion', settings.motion === 'reduce'))}
-        ${row('shake', 'Shake & vibration', 'The jolt when a fish strikes, and your phone’s buzz', sw('shake', settings.shake))}
+        ${row('shake', 'Screen shake', 'The jolt of the view when a big fish breaks the water', sw('shake', settings.shake))}
+        ${row('haptics', 'Vibration', !Haptics.supported ? 'This device or browser can\'t vibrate.' : Haptics.way === 'switch' ? 'A tap in your hand at a bite, a kick and a catch. On iPhone, Safari taps lightly (iOS 18 and later).' : 'A buzz in your hand at a bite, a kick and a catch. Soft is gentle; Strong is the full feel.', seg('haptics', [['off', 'Off'], ['soft', 'Soft'], ['strong', 'Strong']], Haptics.supported ? settings.haptics : 'off', !Haptics.supported), 'stack' + (Haptics.supported ? '' : ' off'))}
         ${row('sound', 'Sound', 'Music and the sounds of the water', sw('sound', save.sound))}
       </div></section>
       ${Sync.enabled ? '<section class="set-group"><h3>Account</h3><div class="set-list set-acct"><div class="sync-pane"></div></div></section>' : ''}
@@ -3371,7 +3388,7 @@
     const val = { gl: canGPU() && settings.gl, lite: settings.lite, motion: settings.motion === 'reduce', shake: settings.shake, sound: save.sound };
     setBody.querySelectorAll('.switch').forEach(b => b.setAttribute('aria-checked', String(!!val[b.dataset.set])));
     setBody.querySelectorAll('.seg').forEach(g => {
-      const opts = [...g.querySelectorAll('button')], cur = String(settings[g.dataset.seg]);
+      const opts = [...g.querySelectorAll('button')], cur = g.dataset.seg === 'haptics' && !Haptics.supported ? 'off' : String(settings[g.dataset.seg]);
       opts.forEach((b, i) => { b.setAttribute('aria-checked', String(b.dataset.v === cur)); if (b.dataset.v === cur) g.style.setProperty('--at', i); });
     });
   }
@@ -3387,6 +3404,8 @@
     Sound.play('click');
     applySettings();
     syncSettingsUI();
+    // (choosing a strength lets you feel it at once)
+    if (k === 'haptics' || k === 'reset') buzz('sample');
   });
   ui.reelIn.addEventListener('click', () => { if (G.phase === 'waiting') { Sound.play('click'); startRetrieve(); } });
   $('#intro-go').addEventListener('click', () => closeModal('#m-intro'));
@@ -3548,6 +3567,7 @@
   Scenes.lite = settings.lite;
 
   function applySettings() {
+    Haptics.level = settings.haptics;
     UIFX.setReduced(settings.motion === 'reduce');
     FishGL.enabled = settings.gl;
     Tank.setGL(settings.gl);
