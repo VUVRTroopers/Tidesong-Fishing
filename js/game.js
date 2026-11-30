@@ -3600,7 +3600,8 @@
     if (perf.acc < 2) return;
     const avg = perf.acc / perf.n;
     perf.acc = 0; perf.n = 0;
-    if (avg <= 1 / 42 || perf.lowered >= 7) return;
+    // (a player who chose 30 frames a second is judged against 30: only under about 26 is it struggling)
+    if (avg <= 1 / (settings.fps === 30 ? 26 : 42) || perf.lowered >= 7) return;
     if (useGPU() && glScale > 0.72) qual.gl = Math.max(0.7, glScale * 0.82);
     else if (DPR > 1.05) qual.dpr = Math.max(1, DPR * 0.8);
     else return;

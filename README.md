@@ -952,13 +952,13 @@ leaping fish are lit by it:
   when deep and seen through the reflections. It is the same shape for every fish.
 
 Phones render the scene at reduced resolution, and a governor lowers it further if the frame rate
-stays under about 42 frames a second: first the GPU scene's resolution, then the 2D canvas's (the
-only canvas without WebGL), and from the second step the snow thins a little and the live sky layer
-is refreshed every other frame. It never acts while the aquarium is open. Without WebGL, with
-**Rich graphics** off in the settings, or with `#nogl` in the URL, the game uses a 2D renderer, which
-paints the aurora at half resolution a dozen times a second and draws the snow in four batches.
-Measured with software rendering (where the shaders' cost shows most, as on an older phone's GPU),
-Frostveil runs about twice as fast as before
+stays under about 42 frames a second (under about 26 for a player who chose 30 in the settings):
+first the GPU scene's resolution, then the 2D canvas's (the only canvas without WebGL), and from the
+second step the snow thins a little and the live sky layer is refreshed every other frame. It never
+acts while the aquarium is open. Without WebGL, with **Rich graphics** off in the settings, or with
+`#nogl` in the URL, the game uses a 2D renderer, which paints the aurora at half resolution a dozen
+times a second and draws the snow in four batches. Measured with software rendering (where the
+shaders' cost shows most, as on an older phone's GPU), Frostveil runs about twice as fast as before
 and every other water about two thirds faster, with frames that match the old ones pixel for pixel
 to within half a shade.
 
