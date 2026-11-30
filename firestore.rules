@@ -1,5 +1,8 @@
 rules_version = '2';
-// Tidesong's cloud saves: one document per player, saves/{uid}, that only that player can read or write.
+// Tidesong's cloud: each player's save, saves/{uid}, that only that player can read or write; and the
+// leaderboards, board/{uid}, one public entry per angler (an angler name and fishing stats, nothing
+// else) that anyone can read and only its owner can write, in a checked shape, within sensible bounds,
+// and no more than once every 20 seconds.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /saves/{uid} {
@@ -10,6 +13,45 @@ service cloud.firestore {
         && request.resource.data.save.size() < 900000
         && request.resource.data.at is number;
     }
+
+    // (written to stay well inside the 1,000 expressions Firestore evaluates for one write)
+    // a count: absent, or a number from 0 to hi
+    function num(d, k, hi) { let x = d.get(k, 0); return x is number && x >= 0 && x <= hi; }
+    // a species id: absent, or a short lowercase word
+    function sid(d, k) { let x = d.get(k, 'a'); return x is string && x.matches('^[a-z0-9]{1,24}$'); }
+    // one count is never more than another it is part of (when both are there)
+    function within(d, a, b) { return d.get(a, 0) <= d.get(b, 100000000000); }
+    function board(d) {
+      return d.keys().hasOnly(['v', 'name', 'at', 'xp', 'caught', 'kinds', 'badges', 'days',
+          'heavy', 'heavyId', 'long', 'longId', 'prize', 'prizeId', 'trophies',
+          'pearls', 'farm', 'sell', 'bigSale', 'rate', 'fights', 'streak', 'flawless', 'epic', 'legend',
+          'kept', 'mates', 'besties', 'treasures', 'decor', 'kg', 'cm'])
+        && d.v == 1
+        && d.name is string && d.name.matches("^[\\p{L}\\p{N}][\\p{L}\\p{N} .'-]{1,18}[\\p{L}\\p{N}.]$")
+        && d.at == request.time
+        && num(d, 'xp', 1000000000) && num(d, 'caught', 10000000) && num(d, 'kinds', 300) && num(d, 'badges', 1000)
+        && num(d, 'days', 40000) && num(d, 'heavy', 1000) && num(d, 'long', 1000) && num(d, 'prize', 1000000)
+        && num(d, 'trophies', 10000000) && num(d, 'pearls', 10000000000) && num(d, 'farm', 10000000000)
+        && num(d, 'sell', 10000000000) && num(d, 'bigSale', 1000000) && num(d, 'rate', 100) && num(d, 'fights', 20000000)
+        && num(d, 'streak', 10000000) && num(d, 'flawless', 10000000) && num(d, 'epic', 10000000) && num(d, 'legend', 10000000)
+        && num(d, 'kept', 10000000) && num(d, 'mates', 1000000) && num(d, 'besties', 1000000) && num(d, 'treasures', 10000000)
+        && num(d, 'decor', 10000)
+        && sid(d, 'heavyId') && sid(d, 'longId') && sid(d, 'prizeId')
+        && within(d, 'streak', 'caught') && within(d, 'flawless', 'caught') && within(d, 'epic', 'caught')
+        && within(d, 'legend', 'epic') && within(d, 'caught', 'fights') && within(d, 'farm', 'pearls') && within(d, 'sell', 'pearls')
+        // a catch rate only once enough fish have been hooked to mean something
+        && (!('rate' in d) || d.get('fights', 0) >= 30)
+        && d.get('kg', {}) is map && d.get('kg', {}).size() <= 300
+        && d.get('cm', {}) is map && d.get('cm', {}).size() <= 300;
+    }
+    match /board/{uid} {
+      allow read: if true;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && (resource == null || request.time > resource.data.at + duration.value(20, 's'))
+        && board(request.resource.data);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

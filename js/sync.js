@@ -71,6 +71,22 @@ const Sync = (() => {
           if (next) t.set(ref(uid), next);
           return !!next;
         }),
+        /* The leaderboards (js/board.js): one public document per angler who has signed in, board/{uid},
+           written only by its owner (firestore.rules checks its shape, its bounds and how often). A stat
+           is a field, or a field of a map ('kg.koi'), each indexed on its own by Firestore. */
+        board: (() => {
+          const col = F.collection(db, 'board'), fp = path => new F.FieldPath(...path.split('.'));
+          return {
+            put: (uid, data) => F.setDoc(F.doc(db, 'board', uid), Object.assign({}, data, { at: F.serverTimestamp() })),
+            drop: uid => F.deleteDoc(F.doc(db, 'board', uid)),
+            get: async uid => { const d = await F.getDoc(F.doc(db, 'board', uid)); return d.exists() ? Object.assign({ uid: d.id }, d.data()) : null; },
+            // the first n on a board, highest first
+            top: async (path, n) => (await F.getDocs(F.query(col, F.orderBy(fp(path), 'desc'), F.limit(n)))).docs.map(d => Object.assign({ uid: d.id }, d.data())),
+            // how many are ahead of a value, and how many are on the board at all
+            above: async (path, v) => (await F.getCountFromServer(F.query(col, F.where(fp(path), '>', v)))).data().count,
+            count: async path => (await F.getCountFromServer(F.query(col, F.where(fp(path), '>=', 0)))).data().count,
+          };
+        })(),
       };
     })();
     return beP;
@@ -425,6 +441,10 @@ const Sync = (() => {
 
   return {
     init, changed, warm, render, encode, decode, inApp, signIn, outHref,
+    // the leaderboards' way in: the backend's board (loading Firebase if need be), or null without one
+    board: () => (enabled() ? ready().then(b => b.board || null) : Promise.resolve(null)),
+    // the account signed in on this device right now (its uid), once Firebase has confirmed it
+    get uid() { return user ? user.uid : null; },
     // a sign-in button of the house style, for elsewhere in the game (the reminder)
     button: (p, text, attr = '') => PROVIDERS[p] ? `<button type="button" class="sync-prov ${p}" ${attr}>${{ google: G_LOGO, facebook: F_LOGO, apple: A_LOGO }[p]}<span>${esc(text)}</span></button>` : '',
     get providers() { return Object.keys(PROVIDERS).filter(k => PROVIDERS[k]); },

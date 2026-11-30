@@ -30,6 +30,7 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - [The Driftwood Market](#the-driftwood-market)
 - [The aquarium](#the-aquarium)
 - [Badges and the scrapbook](#badges-and-the-scrapbook)
+- [Leaderboards](#leaderboards)
 - [Graphics](#graphics)
 - [Sound](#sound)
 - [Project structure](#project-structure)
@@ -60,7 +61,8 @@ Then visit `http://localhost:8000`.
 The game's menus live in one button at the top right, a ship's helm. Pressed, the helm turns, a disc
 of dark glass opens out of it, and six menus ride out along its rim one after another, from beside
 the helm round to below it, each settling into place with a little give, its name alongside: the
-**Market**, the **Journal**, the **Scrapbook**, your **Account**, the **Settings** and the **Sound**
+**Market**, the **Journal**, the **Scrapbook**, the **Rankings** (the leaderboards), your **Account**,
+the **Settings** and the **Sound**
 (which switches in place, so the wheel stays open). Choosing one gives it a little flash as the wheel
 gathers back in and its menu grows out of it; closing that menu gathers it back into the helm. A tap
 anywhere else closes the wheel (without casting), as does Escape or a fish taking the bait. With a
@@ -907,6 +909,52 @@ treasures, friendships, streaks, the best single sale). `got` holds each badge's
 credit from before the scrapbook), and `fresh` holds the badges not yet seen. `game.js`, `shop.js` and
 `tank.js` report those moments through `Badges.note()`. Every save checks for newly earned badges.
 
+## Leaderboards
+
+**Rankings** on the wheel opens the leaderboards: how your fishing measures up against every angler who
+has signed in. Six pages of boards:
+
+| Page | Boards |
+| --- | --- |
+| Angler | Level (with experience, as many share the top level), fish landed, species discovered, badges earned, days on the water |
+| Records | Heaviest catch, longest catch and most valuable catch (each with the fish), trophy-size fish |
+| Species | The heaviest and the longest of every kind of fish: a grid of all 58 (the ones you haven't caught are dark, and stay a mystery), each opening onto its two boards |
+| Moonpearls | Moonpearls earned in all, from the aquariums (pearls gathered from the sand), from selling fish, and the biggest single sale |
+| Skill | Catch rate (fish landed of all fish hooked, once you have hooked 30), longest catch streak, flawless catches (landed without the ring ever draining), Epic or rarer catches, Legendary or rarer |
+| Aquarium | Fish kept, pairs of mates, best friends, treasures found, decorations placed |
+
+Each board shows your own figure and your place (**#12**, and **top 5%** when you are in the top half
+of a big board), how many anglers are on it, and its top three with gold, silver and bronze. Tap it
+to open it out to the top 50; when you are further down, your own row is held at the foot. Lists and
+places are kept for a minute and a half, so moving between pages doesn't fetch them again.
+
+- **Not signed in**, your figures are still measured against the boards ("would be #12", and your
+  row at the foot marked "you, if you signed in"), and the card at the top offers **Sign in with
+  Google**, with the 1,500 thank-you pearls while they are waiting.
+- **Signed in**, you are on the boards under an **angler name**: a made-up one to start ("Misty
+  Heron 381"), so nobody's real name is ever shown, which you can change with the pencil (3 to 20
+  letters, numbers, spaces, dots, dashes and apostrophes; rude words are turned away). **Hide me**
+  takes you off the boards (your entry is deleted) and **Show me on the boards** puts you back.
+- **Your entry** is built from the save and sent up about half a minute after things change, when
+  you sign in and when you open the boards, but only when it has changed and never more than once
+  every 30 seconds. It holds your angler name and the figures above, and your best weight and length
+  of each species, nothing else. The name and the hidden switch are in the save, so they follow your
+  account to every device.
+- **Keeping it honest:** the cloud's rules (`firestore.rules`) let only you write your entry, check
+  its shape, that every figure is a number within sensible bounds and that the parts add up (no more
+  Legendary catches than Epic ones, no streak longer than the fish landed, no catch rate before 30
+  fish hooked), and allow one write every 20 seconds. And the game leaves off the lists any entry
+  that couldn't be real (a fish heavier or longer than its kind ever grows, more species than there
+  are), and doesn't count those ahead of you in your place. Without a server of its own, a determined
+  cheat could still write believable figures; for full protection the entries would need to be
+  worked out by a Cloud Function from the saves.
+- **Offline**, or if the cloud can't be reached, each board shows your own figure and "Can't reach
+  the boards right now", with **Try again**.
+
+**Setting it up in Firebase:** publish the updated `firestore.rules` (Firestore → Rules, paste, and
+Publish). No indexes need adding: each board orders by a single field, which Firestore indexes on its
+own. Until the rules are published, the boards say they can't be reached and entries aren't saved.
+
 ## Graphics
 
 The sky and water render in WebGL behind a 2D canvas:
@@ -1091,6 +1139,8 @@ js/
   rods.js           Rod modelling: materials, baked surfaces, lighting, guides, reels, ornaments, effects
   ui.js             Interface motion: cards glide to new sizes, new sections slide in, panels come and go, places are visited
   badges.js         Badges and the scrapbook: the catalogue, counters, medal art, unlock moment, the book
+  sync.js           Your progress on every device: signing in, the cloud save, copying a save by hand
+  board.js          The leaderboards: your entry from the save, sending it up, the boards and the sheet
   shop.js           The Driftwood Market: bait, gear, aquariums and decorations
   tank-env.js       The six aquariums: glass, water, sand, plants and decor that can be touched
   tank-gl.js        The aquariums' light and glass on the GPU: caustics, shafts, bloom, lensing, glass

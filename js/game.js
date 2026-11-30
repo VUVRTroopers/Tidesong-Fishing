@@ -123,6 +123,7 @@
     if (Sync.frozen) return; // a save from another device is being put in place
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ }
     Sync.changed();
+    Board.changed();
   }
   // every change to the save is a chance to have earned a badge
   function persist() { persistRaw(); Badges.poke(); }
@@ -3327,6 +3328,7 @@
   }
   $('#btn-sound').addEventListener('click', toggleSound);
   $('#btn-settings').addEventListener('click', e => openSettings(e.currentTarget));
+  $('#btn-board').addEventListener('click', e => Board.open(e.currentTarget));
 
   /* ================= Settings =================
      Graphics: the rich renderer (the shimmering water, lit fish and glass, all drawn on the GPU) can
@@ -3499,6 +3501,17 @@
   });
   nagEl.addEventListener('animationend', e => { if (e.target.classList.contains('sn-timer') && !UIFX.reduced()) hideNag(); });
   Sync.onChange(() => { if (!nagApplies()) hideNag(); });
+
+  // the leaderboards (js/board.js): your figures from the save, against every angler's
+  Board.init({
+    getSave: () => save,
+    persist: persistRaw,
+    levelOf: xp => levelFromXp(xp).level,
+    fmt,
+    openModal,
+    play: (name, ...a) => Sound.play(name, ...a),
+    canUse: canUseMenus,
+  });
 
   Tank.tipsOn($('#m-book')); Tank.tipsOn($('#m-intro'));
 
