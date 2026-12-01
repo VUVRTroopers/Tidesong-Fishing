@@ -155,6 +155,7 @@
   .notify[data-glow="lily"] { --glow: 226, 190, 255; }
   .notify[data-glow="tide"] { --glow: 130, 210, 240; }
   .notify[data-glow="place"] { --glow: 150, 226, 168; }
+  .notify[data-glow="friend"] { --glow: 255, 168, 120; }
   .notify::before {
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     box-shadow: inset 0 0 0 1.5px rgba(var(--glow), 0.75), inset 0 0 14px rgba(var(--glow), 0.3), 0 0 10px 3px rgba(var(--glow), 0.75), 0 0 26px 9px rgba(var(--glow), 0.4), 0 0 48px 14px rgba(var(--glow), 0.16);
@@ -302,6 +303,111 @@
   .set-list.set-acct { padding: 16px 16px 12px; }
   .set-foot { display: flex; justify-content: center; }
   .set-foot .text-btn { font-size: 13px; padding: 4px 8px; }
+
+  /* ---------- the Anglers' Lodge: its two pages, and friends ---------- */
+  .lodgecard { width: min(100%, 720px); }
+  .lodge-pages { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 14px 0 4px; padding: 5px; border-radius: 999px; background: var(--well-fill); box-shadow: var(--well-edge); }
+  .lodge-page-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 12px; border: 0; border-radius: 999px; font-weight: 700; font-size: 14.5px; color: var(--ink-soft); background: transparent; transition: color 0.2s ease, background 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+  .lodge-page-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .lodge-page-btn:hover { color: var(--ink); }
+  .lodge-page-btn.on { color: var(--on-brass); background: var(--brass-fill); box-shadow: var(--brass-edge); text-shadow: var(--engrave); }
+  .lp-dot { display: none; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #ffd2b4 45%, #ff9a6a); box-shadow: 0 0 0 2px rgba(8, 17, 28, 0.7), 0 0 10px rgba(255, 160, 110, 0.9); animation: dotPulse 2.4s ease-in-out infinite; }
+  .lodge-page-btn.has-new .lp-dot { display: inline-block; }
+  .lodge-page[hidden] { display: none; }
+  #lodge-friends { display: grid; gap: 16px; margin-top: 12px; }
+  /* your aquarium: a little window onto it, and how to send for friends */
+  .fr-share { display: grid; grid-template-columns: 172px 1fr; gap: 16px; align-items: center; padding: 14px; border-radius: 20px;
+    background: var(--grain), linear-gradient(160deg, rgba(255, 186, 140, 0.13), rgba(255, 255, 255, 0.02) 45%), var(--panel-fill); box-shadow: var(--panel-edge), inset 0 0 0 1px rgba(255, 190, 140, 0.26); }
+  .fr-share.opened { animation: frOpened 1.3s var(--ease); }
+  @keyframes frOpened { 30% { box-shadow: var(--panel-edge), inset 0 0 0 1px rgba(255, 210, 160, 0.8), 0 0 30px rgba(255, 180, 120, 0.45); } }
+  .fr-window { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; background: #0b1a26;
+    box-shadow: inset 0 0 0 2px rgba(255, 236, 200, 0.16), 0 0 0 3px rgba(120, 82, 46, 0.85), 0 0 0 4px rgba(255, 220, 170, 0.25), 0 8px 18px rgba(0, 0, 0, 0.35); }
+  .fr-tank { width: 100%; height: 100%; display: block; }
+  .fr-glint { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.16) 42%, transparent 52%); background-size: 260% 100%; animation: frGlint 6s ease-in-out infinite; }
+  @keyframes frGlint { 0%, 60% { background-position: 120% 0; } 100% { background-position: -60% 0; } }
+  .fr-share-main { display: grid; gap: 8px; min-width: 0; }
+  .fr-share-main h3 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 20px; line-height: 1.15; color: #ffe9d6; }
+  .fr-share-main p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-soft); text-wrap: pretty; }
+  .fr-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+  .fr-acts .primary-btn, .fr-acts .secondary-btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; font-size: 14px; }
+  .fr-acts svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .fr-acts .busy { opacity: 0.7; }
+  .fr-acts .secondary-btn.done { color: var(--reed); box-shadow: var(--pebble-edge), var(--jade-ring); }
+  .fr-link { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 12px 7px 8px; border-radius: 14px; background: var(--well-fill); box-shadow: var(--well-edge); }
+  .fr-code { display: inline-flex; gap: 3px; flex: none; }
+  .fr-code i { display: grid; place-items: center; width: 22px; height: 28px; border-radius: 6px; font-style: normal; font-weight: 700; font-size: 15px; color: var(--on-brass); background: var(--brass-fill); box-shadow: var(--brass-edge); text-shadow: var(--engrave); font-variant-numeric: tabular-nums; }
+  .fr-url { min-width: 0; font-size: 12px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fr-sec { display: grid; gap: 8px; }
+  .fr-sec h4 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 17px; color: var(--ink); display: flex; align-items: baseline; gap: 8px; }
+  .fr-sec h4 small { font-family: var(--ui); font-size: 12px; font-weight: 700; color: var(--ink-faint); }
+  .fr-empty { margin: 0; padding: 12px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.45; color: var(--ink-faint); background: var(--panel-fill); box-shadow: var(--panel-edge); }
+  .fr-notes, .fr-friends { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+  /* the visitors' book: who came by and fed your fish, who added you */
+  .fr-note { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: var(--panel-fill); box-shadow: var(--panel-edge); }
+  .fr-note.new { background: var(--grain), linear-gradient(90deg, rgba(255, 170, 120, 0.16), rgba(255, 170, 120, 0.03)), var(--panel-fill); box-shadow: var(--panel-edge), inset 0 0 0 1px rgba(255, 180, 130, 0.42); animation: noteIn 0.6s cubic-bezier(.2, .9, .3, 1.15) both; }
+  .fr-note.new:nth-child(2) { animation-delay: 0.08s; } .fr-note.new:nth-child(3) { animation-delay: 0.16s; } .fr-note.new:nth-child(4) { animation-delay: 0.24s; }
+  @keyframes noteIn { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+  .fn-ico { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #ffcfa8; background: radial-gradient(circle at 40% 35%, rgba(255, 205, 160, 0.3), rgba(255, 150, 100, 0.08)); box-shadow: inset 0 0 0 1px rgba(255, 190, 140, 0.35); }
+  .fr-note.friend .fn-ico { color: #ffe2a0; background: radial-gradient(circle at 40% 35%, rgba(255, 225, 150, 0.28), rgba(255, 200, 100, 0.06)); }
+  .fn-ico > svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .fn-ico i { position: absolute; right: -3px; bottom: -2px; width: 17px; height: 17px; color: #ff8fb4; }
+  .fn-ico i svg { width: 100%; height: 100%; fill: currentColor; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
+  .fr-note.new .fn-ico i { animation: bpHeart 1.3s ease-in-out infinite; }
+  .fn-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; line-height: 1.35; color: var(--ink-soft); }
+  .fn-text b { color: var(--ink); font-weight: 700; }
+  .fn-text small { font-size: 12px; color: var(--ink-faint); }
+  .fn-text em { font-style: normal; font-weight: 700; color: #ffb58a; }
+  .fr-note .primary-btn, .fr-note .secondary-btn { flex: none; padding: 7px 13px; font-size: 13px; }
+  .fr-note .text-btn { flex: none; font-size: 13px; padding: 6px 4px; }
+  /* friends: pop round any time */
+  .fr-friend { display: flex; align-items: center; gap: 12px; padding: 9px 10px 9px 12px; border-radius: 16px; background: var(--panel-fill); box-shadow: var(--panel-edge); }
+  .ff-av { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 18px; font-weight: 600; color: #3a2010; background: linear-gradient(180deg, #ffe0c4, #f6b48a 60%, #e0906a); box-shadow: inset 0 1px 0 rgba(255, 245, 230, 0.8), 0 0 0 1px rgba(120, 60, 30, 0.5); }
+  .ff-who { flex: 1; min-width: 0; display: grid; gap: 1px; }
+  .ff-who b { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ff-who small { font-size: 12px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ff-visit { flex: none; padding: 8px 15px; font-size: 13.5px; }
+  .ff-x { flex: none; display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border: 0; border-radius: 999px; color: var(--ink-faint); background: transparent; font-size: 12px; font-weight: 700; }
+  .ff-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .ff-x:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+  .ff-x.armed { color: var(--ember); background: rgba(255, 140, 124, 0.12); }
+  .fr-code-form { display: grid; gap: 6px; margin-top: 4px; padding: 12px 14px; border-radius: 16px; background: var(--well-fill); box-shadow: var(--well-edge); }
+  .fr-code-form label { font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+  .fr-code-row { display: flex; gap: 8px; }
+  .fr-code-row input { flex: 1; min-width: 0; padding: 9px 12px; border: 0; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 600; letter-spacing: 0.06em; color: var(--ink); background: rgba(0, 0, 0, 0.28); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.06); outline: none; -webkit-user-select: text; user-select: text; }
+  .fr-code-row input:focus { box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 2px rgba(232, 196, 108, 0.55); }
+  .fr-code-row .secondary-btn { padding: 8px 16px; font-size: 14px; }
+  .fr-code-form small { font-size: 12px; color: var(--ink-faint); }
+  .fr-code-form small.bad { color: var(--ember); }
+  @media (max-width: 560px) {
+    .fr-share { grid-template-columns: 1fr; }
+    .fr-window { max-height: 150px; aspect-ratio: auto; height: 130px; }
+    .fr-url { display: none; }
+  }
+  /* visiting a friend's aquarium: a band across the top saying whose it is, and a note in the water */
+  .visit-bar { display: flex; align-items: center; gap: 10px; margin: -2px 0 8px; padding: 6px 8px 6px 6px; border-radius: 999px;
+    background: var(--grain), linear-gradient(90deg, rgba(255, 176, 126, 0.24), rgba(255, 176, 126, 0.05)); box-shadow: inset 0 0 0 1px rgba(255, 190, 140, 0.4), 0 4px 14px rgba(0, 0, 0, 0.2); animation: noteIn 0.5s var(--ease) both; }
+  .visit-bar[hidden] { display: none; }
+  .vb-av { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 17px; font-weight: 600; color: #3a2010; background: linear-gradient(180deg, #ffe0c4, #f6b48a 60%, #e0906a); box-shadow: inset 0 1px 0 rgba(255, 245, 230, 0.8), 0 0 0 1px rgba(120, 60, 30, 0.5); }
+  .vb-who { flex: 1; min-width: 0; display: grid; line-height: 1.15; }
+  .vb-who small { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #ffbe96; }
+  .vb-who b { font-family: var(--display); font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vb-add { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 13.5px; }
+  .vb-add svg, .vb-friend svg { width: 18px; height: 18px; }
+  @media (max-width: 560px) { .vb-add, .vb-friend { padding: 7px 11px; font-size: 13px; } .vb-who b { font-size: 15.5px; } }
+  .vb-friend { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px; font-weight: 700; font-size: 13.5px; color: #ffd8b8; background: rgba(255, 170, 120, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 190, 140, 0.4); }
+  body.visiting #m-tank .tankcard { box-shadow: var(--slab-edge), 0 0 0 1px rgba(255, 190, 140, 0.35), 0 24px 60px rgba(0, 0, 0, 0.5); }
+  .feed-btn.given { color: var(--reed); }
+  .visit-note {
+    position: absolute; left: 50%; top: 12px; z-index: 4; width: min(400px, calc(100% - 24px)); transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center;
+    padding: 12px 14px; border-radius: 16px; background: var(--grain), linear-gradient(180deg, rgba(92, 52, 38, 0.92), rgba(36, 20, 22, 0.94));
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--slab-edge), 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 190, 140, 0.38);
+    animation: biIn 0.5s cubic-bezier(.2, .9, .3, 1.12) both;
+  }
+  .visit-note.ov-out { animation: biOut 0.21s ease-in both; }
+  .visit-note p { margin: 0; flex: 1 1 200px; display: grid; gap: 3px; }
+  .visit-note b { font-family: var(--display); font-size: 16.5px; font-weight: 600; color: #ffe8d6; }
+  .visit-note p span { font-size: 13px; line-height: 1.4; color: var(--ink-soft); }
+  .visit-note.fed { background: var(--grain), linear-gradient(180deg, rgba(60, 86, 62, 0.92), rgba(18, 34, 26, 0.94)); box-shadow: var(--slab-edge), 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(150, 226, 168, 0.4); }
 
   /* ---------- leaderboards ---------- */
   .boardcard { width: min(100%, 720px); }
@@ -501,6 +607,13 @@
   .bond-pop.feed { color: #ffe1b0; }
   .bond-pop.feed::before { background: radial-gradient(closest-side, rgba(255, 190, 110, 0.38), rgba(255, 190, 110, 0)); }
   .bond-pop.feed svg { width: 28px; height: 28px; }
+  /* a friend fed your fish: the bowl, with a little heart riding on it */
+  .bond-pop.friendfed { color: #ffd9bf; }
+  .bond-pop.friendfed::before { background: radial-gradient(closest-side, rgba(255, 168, 120, 0.42), rgba(255, 168, 120, 0)); }
+  .bond-pop.friendfed > svg { width: 30px; height: 30px; }
+  .bond-pop .bp-heart { position: absolute; right: -9px; top: -9px; animation: bpHeart 1.3s ease-in-out infinite; }
+  .bond-pop .bp-heart svg { width: 16px; height: 16px; }
+  @keyframes bpHeart { 50% { transform: translateY(-3px) scale(1.12); } }
   @keyframes bondPop {
     0% { opacity: 0; transform: translate(-4px, 8px) scale(0.55); }
     16% { opacity: 1; transform: translate(0, 0) scale(1.1); }
@@ -2143,9 +2256,9 @@
           <i class="book-dot" id="book-dot" hidden></i>
           <span class="wi-label" aria-hidden="true">Scrapbook</span>
         </button>
-        <button class="icon-btn glass wheel-item" role="menuitem" id="btn-board" type="button" aria-label="Leaderboards">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5h7v4.2a3.5 3.5 0 0 1-7 0z"/><path d="M8.5 6H6a2.6 2.6 0 0 0 2.7 3.6M15.5 6H18a2.6 2.6 0 0 1-2.7 3.6M12 12.2v2.3"/><path d="M3.5 20.5v-4h5v4M8.5 20.5v-6h7v6M15.5 20.5v-3h5v3"/></svg>
-          <span class="wi-label" aria-hidden="true">Rankings</span>
+        <button class="icon-btn glass wheel-item" role="menuitem" id="btn-board" type="button" aria-label="Anglers' Lodge">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.2 12 4l9 7.2"/><path d="M5.2 9.6V20h13.6V9.6"/><path d="M10 20v-4.4h4V20"/><path d="M12 12.4s-2.3-1.3-2.3-2.9a1.25 1.25 0 0 1 2.3-.7 1.25 1.25 0 0 1 2.3.7c0 1.6-2.3 2.9-2.3 2.9z"/><path d="M16.2 5.6V3.6h1.9v3.5"/></svg>
+          <span class="wi-label" aria-hidden="true">Lodge</span>
         </button>
         <button class="icon-btn glass wheel-item cloud-btn" id="btn-cloud" type="button" role="menuitem" aria-label="Play on all your devices">
           <span class="cb-ico"></span>
@@ -2243,20 +2356,26 @@
     </div>
   </div>
 
-  <!-- the leaderboards (js/board.js) -->
+  <!-- the Anglers' Lodge: friends (js/social.js) and the leaderboards (js/board.js) -->
   <div class="modal" id="m-board" hidden role="dialog" aria-modal="true" aria-labelledby="board-title">
-    <div class="card sheet shop boardcard">
+    <div class="card sheet shop boardcard lodgecard">
       <div class="sheet-head">
         <div class="shop-head-text">
-          <h2 id="board-title">Leaderboards</h2>
-          <p class="sheet-sub">How your fishing measures up against anglers everywhere.</p>
+          <h2 id="board-title">Anglers' Lodge</h2>
+          <p class="sheet-sub" id="lodge-sub">Visit your friends' aquariums, and see who has been to yours.</p>
         </div>
         <button class="close-btn sync-btn cloud-btn" type="button" aria-haspopup="dialog" hidden></button>
-        <button class="close-btn" type="button" data-close aria-label="Close leaderboards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <button class="close-btn" type="button" data-close aria-label="Close the Lodge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
-      <div class="lb-me" id="lb-me"></div>
-      <nav class="tabs lb-tabs" id="lb-tabs" role="tablist" aria-label="Leaderboard pages"></nav>
-      <div class="lb-body" id="lb-body" role="tabpanel" aria-live="polite"></div>
+      <nav class="lodge-pages" id="lodge-pages" role="tablist" aria-label="The Lodge"></nav>
+      <div class="lodge-body" id="lodge-body">
+        <div class="lodge-page" id="lodge-friends" role="tabpanel" aria-live="polite"></div>
+        <div class="lodge-page" id="lodge-boards" role="tabpanel" hidden>
+          <div class="lb-me" id="lb-me"></div>
+          <nav class="tabs lb-tabs" id="lb-tabs" role="tablist" aria-label="Leaderboard pages"></nav>
+          <div class="lb-body" id="lb-body" role="tabpanel" aria-live="polite"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -2333,6 +2452,7 @@
   <!-- aquarium -->
   <div class="modal" id="m-tank" hidden role="dialog" aria-modal="true" aria-labelledby="tank-title">
     <div class="card sheet shop tankcard">
+      <div class="visit-bar" id="visit-bar" hidden></div>
       <div class="sheet-head">
         <div class="shop-head-text">
           <h2 id="tank-title">Glass Bowl</h2>
@@ -2351,6 +2471,7 @@
         <p class="tank-hint pearl-hint" id="pearl-hint" hidden>Sweep across the pearls, or press and hold, to gather them</p>
         <div class="fish-card" id="fish-card" hidden aria-live="polite"></div>
         <div class="breed-intro" id="breed-intro" hidden role="status"></div>
+        <div class="visit-note" id="visit-note" hidden role="status"></div>
         <div class="tank-list" id="tank-list" hidden></div>
         <div class="empty-tank" id="empty-tank" hidden><p>This tank is empty. Move fish in from your other tanks, or keep a new catch here.</p><button type="button" class="secondary-btn" id="empty-move">Move fish in</button></div>
         <div class="move-menu" id="move-menu" hidden role="dialog" aria-modal="false"></div>
@@ -2465,4 +2586,5 @@
 <script src="js/haptics.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/board.js"></script>
+<script src="js/social.js"></script>
 <script src="js/game.js"></script>

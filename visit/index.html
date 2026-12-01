@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- A friend's aquarium link: visit/?a=CODE. Chat apps and social sites read this page's preview (the same
+     for everyone, as the page is static); people opening it are sent straight on to the game with
+     ?visit=CODE, which opens that angler's aquarium (js/social.js). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Come and see my aquarium · Tidesong Fishing</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1530">
+<meta name="description" content="A friend has opened their aquarium in Tidesong Fishing to you: come and admire their fish, and feed them while you're there. Free to play in your browser, on phone or desktop.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tidesong Fishing">
+<meta property="og:title" content="You're invited: come and see my aquarium!">
+<meta property="og:description" content="Look round my tanks in Tidesong Fishing, meet my fish, and feed them while you're there. Free to play in your browser, on phone or desktop.">
+<meta property="og:url" content="https://vuvrtroopers.github.io/Tidesong-Fishing/visit/">
+<meta property="og:image" content="https://vuvrtroopers.github.io/Tidesong-Fishing/docs/visit-preview.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A glowing coral reef aquarium full of fish, under the words &quot;You're invited: come and see my aquarium!&quot;">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="You're invited: come and see my aquarium!">
+<meta name="twitter:description" content="Look round my tanks in Tidesong Fishing, meet my fish, and feed them while you're there.">
+<meta name="twitter:image" content="https://vuvrtroopers.github.io/Tidesong-Fishing/docs/visit-preview.jpg">
+<meta name="twitter:image:alt" content="A glowing coral reef aquarium full of fish, under the words &quot;You're invited: come and see my aquarium!&quot;">
+<script>
+  (function () {
+    var m = /[?&]a=([A-Za-z0-9]{6})(?:&|$)/.exec(location.search), code = m ? m[1].toUpperCase() : '';
+    location.replace('../' + (/^[A-HJ-NP-Z2-9]{6}$/.test(code) ? '?visit=' + code : ''));
+  })();
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=../"></noscript>
+<style>
+  html, body { margin: 0; height: 100%; color: #f4ecdb; font: 600 16px/1.5 system-ui, sans-serif; background: radial-gradient(120% 80% at 50% 0%, #1d3a58, #0b1a30 60%, #070d20); }
+  body { display: grid; place-items: center; text-align: center; padding: 24px; box-sizing: border-box; }
+  p { margin: 0; }
+  .orb { width: 34px; height: 34px; margin: 0 auto 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ffe4cc 35%, #f6b48a 75%, #d88a62); box-shadow: 0 0 18px rgba(255, 200, 160, 0.9); }
+  a { color: #f3d48a; }
+</style>
+</head>
+<body>
+  <div><div class="orb" aria-hidden="true"></div><p>Taking you to the aquarium… <a href="../">Open Tidesong Fishing</a></p></div>
+</body>
+</html>

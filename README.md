@@ -21,7 +21,10 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
   they are happy, it brings them a young one, perhaps one that shimmers.
 - **Daily tides:** a gift for every day you visit, grander for each day in a row, with Moonlilies on
   the fourth and seventh.
-- **166 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
+- **Friends' aquariums.** Share a link to your aquarium (on a phone, straight from the share sheet),
+  look round your friends' tanks, feed their fish while you're there, and find in your visitors' book
+  who came by and fed yours.
+- **170 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
   to moon, with secrets to find.
 - **Progress saves automatically** in the browser.
 
@@ -37,7 +40,7 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - [Shimmer and breeding](#shimmer-and-breeding)
 - [The daily tides](#the-daily-tides)
 - [Badges and the scrapbook](#badges-and-the-scrapbook)
-- [Leaderboards](#leaderboards)
+- [The Anglers' Lodge: friends and leaderboards](#the-anglers-lodge-friends-and-leaderboards)
 - [Graphics](#graphics)
 - [Sound](#sound)
 - [Project structure](#project-structure)
@@ -68,13 +71,14 @@ Then visit `http://localhost:8000`.
 The game's menus live in one button at the top right, a ship's helm. Pressed, the helm turns, a disc
 of dark glass opens out of it, and six menus ride out along its rim one after another, from beside
 the helm round to below it, each settling into place with a little give, its name alongside: the
-**Market**, the **Journal**, the **Scrapbook**, the **Rankings** (the leaderboards), your **Account**,
+**Market**, the **Journal**, the **Scrapbook**, the **Lodge** (the Anglers' Lodge: friends' aquariums and the leaderboards), your **Account**,
 the **Settings** and the **Sound**
 (which switches in place, so the wheel stays open). Choosing one gives it a little flash as the wheel
 gathers back in and its menu grows out of it; closing that menu gathers it back into the helm. A tap
 anywhere else closes the wheel (without casting), as does Escape or a fish taking the bait. With a
 keyboard, Enter opens it on the first menu and the arrow keys go round the rim. The helm clicks like
-a ship's wheel as it turns. Anything waiting inside (new badges) glows on the helm, and nudges it.
+a ship's wheel as it turns. Anything waiting inside (new badges, a note in the visitors' book) glows on
+the helm, and nudges it.
 
 **Settings** (the gear on the wheel) apply at once and are kept on the device:
 
@@ -441,8 +445,8 @@ leap out of the water while its card fades in, with no burst, shaking or flight.
 
 **Notifications glow, and now and then nudge.** A notification waiting behind a button lights a soft
 glow around it that breathes slowly: gold on the scrapbook for new badges, moonlight on the aquarium
-button for pearls waiting (gold when a tank's sand is full, pink for new mates), and green on the place
-card for new waters. Now and then the button also nudges: it hops and wiggles, its glow flares, a ring
+button for pearls waiting (gold when a tank's sand is full, pink for new mates), green on the place
+card for new waters, and warm coral on the Lodge for a new note in your visitors' book. Now and then the button also nudges: it hops and wiggles, its glow flares, a ring
 of its colour spreads out, and a soft sound comes from that corner (a bubble and chime for the
 aquarium, a rustle and chime for the scrapbook, two rising notes for the map), in the water's key.
 Nudges come only at calm moments (no fish on the line, no menu open), never within 75 seconds of each
@@ -458,7 +462,9 @@ in and keeps its pink glow until you visit them), and with two fish for friends,
 them for best friends. Several at once rise one after another, side by side ("+2" for two pairs),
 each with a soft chime from that side. They wait for a calm moment (no fish on the line, no menu
 open). Watching in the aquarium as two fish become friends, the + rises over the pair instead; new
-mates there dance, as before.
+mates there dance, as before. When a friend has fed your fish, a little food bowl with a heart rises
+beside the Aquarium button the same way, with a clink of the food tin and two soft notes (see
+[Visiting friends](#visiting-friends)).
 
 - **Decorations:** twelve pieces for the aquariums, from a teacup to a sleeping stone giant, that
   please the fish of the tank they stand in (so they make more pearls) and give them somewhere to
@@ -911,7 +917,7 @@ tide waits, the scrapbook's button glows sea-blue. A day is your own calendar da
 
 ![The scrapbook's On the Line page, with earned medals and pencilled-in ones still to earn, and the Master Angler badge up close](docs/screenshots/scrapbook.jpg)
 
-The ribbon medal on the wheel (top right) opens the scrapbook: 166 badges on ten pages (Daily Tides,
+The ribbon medal on the wheel (top right) opens the scrapbook: 170 badges on ten pages (Daily Tides,
 First Casts, On the Line, Field Journal, Driftwood Market, Tackle Box, The Aquarium, Friends & Mates,
 Seasons and Secrets). Earned badges are stuck onto the page as medals. The rest are pencilled in, with progress for
 the counting ones ("37 / 50"). Tap a badge to admire it up close. It sways gently, tilts toward your
@@ -922,11 +928,11 @@ Every badge has a grade, shown by its rim, that says roughly when it comes:
 
 | Grade | Medal | When it usually comes | Badges |
 | --- | --- | --- | --- |
-| Bronze | A plain bronze coin | The first day | 27 |
-| Silver | A beaded silver rim | The first week | 38 |
-| Gold | A scalloped gold rosette with ribbons | A few weeks in | 35 |
-| Pearl | A rosette studded with pearls | A season of fishing | 23 |
-| Moon | A moon medal on a star of light | Mastery | 12 |
+| Bronze | A plain bronze coin | The first day | 33 |
+| Silver | A beaded silver rim | The first week | 45 |
+| Gold | A scalloped gold rosette with ribbons | A few weeks in | 43 |
+| Pearl | A rosette studded with pearls | A season of fishing | 32 |
+| Moon | A moon medal on a star of light | Mastery | 17 |
 
 **Pacing.** The thresholds come from the economy simulation: 60 days of play for a casual (30 minutes
 a day), steady (an hour) and focused (two hours) player, with the simulated fishing pace halved to
@@ -954,6 +960,19 @@ recorded (fish lost, meals served, streaks, trophy sizes, days played) start cou
 
 <details>
 <summary>Every badge (spoilers, except the secrets)</summary>
+
+**Daily Tides** (8)
+
+| Badge | Grade | To earn it |
+| --- | --- | --- |
+| Turn of the Tide | Bronze | Gather your first daily tide. |
+| Three Tides Running | Bronze | Gather the tide 3 days in a row. |
+| Spring Tide | Silver | Gather a full round: the tide seven days in a row. |
+| Fortnight of Tides | Gold | Gather the tide 14 days in a row. |
+| Tide Keeper | Pearl | Gather the tide 30 days in a row. |
+| Moon Calendar | Silver | Gather 30 daily tides. |
+| Tidewatcher | Gold | Gather 100 daily tides. |
+| A Year of Tides | Moon | Gather 365 daily tides. |
 
 **First Casts** (12)
 
@@ -994,7 +1013,7 @@ recorded (fish lost, meals served, streaks, trophy sizes, days played) start cou
 | Unbreakable | Pearl | Land 200 fish in a row without one getting away. |
 | Untouchable | Pearl | Land a Legendary or Extreme fish without it ever slipping out of your band. |
 
-**Field Journal** (21)
+**Field Journal** (24)
 
 | Badge | Grade | To earn it |
 | --- | --- | --- |
@@ -1019,6 +1038,9 @@ recorded (fish lost, meals served, streaks, trophy sizes, days played) start cou
 | Frostveil Journal | Gold | Discover every species that lives in Frostveil Fjord. |
 | Dragonmere Journal | Pearl | Discover every species that lives in Dragonmere Sanctum. |
 | Sirensong Journal | Moon | Discover every species that lives in Sirensong Cove. |
+| Wild Shimmer | Pearl | Catch a shimmering fish in the wild. |
+| Shimmer Collector | Pearl | Find 5 shimmer forms, caught or raised. |
+| Kaleidoscope | Moon | Find 20 shimmer forms, caught or raised. |
 
 **Driftwood Market** (18)
 
@@ -1066,7 +1088,7 @@ recorded (fish lost, meals served, streaks, trophy sizes, days played) start cou
 | Blossom Collection | Pearl | Own every rod, bobber and line in the Blossom collection. |
 | Cosmic Collection | Moon | Own every rod, bobber and line in the Cosmic collection. |
 
-**The Aquarium** (22)
+**The Aquarium** (26)
 
 | Badge | Grade | To earn it |
 | --- | --- | --- |
@@ -1097,7 +1119,7 @@ recorded (fish lost, meals served, streaks, trophy sizes, days played) start cou
 | Treasure Trove | Pearl | Open 50 aquarium treasures. |
 | Treasure Map | Gold | Find all four kinds of aquarium treasure. |
 
-**Friends & Mates** (9)
+**Friends & Mates** (23)
 
 | Badge | Grade | To earn it |
 | --- | --- | --- |
@@ -1107,9 +1129,23 @@ recorded (fish lost, meals served, streaks, trophy sizes, days played) start cou
 | Paired Up | Silver | 3 couples of fish become mates. |
 | Matchmaker | Gold | 10 couples of fish become mates. |
 | Grand Matchmaker | Pearl | 25 couples of fish become mates. |
+| Peacemaker | Silver | Settle two ruffled fish by giving them a little space. |
+| Open House | Bronze | Open your aquarium to visitors. |
+| Fishing Buddies | Bronze | Add a friend while visiting their aquarium. |
+| Good Neighbour | Silver | Feed a friend's fish while you visit. |
 | Rare Romance | Gold | Two Epic (or rarer) fish become mates. |
 | Legendary Love | Pearl | Two Legendary (or rarer) fish become mates. |
 | Dragons’ Dance | Moon | Two Extreme fish become mates. |
+| First Bloom | Silver | Plant a Moonlily beside a mated pair. |
+| First Hatchling | Silver | Raise your first young one from a Moonlily. |
+| Proud Parents | Gold | Raise 10 young ones from Moonlilies. |
+| Family Tree | Pearl | Raise 50 young ones from Moonlilies. |
+| Double Delight | Gold | A Moonlily brings twins. |
+| Three Generations | Gold | Raise a young one whose parents were raised in your aquarium, from parents raised there too. |
+| Epic Lineage | Gold | Raise an Epic (or rarer) young one. |
+| Legendary Lineage | Pearl | Raise a Legendary (or rarer) young one. |
+| Something Shiny | Pearl | Raise a young one that shimmers. |
+| Dazzling Legacy | Moon | Raise a shimmering Legendary or Extreme young one. |
 
 **Seasons** (11)
 
@@ -1157,10 +1193,72 @@ treasures, friendships, streaks, the best single sale). `got` holds each badge's
 credit from before the scrapbook), and `fresh` holds the badges not yet seen. `game.js`, `shop.js` and
 `tank.js` report those moments through `Badges.note()`. Every save checks for newly earned badges.
 
-## Leaderboards
+## The Anglers' Lodge: friends and leaderboards
 
-**Rankings** on the wheel opens the leaderboards: how your fishing measures up against every angler who
-has signed in. Six pages of boards:
+**Lodge** on the wheel opens the Anglers' Lodge, with two pages along its top: **Friends** (your
+aquarium's link, your visitors' book and your friends) and **Leaderboards**. It opens on Friends when
+there is something new in the visitors' book, and otherwise on the page you were last on.
+
+### Visiting friends
+
+- **Opening your aquarium to visitors.** The Friends page starts with a little live window onto your
+  own aquarium: the tank with the most fish, with up to eight of them swimming about. Signed in, **Open my aquarium to visitors** gives it a code of six letters and numbers
+  (`K7QM2P`; no 0, O, 1 or I, so it reads aloud cleanly) and a link,
+  `https://vuvrtroopers.github.io/Tidesong-Fishing/visit/?a=K7QM2P`, shown with the code in tiles.
+  **Share** opens the phone's own share sheet (Messages, WhatsApp, email or whatever is installed) with
+  an invitation ready to send: "Come and visit my aquarium in Tidesong Fishing! 7 fish in 2 tanks: come
+  and admire them, and feed them while you're there." Where there is no share sheet, as on most
+  computers, it copies the link instead, as **Copy link** always does. Shared in a chat, the link
+  unfurls into an invitation card (see [Link previews](#link-previews)). Not signed in, the card offers
+  **Sign in with Google** first (with the 1,500 thank-you pearls while they are waiting).
+- **What your friends see** is a showcase of your aquarium: your fish (shimmer and all), who is friends,
+  best friends or mates, your decorations, any Moonlilies in bloom, and when each tank was last fed. It
+  is sent to the cloud when you open your aquarium, then about 20 seconds after your aquarium changes.
+  Nothing else from your save leaves it: not your purse, your pearls or your gear.
+- **Visiting.** A friend's link opens the game straight into their aquarium (waiting, if you're in the
+  middle of something, until no fish is on the line and no menu is open), in the tank with the most
+  fish. A band above the tank shows whose aquarium it is. Look round every tank, watch the fish go about
+  their day, tap them and the glass, and open any fish's card to read about it. Visitors can't sell,
+  move, breed or decorate, and there are no Moonpearls to gather: those are for the owner. Closing the
+  aquarium brings you home, to your own tanks just as you left them.
+- **Feeding a friend's fish.** **Feed** works in a friend's tank just as in your own: food drifts down,
+  the fish rise for it, and a little note thanks you with hearts. It needs you signed in, so your friend
+  knows who it was, and you can feed each of a friend's tanks once every three hours (the button reads
+  **Fed** until then). The meal reaches their aquarium as if they had fed the fish themselves, so their
+  fish stay happy and make more pearls.
+- **Being visited.** When a friend feeds your fish, it is written in your **visitors' book**: "Patient
+  Pike 647 fed your fish in the Coral Reef", and when, with **Visit back**. If you're playing just then,
+  a note says so at once ("🐟 Patient Pike 647 just fed your fish in the Coral Reef!") and, at the next
+  calm moment, a little food bowl with a heart rises beside the Aquarium button. If you were away, it is
+  all waiting the next time you open the game: the Lodge glows warm coral on the wheel (and the helm
+  with it), nudging now and then like the other notifications, until you've had a look, and the bowl
+  rises then.
+- **Friends.** While visiting, **Add friend** in the band adds the angler to your friends. They find a
+  note in their visitors' book that you added them, with **Add back**, and your own aquarium opens to
+  visitors if it wasn't already, so they can come round in return. Your friends are listed on the
+  Friends page with how many fish they keep and when you last fed theirs; **Visit** takes you round any
+  time, and the × takes a friend off the list (tap it twice). The box at the foot of the page visits by
+  code, or by a pasted link.
+- **Your name** among friends is your angler name, the same made-up one you have on the leaderboards,
+  so nobody's real name is shown. Change it with the pencil on the Leaderboards page.
+- **Badges:** **Open House** (open your aquarium to visitors), **Fishing Buddies** (add a friend while
+  visiting) and **Good Neighbour** (feed a friend's fish), on the scrapbook's Friends & Mates page.
+- **In the cloud** (`js/social.js`, with the cloud calls in `js/sync.js`): each open aquarium is a
+  public document, `aquaria/{code}`, holding the angler name, level, the numbers of fish and tanks, and
+  the showcase. Visitors leave notes under it, `aquaria/{code}/notes/{id}`: one for each visitor and
+  tank for meals (`fed-{tank}-{uid}`) and one for each visitor for a friendship (`friend-{uid}`). While
+  you're signed in, the game listens to your notes, moves each into the save (`save.social`: your
+  code, your friends, the visitors' book with the latest 40 notes, and when you last fed each friend's
+  tanks) and then deletes it from the cloud, so it is only ever told once. The rules (`firestore.rules`)
+  let anyone read a showcase but only its owner write it (its shape checked, no more than every 15
+  seconds), let any signed-in angler leave a note in their own name and of the right shape (no more
+  than every 10 minutes for the same note), and let only the aquarium's owner read or delete its
+  notes.
+
+### Leaderboards
+
+The Lodge's **Leaderboards** page shows how your fishing measures up against every angler who has
+signed in. Six pages of boards:
 
 | Page | Boards |
 | --- | --- |
@@ -1201,7 +1299,8 @@ places are kept for a minute and a half, so moving between pages doesn't fetch t
 
 **Setting it up in Firebase:** publish the updated `firestore.rules` (Firestore → Rules, paste, and
 Publish). No indexes need adding: each board orders by a single field, which Firestore indexes on its
-own. Until the rules are published, the boards say they can't be reached and entries aren't saved.
+own. Until the rules are published, the boards say they can't be reached, entries aren't saved, and
+aquariums can't be opened to visitors or visited.
 
 ## Graphics
 
@@ -1406,15 +1505,19 @@ js/
   badges.js         Badges and the scrapbook: the catalogue, counters, medal art, unlock moment, the book
   tides.js          The daily tides: the round of seven, the tide's card and its scrapbook page
   sync.js           Your progress on every device: signing in, the cloud save, copying a save by hand
-  board.js          The leaderboards: your entry from the save, sending it up, the boards and the sheet
+  board.js          The leaderboards: your entry from the save, sending it up, the boards and their page
+  social.js         The Anglers' Lodge: your showcase and link, visiting friends, the visitors' book, friends
   shop.js           The Driftwood Market: bait, gear, aquariums and decorations
   tank-env.js       The six aquariums: glass, water, sand, plants and decor that can be touched
   tank-gl.js        The aquariums' light and glass on the GPU: caustics, shafts, bloom, lensing, glass
   deco.js           Aquarium decorations: the catalogue, their art, places for fish, taps and comfort
   tank.js           The aquarium's life: swimming, temperaments, meetings, bonds, pearls, feeding, Moonlilies and young
   game.js           Game loop, cast, bite, reel and catch logic, input, saving, map and journal
+visit/
+  index.html        The page a friend's aquarium link points to: its own preview, then on to the game
 docs/
   social-preview.jpg  The 1200×630 banner shown when the site's link is shared
+  visit-preview.jpg   The 1200×630 invitation shown when a friend's aquarium link is shared
   screenshots/        Images used in this README
 ```
 
@@ -1425,6 +1528,12 @@ docs/
 banner in `docs/social-preview.jpg`. If the site moves, update the absolute URLs in those tags.
 
 ![The link preview banner](docs/social-preview.jpg)
+
+A friend's aquarium link (`…/Tidesong-Fishing/visit/?a=K7QM2P`) points at `visit/index.html`, which has
+tags of its own: "You're invited: come and see my aquarium!" over `docs/visit-preview.jpg`. A person
+opening the link is sent straight on to the game with `?visit=K7QM2P`, which opens that aquarium.
+
+![The invitation shown when a friend's aquarium link is shared](docs/visit-preview.jpg)
 
 ### Scripts and saves
 
@@ -1478,7 +1587,8 @@ them again, from any account. A sign-in that had to go by redirect (a browser th
 sign-in window) is picked up when the page comes back.
 
 - **Backend:** Firebase Authentication and one Firestore document per player (`saves/{uid}`), written
-  only by that player (`firestore.rules`). Firebase is loaded from Google's CDN only when a sign-in
+  only by that player (`firestore.rules`), plus the leaderboard entries (`board/{uid}`) and the
+  aquariums open to visitors (`aquaria/{code}`, see [Visiting friends](#visiting-friends)). Firebase is loaded from Google's CDN only when a sign-in
   button is on screen or for a player who has signed in before, so nobody else downloads it.
 - **Keeping devices together:** the cloud copy carries the time it was written; each device remembers
   the version it last saw and whether it has changed the save since. On opening the game, on coming

@@ -151,6 +151,7 @@
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ }
     Sync.changed();
     Board.changed();
+    Social.changed();
   }
   // every change to the save is a chance to have earned a badge
   function persist() { persistRaw(); Badges.poke(); }
@@ -1022,11 +1023,13 @@
      (friends; best friends with a twinkle) floats up beside the Aquarium button at the next calm moment
      (no fish on the line, no menu open), one after another, with a soft chime from that side. New mates
      also leave the button glowing pink until you visit them (see updateHUD). */
-  let bondT = 0, bondBusy = 0;
+  let bondT = 0, bondBusy = 0, friendFedN = 0;
   function bondNews(dt) {
     if ((bondT -= dt) > 0) return;
     bondT = 0.5;
     if (G.t < 1.8 || G.t < bondBusy || modalOpen() || wheel.open || Tank.isOpen || !NUDGE_CALM.includes(G.phase)) return;
+    // a friend fed your fish (here, or while you were away): a little bowl with a heart
+    if (friendFedN) { const k = friendFedN; friendFedN = 0; bondFloat('friendfed', k); bondBusy = G.t + 3; return; }
     // the feeding cooldown over while you fish: a little bowl says your other tanks can be fed now
     const nf = Tank.feedReady();
     if (nf) { bondFloat('feed', nf); bondBusy = G.t + 2.5; return; }
@@ -1042,6 +1045,7 @@
     best: n => n > 1 ? `${n} pairs of your fish became best friends` : 'Two of your fish became best friends',
     friends: n => n > 1 ? `${n} pairs of your fish became friends` : 'Two of your fish became friends',
     feed: n => (n > 1 ? `You can feed again: ${n} of your tanks could do with a meal` : 'You can feed again: one of your tanks could do with a meal'),
+    friendfed: n => (n > 1 ? `Friends fed your fish ${n} times` : 'A friend fed your fish'),
   };
   function bondFloat(kind, n, slot = 0) {
     const btn = ui.netBtn, r = btn.getBoundingClientRect();
@@ -1050,14 +1054,14 @@
     el.className = `bond-pop ${kind}`;
     el.setAttribute('role', 'img');
     el.setAttribute('aria-label', BOND_SAY[kind](n));
-    el.innerHTML = kind === 'feed' ? Tank.icons.food : `<b>+${n > 1 ? n : ''}</b>${kind === 'mates' ? Tank.icons.heart : Tank.icons.friends}`;
+    el.innerHTML = kind === 'feed' ? Tank.icons.food : kind === 'friendfed' ? `${Tank.icons.food}<i class="bp-heart">${Tank.icons.heart}</i>` : `<b>+${n > 1 ? n : ''}</b>${kind === 'mates' ? Tank.icons.heart : Tank.icons.friends}`;
     document.body.appendChild(el);
     el.style.left = `${Math.round(Math.min(window.innerWidth - el.offsetWidth - 8, r.right + 8 + slot * (el.offsetWidth + 10)))}px`;
     el.style.top = `${Math.round(r.top + r.height / 2 - el.offsetHeight / 2)}px`;
     setTimeout(() => el.remove(), 2800);
     ui.bondLive.textContent = BOND_SAY[kind](n) + '.';
-    Sound.play(kind === 'feed' ? 'feedReady' : 'bond', kind);
-    if (kind === 'mates') bump(btn);
+    Sound.play(kind === 'feed' || kind === 'friendfed' ? 'feedReady' : 'bond', kind);
+    if (kind === 'mates' || kind === 'friendfed') bump(btn);
   }
 
   /* ================= The wheel =================
@@ -1181,6 +1185,7 @@
   const NUDGES = {
     place: { btn: '#btn-place', on: () => $('#btn-place').classList.contains('pulse'), sig: () => 'new', first: () => 20 },
     book: { btn: '#btn-book', on: () => !$('#book-dot').hidden, sig: () => 'new', first: () => 25 },
+    lodge: { btn: '#btn-board', on: () => Social.unseen() > 0, sig: () => String(Social.unseen()), first: () => 20 },
     tank: {
       btn: '#btn-net', on: () => !ui.tankDot.hidden,
       sig: () => ui.tankDot.classList.contains('lily') ? 'lily' : ui.tankDot.classList.contains('heart') ? 'mates' : ui.tankDot.classList.contains('full') ? 'full' : 'pearls',
@@ -3644,7 +3649,7 @@
   }
   $('#btn-sound').addEventListener('click', toggleSound);
   $('#btn-settings').addEventListener('click', e => openSettings(e.currentTarget));
-  $('#btn-board').addEventListener('click', e => Board.open(e.currentTarget));
+  $('#btn-board').addEventListener('click', e => Social.open(e.currentTarget));
 
   /* ================= Settings =================
      Graphics: the rich renderer (the shimmering water, lit fish and glass, all drawn on the GPU) can
@@ -3832,6 +3837,20 @@
     canUse: canUseMenus,
   });
 
+  // friends, visits and your visitors' book, in the Anglers' Lodge (js/social.js)
+  Social.init({
+    getSave: () => save,
+    persist,
+    levelOf: xp => levelFromXp(xp).level,
+    fmt, toast, openModal, closeModal,
+    play: (name, ...a) => Sound.play(name, ...a),
+    canUse: canUseMenus,
+    note: (kind, v) => Badges.note(kind, v),
+    openTank: () => Tank.open({ check: true }),
+    // (the bowl floats up by the Aquarium button at the next calm moment)
+    friendFed: n => { friendFedN += n; updateHUD(); },
+  });
+
   Tank.tipsOn($('#m-book')); Tank.tipsOn($('#m-intro'));
 
   // the daily tides (js/tides.js): a gift each day, grander for each day in a row
@@ -3998,6 +4017,7 @@
     if (G.land && G.land.fly) drawFly();
     if (revealState && !$('#m-reveal').hidden) drawReveal();
     if (Shop.isOpen()) Shop.paint(G.t);
+    if (Social.isOpen()) Social.paint(G.t);
     if (mapView.open) mapFrame(rdt);
     Tank.frame(rdt);
   }
@@ -4049,6 +4069,23 @@
     // (welcome: the gift is shown on the welcome card for what is new, which opens even if it was seen before)
     catch150: { pearls: 2000, welcome: true, note: 'Thank you for playtesting Tidesong! 2,000 Moonpearls are in your purse.' },
   };
+  /* ================= Visiting by link =================
+     A friend's link (visit/?a=CODE, which forwards here as ?visit=CODE) opens their aquarium once the
+     game has settled (after the welcome for a new angler, and anything else on screen). */
+  (function visitLink() {
+    const q = new URLSearchParams(location.search), raw = q.get('visit');
+    if (!raw) return;
+    q.delete('visit');
+    history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
+    const code = Social.codeIn(raw);
+    if (!code) return;
+    const go = () => {
+      if (modalOpen() || wheel.open || G.phase !== 'idle' || Tank.isOpen) { setTimeout(go, 700); return; }
+      Social.visit(code);
+    };
+    setTimeout(go, 1200);
+  })();
+
   (function claimGift() {
     const q = new URLSearchParams(location.search), id = q.get('gift');
     if (!id) return;

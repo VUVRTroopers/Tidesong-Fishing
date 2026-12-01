@@ -85,6 +85,9 @@ const Badges = (() => {
     shiny: P('M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z') + P('M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z') + P('M5.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z'),
     family: P('M12 20.5v-6M12 14.5l-5-4M12 14.5l5-4') + '<circle cx="12" cy="17.6" r="1.6"/><circle cx="6.2" cy="9.4" r="2.2"/><circle cx="17.8" cy="9.4" r="2.2"/>' + P('M6.2 7.2V4.5M17.8 7.2V4.5M4.5 4.5h3.4M16.1 4.5h3.4'),
     calm: P('M6.4 17.6h11.2a3.8 3.8 0 0 0 .6-7.55A5.3 5.3 0 0 0 7.5 8.7a4.5 4.5 0 0 0-1.1 8.9z') + P('M9.2 13.2q2.8 2.2 5.6 0') + P('M17.5 3.5v2.2M16.4 4.6h2.2'),
+    // a lodge with a heart in its window (visitors), and a bowl of food with a heart (feeding a friend's fish)
+    lodge: P('M3 11.2 12 4l9 7.2') + P('M5.2 9.6V20h13.6V9.6') + P('M10 20v-4.4h4V20') + P('M12 12.4s-2.3-1.3-2.3-2.9a1.25 1.25 0 0 1 2.3-.7 1.25 1.25 0 0 1 2.3.7c0 1.6-2.3 2.9-2.3 2.9z'),
+    bowl: P('M3.5 12h17a8.5 8.5 0 0 1-17 0z') + '<circle cx="8.6" cy="9.2" r="1.2"/><circle cx="12.4" cy="8" r="1.3"/><circle cx="15.6" cy="9.6" r="1.1"/>' + P('M12 6.1s-1.9-1.1-1.9-2.4a1 1 0 0 1 1.9-.6 1 1 0 0 1 1.9.6c0 1.3-1.9 2.4-1.9 2.4z'),
     tide: P('M3 15.5c2.2-2 4.4-2 6.5 0s4.3 2 6.5 0 3.6-2 5 0') + P('M3 19.5c2.2-2 4.4-2 6.5 0s4.3 2 6.5 0 3.6-2 5 0') + P('M14.5 4a5 5 0 1 0 4.5 7.2A4 4 0 0 1 14.5 4z'),
     calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/>' + P('M4 10h16M8.5 3.5v4M15.5 3.5v4') + P('M8 13.5h2M12 13.5h2M8 16.5h2'),
     moon: P('M15 4a8 8 0 1 0 5 12.8A6.4 6.4 0 0 1 15 4z') + P('M7.5 4.5v2M6.5 5.5h2'),
@@ -242,6 +245,11 @@ const Badges = (() => {
   ladder('friends', 'Mates', 'couples', 'hearts', 'couples', [[1, 2, 'Love in the Water'], [3, 2, 'Paired Up'], [10, 3, 'Matchmaker'], [25, 4, 'Grand Matchmaker']],
     n => (n === 1 ? 'Two fish of a kind become mates.' : `${n} couples of fish become mates.`), { note: MATE_NOTE });
   add('friends', 'Friends', 2, 'calm', 'peace', 'Peacemaker', 'Settle two ruffled fish by giving them a little space.', 'peace', 1, { note: 'Not every fish gets along. Two that ruffle each other\'s fins are a little less content; moved apart, they settle within a few hours.' });
+  // visiting friends (the Anglers' Lodge, js/social.js)
+  const VISIT_NOTE = 'Friends visit each other\'s aquariums from the Anglers\' Lodge in the menu, with a link or a code.';
+  add('friends', 'Visitors', 1, 'lodge', 'open-house', 'Open House', 'Open your aquarium to visitors.', 'shared', 1, { note: VISIT_NOTE });
+  add('friends', 'Visitors', 1, 'hearts', 'fishing-buddy', 'Fishing Buddies', 'Add a friend while visiting their aquarium.', 'friendsMade', 1, { note: VISIT_NOTE });
+  add('friends', 'Visitors', 2, 'bowl', 'good-neighbour', 'Good Neighbour', 'Feed a friend\'s fish while you visit.', 'friendFeeds', 1, { note: 'A friend\'s fish are glad of a meal, and your friend will see it was you.' });
   add('friends', 'Mates', 3, 'hearts', 'love-epic', 'Rare Romance', 'Two Epic (or rarer) fish become mates.', 'loveEpic', 1, { face: 'epic', ser: 'love', note: MATE_NOTE });
   add('friends', 'Mates', 4, 'hearts', 'love-legendary', 'Legendary Love', 'Two Legendary (or rarer) fish become mates.', 'loveLegendary', 1, { face: 'legendary', ser: 'love', note: MATE_NOTE });
   add('friends', 'Mates', 5, 'hearts', 'love-extreme', 'Dragons’ Dance', 'Two Extreme fish become mates.', 'loveExtreme', 1, { face: 'extreme', ser: 'love', note: MATE_NOTE });
@@ -455,6 +463,9 @@ const Badges = (() => {
       }
       case 'shinyWild': inc('shinyWild'); break;
       case 'peace': inc('peace'); break;
+      case 'shared': if (c.shared) return; c.shared = 1; break;
+      case 'friend': inc('friendsMade'); break;
+      case 'friendfed': inc('friendFeeds'); break;
       case 'tide': break;
       case 'keepBred': case 'lilyBuy': case 'breedIntro': return;
       default: return;

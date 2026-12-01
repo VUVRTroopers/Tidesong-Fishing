@@ -74,6 +74,30 @@ const Sync = (() => {
         /* The leaderboards (js/board.js): one public document per angler who has signed in, board/{uid},
            written only by its owner (firestore.rules checks its shape, its bounds and how often). A stat
            is a field, or a field of a map ('kg.koi'), each indexed on its own by Firestore. */
+        /* Friends (js/social.js): an angler who shares their aquarium has a public showcase of it,
+           aquaria/{code} (a short code of their own, written only by them), and under it an inbox of notes,
+           aquaria/{code}/notes, that signed-in visitors leave (fed your fish, added you as a friend) and
+           only the owner reads and clears (firestore.rules). */
+        social: (() => {
+          const shelf = code => F.doc(db, 'aquaria', code), note = (code, id) => F.doc(db, 'aquaria', code, 'notes', id);
+          const when = v => (v && v.toMillis ? v.toMillis() : Date.now());
+          return {
+            get: async code => { const d = await F.getDoc(shelf(code)); return d.exists() ? Object.assign({ code }, d.data(), { at: when(d.data().at) }) : null; },
+            // a showcase under a code nobody has yet: false if the code is taken
+            claim: (code, data) => F.runTransaction(db, async t => {
+              const s = await t.get(shelf(code));
+              if (s.exists()) return false;
+              t.set(shelf(code), Object.assign({}, data, { at: F.serverTimestamp() }));
+              return true;
+            }),
+            put: (code, data) => F.setDoc(shelf(code), Object.assign({}, data, { at: F.serverTimestamp() })),
+            note: (code, id, data) => F.setDoc(note(code, id), Object.assign({}, data, { at: F.serverTimestamp() })),
+            // the inbox, as it is now and every time it changes; returns a function that stops listening
+            listen: (code, cb, onErr) => F.onSnapshot(F.collection(db, 'aquaria', code, 'notes'),
+              snap => cb(snap.docs.map(d => Object.assign({ id: d.id }, d.data(), { at: when(d.data().at) }))), onErr),
+            drop: (code, id) => F.deleteDoc(note(code, id)),
+          };
+        })(),
         board: (() => {
           const col = F.collection(db, 'board'), fp = path => new F.FieldPath(...path.split('.'));
           return {
@@ -443,6 +467,8 @@ const Sync = (() => {
     init, changed, warm, render, encode, decode, inApp, signIn, outHref,
     // the leaderboards' way in: the backend's board (loading Firebase if need be), or null without one
     board: () => (enabled() ? ready().then(b => b.board || null) : Promise.resolve(null)),
+    // friends' aquariums and their inboxes (js/social.js), the same way
+    social: () => (enabled() ? ready().then(b => b.social || null) : Promise.resolve(null)),
     // the account signed in on this device right now (its uid), once Firebase has confirmed it
     get uid() { return user ? user.uid : null; },
     // a sign-in button of the house style, for elsewhere in the game (the reminder)

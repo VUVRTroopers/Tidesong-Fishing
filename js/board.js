@@ -244,15 +244,14 @@ const Board = (() => {
 
   /* ================= The sheet ================= */
   const onBoard = () => !!(Sync.uid && !angler().hidden);
-  function open(from) {
-    if (api.canUse && !api.canUse()) return;
+  // (the boards are a page of the Anglers' Lodge: js/social.js opens it, and shows this page)
+  function open(from) { Social.open(from, 'boards'); }
+  function show() {
     editing = false; err = '';
     angler();
     renderMe();
     renderTabs();
     renderBody();
-    api.openModal('#m-board', from);
-    Sync.warm();
     // your latest figures go up first, so your place on each board is your place now
     if (onBoard()) publish().then(ok => { if (ok) renderBody(); });
   }
@@ -495,12 +494,12 @@ const Board = (() => {
         if (!m.hidden) renderBody();
         if (uid) setTimeout(() => publish().then(() => { if (!m.hidden) renderBody(); }), 1200);
       }
-      if (!m.hidden && !editing) renderMe();
+      if (!m.hidden && !editing && !$('#lodge-boards').hidden) renderMe();
     });
   }
 
   return {
-    init, open, changed, publish, mine, plausible,
+    init, open, show, changed, publish, mine, plausible, nameOk,
     get angler() { return angler(); },
     BOARDS, CATS,
   };

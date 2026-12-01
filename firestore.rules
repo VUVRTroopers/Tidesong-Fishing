@@ -2,7 +2,7 @@ rules_version = '2';
 // Tidesong's cloud: each player's save, saves/{uid}, that only that player can read or write; and the
 // leaderboards, board/{uid}, one public entry per angler (an angler name and fishing stats, nothing
 // else) that anyone can read and only its owner can write, in a checked shape, within sensible bounds,
-// and no more than once every 20 seconds.
+// and no more than once every 20 seconds; and friends' aquariums, aquaria/{code}, with their notes (below).
 service cloud.firestore {
   match /databases/{database}/documents {
     match /saves/{uid} {
@@ -50,6 +50,44 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid
         && (resource == null || request.time > resource.data.at + duration.value(20, 's'))
         && board(request.resource.data);
+    }
+
+    // Friends' aquariums (js/social.js). An angler who shares their aquarium has one public showcase,
+    // aquaria/{code}: their angler name and a snapshot of their tanks (as text), that anyone may read and
+    // only they may write, under a short code of six letters and digits, at most every 15 seconds.
+    // Under it, notes left by signed-in visitors (fed your fish, added you as a friend): each visitor
+    // has one note of each kind (one per tank for feeding), named for them, so they can't flood the
+    // inbox; it can be renewed every ten minutes. Only the owner reads and clears them.
+    function code6(c) { return c is string && c.matches('^[A-HJ-NP-Z2-9]{6}$'); }
+    function anglerName(n) { return n is string && n.matches("^[\\p{L}\\p{N}][\\p{L}\\p{N} .'-]{1,18}[\\p{L}\\p{N}.]$"); }
+    function shelf(d) {
+      return d.keys().hasOnly(['v', 'uid', 'name', 'at', 'snap', 'fish', 'tanks', 'level'])
+        && d.v == 1 && d.uid == request.auth.uid && anglerName(d.name) && d.at == request.time
+        && d.snap is string && d.snap.size() < 200000
+        && num(d, 'fish', 5000) && num(d, 'tanks', 20) && num(d, 'level', 10000);
+    }
+    function note(d, id) {
+      return d.keys().hasOnly(['v', 'kind', 'by', 'name', 'code', 'tank', 'at'])
+        && d.v == 1 && d.by == request.auth.uid && anglerName(d.name) && d.at == request.time
+        && (d.kind == 'fed' || d.kind == 'friend')
+        && (!('code' in d) || code6(d.code))
+        && (d.kind != 'fed' || (d.tank is int && d.tank >= 0 && d.tank <= 9))
+        && id == (d.kind == 'fed' ? 'fed-' + string(d.tank) + '-' + request.auth.uid : 'friend-' + request.auth.uid);
+    }
+    match /aquaria/{code} {
+      allow read: if true;
+      allow create: if request.auth != null && code6(code) && shelf(request.resource.data);
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+        && request.time > resource.data.at + duration.value(15, 's') && shelf(request.resource.data);
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      match /notes/{id} {
+        allow read, delete: if request.auth != null
+          && get(/databases/$(database)/documents/aquaria/$(code)).data.uid == request.auth.uid;
+        allow create: if request.auth != null && exists(/databases/$(database)/documents/aquaria/$(code))
+          && note(request.resource.data, id);
+        allow update: if request.auth != null && resource.data.by == request.auth.uid
+          && request.time > resource.data.at + duration.value(10, 'm') && note(request.resource.data, id);
+      }
     }
 
     match /{document=**} {

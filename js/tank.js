@@ -451,7 +451,8 @@ const Tank = (() => {
   /* Every tank's fish make pearls for the `hours` up to `end`, up to what that tank's sand can hold, as
      fed as they were over that time (a meal wears off as the hours pass). */
   function accrue(hours, live = false, end = Date.now()) {
-    if (hours <= 0) return;
+    // (a friend's aquarium, visited, makes no pearls: they are its owner's)
+    if (hours <= 0 || GV) return;
     for (const t of tanks()) {
       const sat = live ? satiety(t, end) : satietyAvg(t, end - hours * HOUR, end), rate = tankRate(t, sat);
       if (rate <= 0) continue;
@@ -471,6 +472,7 @@ const Tank = (() => {
      simply waits in what the fish has made. */
   function materialize(t = here, fresh = false) {
     let made = 0;
+    if (GV) return 0;
     const keep = new Map();
     if (fresh) {
       layQueue.clear();
@@ -681,7 +683,7 @@ const Tank = (() => {
     }
     if (now >= L.end) resolveLily(L);
   }
-  const tickLilies = (now = Date.now(), t) => { for (const L of lilies()) if (t === undefined || L.t === t) lilyTick(L, now); };
+  const tickLilies = (now = Date.now(), t) => { if (GV) return; for (const L of lilies()) if (t === undefined || L.t === t) lilyTick(L, now); };
   // the chance, from what is known so far (planting and the bloom so far)
   function lilyOdds(L) {
     const during = L.ht > 0 ? L.hs / L.ht : L.lead, h = LILY.lead * L.lead + (1 - LILY.lead) * during;
@@ -1016,6 +1018,13 @@ const Tank = (() => {
 
   /* ================= The open tank ================= */
   let api = null;
+  /* Visiting a friend's aquarium (visit): their tanks, from the snapshot they share, are put in place of
+     yours for as long as you look round. GV holds the visit: your own api (put back on leaving), the
+     friend's name, and the hooks that js/social.js gives (whether you may feed a tank, feeding it, being
+     friends). While it lasts, `api.save` is the friend's (held only in memory, never saved), and nothing
+     that would change it for real happens: no pearls are made or gathered, no fish sold, moved or
+     released, no decorations moved and no Moonlilies planted. You can look, tap, and feed. */
+  let GV = null;
   let isOpen = false, sc = null, cv = null, ctx = null, layer = null, lctx = null, glc = null, glOn = false, glReady = false, glWant = true;
   // the GPU's light and water in the aquariums, on or off (off: the painted tanks alone)
   function setGL(on) {
@@ -1202,7 +1211,7 @@ const Tank = (() => {
     if (f.react) { f.react.t += dt; if (f.react.t > f.react.dur) endReact(f); }
     // a fish with a pearl ready goes down to the sand to lay it (see startLay); one kept busy too long
     // simply lets it go where it is
-    if (f.pearlAt && !f.leaving && !f.lay) {
+    if (f.pearlAt && !f.leaving && !f.lay && !GV) {
       const q = layQueue.get(f.uid), acc = S.acc[f.uid] || 0;
       if (q ? (q.t -= dt) <= 0 && acc >= 1 : acc >= f.pearlAt) {
         if (!startLay(f) && (f.layWait = (f.layWait || 0) + dt) > 25) { f.layWait = 0; layQueue.delete(f.uid); quickDrop(f); }
@@ -1803,7 +1812,7 @@ const Tank = (() => {
   let feedWatch = false;
   const feedLeft = () => (S ? Math.max(0, FEED_MS - (Date.now() - (S.feedAt || 0))) : 0);
   function feedReady() {
-    if (!S || !api || isOpen || !feedWatch || feedLeft() > 0) return 0;
+    if (!S || !api || isOpen || GV || !feedWatch || feedLeft() > 0) return 0;
     feedWatch = false;
     return tanks().filter(t => fishIn(t).length && satiety(t) < 0.92).length;
   }
@@ -1812,11 +1821,17 @@ const Tank = (() => {
   let rateT = 0;
   function feed() {
     if (!isOpen || view !== 'tank') return;
+    // a friend's fish: only for a signed-in visitor, once a while for each tank, and the friend is told
+    if (GV) {
+      const ok = GV.hooks.canFeed(here);
+      if (!ok.ok) { play('deny'); visitNote(ok.why); return; }
+    }
     if (feedLeft() > 0) { play('deny'); return; }
     if (!fedRecently(here)) badge('meal');
     tickLilies(Date.now(), here);
     tickRubs();
-    S.feedAt = S.fedAt[here] = Date.now(); feedWatch = true; dirty = true;
+    S.feedAt = S.fedAt[here] = Date.now(); feedWatch = !GV; dirty = true;
+    if (GV) { const t = here; GV.hooks.onFeed(t).then(ok => { if (GV) visitNote(ok ? 'fed' : 'unsent', t); }); }
     { const fb = $('#tank-feed'); fb.style.setProperty('--cool', '0'); fb.classList.add('cooling'); }
     renderRate(); tabSig = ''; renderTabs();
     const n = Math.min(24, 7 + Math.ceil(fish.length / 2.4));
@@ -2784,6 +2799,9 @@ const Tank = (() => {
     const T0 = tankDef();
     $('#tank-title').textContent = T0.name;
     $('#tank-sub').textContent = T0.blurb;
+    renderVisit();
+    $('#tank-pearls').hidden = !!GV;
+    if (GV) { $('#tank-lilies').hidden = true; return; }
     $('#tank-pearls').innerHTML = pearlsHTML(api.save.pearls);
     const n = lilyCount(), young = nursery().length, el = $('#tank-lilies');
     el.innerHTML = `${young && (!hatch || hatch.stage === 'fade') ? `<button type="button" class="young-btn" data-young>🥚 ${young} young ${young === 1 ? 'one' : 'ones'} waiting</button>` : ''}${n || lilies().length ? `<span class="lily-chip"${tipAttr('Moonlilies: plant one beside a mated pair to raise young')}>${LILY_SVG}<b>${n}</b></span>` : ''}`;
@@ -2800,7 +2818,8 @@ const Tank = (() => {
     const sig = [here, all, s.net.length, P.tanks.map(T => `${T.fish}.${T.pearls > 0}.${T.full}.${hungry(T.t)}`).join(',')].join('|');
     if (sig === tabSig) return;
     tabSig = sig;
-    let h = `<button type="button" class="filter tank-tab${all ? ' on' : ''}" data-tab="all" aria-pressed="${all}">All fish <small>${s.net.length}/${tanksRoom(s.netTier)}</small></button>`;
+    // (a friend's aquarium is looked at tank by tank, with no list of every fish)
+    let h = GV ? '' : `<button type="button" class="filter tank-tab${all ? ' on' : ''}" data-tab="all" aria-pressed="${all}">All fish <small>${s.net.length}/${tanksRoom(s.netTier)}</small></button>`;
     for (const T of P.tanks) {
       const on = !all && T.t === here, name = TANKS[T.t].name;
       const hg = hungry(T.t), say = `${name}: ${T.fish} of ${T.cap} fish${hg ? ', hungry' : ''}${T.full ? ', its sand is full of pearls' : T.pearls ? ', pearls waiting' : ''}`;
@@ -2854,6 +2873,13 @@ const Tank = (() => {
     v.setAttribute('aria-pressed', view === 'list' ? 'true' : 'false');
     v.querySelector('span').textContent = view === 'list' ? 'Tank' : 'List';
     $('#tank-feed').hidden = view === 'list';
+    for (const id of ['#tank-decor', '#tank-view', '#tank-sellall']) $(id).hidden = !!GV;
+    if (GV) {
+      $('#tank-count').innerHTML = `<b>${n}</b> ${n === 1 ? 'fish' : 'fish'} here${multi() ? ` <span class="wide-only">· ${s.net.length} in all</span>` : ''}`;
+      const fed = GV.hooks.fedAt(here), fb = $('#tank-feed');
+      fb.classList.toggle('given', !!fed);
+      fb.lastChild.textContent = fed ? 'Fed' : 'Feed';
+    }
     renderRate();
   }
   /* The tank's mood and pearls an hour (every tank's, in the list of all fish), and a warm glow on the
@@ -2877,8 +2903,8 @@ const Tank = (() => {
       el.hidden = false;
     }
     const fb = $('#tank-feed'), hg = hungry(here);
-    fb.classList.toggle('hungry', hg);
-    fb.setAttribute('aria-label', hg ? 'Feed: your fish are hungry' : 'Feed');
+    fb.classList.toggle('hungry', hg && !(GV && GV.hooks.fedAt(here)));
+    fb.setAttribute('aria-label', GV ? (GV.hooks.fedAt(here) ? `You fed ${GV.name}'s fish here` : `Feed ${GV.name}'s fish${hg ? ': they are hungry' : ''}`) : hg ? 'Feed: your fish are hungry' : 'Feed');
   }
   /* The little pictures explain themselves: hover one with a mouse, or tap it, and a word or two
      appears above it. */
@@ -3008,7 +3034,7 @@ const Tank = (() => {
     };
     const say = [T.face, T.food, T.friends, T.mate, T.ruffle, T.rate].filter(Boolean).join('. ') + '.';
     const happyHTML = `<p class="fc-status" role="img" aria-label="${esc(say)}"><span class="mood-icons"><i class="mi"${tipAttr(T.face)}>${faceSVG(moodKey(md.mult))}</i><i class="mi"${tipAttr(T.food)}>${FOOD[foodKey(md.sat)]}</i><i class="mi${nf ? '' : ' zero'}"${tipAttr(T.friends)}>${FRIENDS_SVG}${nf}</i>${md.mate ? `<i class="mi"${tipAttr(T.mate)}>${heartSVG(md.mate === 'away')}</i>` : ''}${rivals.length ? `<i class="mi ruffle"${tipAttr(T.ruffle)}>${RUFFLE_SVG}</i>` : ''}</span><span class="pgauge"${tipAttr(T.rate)}>${gaugeHTML(rate)}</span></p>`;
-    const genes = geneHTML(rec), breed = breedHTML(rec);
+    const genes = geneHTML(rec), breed = GV ? '' : breedHTML(rec);
     const sig = [f.uid, rec.fav, armedS, armedR, bonds.map(b => b.uid + ':' + Math.floor(b.v / 10)).join(','), rivals.map(o => o.uid).join(','), rec.pearls || 0, missHTML, multi(), happyHTML, genes, breed].join('|');
     if (!force && sig === cardSig) return;
     cardSig = sig;
@@ -3024,13 +3050,13 @@ const Tank = (() => {
       ${bondHTML || rivalHTML ? `<ul class="fc-bonds">${bondHTML}${rivalHTML}</ul>` : ''}
       ${breed}
       ${missHTML ? `<p class="fc-miss">${missHTML}</p>` : ''}
-      <p class="fc-since">${since(rec.at)}${rec.pearls ? ` · has left you ${pearlsHTML(rec.pearls)}` : ''}</p>
-      <div class="fc-act">
+      ${GV ? '' : `<p class="fc-since">${since(rec.at)}${rec.pearls ? ` · has left you ${pearlsHTML(rec.pearls)}` : ''}</p>`}
+      ${GV ? '' : `<div class="fc-act">
         <button type="button" class="star-btn${rec.fav ? ' on' : ''}" data-tk="fav" aria-pressed="${rec.fav ? 'true' : 'false'}" aria-label="${rec.fav ? 'Unstar' : 'Star'} ${esc(sp.name)}">${STAR}</button>
         <button type="button" class="sell-btn${armedS ? ' armed' : ''}" data-tk="sell">${armedS ? 'Tap again to sell' : `Sell · ${pearlsHTML(rec.value)}`}</button>
         ${multi() ? `<button type="button" class="secondary-btn move-btn" data-tk="move">${MOVE}Move</button>` : ''}
         <button type="button" class="text-btn${armedR ? ' armed' : ''}" data-tk="release">${armedR ? 'Tap again to release' : 'Release'}</button>
-      </div></div>`;
+      </div>`}</div>`;
     el.style.setProperty('--rc', R.color);
     if (el.hidden || UIFX.leaving(el)) {
       // coming in: settle where it will sit first, then rise into view
@@ -3148,6 +3174,9 @@ const Tank = (() => {
     renderHead(); renderTabs(); renderBar(); renderList(); renderCard(true);
     // a new, empty tank says how to fill it
     $('#empty-tank').hidden = !(view === 'tank' && multi() && !fishIn(here).length && api.save.net.length);
+    // (a friend's empty tank just says so)
+    $('#empty-tank').querySelector('p').textContent = GV ? `${GV.name} hasn't moved any fish into this tank yet.` : 'This tank is empty. Move fish in from your other tanks, or keep a new catch here.';
+    $('#empty-move').hidden = !!GV;
     $('#tank-stage').classList.toggle('listing', view === 'list');
   }
   function toggleView() {
@@ -3603,7 +3632,9 @@ const Tank = (() => {
     // the tank takes whatever height the window has left once the header and toolbar are placed
     const cs = getComputedStyle(card), ms = getComputedStyle(card.parentElement);
     const chrome = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(ms.paddingTop) + parseFloat(ms.paddingBottom)
-      + card.querySelector('.sheet-head').offsetHeight + card.querySelector('.tank-bar').offsetHeight + 30;
+      + card.querySelector('.sheet-head').offsetHeight + card.querySelector('.tank-bar').offsetHeight + 30
+      // (and the band across the top of a friend's aquarium)
+      + (GV ? $('#visit-bar').offsetHeight + 8 : 0);
     const avail = window.innerHeight - chrome;
     const h = Math.round(clamp(Math.min(avail, w * (narrow ? 1.5 : 0.62)), 250, 700));
     stage.style.height = h + 'px';
@@ -3669,6 +3700,124 @@ const Tank = (() => {
     for (const f of fish) sprite(f.id, f.dw * DPR, f.rec.v || 0);
     bake(160);
   }
+  /* ---------- visiting a friend ----------
+     snap is what the friend shares (see shareSnap); hooks: { name, isFriend(), befriend(), canFeed(t) ->
+     { ok } or { why: 'signin' | 'done' | 'cloud' }, onFeed(t) -> Promise<bool>, fedAt(t), signIn() }. */
+  // (always your own aquarium, even from inside a friend's: you may add them as a friend from there)
+  function shareSnap() {
+    const s = (GV ? GV.real : api).save, Y = s.tank, R = v => Math.round(v * 100) / 100;
+    const bonds = {}, rubs = {};
+    for (const k in Y.bonds || {}) if (Y.bonds[k] >= 20) bonds[k] = Math.round(Y.bonds[k]);
+    for (const k in Y.rubs || {}) if (Y.rubs[k] >= 25) rubs[k] = Math.round(Y.rubs[k]);
+    return {
+      v: 1, tier: s.netTier,
+      net: s.net.map(r => ({ u: r.uid, i: r.id, kg: R(r.kg), cm: R(r.cm), v: r.v || 0, t: r.t | 0, at: r.at || 0, ...(r.gen ? { gen: r.gen } : {}), ...(r.g ? { g: r.g } : {}) })),
+      bonds, mates: Y.mates || {}, rubs,
+      decos: (Y.decos || []).filter(d => d.t >= 0).map(d => ({ uid: d.uid, id: d.id, t: d.t })),
+      fedAt: Y.fedAt || {},
+      lilies: (Y.lilies || []).filter(L => !L.res).map(L => ({ id: L.id, a: L.a, b: L.b, t: L.t, x: L.x, at: L.at, end: L.end, last: L.end, hs: 0, ht: 0, lead: L.lead, res: null })),
+    };
+  }
+  // a friend's save, made from their snapshot, checked as it goes (it comes from the cloud)
+  function guestSave(snap) {
+    const tier = clamp(snap.tier | 0, 0, TANKS.length - 1), now = Date.now(), num = v => (Number.isFinite(+v) ? +v : 0);
+    const net = (Array.isArray(snap.net) ? snap.net : []).filter(r => r && SPECIES[r.i] && (r.t | 0) >= 0 && (r.t | 0) <= tier).slice(0, 600).map(r => {
+      const kg = num(r.kg), cm = num(r.cm), v = clamp(r.v | 0, 0, 9);
+      return { uid: r.u | 0, id: r.i, kg, cm, v, t: r.t | 0, at: num(r.at) || now, gen: r.gen | 0, g: r.g && typeof r.g === 'object' ? r.g : undefined, value: fishValue(r.i, kg, cm, v), fav: false, seen: true, pearls: 0 };
+    });
+    const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+    const fedAt = {}; for (const k in obj(snap.fedAt)) fedAt[k] = Math.min(num(snap.fedAt[k]), now);
+    return {
+      net, netTier: tier, pearls: 0, moonlilies: 0, caught: {}, uid: 1,
+      tank: {
+        hinted: true, swept: true, breedIntro: true, ruffleIntro: true, at: 0, last: now, rubAt: now,
+        bonds: obj(snap.bonds), mates: obj(snap.mates), rubs: obj(snap.rubs), acc: {}, sands: {}, fedAt, feedAt: 0,
+        decos: (Array.isArray(snap.decos) ? snap.decos : []).filter(d => d && Deco.DEF[d.id] && (d.t | 0) <= tier).map(d => ({ uid: d.uid | 0, id: d.id, t: d.t | 0 })),
+        lilies: (Array.isArray(snap.lilies) ? snap.lilies : []).filter(L => L && L.end > now).map(L => ({ ...L, res: null, last: now, hs: 0, ht: 0 })),
+        nursery: [],
+      },
+    };
+  }
+  function visit(snap, hooks) {
+    if (!api || isOpen || GV) return false;
+    const real = api, gs = guestSave(snap), g = Object.create(real);
+    Object.defineProperty(g, 'save', { get: () => gs });
+    Object.assign(g, { persist() {}, note() {}, refresh() {}, birth() {}, cap: () => tanksRoom(gs.netTier), canUse: () => true });
+    GV = { real, hooks, name: hooks.name, P: pending(), young: nursery().slice() };
+    api = g; S = gs.tank;
+    swapClean();
+    // the tank with the most fish in it first
+    let best = 0;
+    for (let t = 0; t <= gs.netTier; t++) if (fishIn(t).length > fishIn(best).length) best = t;
+    S.at = best;
+    document.body.classList.add('visiting');
+    open({ tank: best });
+    return true;
+  }
+  function leaveVisit() {
+    const v = GV;
+    GV = null;
+    api = v.real; S = api.save.tank;
+    swapClean();
+    here = clamp(S.at | 0, 0, api.save.netTier); drops = sandOf(here);
+    document.body.classList.remove('visiting');
+    $('#visit-bar').hidden = true; $('#visit-note').hidden = true;
+    if (v.hooks.onLeave) v.hooks.onLeave();
+  }
+  // (fish of the two aquariums share numbers, so everything remembered about this one's fish goes)
+  function swapClean() {
+    fish = []; sc = null; sel = null; hatch = null; lilyLink = null; moving = null;
+    met.clear(); passed.clear(); layQueue.clear(); affC.clear(); tempC.clear(); sprouts.clear();
+    compDirty = true; joyCache = null; tabSig = ''; cardSig = '';
+    parts = []; falling.clear(); lifted.clear(); pops.clear(); ints = [];
+  }
+  /* The band across the top of a friend's aquarium: whose it is, and becoming friends. */
+  function renderVisit() {
+    const el = $('#visit-bar');
+    if (!GV) { el.hidden = true; return; }
+    const friend = GV.hooks.isFriend(), initial = esc((GV.name.match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase());
+    el.innerHTML = `<span class="vb-av" aria-hidden="true">${initial}</span><span class="vb-who"><small>Visiting</small><b>${esc(GV.name)}<span class="wide-only">'s aquarium</span></b></span>${friend
+      ? `<span class="vb-friend" role="status">${FRIENDS_SVG}Friends</span>`
+      : `<button type="button" class="primary-btn vb-add" data-visit="friend" aria-label="Add ${esc(GV.name)} as a friend">${FRIENDS_SVG}Add<span class="wide-only">&nbsp;friend</span></button>`}`;
+    el.hidden = false;
+  }
+  /* A word in the tank while visiting: how feeding went, or why it can't happen. */
+  let visitNoteT = 0;
+  function visitNote(why, t = here) {
+    const el = $('#visit-note');
+    if (!el || !GV) return;
+    const name = esc(GV.name), tank = esc(TANKS[t].name);
+    const H = {
+      signin: `<p><b>Sign in to feed ${name}'s fish</b><span>Then they'll know it was you who came by.</span></p>${Sync.button(Sync.providers.includes('google') ? 'google' : Sync.providers[0], 'Sign in with Google', 'data-visit="signin"')}`,
+      cloud: `<p><b>Feeding needs the cloud</b><span>It isn't available here, but you're welcome to look round.</span></p>`,
+      done: `<p><b>You've fed this tank already</b><span>Come back in a few hours and they'll be glad of another meal.</span></p>`,
+      fed: `<p><b>You fed ${name}'s fish!</b><span>They'll see it was you who fed the ${tank}.</span></p>`,
+      unsent: `<p><b>They're eating happily</b><span>But the cloud couldn't be reached, so ${name} may not hear of it.</span></p>`,
+    }[why];
+    if (!H) return;
+    el.className = `visit-note ${why}`;
+    el.innerHTML = H;
+    UIFX.overlay(el, true);
+    clearTimeout(visitNoteT);
+    if (why !== 'signin') visitNoteT = setTimeout(() => UIFX.overlay(el, false), why === 'fed' ? 4200 : 3600);
+    if (why === 'fed') { play('kiss'); renderBar(); for (let i = 0; i < 6; i++) setTimeout(() => { if (isOpen && sc) heart(rand(sc.swim.x0, sc.swim.x1), rand(sc.swim.y0, sc.surf + (sc.swim.y1 - sc.swim.y0) * 0.5), 0.9); }, i * 160); }
+  }
+  function onVisitClick(e) {
+    const b = e.target.closest('[data-visit]');
+    if (!b || !GV) return;
+    if (b.dataset.visit === 'friend') { play('mates'); GV.hooks.befriend(); renderVisit(); for (const f of fish.slice(0, 6)) heart(f.x, f.y - f.dh * 0.6, 0.8); }
+    else if (b.dataset.visit === 'signin') { UIFX.overlay($('#visit-note'), false); GV.hooks.signIn(); }
+  }
+  // a friend fed your fish while you were away (or just now): that tank was fed when they did it
+  function friendFed(t, at) {
+    const T0 = GV ? GV.real.save.tank : S;
+    if (!T0 || !(t >= 0)) return;
+    T0.fedAt = T0.fedAt || {};
+    if (!(at > (T0.fedAt[t] || 0))) return;
+    T0.fedAt[t] = Math.min(at, Date.now());
+    if (!GV) { dirty = true; compDirty = true; if (isOpen) { tabSig = ''; renderTabs(); renderRate(); cardSig = ''; renderCard(true); } }
+  }
+
   /* o: { tank (which tank to show), list (open on the list), all (the list of every fish), check } */
   function open(o = {}) {
     if (!api || isOpen) return;
@@ -3776,6 +3925,7 @@ const Tank = (() => {
     api.persist();
     dirty = false;
     api.refresh();
+    if (GV) leaveVisit();
   }
   /* If anything in the aquarium goes wrong, say so once in the console, put every fish back somewhere
      sensible in its tank, and carry on: a bug here must never stop the game. */
@@ -3857,7 +4007,7 @@ const Tank = (() => {
   const previews = new Map();
   let pvBuilt = -1;
   const quietApi = new Proxy({}, { get: (o, k) => (k === 'ready' ? () => false : () => {}) });
-  function preview(c, id, t) {
+  function preview(c, id, t, recs) {
     const w = c.clientWidth, h = c.clientHeight;
     if (!w || !h) return;
     const d = Math.min(2, window.devicePixelRatio || 1), key = `${id}|${w}|${h}`;
@@ -3876,7 +4026,59 @@ const Tank = (() => {
     x.setTransform(d, 0, 0, d, 0, 0);
     x.clearRect(0, 0, w, h);
     x.drawImage(p.sc.bg, 0, 0, w, h);
-    TankEnv.back(x, p.sc, t); TankEnv.mid(x, p.sc, t); TankEnv.front(x, p.sc, t);
+    TankEnv.back(x, p.sc, t); TankEnv.mid(x, p.sc, t);
+    if (recs && recs.length) shoal(x, p, recs, dt, d);
+    TankEnv.front(x, p.sc, t);
+  }
+  /* A few of your fish going about their day in a preview (the window onto your aquarium in the Lodge):
+     each drifts from one spot in the tank to the next, turning to face its way, with the same swimming
+     stroke and sprites as in the aquarium. */
+  function shoal(x, p, recs, dt, d) {
+    const sc = p.sc, sw = sc.swim, U = sc.U, key = recs.map(r => r.uid).join(',');
+    if (p.key !== key) {
+      p.key = key;
+      p.school = recs.filter(r => SPECIES[r.id] && FishArt.BOX[r.id]).map(r => {
+        const box = FishArt.BOX[r.id], bw = box[1] - box[0], bh = box[3] - box[2];
+        const len = sizeU(clamp(r.cm || Math.sqrt(SPECIES[r.id].cm[0] * SPECIES[r.id].cm[1]), 2, 900)) * U * (TSCALE[sc.id] || 1);
+        const dw = len / 0.92 * (bw / Math.max(bw, bh * 0.9));
+        const f = { r, dw, dh: dw * bh / bw, z: rand(0.1, 0.9), x: rand(sw.x0, sw.x1), y: rand(sw.y0, sw.y1 - dw * 0.3), tx: 0, ty: 0, vx: 0, vy: 0, face: 1, flip: 1, wave: rand(0, TAU), wait: 0, sp: rand(0.7, 1.15) };
+        f.face = f.flip = Math.random() < 0.5 ? 1 : -1;
+        return f;
+      });
+      for (const f of p.school) { f.tx = f.x; f.ty = f.y; }
+    }
+    if (queue.length) bake(3);
+    const order = p.school.slice().sort((a, b) => b.z - a.z);
+    for (const f of order) {
+      // somewhere new to be, now and then
+      f.wait -= dt;
+      const ex = f.tx - f.x, ey = f.ty - f.y, far = Math.hypot(ex, ey);
+      if (f.wait <= 0 && far < U * 1.5) {
+        f.tx = clamp(f.x + rand(-1, 1) * (sw.x1 - sw.x0) * 0.6, sw.x0 + f.dw * 0.4, sw.x1 - f.dw * 0.4);
+        f.ty = clamp(f.y + rand(-1, 1) * (sw.y1 - sw.y0) * 0.4, sw.y0 + f.dh * 0.5, sw.y1 - f.dh * 0.6);
+        f.wait = rand(1.2, 4);
+      }
+      const top = U * 3.2 * f.sp, k = Math.min(1, far / (U * 6));
+      f.vx += ((ex / (far || 1)) * top * k - f.vx) * Math.min(1, dt * 1.6);
+      f.vy += ((ey / (far || 1)) * top * k * 0.6 - f.vy) * Math.min(1, dt * 1.6);
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      if (Math.abs(f.vx) > U * 0.4) f.face = f.vx > 0 ? 1 : -1;
+      f.flip += (f.face - f.flip) * Math.min(1, dt * 5);
+      const pace = Math.hypot(f.vx, f.vy) / (U * 3.2);
+      f.wave += dt * (2.4 + 6 * pace);
+      const s = sprite(f.r.id, f.dw * d, f.r.v || 0), img = frameOf(s, Math.sin(f.wave - 0.7));
+      if (!img) continue;
+      const zs = 1 - f.z * 0.2, w = f.dw * zs, h = f.dh * zs;
+      let flip = f.flip;
+      if (Math.abs(flip) < 0.1) flip = flip < 0 ? -0.1 : 0.1;
+      x.save();
+      x.globalAlpha = 1 - f.z * 0.25;
+      x.translate(f.x, f.y);
+      x.scale(flip, 1);
+      x.rotate(clamp(f.vy / (U * 6), -0.3, 0.3));
+      x.drawImage(img, -w / 2, -h / 2, w, h);
+      x.restore();
+    }
   }
 
   function init(a) {
@@ -3897,6 +4099,7 @@ const Tank = (() => {
     cv.addEventListener('pointercancel', () => { down = null; drag = null; });
     $('#tank-feed').addEventListener('click', feed);
     $('#tank-view').addEventListener('click', toggleView);
+    $('#m-tank').addEventListener('click', onVisitClick);
     $('#tank-sellall').addEventListener('click', sellAll);
     $('#fish-card').addEventListener('click', onCard);
     $('#tank-list').addEventListener('click', onList);
@@ -3924,9 +4127,14 @@ const Tank = (() => {
   }
 
   return {
-    init, open, onClosed, frame, settle, pending, preview, homeFor, addDecor, decoCap, tipsOn, hideTip, dropTip, takeNews, setGL,
+    init, open, onClosed, frame, settle, preview, homeFor, addDecor, decoCap, tipsOn, hideTip, dropTip, setGL,
+    // (while visiting a friend, the game still hears about your own aquarium, as it was)
+    pending: () => (GV ? GV.P : pending()),
+    takeNews: () => (GV ? null : takeNews()),
+    visit, shareSnap, friendFed,
+    get visiting() { return !!GV; },
     // breeding: the young waiting for a decision, and what becomes of them
-    nursery: () => (S ? nursery() : []), keepKid, dropKid, lilyIcon: LILY_SVG, lilyCount: () => (api ? lilyCount() : 0), refreshHead: () => { if (isOpen) { renderHead(); cardSig = ''; renderCard(true); } },
+    nursery: () => (GV ? GV.young : S ? nursery() : []), keepKid, dropKid, lilyIcon: LILY_SVG, lilyCount: () => (GV ? GV.real.save.moonlilies || 0 : api ? lilyCount() : 0), refreshHead: () => { if (isOpen) { renderHead(); cardSig = ''; renderCard(true); } },
     lilyPreview,
     feedReady,
     // the Moonlily alone on a clear canvas, opening and closing gently (the daily tide's gift)
@@ -3941,7 +4149,7 @@ const Tank = (() => {
     },
     // while the aquarium is shut: blooms carry on, and one that has just closed is told of once
     lilyCheck() {
-      if (!S || !api) return 0;
+      if (!S || !api || GV) return 0;
       if (!isOpen) { tickLilies(Date.now()); tickRubs(); }
       let n = 0;
       for (const L of lilies()) if (L.res && !L.res.shown && !L.res.told) { L.res.told = 1; n++; }
@@ -3949,7 +4157,7 @@ const Tank = (() => {
       return n;
     },
     // mated pairs sharing a tank (each pair once), and those with a Moonlily already
-    pairs: () => { if (!S) return { n: 0, free: 0 }; let n = 0, free = 0; for (const r of api.save.net) { const m = mateRec(r); if (m && r.uid < m.uid && tankOf(m) === tankOf(r)) { n++; if (!lilyOf(r.uid)) free++; } } return { n, free }; },
+    pairs: () => { if (!S || GV) return { n: 0, free: 0 }; let n = 0, free = 0; for (const r of api.save.net) { const m = mateRec(r); if (m && r.uid < m.uid && tankOf(m) === tankOf(r)) { n++; if (!lilyOf(r.uid)) free++; } } return { n, free }; },
     _ruffle: { temper: (a, b) => tempOf(a, b), tickRubs, get rubs() { return S.rubs; }, PRONE, RUFFLED },
     _breed: { plant, canPlant, lilies: () => lilies(), spot: L => { const b = lilyBase(L), t = lilyTop(L); return toClient((b.x + t.x) / 2, b.y * 0.4 + t.y * 0.6); }, tickLilies, resolveLily, lilyOdds, get hatch() { return hatch; }, force(k) { forceRes = k; }, pairH, nursery: () => nursery() },
     icons: { get heart() { return heartSVG(false); }, friends: FRIENDS_SVG, food: FOOD.full, ruffle: RUFFLE_SVG },
