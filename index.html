@@ -1237,28 +1237,31 @@
   @keyframes amRays { to { transform: rotate(45deg); } }
   .am.fresh .am-lit, .am.fresh .am-rim { transform-box: fill-box; transform-origin: center; animation: amFresh 0.75s cubic-bezier(.2, .9, .3, 1.5); }
   @keyframes amFresh { from { transform: scale(1.7); filter: brightness(2) drop-shadow(0 0 10px #fff3c8); } }
-  /* the shore, where the gift has washed up */
-  .ta-shore { position: relative; margin: 4px -22px 0; padding: 22px 22px 18px; min-height: 112px; overflow: hidden; background: linear-gradient(180deg, rgba(70, 92, 160, 0) 0, rgba(98, 90, 140, 0.24) 18px, rgba(128, 108, 140, 0.3) 62%, rgba(128, 108, 140, 0) 100%); }
-  .ta-shore.after { min-height: 0; }
-  .ta-foam { position: absolute; left: -40px; top: 0; width: calc(100% + 80px); height: 16px; fill: rgba(150, 180, 235, 0.22); animation: taLap 6s ease-in-out infinite; }
-  .ta-foam .f2 { fill: none; stroke: rgba(235, 245, 255, 0.7); stroke-width: 1.4; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(220, 235, 255, 0.8)); }
-  @keyframes taLap { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-26px, 4px); } }
-  .ta-gifts { display: flex; justify-content: center; align-items: flex-end; gap: 22px; }
-  .gi { display: grid; justify-items: center; gap: 1px; min-width: 70px; animation: giBob 3.6s ease-in-out infinite; }
+  /* the shore, where the gift has washed up: the sand and the sea's edge are painted beneath the gifts
+     (.ta-sand), the wave that comes in over them above (.ta-wave), both by js/tides.js */
+  .ta-shore { position: relative; margin: 2px -22px 0; padding: 46px 22px 18px; min-height: 150px; overflow: hidden; box-sizing: border-box; }
+  .ta-shore.after { min-height: 0; padding: 44px 22px 16px; }
+  .ta-sand, .ta-wave { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px); mask-image: linear-gradient(to bottom, transparent 0, #000 22px); }
+  .ta-sand { z-index: 0; }
+  .ta-wave { z-index: 2; }
+  .ta-gifts, .ta-tmrw { position: relative; z-index: 1; }
+  .ta-gifts { display: flex; justify-content: center; align-items: flex-end; gap: 20px; }
+  .gi { display: grid; justify-items: center; gap: 0; min-width: 72px; animation: giBob 3.6s ease-in-out infinite; }
   .gi:nth-child(2) { animation-delay: -1.2s; }
   .gi:nth-child(3) { animation-delay: -2.4s; }
-  @keyframes giBob { 50% { transform: translateY(-3px); } }
-  .gi .gi-art, .gi .lily-ico { width: 54px; height: 44px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35)) drop-shadow(0 0 10px rgba(255, 236, 200, 0.18)); }
-  .gi .lily-ico { width: 44px; height: 44px; }
-  .gi b { font-size: 21px; font-weight: 800; color: #f3d68c; font-variant-numeric: tabular-nums; line-height: 1.15; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5), 0 0 12px rgba(240, 200, 110, 0.35); }
-  .gi.lily b { color: #eadcff; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5), 0 0 12px rgba(200, 160, 255, 0.45); }
-  .gi small { font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #9f9cc8; }
-  .gi.lift { animation: giLift 0.9s cubic-bezier(.3, 0, .2, 1) var(--gd, 0ms) forwards; }
-  @keyframes giLift { 30% { transform: translateY(-10px) scale(1.08); filter: brightness(1.4); opacity: 1; } 100% { transform: translateY(-46px) scale(0.6); opacity: 0; } }
-  /* the wave that comes in when the tide is gathered */
-  .ta-wash { position: absolute; inset: 0; z-index: 2; pointer-events: none; transform: translateY(110%); background: linear-gradient(180deg, rgba(235, 245, 255, 0.9) 0, rgba(150, 190, 240, 0.55) 6px, rgba(70, 110, 190, 0.45) 30%, rgba(40, 70, 150, 0.25) 100%); border-radius: 50% 50% 0 0 / 14px 14px 0 0; }
-  .ta-shore.washing .ta-wash { animation: taWash 1.45s cubic-bezier(.3, .1, .3, 1) forwards; }
-  @keyframes taWash { 0% { transform: translateY(110%); } 45% { transform: translateY(-4%); } 100% { transform: translateY(115%); opacity: 0.6; } }
+  @keyframes giBob { 50% { transform: translateY(-2px); } }
+  .gi-cv { display: block; width: 70px; height: 54px; filter: drop-shadow(0 0 7px rgba(215, 220, 255, 0.55)) drop-shadow(0 0 16px rgba(190, 200, 255, 0.3)); animation: giGlow 3.2s ease-in-out infinite; }
+  .gi-cv[data-art="bait"] { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4)) drop-shadow(0 0 10px rgba(255, 236, 200, 0.22)); animation: none; }
+  .gi-cv[data-art="lily"] { width: 52px; height: 60px; margin-top: -6px; filter: drop-shadow(0 0 6px rgba(240, 214, 255, 0.7)) drop-shadow(0 0 16px rgba(210, 170, 255, 0.4)); }
+  @keyframes giGlow { 50% { filter: drop-shadow(0 0 9px rgba(225, 228, 255, 0.75)) drop-shadow(0 0 22px rgba(200, 205, 255, 0.4)); } }
+  .gi b { font-size: 21px; font-weight: 800; color: #f3d68c; font-variant-numeric: tabular-nums; line-height: 1.15; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6), 0 0 12px rgba(240, 200, 110, 0.35); }
+  .gi.lily b { color: #eadcff; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6), 0 0 12px rgba(200, 160, 255, 0.45); }
+  .gi small { font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #aeb0d8; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6); }
+  /* the water reaches them: they lift and sway in it, cool and glittering; then they go with it */
+  .gi.float { animation: giFloat 0.9s cubic-bezier(.3, .7, .3, 1) var(--gd, 0ms) forwards; }
+  @keyframes giFloat { 0% { transform: none; } 55% { transform: translateY(-9px) rotate(-3deg); filter: brightness(1.25) saturate(0.85); } 100% { transform: translateY(-7px) rotate(2deg); filter: brightness(1.15) saturate(0.9); } }
+  .gi.lift { animation: giLift 0.95s cubic-bezier(.35, 0, .2, 1) var(--gd, 0ms) forwards; }
+  @keyframes giLift { 0% { transform: translateY(-7px) rotate(2deg); filter: brightness(1.15); } 30% { transform: translateY(-14px) scale(1.06); filter: brightness(1.6) drop-shadow(0 0 12px rgba(220, 235, 255, 0.9)); opacity: 1; } 100% { transform: translateY(-44px) scale(0.55); opacity: 0; filter: brightness(2) blur(2px); } }
   .ta-tmrw { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 14px; border-radius: 14px; background: rgba(12, 16, 40, 0.45); box-shadow: inset 0 0 0 1px rgba(216, 192, 138, 0.28); animation: tmIn 0.6s cubic-bezier(.2, .9, .3, 1.1) both; }
   @keyframes tmIn { from { opacity: 0; transform: translateY(10px); } }
   .ta-mini { width: 34px; height: 34px; flex: none; overflow: visible; }
@@ -1291,12 +1294,14 @@
   @media (max-width: 420px) {
     .ta-sky { height: 156px; }
     .ta-body { padding: 0 16px 20px; }
-    .ta-shore { margin: 4px -16px 0; padding: 20px 12px 14px; }
+    .ta-shore { margin: 2px -16px 0; padding: 44px 12px 14px; }
+    .ta-shore.after { padding: 42px 12px 14px; }
+    .gi-cv { width: 62px; height: 48px; }
     .ta-gifts { gap: 10px; }
     .gi b { font-size: 19px; }
     .ta-tmrw { gap: 9px; padding: 9px 10px; }
   }
-  @media (prefers-reduced-motion: reduce) { .ta-title span, .ta-foam, .gi, .am.now .am-halo, .am.d7 .am-rays, .ta-claim::after { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .ta-title span, .gi, .am.now .am-halo, .am.d7 .am-rays, .ta-claim::after { animation: none; } }
   /* its page in the scrapbook: a wash of sea-blue watercolour on the paper, in the book's own inks */
   .tide-page { display: grid; gap: 4px; margin: 4px 0 18px; padding: 14px; border-radius: 16px; background: linear-gradient(180deg, rgba(74, 166, 200, 0.16), rgba(74, 166, 200, 0.08)); box-shadow: inset 0 0 0 1.5px rgba(74, 140, 170, 0.28); color: #30241a; }
   .tp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; text-align: left; }

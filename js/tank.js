@@ -3374,6 +3374,16 @@ const Tank = (() => {
     // breeding: the young waiting for a decision, and what becomes of them
     nursery: () => (S ? nursery() : []), keepKid, dropKid, lilyIcon: LILY_SVG, lilyCount: () => (api ? lilyCount() : 0), refreshHead: () => { if (isOpen) { renderHead(); cardSig = ''; renderCard(true); } },
     lilyPreview,
+    // the Moonlily alone on a clear canvas, opening and closing gently (the daily tide's gift)
+    lilyGift(c, t) {
+      const w = c.clientWidth, h = c.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (!w || !h) return;
+      if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+      const x = c.getContext('2d');
+      x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+      // (no glow painted here: on so small a canvas it would show its edges; the page gives it one)
+      lilyArt(x, w * 0.5, h * 0.94, h / 10.5, 0.72 + 0.18 * Math.sin(t * 0.9), t, { ph: 2, glow: 0 });
+    },
     // while the aquarium is shut: blooms carry on, and one that has just closed is told of once
     lilyCheck() {
       if (!S || !api) return 0;
