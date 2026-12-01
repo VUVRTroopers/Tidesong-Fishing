@@ -930,6 +930,19 @@ const Sound = (() => {
       [[81, 0], [79, 0.22], [76, 0.44], [72, 0.7]].forEach(([n, t]) => bell(midi(tr(n)), { t, gain: 0.014, dur: 1.6, partials: GLASS, wet: 0.55, beat: false }));
       noise({ type: 'bandpass', f: 1800, f1: 500, fTime: 1.6, q: 1, a: 0.3, d: 1.2, gain: 0.014, wet: 0.5 });
     },
+    /* Two ruffled fish huffing at each other: a low, puffed-out bubble and a little falling grumble,
+       more comic than cross. */
+    huff() {
+      bubble(rand(260, 320), { dur: 0.09, gain: 0.03, wet: 0.25 });
+      osc(330, { type: 'triangle', glide: 210, glideTime: 0.22, a: 0.01, hold: 0.06, d: 0.18, gain: 0.018, wet: 0.2 });
+      osc(250, { t: 0.14, type: 'triangle', glide: 170, glideTime: 0.2, a: 0.01, hold: 0.04, d: 0.16, gain: 0.014, wet: 0.2 });
+    },
+    /* The feeding cooldown over while you fish: a little clink of the food tin and two soft notes. */
+    feedReady() {
+      wood(midi(tr(79)), { gain: 0.02, dur: 0.06, wet: 0.15 });
+      pluck(midi(tr(84)), { t: 0.06, gain: 0.03, dur: 0.9, bright: 0.3, wet: 0.3 });
+      pluck(midi(tr(88)), { t: 0.16, gain: 0.026, dur: 1.1, bright: 0.3, wet: 0.32 });
+    },
     /* A day's tide claimed: a wave washing in, and a climbing run of bells that grows with the run of days. */
     tide(day = 1) {
       noise({ type: 'bandpass', f: 500, f1: 1400, fTime: 0.5, q: 0.8, a: 0.25, d: 0.8, gain: 0.03, pan: -0.4, panTo: 0.4, panTime: 0.9, wet: 0.4 });

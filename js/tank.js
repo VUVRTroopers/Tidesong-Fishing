@@ -124,8 +124,45 @@ const Tank = (() => {
     if (A.Y || B.Y) k *= 0.8;
     if (A.P && B.P) k *= 1.3;
     if (A.S && a.id === b.id) k *= 1.2;
+    // (a pair prone to ruffles seldom warms to each other)
+    if (tempOf(a, b) >= PRONE) k *= 0.35;
     return k * (0.75 + 0.5 * hash01(a.uid, b.uid));
   }
+  /* ================= Ruffles =================
+     Not every pair of fish gets along. Two territorial fish, a shy one beside a boisterous one, two
+     hiders after the same hidey-hole... and now and then two that simply don't click, for each pair has
+     a chemistry of its own (so no two anglers' tanks turn out alike). Such a pair, sharing a tank,
+     slowly ruffle each other's fins (S.rubs, 0..100, see tickRubs): faster when hungry, slower among
+     decorations that give them places to keep apart, and never once they are friends. Ruffled (from
+     RUFFLED), each is a little less content (MOOD.ruffle each, up to MOOD.ruffleCap), which tells on its
+     pearls and on a mated pair's Moonlily; now and then they huff at each other and turn away. Apart,
+     it smooths over within a few hours. It is never more than a ruffle: no fish comes to harm, and any
+     tank can be made peaceful by moving a fish. About one pair in 25 is prone (one in an 8-fish tank,
+     and a third of such tanks have none): two territorial fish two times in five, a shy fish and a bold
+     one one in five, two schooling fish or two of a kind almost never. */
+  const PRONE = 0.42, RUFFLED = 50, RUB = { grow: 60, ease: 14 };
+  function temper(a, b) {
+    if (a.id === 'mermaid' || b.id === 'mermaid') return 0;
+    const A = traits(a.id), B = traits(b.id);
+    if (A.J || B.J) return 0; // (jellies drift past everyone)
+    let k = 0.05;
+    if (A.T && B.T) k += 0.34; else if (A.T || B.T) k += 0.12;
+    const bold = X => X.P || X.T || X.A || X.spd >= 1.3;
+    if ((A.Y && bold(B)) || (B.Y && bold(A))) k += 0.22;
+    if ((A.A && B.Y) || (B.A && A.Y)) k += 0.06;
+    if (A.H && B.H) k += 0.1;
+    if (A.F && B.F) k += 0.05;
+    if (a.id === b.id) k -= A.T ? 0.04 : 0.3;
+    if (A.S && B.S) k -= 0.18;
+    if (A.P && B.P) k -= 0.1;
+    // (a chemistry of their own, apart from the warmth of their bond)
+    const c = hash01(a.uid * 7 + 3, b.uid * 13 + 5);
+    k += (c - 0.5) * 0.34 + (c > 0.975 ? 0.3 : 0);
+    return clamp(k, 0, 1);
+  }
+  const tempC = new Map();
+  const tempOf = (a, b) => { const k = bkey(a.uid, b.uid); let v = tempC.get(k); if (v === undefined) { v = temper(a, b); tempC.set(k, v); } return v; };
+  const rubOf = (u1, u2) => (S && S.rubs && S.rubs[bkey(u1, u2)]) || 0;
   const badge = (kind, v) => { if (api && api.note) api.note(kind, v); };
   const BOND = [[100, 'Mates'], [80, 'Best friends'], [50, 'Friends'], [20, 'Acquainted']];
   let S = null; // the save's tank state
@@ -181,6 +218,7 @@ const Tank = (() => {
   function forget(uid) {
     compDirty = true;
     for (const k of Object.keys(S.bonds)) { const [a, b] = k.split('-').map(Number); if (a === uid || b === uid) delete S.bonds[k]; }
+    for (const k of Object.keys(S.rubs || {})) { const [a, b] = k.split('-').map(Number); if (a === uid || b === uid) delete S.rubs[k]; }
     const m = S.mates[uid];
     if (m !== undefined) { delete S.mates[m]; delete S.mates[uid]; }
     if (S.news) S.news = S.news.filter(([a, b]) => a !== uid && b !== uid);
@@ -241,7 +279,7 @@ const Tank = (() => {
        a mate in the same tank adds `mate`, and a fish pining for a mate in another tank loses `pine`;
      - home: its tank's decorations (js/deco.js), each piece a little less once a tank has several.
      Well-fed fish are more sociable too: friendships grow faster in a fed tank (0.6x hungry, 1.2x fed). */
-  const MOOD = { hungry: 0.6, fed: 1.2, fullH: 10, friend: 0.1, best: 0.15, socialCap: 0.2, mate: 0.25, pine: 0.1, comfort: 0 };
+  const MOOD = { hungry: 0.6, fed: 1.2, fullH: 10, friend: 0.1, best: 0.15, socialCap: 0.2, mate: 0.25, pine: 0.1, comfort: 0, ruffle: 0.08, ruffleCap: 0.16 };
   // how quickly fish warm to each other: friends within half a day of sharing a fed tank
   const BOND_PACE = 1.6;
   // how much a fish makes before it lets a pearl go: never less than one whole pearl, so no pearl is worth nothing
@@ -267,7 +305,7 @@ const Tank = (() => {
     const now = Date.now();
     if (compCache && now - compAt < 1500 && !compDirty) return compCache;
     const out = new Map();
-    for (const r of api.save.net) out.set(r.uid, { friends: 0, best: 0, mate: null, w: 0 });
+    for (const r of api.save.net) out.set(r.uid, { friends: 0, best: 0, mate: null, w: 0, rivals: [] });
     for (const k in S.bonds) {
       const v = S.bonds[k];
       if (v < 50) continue;
@@ -277,10 +315,19 @@ const Tank = (() => {
       if (!ra || !rb || tankOf(ra) !== tankOf(rb)) continue;
       for (const X of [A, B]) { if (v >= 80) { X.best++; X.w += MOOD.best; } else { X.friends++; X.w += MOOD.friend; } }
     }
+    // ruffled by a tankmate
+    for (const k in S.rubs || {}) {
+      if (S.rubs[k] < RUFFLED) continue;
+      const [a, b] = k.split('-').map(Number), A = out.get(a), B = out.get(b);
+      if (!A || !B) continue;
+      const ra = fishRec(a), rb = fishRec(b);
+      if (!ra || !rb || tankOf(ra) !== tankOf(rb)) continue;
+      A.rivals.push(b); B.rivals.push(a);
+    }
     for (const r of api.save.net) {
       const C = out.get(r.uid), m = mateRec(r);
       if (m) C.mate = tankOf(m) === tankOf(r) ? 'here' : 'away';
-      C.social = 1 + Math.min(MOOD.socialCap, C.w) + (C.mate === 'here' ? MOOD.mate : 0) - (C.mate === 'away' ? MOOD.pine : 0);
+      C.social = 1 + Math.min(MOOD.socialCap, C.w) + (C.mate === 'here' ? MOOD.mate : 0) - (C.mate === 'away' ? MOOD.pine : 0) - Math.min(MOOD.ruffleCap, MOOD.ruffle * C.rivals.length);
     }
     compCache = out; compAt = now; compDirty = false;
     return out;
@@ -300,9 +347,9 @@ const Tank = (() => {
     return joyCache[t] || 0;
   }
   function moodOf(rec, sat = satiety(tankOf(rec))) {
-    const C = companyAll().get(rec.uid) || { friends: 0, best: 0, mate: null, social: 1 };
+    const C = companyAll().get(rec.uid) || { friends: 0, best: 0, mate: null, social: 1, rivals: [] };
     const food = MOOD.hungry + (MOOD.fed - MOOD.hungry) * sat, comfort = 1 + MOOD.comfort * tankOf(rec) + decoJoy(tankOf(rec));
-    return { food, sat, social: C.social, comfort, friends: C.friends, best: C.best, mate: C.mate, mult: food * C.social * comfort };
+    return { food, sat, social: C.social, comfort, friends: C.friends, best: C.best, mate: C.mate, rivals: C.rivals || [], mult: food * C.social * comfort };
   }
   const yieldOf = (rec, sat) => baseYield(rec) * moodOf(rec, sat).mult;
   const tankRate = (t = here, sat = satiety(t)) => fishIn(t).reduce((a, r) => a + yieldOf(r, sat), 0);
@@ -380,6 +427,12 @@ const Tank = (() => {
       <path d="M19.8 8.6l3.5-3.3-.1 6.6z" fill="#e6a35c"/><path d="M20.4 8.6q-4.7-6.2-9.8-.4q5.1 5.8 9.8.4z" fill="#ffc98a"/>
       <path d="M17.4 5.9q-1.5-2.2-3.6-1.3" fill="none" stroke="#e6a35c" stroke-width="1.1" stroke-linecap="round"/>
       <circle cx="13.3" cy="7.6" r="1" fill="${INK}"/></svg>`;
+  // a little grey cloud with a scribble in it: a fish ruffled by a tankmate
+  const RUFFLE_SVG = `<svg class="ico ruffle" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6.4 18.6h11.2a4 4 0 0 0 .7-7.94A5.6 5.6 0 0 0 7.5 9.2a4.7 4.7 0 0 0-1.1 9.4z" fill="#c2c8e2"/>
+      <path d="M6.4 18.6h11.2a4 4 0 0 0 3.2-1.6q-7.5 1.4-17.6-.6a4.7 4.7 0 0 0 3.2 2.2z" fill="#000" opacity=".12"/>
+      <ellipse cx="10.4" cy="10.3" rx="2.2" ry="1.1" transform="rotate(-20 10.4 10.3)" fill="#fff" opacity=".5"/>
+      <path d="M8.3 14.6l2.3-2 2 2.3 2.6-2.5" fill="none" stroke="#39436a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const HEART_PATH = 'M12 20.4C6 16.2 3 12.9 3 9.4 3 6.8 5 5 7.4 5c1.9 0 3.5 1 4.6 2.7C13.1 6 14.7 5 16.6 5 19 5 21 6.8 21 9.4c0 3.5-3 6.8-9 11z';
   const heartSVG = away => `<svg class="ico heart${away ? ' away' : ''}" viewBox="0 0 24 24" aria-hidden="true">
       <path d="${HEART_PATH}" fill="${away ? '#a3788c' : '#ff7fb0'}"/>
@@ -484,13 +537,48 @@ const Tank = (() => {
       }
     }
     prune();
+    tickRubs(now);
     tickLilies(now);
     if (show) materialize(here);
   }
+  /* Ruffles grow between prone pairs sharing a tank and smooth over for everyone else, by the clock,
+     whether the aquarium is open or not (settle, and every little while). */
+  function tickRubs(now = Date.now()) {
+    if (!S || !api) return;
+    S.rubs = S.rubs || {};
+    const h = S.rubAt ? Math.min(48, (now - S.rubAt) / 3600e3) : 0;
+    S.rubAt = now;
+    if (h <= 0) return;
+    const growing = new Set();
+    for (const t of tanks()) {
+      const fs = fishIn(t);
+      if (fs.length < 2) continue;
+      // hungry fish are grumpier; decorations give them places to keep apart
+      const grump = 1.5 - 0.5 * satietyAvg(t, now - h * 3600e3, now), calm = 1 - 0.6 * decoJoy(t);
+      for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
+        const a = fs[i], b = fs[j], tp = tempOf(a, b);
+        if (tp < PRONE || S.mates[a.uid] === b.uid || bond(a.uid, b.uid) >= 50) continue;
+        const k = bkey(a.uid, b.uid), cur = S.rubs[k] || 0, nv = clamp(cur + h * RUB.grow * (tp - PRONE + 0.12) * grump * calm, 0, 100);
+        growing.add(k);
+        S.rubs[k] = Math.round(nv * 10) / 10;
+        if (cur < RUFFLED && nv >= RUFFLED) { compDirty = true; ruffNew = true; }
+      }
+    }
+    for (const k of Object.keys(S.rubs)) {
+      if (growing.has(k)) continue;
+      const cur = S.rubs[k], nv = cur - h * RUB.ease;
+      // a squabble settled by giving them their own space (or by their making friends after all)
+      if (cur >= RUFFLED && nv < RUFFLED) { compDirty = true; badge('peace'); }
+      if (nv <= 0) delete S.rubs[k]; else S.rubs[k] = Math.round(nv * 10) / 10;
+    }
+    dirty = true;
+  }
+  let ruffNew = false;
   function prune() {
     const s = api.save, live = new Set(s.net.map(f => f.uid));
     for (const k of Object.keys(S.bonds)) { const [a, b] = k.split('-').map(Number); if (!live.has(a) || !live.has(b) || S.bonds[k] < 0.5) delete S.bonds[k]; }
     for (const k of Object.keys(S.mates)) if (!live.has(+k) || !live.has(S.mates[k])) delete S.mates[k];
+    for (const k of Object.keys(S.rubs || {})) { const [a, b] = k.split('-').map(Number); if (!live.has(a) || !live.has(b)) delete S.rubs[k]; }
     // a fish that leaves takes its unfinished pearl with it
     for (const k of Object.keys(S.acc || {})) if (!live.has(+k)) delete S.acc[k];
     if (S.news) S.news = S.news.filter(([a, b]) => live.has(a) && live.has(b));
@@ -1206,10 +1294,14 @@ const Tank = (() => {
   }
 
   /* ================= Meeting one another ================= */
-  const GAIN = { greet: 1.5, circle: 1.2, swimwith: 3, kiss: 4, dance: 5, tag: 2.5, boop: 2, flare: 0.3, puff: 0.5, shy: 0.4, ring: 3, clean: 3, lure: 1, escort: 3 };
-  const DUR = { greet: 2.4, circle: 3.8, swimwith: 7.5, kiss: 2.6, dance: 5.5, tag: 5.5, boop: 1.9, flare: 3, puff: 3.4, shy: 0.2, ring: 4.6, clean: 5.5, lure: 4.2, escort: 8 };
+  const GAIN = { greet: 1.5, circle: 1.2, swimwith: 3, kiss: 4, dance: 5, tag: 2.5, boop: 2, flare: 0.3, puff: 0.5, shy: 0.4, ring: 3, clean: 3, lure: 1, escort: 3, huff: 0 };
+  const DUR = { greet: 2.4, circle: 3.8, swimwith: 7.5, kiss: 2.6, dance: 5.5, tag: 5.5, boop: 1.9, flare: 3, puff: 3.4, shy: 0.2, ring: 4.6, clean: 5.5, lure: 4.2, escort: 8, huff: 2.4 };
   function chooseKind(a, b) {
     const v = bond(a.uid, b.uid), mates = mateOf(a.uid) === b.uid, same = a.id === b.id, A = a.tr, B = b.tr, o = [];
+    // (a ruffled pair mostly huff at each other; one getting ruffled now and then)
+    const rb = rubOf(a.uid, b.uid);
+    if (rb >= RUFFLED) return Math.random() < 0.8 ? 'huff' : 'greet';
+    if (rb >= 25) o.push(['huff', 2]);
     if (mates) o.push(['kiss', 3], ['dance', 2.5], ['swimwith', 3]);
     else if (v >= 80) o.push(['swimwith', 3], ['boop', 1.5], ['kiss', same ? 1 : 0.2], ['tag', A.P && B.P ? 2 : 0.5]);
     else if (v >= 50) o.push(['swimwith', 2.5], ['boop', 1.2], ['greet', 1]);
@@ -1246,15 +1338,16 @@ const Tank = (() => {
     const { a, b } = I;
     I.t += dt;
     if (a.int !== I || b.int !== I || a.leaving || b.leaving) { endInt(I); return; }
-    const k = I.t / I.dur, gapK = { kiss: 0.42, flare: 0.8, puff: 0.75 }[I.kind] || 0.6;
+    const k = I.t / I.dur, gapK = { kiss: 0.42, flare: 0.8, puff: 0.75, huff: 0.95 }[I.kind] || 0.6;
     switch (I.kind) {
-      case 'greet': case 'kiss': case 'flare': case 'puff': {
+      case 'greet': case 'kiss': case 'flare': case 'puff': case 'huff': {
         const gap = (a.len + b.len) * gapK / 2;
         a.tx = I.mid[0] - I.dir * gap; a.ty = I.mid[1]; b.tx = I.mid[0] + I.dir * gap; b.ty = I.mid[1];
         a.face = I.dir; b.face = -I.dir; a.faceLock = b.faceLock = 0.3; a.boost = b.boost = 0.7;
         if (I.kind === 'greet' && !I.fx && k > 0.45) { I.fx = 1; TankEnv.bubble(sc, a.x + a.face * a.len * 0.45, a.y, U * 0.35, { z: a.z }); }
         if (I.kind === 'kiss' && !I.fx && k > 0.5) { I.fx = 1; heart((a.x + b.x) / 2, (a.y + b.y) / 2 - U * 1.5, 1); play('kiss'); }
         if (I.kind === 'flare') { a.flare = b.flare = 1; if (!I.fx && k > 0.3) { I.fx = 1; play('flare'); } }
+        if (I.kind === 'huff') { a.flare = b.flare = 0.55; if (!I.fx && k > 0.35) { I.fx = 1; ruffle((a.x + b.x) / 2, Math.min(a.y - a.dh * 0.5, b.y - b.dh * 0.5) - U); play('huff'); } }
         if (I.kind === 'puff') { const p = a.id === 'puffer' ? a : b, q = p === a ? b : a; p.puff = Math.min(1, p.puff + dt * 2); if (k > 0.35) { q.face = Math.sign(q.x - p.x) || 1; } if (!I.fx && k > 0.3) { I.fx = 1; play('puff'); } }
         break;
       }
@@ -1325,6 +1418,8 @@ const Tank = (() => {
     for (const f of [I.a, I.b]) if (f.int === I) { f.int = null; f.boost = 1; if (f.state === 'social') pickNext(f); }
     if (I.kind === 'flare') { const lose = I.a.len < I.b.len ? I.a : I.b, win = lose === I.a ? I.b : I.a; if (!lose.leaving) flee(lose, win.x, win.y, 1.3, 2.2); }
     if (I.kind === 'puff') { const q = I.a.id === 'puffer' ? I.b : I.a; if (!q.leaving) flee(q, q.x - q.face, q.y, 0.9, 1.8); }
+    // (a huff over, both turn their backs and swim off their separate ways)
+    if (I.kind === 'huff') { if (!I.a.leaving) flee(I.a, I.b.x, I.b.y, 1.1, 1.5); if (!I.b.leaving) flee(I.b, I.a.x, I.a.y, 1.1, 1.5); }
   }
   /* Two of a kind, closest of all, become mates. */
   function celebrate(a, b) {
@@ -1430,17 +1525,28 @@ const Tank = (() => {
   }
 
   /* ================= Feeding ================= */
-  const FEED_COOL = 30;
-  let lastFeed = -99;
+  /* The feeding cooldown runs by the clock (S.feedAt), so it carries on while the aquarium is closed;
+     when it ends while you are away fishing, game.js shows a little bowl by the Aquarium button if
+     another tank could do with a meal (feedReady). */
+  const FEED_MS = 30000;
+  let feedWatch = false;
+  const feedLeft = () => (S ? Math.max(0, FEED_MS - (Date.now() - (S.feedAt || 0))) : 0);
+  function feedReady() {
+    if (!S || !api || isOpen || !feedWatch || feedLeft() > 0) return 0;
+    feedWatch = false;
+    return tanks().filter(t => fishIn(t).length && satiety(t) < 0.92).length;
+  }
   // flake food in its usual mix of colours, each with a paler edge
   const FLAKE = [['#e2563a', '#f6a088'], ['#f0913a', '#ffc98a'], ['#f2c65a', '#fff0b0'], ['#86b34a', '#c8e890'], ['#b97a42', '#e8c090']];
   let rateT = 0;
   function feed() {
     if (!isOpen || view !== 'tank') return;
-    if (T - lastFeed < FEED_COOL) { play('deny'); return; }
+    if (feedLeft() > 0) { play('deny'); return; }
     if (!fedRecently(here)) badge('meal');
     tickLilies(Date.now(), here);
-    lastFeed = T; S.fedAt[here] = Date.now(); dirty = true;
+    tickRubs();
+    S.feedAt = S.fedAt[here] = Date.now(); feedWatch = true; dirty = true;
+    { const fb = $('#tank-feed'); fb.style.setProperty('--cool', '0'); fb.classList.add('cooling'); }
     renderRate(); tabSig = ''; renderTabs();
     const n = Math.min(24, 7 + Math.ceil(fish.length / 2.4));
     const cx = sc.ell ? sc.ell.cx + rand(-0.3, 0.3) * sc.ell.rx : lerp(sc.swim.x0, sc.swim.x1, rand(0.3, 0.7));
@@ -1650,6 +1756,7 @@ const Tank = (() => {
   function heart(x, y, s = 1) { spawn({ kind: 'heart', x, y, s, t: 0, ph: rand(0, TAU) }); }
   function sparkle(x, y, col, n = 3, s = 1) { for (let i = 0; i < n; i++) spawn({ kind: 'spark', x: x + rand(-1, 1) * U * 2 * s, y: y + rand(-1, 1) * U * 1.5 * s, col, s: s * rand(0.6, 1.1), t: 0, life: rand(0.5, 0.9) }); }
   function ember(x, y, n) { for (let i = 0; i < n; i++) spawn({ kind: 'ember', x: x + rand(-1, 1) * U, y: y + rand(-1, 1) * U, vx: rand(-1, 1) * U * 6, vy: rand(-1, 0.3) * U * 5, t: 0, life: rand(0.8, 1.6) }); }
+  function ruffle(x, y) { spawn({ kind: 'ruffle', x, y, s: rand(0.9, 1.1), ph: rand(0, TAU), t: 0 }); }
   function note(x, y) { spawn({ kind: 'note', x, y, vx: rand(-0.6, 1) * U * 1.6, s: rand(0.8, 1.15), two: Math.random() < 0.4, ph: rand(0, TAU), t: 0, life: rand(2, 2.8) }); }
   function inkCloud(x, y) { for (let i = 0; i < 7; i++) spawn({ kind: 'ink', x: x + rand(-1, 1) * U * 1.5, y: y + rand(-1, 1) * U, vx: rand(-1, 1) * U * 1.2, vy: rand(-1, 0.4) * U, r: U * rand(1.4, 2.6), t: 0, life: rand(2.6, 3.6) }); }
   function bolts(f) {
@@ -1713,6 +1820,7 @@ const Tank = (() => {
         case 'ripple': dead = p.t > 1.1; break;
         case 'ember': p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= U * 2 * dt; dead = p.t > p.life; break;
         case 'petal': p.y += p.vy * dt; p.x += (p.vx + Math.sin(p.t * 2 + p.r) * U * 1.2) * dt; p.r += dt * 1.5; dead = p.t > p.life || p.y > floorAt(p.x); break;
+        case 'ruffle': p.y -= U * 1.3 * dt; p.x += Math.sin(p.t * 7 + p.ph) * U * 0.35 * dt; dead = p.t > 1.7; break;
         case 'note': p.y -= U * 2.6 * dt; p.x += (p.vx + Math.sin(p.t * 2.4 + p.ph) * U * 1.2) * dt; dead = p.t > p.life || p.y < sc.surf; break;
         case 'ink': p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-dt); p.vy *= Math.exp(-dt); p.r += U * 1.5 * dt; dead = p.t > p.life; break;
         case 'bolt': dead = p.t > p.life + (p.delay || 0); break;
@@ -2024,6 +2132,16 @@ const Tank = (() => {
           const a = Math.min(1, p.t * 3) * (1 - Math.max(0, p.t / p.life - 0.6) / 0.4), s = U * 0.7 * p.s;
           c.save(); c.globalAlpha = a; c.translate(p.x, p.y); c.rotate(p.r);
           c.fillStyle = p.grey ? '#c8bcc8' : '#f6e4f6'; c.beginPath(); c.ellipse(0, 0, s, s * 0.45, 0, 0, TAU); c.fill();
+          c.restore(); break;
+        }
+        case 'ruffle': {
+          // a little grey cloud with a scribble in it: a harrumph, not a fight
+          const q = p.t / 1.7, a = Math.min(1, p.t * 6) * (1 - Math.max(0, q - 0.55) / 0.45), s = U * 0.95 * p.s * (0.75 + 0.25 * Math.min(1, p.t * 4));
+          c.save(); c.globalAlpha = a; c.translate(p.x, p.y); c.rotate(Math.sin(p.t * 9) * 0.06);
+          c.fillStyle = 'rgba(196,202,228,0.95)';
+          c.beginPath(); c.arc(-s * 0.62, s * 0.05, s * 0.5, 0, TAU); c.arc(0, -s * 0.3, s * 0.68, 0, TAU); c.arc(s * 0.66, s * 0.05, s * 0.48, 0, TAU); c.arc(0, s * 0.2, s * 0.55, 0, TAU); c.fill();
+          c.strokeStyle = 'rgba(52,60,92,0.85)'; c.lineWidth = Math.max(1, s * 0.15); c.lineJoin = 'round'; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(-s * 0.5, s * 0.05); c.lineTo(-s * 0.18, -s * 0.28); c.lineTo(s * 0.06, s * 0.08); c.lineTo(s * 0.4, -s * 0.26); c.stroke();
           c.restore(); break;
         }
         case 'note': {
@@ -2365,7 +2483,9 @@ const Tank = (() => {
       const hungryIn = full.filter(hungry).map(t => TANKS[t].name);
       const faceT = `${moodName(avg)} on the whole · about ${rateWord(r)} pearls an hour${all ? ' from every tank' : ''}`;
       const foodT = all && hungryIn.length ? `Hungry in the ${hungryIn.join(', ')}` : foodTip(sat, 'they');
-      const html = `<span class="mood-icons sm" role="img" aria-label="${esc(`${faceT}. ${foodT}.`)}"><i class="mi"${tipAttr(faceT)}>${faceSVG(moodKey(avg))}</i><i class="mi"${tipAttr(foodT)}>${FOOD[foodKey(sat)]}</i></span>`;
+      const ruffled = recs.filter(r => moodOf(r).rivals.length).length;
+      const rufT = ruffled ? `${ruffled} ${ruffled === 1 ? 'fish is' : 'fish are'} ruffled by a tankmate. Fish that don't quite get along make a few less pearls; moving one of a pair to another tank smooths it over` : '';
+      const html = `<span class="mood-icons sm" role="img" aria-label="${esc(`${faceT}. ${foodT}.${rufT ? ` ${rufT}.` : ''}`)}"><i class="mi"${tipAttr(faceT)}>${faceSVG(moodKey(avg))}</i><i class="mi"${tipAttr(foodT)}>${FOOD[foodKey(sat)]}</i>${ruffled ? `<i class="mi ruffle"${tipAttr(rufT)}>${RUFFLE_SVG}${ruffled}</i>` : ''}</span>`;
       if (el.dataset.sig !== html) { el.innerHTML = html; el.dataset.sig = html; dropTip(); }
       el.hidden = false;
     }
@@ -2446,7 +2566,8 @@ const Tank = (() => {
     if (!m) return '';
     const L = lilyOf(rec.uid), now = Date.now();
     if (L && !L.res) {
-      const k = clamp((now - L.at) / (L.end - L.at), 0, 1), { p } = lilyOdds(L);
+      const k = clamp((now - L.at) / (L.end - L.at), 0, 1), { p } = lilyOdds(L), fretful = moodOf(rec).rivals.length || moodOf(m).rivals.length;
+      if (fretful) return `<div class="fc-breed blooming"><span class="fb-ico">${LILY_SVG}</span><div class="fb-main"><b>Their Moonlily is blooming</b><span class="fb-bar" aria-hidden="true"><i style="width:${(k * 100).toFixed(1)}%"></i></span><small>${hoursText(L.end - now)} to go · ${hopeWord(p)}. ${moodOf(rec).rivals.length ? 'This one' : 'Its mate'} is ruffled by a tankmate</small></div></div>`;
       return `<div class="fc-breed blooming"><span class="fb-ico">${LILY_SVG}</span><div class="fb-main"><b>Their Moonlily is blooming</b><span class="fb-bar" aria-hidden="true"><i style="width:${(k * 100).toFixed(1)}%"></i></span><small>${hoursText(L.end - now)} to go · ${hopeWord(p)}${p < 0.62 ? '. Feed them and keep friends near' : ''}</small></div></div>`;
     }
     if (L && L.res) return `<div class="fc-breed"><span class="fb-ico">${LILY_SVG}</span><div class="fb-main"><b>Their Moonlily has closed</b><small>${L.t === here ? 'Watch it open' : `In the ${esc(TANKS[L.t].name)}`}</small></div></div>`;
@@ -2456,7 +2577,8 @@ const Tank = (() => {
     const btn = c.ok ? `<button type="button" class="lily-btn${armed ? ' armed' : ''}" data-tk="plant">${LILY_SVG}${armed ? 'Tap again to plant' : `Plant a Moonlily <small>you have ${lilyCount()}</small>`}</button>`
       : c.why === 'none' ? `<button type="button" class="lily-btn ghost" data-tk="getlily">${LILY_SVG}Get a Moonlily</button>`
       : c.why === 'room' ? '<small class="fb-why">Make room for a young one first</small>' : '';
-    return `<div class="fc-breed${Date.now() - introGlow < 8000 ? ' lead' : ''}"><div class="fb-main"><b>These mates could raise young</b><small>A Moonlily planted beside them blooms for ${LILY.hours} hours; the happier they are, the likelier it brings new life.</small></div>${btn}</div>`;
+    const fretful = moodOf(rec).rivals.length || moodOf(m).rivals.length;
+    return `<div class="fc-breed${Date.now() - introGlow < 8000 ? ' lead' : ''}"><div class="fb-main"><b>These mates could raise young</b><small>${fretful ? `${moodOf(rec).rivals.length ? 'This one' : 'Its mate'} is ruffled by a tankmate: a calmer tank would give a Moonlily a better chance.` : `A Moonlily planted beside them blooms for ${LILY.hours} hours; the happier they are, the likelier it brings new life.`}</small></div>${btn}</div>`;
   }
   let cardSig = '';
   function renderCard(force) {
@@ -2476,18 +2598,22 @@ const Tank = (() => {
     const missHTML = !miss ? '' : miss.mate ? `Misses its mate in the ${esc(TANKS[tankOf(miss.rec)].name)}. Mates make more pearls when they share a tank.`
       : `Misses its best friend, ${an(SPECIES[miss.rec.id].name)} ${esc(SPECIES[miss.rec.id].name)}, in the ${esc(TANKS[tankOf(miss.rec)].name)}.`;
     const md = moodOf(rec), nf = md.friends + md.best, rate = baseYield(rec) * md.mult, tr = tankRate(tankOf(rec));
+    const rivals = md.rivals.map(fishRec).filter(Boolean);
+    const rivalNames = rivals.map(o => `${an(SPECIES[o.id].name)} ${SPECIES[o.id].name}`);
+    const rivalHTML = rivals.slice(0, 2).map(o => `<li><button type="button" class="fc-bond rival" data-tk="goto" data-uid="${o.uid}"${tipAttr('They ruffle each other\'s fins. Moving one of them to another tank smooths it over')}>${RUFFLE_SVG}Ruffled by ${an(SPECIES[o.id].name)} ${esc(SPECIES[o.id].name)}</button></li>`).join('');
     const share = Math.max(1, Math.round(100 * rate / (tr || rate || 1)));
     const T = {
       face: `${moodName(md.mult)} · pearls ×${md.mult.toFixed(1)}`,
       food: foodTip(md.sat),
       friends: nf ? `${nf} ${nf === 1 ? 'friend' : 'friends'} in this tank${md.best ? ` · ${md.best} best` : ''}` : 'No friends in this tank yet',
       mate: md.mate === 'here' ? 'Its mate is here' : md.mate === 'away' ? `Misses its mate in the ${TANKS[tankOf(mateRec(rec))].name}` : '',
+      ruffle: rivals.length ? `Ruffled by ${rivalNames.join(' and ')}: they don't quite get along, so it makes a few less pearls. Moving one of them to another tank smooths it over` : '',
       rate: `About ${rateWord(rate)} pearls an hour${share < 100 ? ` · ${share}% of this tank's` : ''}`,
     };
-    const say = [T.face, T.food, T.friends, T.mate, T.rate].filter(Boolean).join('. ') + '.';
-    const happyHTML = `<p class="fc-status" role="img" aria-label="${esc(say)}"><span class="mood-icons"><i class="mi"${tipAttr(T.face)}>${faceSVG(moodKey(md.mult))}</i><i class="mi"${tipAttr(T.food)}>${FOOD[foodKey(md.sat)]}</i><i class="mi${nf ? '' : ' zero'}"${tipAttr(T.friends)}>${FRIENDS_SVG}${nf}</i>${md.mate ? `<i class="mi"${tipAttr(T.mate)}>${heartSVG(md.mate === 'away')}</i>` : ''}</span><span class="pgauge"${tipAttr(T.rate)}>${gaugeHTML(rate)}</span></p>`;
+    const say = [T.face, T.food, T.friends, T.mate, T.ruffle, T.rate].filter(Boolean).join('. ') + '.';
+    const happyHTML = `<p class="fc-status" role="img" aria-label="${esc(say)}"><span class="mood-icons"><i class="mi"${tipAttr(T.face)}>${faceSVG(moodKey(md.mult))}</i><i class="mi"${tipAttr(T.food)}>${FOOD[foodKey(md.sat)]}</i><i class="mi${nf ? '' : ' zero'}"${tipAttr(T.friends)}>${FRIENDS_SVG}${nf}</i>${md.mate ? `<i class="mi"${tipAttr(T.mate)}>${heartSVG(md.mate === 'away')}</i>` : ''}${rivals.length ? `<i class="mi ruffle"${tipAttr(T.ruffle)}>${RUFFLE_SVG}</i>` : ''}</span><span class="pgauge"${tipAttr(T.rate)}>${gaugeHTML(rate)}</span></p>`;
     const genes = geneHTML(rec), breed = breedHTML(rec);
-    const sig = [f.uid, rec.fav, armedS, armedR, bonds.map(b => b.uid + ':' + Math.floor(b.v / 10)).join(','), rec.pearls || 0, missHTML, multi(), happyHTML, genes, breed].join('|');
+    const sig = [f.uid, rec.fav, armedS, armedR, bonds.map(b => b.uid + ':' + Math.floor(b.v / 10)).join(','), rivals.map(o => o.uid).join(','), rec.pearls || 0, missHTML, multi(), happyHTML, genes, breed].join('|');
     if (!force && sig === cardSig) return;
     cardSig = sig;
     const html = `<div class="fc-in">
@@ -2499,7 +2625,7 @@ const Tank = (() => {
       ${genes}
       <p class="fc-mood">${temperament(f.id)}</p>
       ${happyHTML}
-      ${bondHTML ? `<ul class="fc-bonds">${bondHTML}</ul>` : ''}
+      ${bondHTML || rivalHTML ? `<ul class="fc-bonds">${bondHTML}${rivalHTML}</ul>` : ''}
       ${breed}
       ${missHTML ? `<p class="fc-miss">${missHTML}</p>` : ''}
       <p class="fc-since">${since(rec.at)}${rec.pearls ? ` · has left you ${pearlsHTML(rec.pearls)}` : ''}</p>
@@ -2569,7 +2695,7 @@ const Tank = (() => {
           <li class="fishrow" style="--rc:${R.color}">
             <canvas class="fr-art" data-fish="${f.id}" data-v="${f.v || 0}" aria-hidden="true"></canvas>
             <div class="fr-main">
-              <button type="button" class="fr-name fr-link" data-tk="show" data-uid="${f.uid}">${esc(sp.name)}${mate ? `<span class="fr-heart" role="img" aria-label="${miss ? 'misses its mate' : 'has a mate'}">${heartSVG(!!miss)}</span>` : ''}${f.v ? `<em class="tag shiny">✨ ${esc(FishGL.formName(f.id, f.v))}</em>` : ''}${lilyOf(f.uid) ? `<span class="fr-lily" role="img" aria-label="Moonlily blooming">${LILY_SVG}</span>` : ''}${tags.map(t => `<em class="tag">${t}</em>`).join('')}</button>
+              <button type="button" class="fr-name fr-link" data-tk="show" data-uid="${f.uid}">${esc(sp.name)}${mate ? `<span class="fr-heart" role="img" aria-label="${miss ? 'misses its mate' : 'has a mate'}">${heartSVG(!!miss)}</span>` : ''}${f.v ? `<em class="tag shiny">✨ ${esc(FishGL.formName(f.id, f.v))}</em>` : ''}${lilyOf(f.uid) ? `<span class="fr-lily" role="img" aria-label="Moonlily blooming">${LILY_SVG}</span>` : ''}${md.rivals.length ? `<span class="fr-ruffle" role="img" aria-label="ruffled by a tankmate"${tipAttr(`Ruffled by ${md.rivals.map(fishRec).filter(Boolean).map(o => `${an(SPECIES[o.id].name)} ${SPECIES[o.id].name}`).join(' and ')}`)}>${RUFFLE_SVG}</span>` : ''}${tags.map(t => `<em class="tag">${t}</em>`).join('')}</button>
               <span class="fr-meta"><i class="dot"></i>${R.name} · ${kgText(f.kg)} · ${Math.round(f.cm)} cm<span class="fr-mood" role="img" aria-label="${esc(`${moodName(md.mult)}, about ${rateWord(rate)} pearls an hour`)}"><i class="mi"${tipAttr(`${moodName(md.mult)} · pearls ×${md.mult.toFixed(1)}`)}>${faceSVG(moodKey(md.mult))}</i><span class="pgauge sm"${tipAttr(`About ${rateWord(rate)} pearls an hour`)}>${gaugeHTML(rate)}</span></span></span>
             </div>
             <span class="fr-val">${pearlsHTML(f.value)}</span>
@@ -2828,9 +2954,14 @@ const Tank = (() => {
   }
   function moveFish(uid, to) {
     const rec = fishRec(uid);
+    // (who ruffled it where it was, before it goes)
+    const was = rec ? moodOf(rec).rivals.map(fishRec).filter(Boolean) : [];
     if (!rec || to < 0 || to > api.save.netTier || fishIn(to).length >= TANKS[to].cap || !relocate(rec, to)) return false;
-    const name = SPECIES[rec.id].name, m = mateRec(rec);
-    afterMove(`Your ${name} moves to the ${TANKS[to].name}${m ? (tankOf(m) === to ? ', back with its mate 💕' : '. It will miss its mate') : ''}.`);
+    compDirty = true;
+    const name = SPECIES[rec.id].name, m = mateRec(rec), still = moodOf(rec).rivals.map(fishRec).filter(Boolean);
+    const calm = was.length && !still.length ? `, away from the ${SPECIES[was[0].id].name} that ruffled it` : '';
+    const again = still.length ? ` It and the ${SPECIES[still[0].id].name} there still ruffle each other.` : '';
+    afterMove(`Your ${name} moves to the ${TANKS[to].name}${m ? (tankOf(m) === to ? ', back with its mate 💕' : `${calm}. It will miss its mate`) : calm}.${again}`);
     return true;
   }
   function swapFish(a, b) {
@@ -2839,6 +2970,7 @@ const Tank = (() => {
     const ta = tankOf(A), tb = tankOf(B);
     if (ta === tb) return false;
     relocate(A, tb); relocate(B, ta);
+    compDirty = true;
     afterMove(`Your ${SPECIES[A.id].name} and ${SPECIES[B.id].name} swap tanks.`);
     return true;
   }
@@ -2890,6 +3022,30 @@ const Tank = (() => {
     for (const f of fish) { const m = mateRec(f.rec), g = m && byUid(m.uid); if (g && !f.leaving && !g.leaving) return [f, g]; }
     return null;
   }
+  /* The first time a ruffled fish is in the tank you are looking at, a note says what it means, once. */
+  let ruffT = 0;
+  function ruffleIntro(delay = 2600) {
+    if (S.ruffleIntro || ruffT) return;
+    ruffT = setTimeout(() => { ruffT = 0; showRuffleIntro(); }, delay);
+  }
+  function showRuffleIntro() {
+    if (!isOpen || S.ruffleIntro) return;
+    if (view !== 'tank' || moving || decorOpen || hatch || sel || cardOpen() || !$('#breed-intro').hidden) { ruffleIntro(5000); return; }
+    const f = fish.find(x => !x.leaving && moodOf(x.rec).rivals.length);
+    if (!f) return;
+    const o = fishRec(moodOf(f.rec).rivals[0]);
+    if (!o) return;
+    const el = $('#breed-intro'), a = SPECIES[f.id].name, b = SPECIES[o.id].name;
+    el.innerHTML = `<span class="bi-ico ruffle">${RUFFLE_SVG}</span>
+      <div class="bi-main"><b>Not every fish gets along</b>
+        <p>Your ${esc(a)} and ${esc(b)} ruffle each other's fins. Fish that don't quite get along are a little less content, so they make a few less pearls. Some tempers simply clash; hunger makes it worse, and decorations soothe it. Moving one of them to another tank smooths it over.</p>
+        <div class="bi-act"><button type="button" class="lily-btn" data-bi="ruffle">Show me</button><button type="button" class="text-btn" data-bi="later">Got it</button></div>
+      </div>`;
+    el.dataset.uid = f.uid; el.dataset.kind = 'ruffle';
+    el.hidden = false;
+    el.classList.remove('out'); void el.offsetWidth;
+    play('huff');
+  }
   function showBreedIntro() {
     if (!isOpen || S.breedIntro) return;
     if (view !== 'tank' || moving || decorOpen || hatch || sel || cardOpen()) { breedIntro(4000); return; }
@@ -2901,26 +3057,27 @@ const Tank = (() => {
         <p>Mated pairs can raise young. Plant a Moonlily beside them: it blooms for ${LILY.hours} hours, and the happier they are, the likelier it brings a young one, perhaps one that shimmers.</p>
         <div class="bi-act"><button type="button" class="lily-btn" data-bi="show">Show me</button>${n ? '' : '<button type="button" class="secondary-btn" data-bi="shop">Get a Moonlily</button>'}<button type="button" class="text-btn" data-bi="later">Later</button></div>
       </div>`;
-    el.dataset.uid = P[0].uid;
+    el.dataset.uid = P[0].uid; el.dataset.kind = 'breed';
     el.hidden = false;
     el.classList.remove('out'); void el.offsetWidth;
     play('lilyPlant');
   }
   function hideIntro(done) {
-    clearTimeout(introT); introT = 0;
+    clearTimeout(introT); introT = 0; clearTimeout(ruffT); ruffT = 0;
     const el = $('#breed-intro');
     if (el.hidden) return;
-    if (done) { S.breedIntro = true; dirty = true; api.persist(); }
+    if (done) { if (el.dataset.kind === 'ruffle') S.ruffleIntro = true; else S.breedIntro = true; dirty = true; api.persist(); }
     el.classList.add('out');
     setTimeout(() => { el.hidden = true; el.classList.remove('out'); }, UIFX.reduced() ? 0 : 260);
   }
   function onIntro(e) {
     const b = e.target.closest('[data-bi]');
     if (!b) return;
-    const act = b.dataset.bi, f = byUid(+$('#breed-intro').dataset.uid);
+    const act = b.dataset.bi, f = byUid(+$('#breed-intro').dataset.uid), kind = $('#breed-intro').dataset.kind;
     hideIntro(true);
-    badge('breedIntro');
-    if (act === 'show' && f) { introGlow = Date.now(); select(f, f.x, f.y); }
+    if (kind !== 'ruffle') badge('breedIntro');
+    if (act === 'ruffle' && f) select(f, f.x, f.y);
+    else if (act === 'show' && f) { introGlow = Date.now(); select(f, f.x, f.y); }
     else if (act === 'shop') api.openShop('decor');
     else play('click');
   }
@@ -2933,6 +3090,7 @@ const Tank = (() => {
     S.meet = (S.meet || []).filter(p => !both(p));
     news.concat(meet).forEach(([a, b], i) => setTimeout(() => { const A = byUid(a), B = byUid(b); if (isOpen && A && B) celebrate(A, B); }, 2300 + i * 1800));
     if (!S.breedIntro) breedIntro(news.length + meet.length ? 4400 + (news.length + meet.length) * 1800 : 3000);
+    if (!S.ruffleIntro && fish.some(f => moodOf(f.rec).rivals.length)) ruffleIntro(S.breedIntro ? 3200 : 12000);
   }
   /* A fish that misses someone in another tank now and then drifts to the side glass and looks out. */
   function pine(f) {
@@ -3265,7 +3423,7 @@ const Tank = (() => {
       }
     }
     S.last = Date.now();
-    if ((lilyT -= dt) <= 0) { lilyT = 20; tickLilies(); }
+    if ((lilyT -= dt) <= 0) { lilyT = 20; tickLilies(); tickRubs(); if (ruffNew) { ruffNew = false; renderUI(); if (!S.ruffleIntro && fish.some(f => moodOf(f.rec).rivals.length)) ruffleIntro(1500); } }
     if ((cardT -= dt) <= 0) {
       cardT = 0.5;
       if ((rateT -= 1) <= 0) { rateT = 4; renderRate(); }
@@ -3273,7 +3431,7 @@ const Tank = (() => {
       placeCard();
       renderPearlHint();
       renderTabs();
-      const k = clamp((T - lastFeed) / FEED_COOL, 0, 1), fb = $('#tank-feed');
+      const k = 1 - feedLeft() / FEED_MS, fb = $('#tank-feed');
       fb.style.setProperty('--cool', k.toFixed(3));
       fb.classList.toggle('cooling', k < 1);
     }
@@ -3374,6 +3532,7 @@ const Tank = (() => {
     // breeding: the young waiting for a decision, and what becomes of them
     nursery: () => (S ? nursery() : []), keepKid, dropKid, lilyIcon: LILY_SVG, lilyCount: () => (api ? lilyCount() : 0), refreshHead: () => { if (isOpen) { renderHead(); cardSig = ''; renderCard(true); } },
     lilyPreview,
+    feedReady,
     // the Moonlily alone on a clear canvas, opening and closing gently (the daily tide's gift)
     lilyGift(c, t) {
       const w = c.clientWidth, h = c.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -3387,7 +3546,7 @@ const Tank = (() => {
     // while the aquarium is shut: blooms carry on, and one that has just closed is told of once
     lilyCheck() {
       if (!S || !api) return 0;
-      if (!isOpen) tickLilies(Date.now());
+      if (!isOpen) { tickLilies(Date.now()); tickRubs(); }
       let n = 0;
       for (const L of lilies()) if (L.res && !L.res.shown && !L.res.told) { L.res.told = 1; n++; }
       if (n || dirty) api.persist();
@@ -3395,8 +3554,9 @@ const Tank = (() => {
     },
     // mated pairs sharing a tank (each pair once), and those with a Moonlily already
     pairs: () => { if (!S) return { n: 0, free: 0 }; let n = 0, free = 0; for (const r of api.save.net) { const m = mateRec(r); if (m && r.uid < m.uid && tankOf(m) === tankOf(r)) { n++; if (!lilyOf(r.uid)) free++; } } return { n, free }; },
+    _ruffle: { temper: (a, b) => tempOf(a, b), tickRubs, get rubs() { return S.rubs; }, PRONE, RUFFLED },
     _breed: { plant, canPlant, lilies: () => lilies(), tickLilies, resolveLily, lilyOdds, get hatch() { return hatch; }, force(k) { forceRes = k; }, pairH, nursery: () => nursery() },
-    icons: { get heart() { return heartSVG(false); }, friends: FRIENDS_SVG },
+    icons: { get heart() { return heartSVG(false); }, friends: FRIENDS_SVG, food: FOOD.full, ruffle: RUFFLE_SVG },
     decosIn: t => decosIn(t),
     get isOpen() { return isOpen; },
     /* for tests and the console */

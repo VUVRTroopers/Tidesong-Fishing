@@ -1027,6 +1027,9 @@
     if ((bondT -= dt) > 0) return;
     bondT = 0.5;
     if (G.t < 1.8 || G.t < bondBusy || modalOpen() || wheel.open || Tank.isOpen || !NUDGE_CALM.includes(G.phase)) return;
+    // the feeding cooldown over while you fish: a little bowl says your other tanks can be fed now
+    const nf = Tank.feedReady();
+    if (nf) { bondFloat('feed', nf); bondBusy = G.t + 2.5; return; }
     const n = Tank.takeNews();
     if (!n) return;
     const list = [['mates', n.mates], ['best', n.best], ['friends', n.friends]].filter(([, c]) => c > 0);
@@ -1038,6 +1041,7 @@
     mates: n => n > 1 ? `${n} pairs of your fish became mates` : 'Two of your fish became mates',
     best: n => n > 1 ? `${n} pairs of your fish became best friends` : 'Two of your fish became best friends',
     friends: n => n > 1 ? `${n} pairs of your fish became friends` : 'Two of your fish became friends',
+    feed: n => (n > 1 ? `You can feed again: ${n} of your tanks could do with a meal` : 'You can feed again: one of your tanks could do with a meal'),
   };
   function bondFloat(kind, n, slot = 0) {
     const btn = ui.netBtn, r = btn.getBoundingClientRect();
@@ -1046,13 +1050,13 @@
     el.className = `bond-pop ${kind}`;
     el.setAttribute('role', 'img');
     el.setAttribute('aria-label', BOND_SAY[kind](n));
-    el.innerHTML = `<b>+${n > 1 ? n : ''}</b>${kind === 'mates' ? Tank.icons.heart : Tank.icons.friends}`;
+    el.innerHTML = kind === 'feed' ? Tank.icons.food : `<b>+${n > 1 ? n : ''}</b>${kind === 'mates' ? Tank.icons.heart : Tank.icons.friends}`;
     document.body.appendChild(el);
     el.style.left = `${Math.round(Math.min(window.innerWidth - el.offsetWidth - 8, r.right + 8 + slot * (el.offsetWidth + 10)))}px`;
     el.style.top = `${Math.round(r.top + r.height / 2 - el.offsetHeight / 2)}px`;
     setTimeout(() => el.remove(), 2800);
     ui.bondLive.textContent = BOND_SAY[kind](n) + '.';
-    Sound.play('bond', kind);
+    Sound.play(kind === 'feed' ? 'feedReady' : 'bond', kind);
     if (kind === 'mates') bump(btn);
   }
 

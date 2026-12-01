@@ -542,7 +542,7 @@ height, the Move and Decor panels fade their shade in and rise into place (and l
 grow and shrink smoothly as rows unfold, switching tanks slides the new one in from its side of the
 tabs, and the list's rows fall into place one after another. All of it respects reduced motion.
 **List** shows the tank's fish, most valuable first; **Sell unstarred** clears
-out the rest; and **Feed** (once every 30 seconds, and once is enough for about ten hours) sprinkles food: ragged flakes in the usual mix of colours
+out the rest; and **Feed** (once every 30 seconds, by the clock, so the wait carries on while the aquarium is closed; when it ends while you are fishing, a little bowl floats up beside the Aquarium button if another tank could do with a meal; and once is enough for about ten hours) sprinkles food: ragged flakes in the usual mix of colours
 that float a while, then tumble down, and a few pellets that sink straight to the bottom-dwellers.
 Each fish noses up to a morsel and snaps it up: it is sucked into its mouth, crumbs drift away and
 the fish chews. A big flake can take two bites.
@@ -622,11 +622,31 @@ The game explains almost none of what follows; players find it by watching and t
   - **Mates.** A fish whose mate shares its tank makes a quarter as much again; one whose mate lives
     in another tank pines and makes a tenth less.
   - **Decorations.** A tank's decorations please its fish (see Decorations below).
+  - **Ruffles.** Not every pair of fish gets along (see Ruffles below): a fish ruffled by a tankmate
+    makes 8% less, up to 16% for two or more.
 
-  Friends and a mate add together, and food, company and decorations multiply, so a hungry, lonely
+  Friends and a mate add together (and ruffles take away), and food, company and decorations multiply, so a hungry, lonely
   fish makes about 0.6 times its rate, a fed one with no friends 1.2 times, and a well-fed fish with
   best friends and its mate in a well-decorated tank about twice. Moods read Unhappy below 0.75,
   Restless, Content from 1, Happy from 1.35 and Joyful from 1.75.
+
+  **Ruffles: a light puzzle of who lives with whom.** Most fish get on, but now and then two ruffle
+  each other's fins. It comes from their temperaments and from a chemistry of their own: two
+  territorial fish two times in five, a shy fish beside a boisterous one one time in five, two hiders
+  after the same hidey-hole, two rummagers after the same crumbs, now and then two that simply don't
+  click; schooling fish together and fish of a kind almost never, and jellies and the singer of the
+  cove never at all. About one pair in 25 is prone to it (one in a typical tank of eight, and a third of
+  such tanks have none), and since each pair's chemistry is its own, no two anglers' tanks turn out
+  alike. A prone pair sharing a tank grows ruffled over a few hours (faster when hungry, slower among
+  decorations that give them places to keep apart, never once they are friends, and such a pair seldom
+  warms to each other). Ruffled, each makes a little less (see above), which tells on a mated pair's
+  Moonlily too; now and then the two huff at each other, a little grey cloud with a scribble in it
+  puffing up, and turn their backs and swim off. Moved apart, a fish is at peace at once in its new
+  tank, and the ruffle itself smooths over within a few hours (so moving one straight back brings it
+  back). A ruffled fish shows a little cloud among its card's pictures and beside its name in the list,
+  with "Ruffled by a …" on its card (a tap goes to that fish); the tank's bar counts its ruffled fish;
+  the first time one is in the tank you are looking at, a note says what it means; and moving one
+  away says "away from the … that ruffled it". The Peacemaker badge is for settling a pair.
 
   A fish's card shows how it is doing in little pictures rather than words:
   - **A face** for its mood: a red, grumpy face when it is Unhappy, amber when Restless, pale blue
