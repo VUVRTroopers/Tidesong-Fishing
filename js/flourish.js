@@ -146,165 +146,163 @@ const Flourish = (() => {
       ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TAU); ctx.fill();
     }
   }
-  /* The whale at a moment: its spine as an arc of a circle rolling forward through the surface. The
-     circle tightens and rides higher toward the end (the back arching before it dives). */
+  /* ---------- the whale ----------
+     A humpback far out on the fjord, seen from the shore: small, softened by the cold haze, its dark
+     back mirrored faintly in the water. Its body is a rigid humpback outline (a broad, low back, a
+     small hooked dorsal fin two thirds of the way back, the tail stock thinning to the flukes) carried
+     along a wide arc under the surface, so the back rises, rolls forward and goes down again; near the
+     end it arches, tipping its head down so the tail stock lifts, and dives. Then the flukes rise out of
+     the water where the tail went down (always clipped at the waterline, so nothing ever appears in
+     the air), hang a moment pouring water, and slide back under, leaving a smooth slick. Everything
+     above water is drawn only above the waterline. */
+  const WH = { roll: [0.8, 6.7], fluke: [6.0, 10.6] };
   const smooth = k => { k = clamp(k, 0, 1); return k * k * k * (k * (k * 6 - 15) + 10); };
-  function whalePose(s, t) {
-    const z = s.len, k = clamp((t - 1.0) / 6.0, 0, 1), late = smooth((k - 0.45) / 0.5);
-    const R = z * lerp(0.62, 0.4, late), h = z * lerp(0.15, 0.27, late), span = z / R;
-    const th = Math.acos(clamp(1 - h / R, -1, 1));
-    // the roll: from the head just under the surface to the tail stock gone over the top and under
-    const th0 = lerp(-th - 0.12, th + span + 0.2, 0.08 * k + 0.92 * smooth(k * 1.02));
-    const cx = s.cx + s.dir * z * 0.5 * k, cy = s.wy + R - h;
-    const at = u => { const a = th0 - u * span; return { x: cx + s.dir * R * Math.sin(a), y: cy - R * Math.cos(a), a }; };
-    const pose = { R, h, span, th0, cx, cy, at };
-    const bh = at(0.12);
-    if (bh.y < s.wy - z * 0.02 && Math.abs(bh.a) < 0.35) pose.blow = { x: bh.x, y: bh.y - z * 0.02 };
-    // the flukes: lifted from where the tail stock went under, then sinking straight down
-    const ft = t - 6.1;
-    if (ft > 0) {
-      if (!s.fluke) { const e = at(1); s.fluke = { x: e.x + s.dir * z * 0.04 }; }
-      const rise = smooth(ft / 0.9), sink = smooth((ft - 1.6) / 1.2);
-      const up = rise - sink * 1.35, w = z * 0.5, hh = z * 0.17;
-      pose.fluke = { x: s.fluke.x, y: s.wy - up * z * 0.3, w, h: hh, up, rising: ft < 1.6, sinkStart: ft > 1.6, under: up < -0.2 };
-    }
-    return pose;
+  // the outline: half-heights above and below the spine, from the tail stock (x = 0) to the snout (1)
+  const WTOP = [[0, 0.02], [0.08, 0.028], [0.2, 0.05], [0.33, 0.078], [0.5, 0.104], [0.66, 0.116], [0.8, 0.108], [0.92, 0.084], [0.985, 0.04], [1, 0]];
+  const WBOT = [[0, 0.018], [0.08, 0.024], [0.2, 0.042], [0.33, 0.066], [0.5, 0.09], [0.66, 0.1], [0.8, 0.096], [0.92, 0.07], [0.985, 0.03], [1, 0]];
+  function wInterp(P, x) {
+    for (let i = 1; i < P.length; i++) if (x <= P[i][0]) { const [x0, y0] = P[i - 1], [x1, y1] = P[i], k = (x - x0) / (x1 - x0), e = (1 - Math.cos(k * Math.PI)) / 2; return y0 + (y1 - y0) * e; }
+    return 0;
   }
+  // the body's outline, bent along its spine (W.at: a point on the spine and its outward normal)
+  function whaleBody(ctx, W, z) {
+    const N = 48, pt = (x, h) => { const p = W.at(x); return [p.x + p.nx * h, p.y + p.ny * h]; };
+    ctx.beginPath();
+    for (let i = 0; i <= N; i++) { const x = i / N, [px, py] = pt(x, wInterp(WTOP, x) * z); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    for (let i = N; i >= 0; i--) { const x = i / N, [px, py] = pt(x, -wInterp(WBOT, x) * z); ctx.lineTo(px, py); }
+    ctx.closePath();
+    // the small, hooked dorsal fin, two thirds of the way back
+    const top = x => wInterp(WTOP, x) * z;
+    const a = pt(0.375, top(0.375) * 0.95), c = pt(0.345, top(0.345) + z * 0.03), tip = pt(0.31, top(0.31) + z * 0.044), d = pt(0.318, top(0.318) + z * 0.012), e = pt(0.29, top(0.29) * 0.9);
+    ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(c[0], c[1], tip[0], tip[1]); ctx.quadraticCurveTo(d[0], d[1], e[0], e[1]); ctx.closePath();
+  }
+  // where the body is at a moment: its spine bent along the rim of a wide circle rolling forward through
+  // the surface, the circle tightening as it arches to dive
+  function whalePose(s, t) {
+    const z = s.len, k = smooth((t - WH.roll[0]) / (WH.roll[1] - WH.roll[0]));
+    // (and humps higher a moment as it arches, showing the knuckled tail stock before it sounds)
+    const arch = smooth((k - 0.5) / 0.2) * (1 - smooth((k - 0.82) / 0.18));
+    const R = z * lerp(1.2, 0.72, smooth((k - 0.5) / 0.5)), lift = z * (0.035 + 0.06 * arch);
+    const th = lerp(-0.82, 1.2, k), C = { x: s.cx + s.dir * z * 0.3 * k, y: s.wy - lift + R };
+    const at = x => { const a = th + (x - 0.6) * z / R; return { x: C.x + s.dir * R * Math.sin(a), y: C.y - R * Math.cos(a), nx: s.dir * Math.sin(a), ny: -Math.cos(a) }; };
+    const sn = at(0.95), snout = { x: sn.x + sn.nx * z * 0.05, y: sn.y + sn.ny * z * 0.05 };
+    return { at, snout, tail: at(0), k };
+  }
+  // the flukes: their base's height (positive below the waterline) and tilt, from when they rise
+  function flukePose(s, t) {
+    const ft = t - WH.fluke[0], z = s.len, hh = z * 0.17;
+    if (ft < 0 || t > WH.fluke[1]) return null;
+    const rise = smooth(ft / 1.5), sink = smooth((ft - 2.6) / 1.8);
+    const off = lerp(hh * 1.3, -hh * 1.05, rise) + sink * hh * 2.5;
+    return { x: s.flukeX, off, tilt: (1 - rise) * 0.55 * s.dir + sink * 0.08 * s.dir, w: z * 0.44, hh, rising: ft < 1.5, top: ft >= 1.5 && ft < 2.6 };
+  }
+  // the cold haze between the shore and the whale
+  const HAZE = [150, 176, 196];
+  const hazed = (rgb, m) => `rgb(${rgb.map((v, i) => Math.round(v + (HAZE[i] - v) * m)).join(',')})`;
   function drawWhale(ctx, s) {
-    const z = s.len, wy = s.wy, W = whalePose(s, s.age), t = s.age;
-    // the swell: the water lifting, glassy and smooth, before it breaks the surface
-    const sw = smooth(t / 1.2) * (1 - smooth((t - 3) / 2));
+    const z = s.len, wy = s.wy, t = s.age, W = whalePose(s, t), F = flukePose(s, t), m = s.haze;
+    const span = z * 1.6, x0 = s.cx - span, x1 = s.cx + span;
+    // the swell: the water lifting, glassy and smooth, before the back breaks it
+    const sw = smooth(t / 1.4) * (1 - smooth((t - 3.5) / 2.5));
     if (sw > 0.01) {
-      ctx.save(); ctx.translate(W.cx, wy + 1); ctx.scale(1, 0.14);
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, z * 0.6);
-      g.addColorStop(0, `rgba(200,225,245,${(0.16 * sw).toFixed(3)})`); g.addColorStop(1, 'rgba(200,225,245,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, z * 0.6, 0, TAU); ctx.fill();
+      ctx.save(); ctx.translate(s.cx + s.dir * z * 0.2, wy + 1); ctx.scale(1, 0.12);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, z * 0.7);
+      g.addColorStop(0, `rgba(210,230,245,${(0.14 * sw).toFixed(3)})`); g.addColorStop(1, 'rgba(210,230,245,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, z * 0.7, 0, TAU); ctx.fill();
       ctx.restore();
     }
-    // the slick left where it dived
-    if (W.fluke) {
-      const ft = t - 7.7, a = ft > 0 ? 0.22 * (1 - smooth(ft / 3)) : 0;
-      if (a > 0.005) {
-        ctx.save(); ctx.translate(W.fluke.x, wy + 1); ctx.scale(1, 0.13);
-        const g = ctx.createRadialGradient(0, 0, z * 0.05, 0, 0, z * (0.35 + ft * 0.08));
-        g.addColorStop(0, `rgba(190,220,240,${a.toFixed(3)})`); g.addColorStop(1, 'rgba(190,220,240,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, z * (0.35 + ft * 0.08), 0, TAU); ctx.fill();
+    // the slick where it went down
+    if (s.flukeX != null) {
+      const st = t - (WH.fluke[1] - 0.8), a = st > 0 ? 0.2 * (1 - smooth(st / 3)) : 0;
+      if (a > 0.004) {
+        ctx.save(); ctx.translate(s.flukeX, wy + 1); ctx.scale(1, 0.12);
+        const r = z * (0.3 + st * 0.07), g = ctx.createRadialGradient(0, 0, z * 0.04, 0, 0, r);
+        g.addColorStop(0, `rgba(200,224,240,${a.toFixed(3)})`); g.addColorStop(1, 'rgba(200,224,240,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
         ctx.restore();
       }
     }
-    // the body as a polygon around the spine, thickest a third of the way back
-    const N = 28, outer = [], inner = [];
-    const thick = u => z * (u < 0.3 ? lerp(0.11, 0.19, Math.sin((u / 0.3) * Math.PI / 2)) : lerp(0.19, 0.045, Math.pow((u - 0.3) / 0.7, 1.3)));
-    for (let i = 0; i <= N; i++) {
-      const u = i / N, P = W.at(u), nx = (P.x - W.cx) / W.R, ny = (P.y - W.cy) / W.R, th = thick(u);
-      outer.push([P.x + nx * th * 0.62, P.y + ny * th * 0.62]); inner.push([P.x - nx * th * 0.38, P.y - ny * th * 0.38]);
-    }
-    const body = () => {
-      ctx.beginPath(); ctx.moveTo(outer[0][0], outer[0][1]);
-      for (const p of outer) ctx.lineTo(p[0], p[1]);
-      for (let i = inner.length - 1; i >= 0; i--) ctx.lineTo(inner[i][0], inner[i][1]);
-      ctx.closePath();
-      // the small knobbly dorsal fin, two thirds of the way back
-      const f = W.at(0.64), nx = (f.x - W.cx) / W.R, ny = (f.y - W.cy) / W.R, b = W.at(0.7), th = thick(0.64) * 0.62;
-      ctx.moveTo(f.x + nx * th * 0.9, f.y + ny * th * 0.9);
-      ctx.lineTo(f.x + nx * (th + z * 0.06) - s.dir * ny * 0 + (b.x - f.x) * 0.6, f.y + ny * (th + z * 0.06) + (b.y - f.y) * 0.6);
-      ctx.lineTo(b.x + nx * th * 0.9, b.y + ny * th * 0.9);
-      ctx.closePath();
-    };
-    // a rounded head, filled on its own (overlapping the body in one path would leave a ring)
-    const head = () => {
-      const hp = W.at(0.025), hn = [(hp.x - W.cx) / W.R, (hp.y - W.cy) / W.R], hr = thick(0.025) * 0.48, ho = hr * 0.12;
-      ctx.beginPath(); ctx.arc(hp.x + hn[0] * ho, hp.y + hn[1] * ho, hr, 0, TAU);
-    };
-    const minX = Math.min(...outer.map(p => p[0]), ...inner.map(p => p[0])) - z * 0.1, maxX = Math.max(...outer.map(p => p[0]), ...inner.map(p => p[0])) + z * 0.1;
-    // just below the surface: a dark shape, squashed toward the surface (only a shallow band shows;
-    // deeper down the water hides it)
-    ctx.save();
-    ctx.beginPath(); ctx.rect(minX, wy, maxX - minX, z * 0.07); ctx.clip();
-    ctx.translate(0, wy); ctx.scale(1, 0.6); ctx.translate(0, -wy);
-    ctx.globalAlpha = 0.28 * smooth(t / 1.0) * (1 - smooth((t - 8.5) / 1.5));
-    ctx.fillStyle = '#0c2232'; body(); ctx.fill(); head(); ctx.fill();
-    ctx.restore();
-    // above it
-    ctx.save();
-    ctx.beginPath(); ctx.rect(minX, wy - z, maxX - minX, z); ctx.clip();
-    const top = W.cy - W.R - z * 0.12;
-    const g = ctx.createLinearGradient(0, top, 0, wy);
-    g.addColorStop(0, '#2c4458'); g.addColorStop(0.5, '#1a2c3b'); g.addColorStop(1, '#122230');
-    ctx.fillStyle = g; body(); ctx.fill(); head(); ctx.fill();
-    // moonlight along the wet top of the back
-    ctx.strokeStyle = 'rgba(178,214,240,0.5)'; ctx.lineWidth = Math.max(1, z * 0.008); ctx.lineCap = 'round';
-    ctx.beginPath();
-    outer.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1] + z * 0.004) : ctx.moveTo(p[0], p[1] + z * 0.004)));
-    ctx.stroke();
-    // a few pale barnacles near the head
-    ctx.fillStyle = 'rgba(200,215,225,0.45)';
-    for (const [u, o, r] of [[0.06, 0.4, 0.008], [0.09, 0.55, 0.006], [0.14, 0.45, 0.007], [0.04, 0.3, 0.005]]) {
-      const P = W.at(u), nx = (P.x - W.cx) / W.R, ny = (P.y - W.cy) / W.R, th = thick(u);
-      ctx.beginPath(); ctx.arc(P.x + nx * th * o, P.y + ny * th * o, Math.max(0.6, z * r), 0, TAU); ctx.fill();
-    }
-    ctx.restore();
-    // white water where the back cuts the surface, and a pale line of water sheeting off it
-    const cuts = [];
-    for (let i = 1; i < outer.length; i++) {
-      const [x0, y0] = outer[i - 1], [x1, y1] = outer[i];
-      if ((y0 - wy) * (y1 - wy) < 0) cuts.push(x0 + (x1 - x0) * (wy - y0) / (y1 - y0));
-    }
-    if (cuts.length) {
-      const fz = z * 0.07;
-      for (const x of cuts) {
-        for (let j = 0; j < 4; j++) {
-          const jx = x + Math.sin(t * 7 + j * 2.1 + x) * fz * 0.4, r = fz * (0.5 + 0.3 * Math.sin(t * 5 + j));
-          ctx.fillStyle = 'rgba(236,246,255,0.55)';
-          ctx.beginPath(); ctx.ellipse(jx, wy - r * 0.2, r, r * 0.35, 0, 0, TAU); ctx.fill();
-        }
-      }
-      if (cuts.length >= 2) {
-        ctx.strokeStyle = 'rgba(225,240,252,0.45)'; ctx.lineWidth = Math.max(1, z * 0.008);
-        ctx.beginPath(); ctx.moveTo(Math.min(...cuts), wy); ctx.lineTo(Math.max(...cuts), wy); ctx.stroke();
-      }
-    }
-    // the flukes, seen from behind, lifting and sinking straight down
-    const F = W.fluke;
-    if (F && F.up > -0.3) {
-      const fx = F.x, base = F.y, w = F.w, hh = F.h;
-      const shape = () => {
+    const fade = smooth(t / 0.6);
+    // the body and the flukes: each where it is (frame), its outline (path), and how far its shading runs
+    const BODY_P = { frame: () => {}, path: () => whaleBody(ctx, W, z), g: [wy - 0.2 * z, wy + 0.02 * z] };
+    const FLUKE_P = F && {
+      frame: () => { ctx.translate(F.x, wy + F.off); ctx.rotate(F.tilt); },
+      path: () => {
+        const w = F.w, hh = F.hh;
         ctx.beginPath();
-        ctx.moveTo(fx - z * 0.075, wy + z * 0.05); ctx.quadraticCurveTo(fx - z * 0.05, base + hh * 0.9, fx - z * 0.032, base + hh * 0.35);
-        ctx.bezierCurveTo(fx - w * 0.2, base + hh * 0.3, fx - w * 0.42, base - hh * 0.05, fx - w * 0.5, base - hh * 0.55);
-        ctx.quadraticCurveTo(fx - w * 0.3, base - hh * 0.2, fx - w * 0.06, base - hh * 0.12);
-        ctx.quadraticCurveTo(fx, base - hh * 0.02, fx + w * 0.06, base - hh * 0.12);
-        ctx.quadraticCurveTo(fx + w * 0.3, base - hh * 0.2, fx + w * 0.5, base - hh * 0.55);
-        ctx.bezierCurveTo(fx + w * 0.42, base - hh * 0.05, fx + w * 0.2, base + hh * 0.3, fx + z * 0.032, base + hh * 0.35);
-        ctx.quadraticCurveTo(fx + z * 0.05, base + hh * 0.9, fx + z * 0.075, wy + z * 0.05); ctx.closePath();
-      };
-      ctx.save(); ctx.beginPath(); ctx.rect(fx - w, wy - z, w * 2, z); ctx.clip();
-      const g2 = ctx.createLinearGradient(0, base - hh, 0, wy);
-      g2.addColorStop(0, '#2b4357'); g2.addColorStop(1, '#14232f');
-      ctx.fillStyle = g2; shape(); ctx.fill();
-      // the pale, mottled underside of the flukes catching the light along their trailing edge
-      ctx.strokeStyle = 'rgba(205,222,235,0.55)'; ctx.lineWidth = Math.max(1, z * 0.01);
-      ctx.beginPath(); ctx.moveTo(fx - w * 0.5, base - hh * 0.55); ctx.quadraticCurveTo(fx - w * 0.3, base - hh * 0.2, fx - w * 0.06, base - hh * 0.12);
-      ctx.quadraticCurveTo(fx, base - hh * 0.02, fx + w * 0.06, base - hh * 0.12); ctx.quadraticCurveTo(fx + w * 0.3, base - hh * 0.2, fx + w * 0.5, base - hh * 0.55); ctx.stroke();
+        // the tail stock, running down into the water
+        ctx.moveTo(-z * 0.045, z * 0.4); ctx.lineTo(-z * 0.03, hh * 0.32);
+        ctx.bezierCurveTo(-w * 0.2, hh * 0.28, -w * 0.42, -hh * 0.06, -w * 0.5, -hh * 0.58);
+        ctx.quadraticCurveTo(-w * 0.3, -hh * 0.2, -w * 0.06, -hh * 0.14);
+        ctx.quadraticCurveTo(0, -hh * 0.03, w * 0.06, -hh * 0.14);
+        ctx.quadraticCurveTo(w * 0.3, -hh * 0.2, w * 0.5, -hh * 0.58);
+        ctx.bezierCurveTo(w * 0.42, -hh * 0.06, w * 0.2, hh * 0.28, z * 0.03, hh * 0.32);
+        ctx.lineTo(z * 0.045, z * 0.4); ctx.closePath();
+      },
+      g: [-F.hh * 0.6, F.hh * 0.6],
+    };
+    const top = hazed([46, 66, 84], m), bottom = hazed([26, 40, 54], m), rim = `rgba(205,228,245,${(0.42 * (1 - m)).toFixed(3)})`, mirror = hazed([44, 62, 78], m);
+    // a faint reflection in the water below it
+    const reflect = P => {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x0, wy, x1 - x0, z * 0.3); ctx.clip();
+      ctx.translate(0, wy * 2); ctx.scale(1, -1);
+      ctx.globalAlpha = 0.2 * fade; ctx.fillStyle = mirror;
+      P.frame(); P.path(); ctx.fill();
       ctx.restore();
-      ctx.save(); ctx.beginPath(); ctx.rect(fx - w, wy, w * 2, z * 0.6); ctx.clip();
-      ctx.globalAlpha = 0.25; ctx.translate(0, wy); ctx.scale(1, 0.6); ctx.translate(0, -wy);
-      ctx.fillStyle = '#0c2232'; shape(); ctx.fill();
+    };
+    // above the water: shaded dark, with moonlight along its wet top edge
+    const above = P => {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x0, wy - z * 0.9, x1 - x0, z * 0.9); ctx.clip();
+      ctx.globalAlpha = fade;
+      P.frame();
+      const g = ctx.createLinearGradient(0, P.g[0], 0, P.g[1]);
+      g.addColorStop(0, top); g.addColorStop(1, bottom);
+      ctx.fillStyle = g; P.path(); ctx.fill();
+      ctx.clip();
+      ctx.translate(0, z * 0.016); P.path();
+      ctx.strokeStyle = rim; ctx.lineWidth = Math.max(1, z * 0.022); ctx.stroke();
       ctx.restore();
-      // a skirt of white water where the tail stock rises out of the sea
-      if (F.up > 0) {
-        ctx.fillStyle = `rgba(236,246,255,${(0.5 * Math.min(1, F.up * 2)).toFixed(3)})`;
-        ctx.beginPath(); ctx.ellipse(fx, wy, z * 0.13, z * 0.018, 0, 0, TAU); ctx.fill();
-      }
+    };
+    const bodyOut = t < WH.roll[1] + 0.3;
+    // just under the surface: a dark, water-softened shape where the rest of it lies
+    if (bodyOut) {
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, wy, x1 - x0, z * 0.08); ctx.clip();
+      ctx.globalAlpha = 0.18 * fade * (1 - smooth((t - WH.roll[1] + 0.6) / 0.9));
+      ctx.fillStyle = hazed([14, 34, 48], m * 0.6);
+      BODY_P.frame(); BODY_P.path(); ctx.fill();
+      ctx.restore();
+      reflect(BODY_P); above(BODY_P);
     }
-    for (const d of s.drops) { ctx.fillStyle = 'rgba(225,240,252,0.8)'; ctx.beginPath(); ctx.arc(d.x, d.y, Math.max(0.7, z * 0.005), 0, TAU); ctx.fill(); }
+    if (FLUKE_P) { reflect(FLUKE_P); above(FLUKE_P); }
+    // white water where the back, or the tail stock, cuts the surface
+    const cut = (xa, xb, a) => {
+      for (let j = 0; j < 5; j++) {
+        const u = j / 4, x = lerp(xa, xb, u) + Math.sin(t * 6 + j * 1.9) * z * 0.01, r = z * (0.028 + 0.012 * Math.sin(t * 5 + j));
+        ctx.fillStyle = `rgba(236,246,255,${(0.42 * a).toFixed(3)})`;
+        ctx.beginPath(); ctx.ellipse(x, wy - r * 0.1, r, r * 0.3, 0, 0, TAU); ctx.fill();
+      }
+    };
+    if (t < WH.roll[1] + 0.2) {
+      // (where the body crosses the waterline, from its outline sampled along the spine)
+      let first = null, last = null;
+      for (let i = 0; i <= 24; i++) {
+        const x = i / 24, p = W.at(x), h = wInterp(WTOP, x) * z, P = { x: p.x + p.nx * h, y: p.y + p.ny * h };
+        if (P.y < wy) { if (first == null) first = P.x; last = P.x; }
+      }
+      if (first != null) cut(Math.min(first, last), Math.max(first, last), fade);
+    }
+    if (F && F.off < F.hh) cut(F.x - z * 0.06, F.x + z * 0.06, Math.min(1, (F.hh - F.off) / F.hh));
+    // water pouring off the flukes
+    for (const d of s.drops) { ctx.fillStyle = 'rgba(228,242,252,0.75)'; ctx.beginPath(); ctx.arc(d.x, d.y, Math.max(0.6, z * 0.006), 0, TAU); ctx.fill(); }
     // the blow: a plume of breath that rises, spreads and drifts away on the cold air
-    for (const m of s.mist) {
-      if (m.age <= 0) continue;
-      const a = 0.26 * Math.min(1, m.age * 10) * Math.pow(1 - m.age / 3.2, 1.5);
-      const g3 = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r);
-      g3.addColorStop(0, `rgba(225,238,250,${a.toFixed(3)})`); g3.addColorStop(1, 'rgba(225,238,250,0)');
-      ctx.fillStyle = g3; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, TAU); ctx.fill();
+    for (const mm of s.mist) {
+      if (mm.age <= 0) continue;
+      const a = 0.24 * Math.min(1, mm.age * 10) * Math.pow(1 - mm.age / 2.8, 1.8);
+      const g3 = ctx.createRadialGradient(mm.x, mm.y, 0, mm.x, mm.y, mm.r);
+      g3.addColorStop(0, `rgba(228,240,250,${a.toFixed(3)})`); g3.addColorStop(1, 'rgba(228,240,250,0)');
+      ctx.fillStyle = g3; ctx.beginPath(); ctx.arc(mm.x, mm.y, mm.r, 0, TAU); ctx.fill();
     }
   }
 
@@ -663,43 +661,43 @@ const Flourish = (() => {
       },
     },
 
-    /* A humpback surfacing. Its back rolls up through the water like the rim of a turning wheel: a
-       swell and a dark shape first, then the head, a long arch of back with its small fin, a misty blow
-       that drifts on the cold air, the arch rounding higher before it sounds, and the flukes lifting,
-       pouring water, and sliding straight down into a smooth slick and rings. Nothing appears or
-       vanishes: everything passes through the waterline. */
+    /* A humpback far out on the fjord (see drawWhale): a swell, the back rising and rolling forward with
+       a misty blow from its head, the arch before it sounds, and the flukes lifting out of the water,
+       pouring, and sliding back under into a smooth slick and rings. */
     whale: {
       layer: 'water',
       start(L) {
-        const p = waterSpot(L, 0.05, 0.16), kk = persp(L, p.y), len = L.m * 0.42 * kk;
-        return { cx: p.x, wy: p.y, dir: Math.random() < 0.5 ? -1 : 1, len, kk, dur: 11, mist: [], drops: [], fluke: null, blew: false };
+        const p = waterSpot(L, 0.03, 0.09), kk = persp(L, p.y), len = L.m * 0.3 * kk;
+        // (the farther out, the more the haze softens it)
+        const haze = clamp(0.55 - waterDepth(L, p.y) * 3, 0.25, 0.55);
+        return { cx: p.x, wy: p.y, dir: Math.random() < 0.5 ? -1 : 1, len, kk, haze, dur: 13.5, mist: [], drops: [], flukeX: null, blew: false };
       },
       tick(s) {
         const dt = Math.max(0, s.age - (s.last ?? s.age));
         s.last = s.age;
-        if (s.age > 0.5 && !s.a) { s.a = 1; api.ripple(s.cx, s.wy, 2, 1.1 * s.kk); }
-        if (s.age > 1.3 && !s.c) { s.c = 1; api.play('whale'); }
+        if (s.age > 0.6 && !s.a) { s.a = 1; api.ripple(s.cx, s.wy, 2, 0.9 * s.kk); }
+        if (s.age > 1.6 && !s.c) { s.c = 1; api.play('whale'); }
         const W = whalePose(s, s.age);
-        if (!s.blew && W.blow) { s.blew = s.age; api.play('spout'); }
-        // the blow: breath bursting from the blowhole for half a second, rising fast and slowing, each
-        // puff spreading as it climbs, so a bushy column grows from the whale and drifts off
-        if (s.blew && s.age - s.blew < 0.55 && W.blow) {
-          const n = Math.round(dt * 70) + (Math.random() < (dt * 70) % 1 ? 1 : 0);
-          for (let i = 0; i < n; i++) s.mist.push({ x: W.blow.x + rand(-0.01, 0.01) * s.len, y: W.blow.y, vx: rand(-0.18, 0.18) * s.len, vy: -rand(1.3, 2.0) * s.len, r: s.len * rand(0.012, 0.022), age: 0 });
+        // the blow, as its head comes up
+        if (!s.blew && W.snout.y < s.wy - s.len * 0.01 && s.age < WH.roll[1]) { s.blew = s.age; api.play('spout'); }
+        if (s.blew && s.age - s.blew < 0.6) {
+          const n = Math.round(dt * 70) + (Math.random() < (dt * 70) % 1 ? 1 : 0), B = whalePose(s, s.blew + Math.min(0.15, s.age - s.blew)).snout;
+          for (let i = 0; i < n; i++) s.mist.push({ x: B.x - s.dir * s.len * 0.06 + rand(-0.01, 0.01) * s.len, y: Math.min(B.y, s.wy) - s.len * 0.02, vx: rand(-0.12, 0.12) * s.len, vy: -rand(0.85, 1.2) * s.len, r: s.len * rand(0.012, 0.02), age: 0 });
         }
-        for (const m of s.mist) { m.age += dt; m.vy *= Math.exp(-dt * 2.6); m.vx = m.vx * Math.exp(-dt * 1.5) + s.dir * s.len * 0.04 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.r += s.len * 0.07 * dt; }
-        s.mist = s.mist.filter(m => m.age < 3.2);
-        // water pouring off the flukes as they lift
-        const F = W.fluke;
-        if (F && F.up > 0.25 && F.rising && Math.random() < dt * 60) {
+        for (const m of s.mist) { m.age += dt; m.vy *= Math.exp(-dt * 3.2); m.vx = m.vx * Math.exp(-dt * 1.5) + s.dir * s.len * 0.05 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.r += s.len * 0.05 * dt; }
+        s.mist = s.mist.filter(m => m.age < 2.8);
+        // the flukes rise where the tail stock went down
+        if (s.flukeX == null && s.age >= WH.fluke[0] - 0.4) s.flukeX = whalePose(s, WH.fluke[0] - 0.35).tail.x;
+        const F = flukePose(s, s.age);
+        if (F && (F.rising || F.top) && F.off < 0 && Math.random() < dt * 50) {
           const u = rand(-1, 1);
-          s.drops.push({ x: F.x + u * F.w * 0.5, y: F.y + F.h * (0.1 + 0.25 * Math.abs(u)), vx: u * s.len * 0.05, vy: 0 });
+          s.drops.push({ x: F.x + u * F.w * 0.48, y: s.wy + F.off - F.hh * (0.5 - 0.3 * Math.abs(u)), vx: u * s.len * 0.04, vy: 0 });
         }
         const g = s.len * 3;
         for (const d of s.drops) { d.vy += g * dt; d.x += d.vx * dt; d.y += d.vy * dt; }
         s.drops = s.drops.filter(d => d.y < s.wy);
-        if (F && F.sinkStart && !s.d) { s.d = 1; api.play('plop', 1); }
-        if (F && F.under && !s.e) { s.e = 1; api.ripple(F.x, s.wy, 3, 1.2 * s.kk); api.splash({ x: F.x, y: s.wy }, 0.5 * s.kk); }
+        if (F && !F.rising && !F.top && !s.d) { s.d = 1; api.play('plop', 0.7); }
+        if (F && F.off > F.hh * 1.2 && s.d && !s.e) { s.e = 1; api.ripple(F.x, s.wy, 3, 1.0 * s.kk); }
       },
       draw(ctx, L, s) { drawWhale(ctx, s); },
     },
@@ -944,5 +942,7 @@ const Flourish = (() => {
     init, setLocation, update, draw,
     trigger(ev, L, now) { return DEF[ev] ? start(ev, L, now) : false; },
     get names() { return loc ? (SETS[loc] || []).map(e => e[0]) : []; },
+    // (for tests and the console: the moments under way, to look at one at a given age)
+    get active() { return active; },
   };
 })();

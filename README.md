@@ -275,12 +275,34 @@ under the aurora, a mermaid's tail far out in the moonlight.
   faint reflection below. They throw up a cone of spray as they leave, shed drops from the tail, and
   land in a crown of spray, a patch of foam, a splash and rings. Dolphins come in pods of two or
   three, porpoising one after another.
-- **The whale** in Frostveil surfaces the way whales do, its back rolling up through the water like
-  the rim of a turning wheel: a glassy swell first, then the head, a long arch of back with its small
-  fin and white water where it cuts the surface, a misty blow that bursts from the blowhole and
-  drifts off on the cold air, the arch rounding higher before it sounds, and the flukes lifting on a
-  thick tail stock, pouring water, before sliding straight down into a smooth slick and rings.
-  Nothing appears or vanishes: everything passes through the waterline.
+- **The whale** in Frostveil surfaces far out, small against the fjord, and softened by the cold
+  haze that lies on distant water. Its body is one shape (a broad head tapering through a hooked
+  dorsal fin to the tail stock) bent along a curve that tightens as it rolls, so it surfaces
+  like the rim of a turning wheel rather than a stiff log. First comes a glassy swell, then
+  the head with white water where it cuts the surface, and a low misty blow that drifts off on the
+  cold air. The back arches as it sounds, and the flukes rise through the waterline a few seconds
+  later, already wet, pouring water, before they slide back down into a smooth slick and rings. Every
+  part of it is clipped at the waterline and reflected faintly below, so nothing pops in or out.
+- **The dock** you fish from is dressed for each water, and the boards themselves are painted:
+  - Cross planks run in perspective, each with its own tone, wavy grain, knots, worn patches and butt
+    joints with nails.
+  - Light runs along each board's edge, and the near boards sit in the dock's own shade.
+  - The end of the dock shows its plank ends, and casts a soft shade on the water beside it.
+  - A mooring post stands at the corner.
+  - The water laps along the dock's end, and light glints on the water through the gaps between the
+    boards.
+
+  The still parts are painted once into an offscreen canvas; the living parts are drawn every frame,
+  for under a millisecond in all.
+
+  | Water | On the dock | What moves |
+  | --- | --- | --- |
+  | Mistwillow | Weathered boards with moss, a coil of rope and a tin of worms | Dew glinting, willow leaves settling, a dragonfly that sometimes perches on the post |
+  | Lanternfen | Dark boardwalk with toadstools by the post | A paper lantern on a crook, swaying and flickering and pooling its light on the planks, with a moth circling it and fireflies over the boards |
+  | Coralspire | Sun-bleached boards with sand in the seams, a starfish, a shell and a coconut | The lagoon's light dancing over the far boards; now and then a hermit crab trundles across |
+  | Frostveil | Boards under snow, footprints, icicles and a snow-capped iron candle lantern | Snow sparkling, the candle flickering, the icicles glinting and dripping |
+  | Dragonmere | Red lacquered boards with blossom petals, a gold-capped post and a stone lantern | A living flame with embers rising, its light pooled warm on the boards, and petals drifting down |
+  | Sirensong | Wet, moonlit planks with puddles, barnacles, a conch, kelp, and a net of glass floats | The floats glowing in turn, moonlight sliding over the boards, kelp swaying |
 - **Coralspire's clouds** are fair-weather cumulus, each painted once from overlapping lobes laid back
   to front, every lobe lit white toward the sun and shaded blue-grey away from it, over a soft core,
   with a darker underside, a flat soft base and a few trailing wisps. Clouds high overhead are larger
@@ -1328,6 +1350,7 @@ js/
                     shapes, patterns, eels) and their boxes, measured over a swim cycle
   fish-gl.js        WebGL lighting engine for painted sprites (fish and bobbers)
   flourish.js       Rare per-water moments (frog, gull, dolphins, owl, whale, dragon and more)
+  docks.js          The dock you fish from, dressed and lit for each water
   scenes.js         The six painted, animated waters and each water's light
   water-gl.js       WebGL sky and water, underwater fish shadow, bloom, god rays, haze
   gear.js           Rod, bobber and line catalogue, and the code that draws and lights bobbers and lines

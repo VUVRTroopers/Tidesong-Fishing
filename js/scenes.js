@@ -1080,32 +1080,8 @@ const Scenes = (() => {
   /* Foreground: dock and reeds (drawn after the line, before the rod). */
   function drawFront(ctx, L, t) {
     const id = cur.id, Pal = PAL[id];
-    const dockTop = L.h - L.m * 0.11, dockW = L.portrait ? L.w * 0.5 : Math.min(L.w * 0.34, 520);
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(-5, dockTop);
-    ctx.lineTo(dockW, dockTop + L.m * 0.02);
-    ctx.lineTo(dockW + L.m * 0.05, L.h + 5);
-    ctx.lineTo(-5, L.h + 5);
-    ctx.closePath();
-    ctx.fillStyle = lg(ctx, 0, dockTop, 0, L.h, [[0, '#8a6446'], [0.2, '#6b4a33'], [1, '#3a271b']]);
-    ctx.fill();
-    ctx.clip();
-    ctx.strokeStyle = 'rgba(40,25,15,0.55)'; ctx.lineWidth = 1.5;
-    const planks = 9;
-    for (let i = 1; i < planks; i++) {
-      const x0 = (dockW / planks) * i;
-      ctx.beginPath(); ctx.moveTo(x0, dockTop); ctx.lineTo(x0 + (x0 / dockW) * L.m * 0.05 - 6, L.h + 5); ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(255,230,190,0.18)'; ctx.fillRect(-5, dockTop, dockW + 10, 2);
-    if (Pal.dock) { ctx.fillStyle = `rgba(10,5,20,${Pal.dock})`; ctx.fillRect(-5, dockTop - 5, dockW + L.m * 0.1, L.h); }
-    ctx.restore();
-    // mooring post
-    const px = dockW - L.m * 0.01, pt = dockTop - L.m * 0.06;
-    ctx.fillStyle = lg(ctx, px - 8, 0, px + 8, 0, [[0, '#5b3e2a'], [0.5, '#7d5a3e'], [1, '#3e2a1d']]);
-    ctx.fillRect(px - L.m * 0.012, pt, L.m * 0.024, L.h - pt);
-    ctx.fillStyle = 'rgba(255,230,190,0.25)'; ctx.fillRect(px - L.m * 0.012, pt, L.m * 0.024, 2);
-    if (Pal.dock) { ctx.fillStyle = `rgba(10,5,20,${Pal.dock})`; ctx.fillRect(px - L.m * 0.012, pt, L.m * 0.024, L.h - pt); }
+    // the dock you stand on, dressed for each water (js/docks.js)
+    Docks.draw(ctx, L, t, id, Pal);
 
     if (id === 'lanternfen' || id === 'mistwillow') {
       const col = id === 'lanternfen' ? '#1d1426' : '#3e6a4c';
