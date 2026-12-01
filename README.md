@@ -624,8 +624,25 @@ The game explains almost none of what follows; players find it by watching and t
   water draws curious fish and scatters shy ones, a finger trailed through the water is followed,
   and most decor does something when touched.
 - **Fish meet.** When two fish come close they may greet, circle, swim together, play tag, boop,
-  kiss, dance, flare at each other, or clean a larger fish, depending on who they are and how well
-  they know each other.
+  twirl, kiss, dance, flare at each other, or clean a larger fish, depending on who they are and how
+  well they know each other. Friends who pass each other glance round with a bright little hello (two
+  small stars, gold for best friends), and two fish that ruffle each other turn their backs with a
+  harrumph and swim apart.
+- **Fish live their moods.** Every few seconds one fish (never the same one twice running) gets up to
+  something that suits how it feels and whom it is among. There's no need to tap:
+  - **Happy fish:** a happy one has a burst of zoomies (a lap of the tank with a trail of bubbles, a
+    loop-the-loop, or a twirl and a hop). It may play with the tank: nudging a moss ball, riding the
+    bubbles, swimming through an arch, looking over a decoration or nibbling a plant, which sways.
+  - **Friends:** a fish may swim off to find a friend, who turns and waits for it, and the two play
+    tag, boop or twirl round each other in a spray of sparkles. One with friends nearby leads them in
+    a little parade, nose to tail.
+  - **Ruffled fish:** a ruffled one keeps to the far side from the fish that ruffles it, or the two
+    stare each other down, flaring, and turn away.
+  - **Gloomy and hungry fish:** a gloomy fish drifts low into a corner, faces the glass and sighs a
+    bubble. Gloomy fish swim a little slower, idle more and play less; joyful ones play more. When a
+    tank is hungry, its fish come up and mouth at the surface, where the food comes from.
+
+  In a tank of eight, something you can see happens every few seconds.
 - **Bonds.** Every pair has a bond from 0 to 100 that grows while they spend time near each other
   and with each meeting, faster for kin, for fish from the same waters, and for playful pairs, and
   slower for two territorial fish, and faster for fish that are well fed. While the tanks are closed,
@@ -685,10 +702,21 @@ The game explains almost none of what follows; players find it by watching and t
   bar under the tank shows the tank's mood and food. When a tank's fish get hungry (about seven hours
   after a feed) its Feed button glows and its tab shows a knife and fork.
 
-  While you watch, a fish now and then lets a pearl go and it sinks, drifting to the strip of sand
-  nearest the glass, where pearls rest in front of every rock, plant and wreck, so none is ever
-  hidden. While you are away the pearls pile up and glint into view as a few big ones when you come
-  back. Bigger pearls are worth more.
+  **Laying pearls.** While you watch, fish lay their pearls:
+  - **The laying:** a fish with a pearl ready swims down to the front of the tank, to the lowest open
+    sand nearby. It gives a happy shimmy as a soft light gathers into a little pearl beneath it, and
+    lets it go. The pearl drops the last inch and lands with a gleam (a ring of light opening over the
+    sand and a star that winks twice), and the fish is off with a twirl and a hop, glad of it. A
+    curious tankmate often comes over to see. Jellies and seahorses let theirs go where they drift.
+  - **How often:** while you watch, fish lay a little and often, so a tank of eight lays about one a
+    minute.
+  - **Coming back:** when you come back to a tank, a pearl or two of what its fish made meanwhile is
+    kept back for the happiest of them to lay in the first half-minute; the rest is waiting on the
+    sand. If you leave before they lay, nothing is lost. None of this changes how many pearls fish
+    make.
+
+  Pearls rest on the strip of sand nearest the glass, in front of every rock, plant and wreck, so
+  none is ever hidden. Bigger pearls are worth more.
   - **Each tank's sand holds a stretch of that tank's making** while its fish are well fed: ten hours
     in the Glass Bowl (a whole night), nine in the Reed Tank, seven and a half in the Lily Garden, six
     and a half in the Coral Reef, five and a half in Shipwreck Cove and five in the Moon Palace, whose
@@ -819,6 +847,11 @@ and "Show me" opens their card.
 - **It blooms for six hours** on the sand beside them. The pair keep close to it, circling it and
   trailing hearts. The card shows how far it has opened and how it is going (Uncertain, Hopeful,
   Looking promising, Looking very promising).
+- **Whose lily is it?** Tap a Moonlily and a thread of pollen-light drifts from it to each of its
+  pair. A soft lilac ring glows round them, they come over to it, and a word above the lily names them
+  with its time to go and how it is going ("Blooming for the Koi pair · 3h 0m to go · Hopeful").
+  Tap it again while the thread shows to open their card. Choosing one of the pair shows the thread
+  too, more quietly.
 - **Whether it brings new life** depends on how happy the pair were when it was planted (30%) and
   while it bloomed (70%), counted exactly from their tank's meals, friends and mates, and on chance:
   from 25% for a hungry, lonely pair up to 95% for a well-fed pair among friends and decorations. The happiest pairs

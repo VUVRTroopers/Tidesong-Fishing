@@ -465,11 +465,30 @@ const Tank = (() => {
     }
   }
   /* What a tank's fish made while you were away appears on its sand: one pearl from each fish, or two
-     when it made a lot, merged further if the sand gets crowded. */
-  function materialize(t = here) {
+     when it made a lot, merged further if the sand gets crowded.
+     On arriving at a tank (fresh), a pearl or two of it is kept back for the happiest fish to lay while you
+     watch (layQueue: each fish's turn, a few seconds apart); nothing is lost if you leave first, as it
+     simply waits in what the fish has made. */
+  function materialize(t = here, fresh = false) {
     let made = 0;
+    const keep = new Map();
+    if (fresh) {
+      layQueue.clear();
+      const recs = fishIn(t), ready = recs.filter(r => (S.acc[r.uid] || 0) >= 1 && DROP[rarityOf(r)]);
+      let n = Math.min(ready.length, 1 + (recs.length >= 5 ? 1 : 0) + (recs.length >= 9 ? 1 : 0)), at = rand(2.5, 4.5);
+      while (n-- > 0) {
+        // the happier, the likelier to be the one
+        let sum = 0; for (const r of ready) sum += moodOf(r).mult;
+        let q = Math.random() * sum, i = 0;
+        for (; i < ready.length - 1; i++) { q -= moodOf(ready[i]).mult; if (q <= 0) break; }
+        const r = ready.splice(i, 1)[0];
+        keep.set(r.uid, Math.max(1, Math.round(DROP[rarityOf(r)] * rand(0.5, 0.9))));
+        layQueue.set(r.uid, { t: at });
+        at += rand(7, 14);
+      }
+    }
     for (const rec of fishIn(t)) {
-      const a = S.acc[rec.uid] || 0, v = Math.floor(a), r = rarityOf(rec);
+      const a = S.acc[rec.uid] || 0, r = rarityOf(rec), v = Math.floor(a) - Math.min(Math.floor(a), keep.get(rec.uid) || 0);
       if (v < 1 || !r) continue;
       S.acc[rec.uid] = a - v;
       const parts2 = v >= DROP[r] * 3 ? [Math.round(v * 0.55), v - Math.round(v * 0.55)] : [v];
@@ -537,6 +556,8 @@ const Tank = (() => {
       }
     }
     prune();
+    // (an older version kept a lily's sprouting time in the save, which hid it after a reload)
+    for (const L of lilies()) if ('sprout' in L) { delete L.sprout; dirty = true; }
     tickRubs(now);
     tickLilies(now);
     if (show) materialize(here);
@@ -718,7 +739,7 @@ const Tank = (() => {
     dirty = true; api.persist();
     badge('plant', { id: rec.id });
     play('lilyPlant');
-    if (isOpen && here === t) { L.sprout = T; for (let i = 0; i < 10; i++) sparkle(lilyBase(L).x + rand(-1, 1) * U * 3, lilyBase(L).y - U * rand(0, 5), '#ffe6f6', 1, 0.8); puffSand(lilyBase(L).x, lilyBase(L).y, 1); }
+    if (isOpen && here === t) { sprouts.set(L.id, T); for (let i = 0; i < 10; i++) sparkle(lilyBase(L).x + rand(-1, 1) * U * 3, lilyBase(L).y - U * rand(0, 5), '#ffe6f6', 1, 0.8); puffSand(lilyBase(L).x, lilyBase(L).y, 1); }
     for (const f of [fa, fb]) if (f && isFree(f)) visitLily(f, L);
     cardSig = ''; renderCard(true); renderHead(); api.refresh();
     return true;
@@ -732,6 +753,85 @@ const Tank = (() => {
     const p = lilyTop(L);
     f.poi = { kind: 'lily', L };
     go(f, 'poi', rand(7, 13), p.x + rand(-1, 1) * U * 4, p.y - U * rand(1, 4), 1.1);
+  }
+  /* Tapping a Moonlily shows whose it is: a thread of pollen-light drifts from the lily to each of its
+     pair, a soft lilac glow rings them, they come over to it, and a word above the lily names them with
+     how its night is going. Choosing one of the pair shows the same thread, more quietly. Tapping the
+     lily again while the thread shows opens the pair's card. */
+  let lilyLink = null;
+  const LINK_S = 4.2;
+  function lilyAt(x, y) {
+    if (!sc) return null;
+    const s = lilySize();
+    for (const L of lilies()) {
+      if (L.t !== here || (hatch && hatch.L === L)) continue;
+      const b = lilyBase(L), top = lilyTop(L);
+      if (Math.abs(x - (b.x + top.x) / 2) < Math.max(s * 3.2, 22) && y > top.y - s * 4.5 && y < b.y + Math.max(s * 1.5, 10)) return L;
+    }
+    return null;
+  }
+  function lilyWords(L) {
+    const a = fishRec(L.a), b = fishRec(L.b), nm = r => (r ? SPECIES[r.id].name : 'one now gone');
+    const who = a && b && a.id === b.id ? `the ${SPECIES[a.id].name} pair` : `the ${nm(a)} and ${nm(b)}`;
+    if (L.res) return `${who[0].toUpperCase()}${who.slice(1)}'s Moonlily has closed`;
+    const away = [a, b].filter(r => r && tankOf(r) !== L.t).length;
+    return `Blooming for ${who} · ${hoursText(L.end - Date.now())} to go · ${hopeWord(lilyOdds(L).p)}${away ? ' · one of them is in another tank' : ''}`;
+  }
+  function tapLily(L) {
+    if (lilyLink && lilyLink.L === L && !lilyLink.quiet && lilyLink.t > 0.4) {
+      const f = byUid(L.a) || byUid(L.b);
+      if (f) { select(f, f.x, f.y); return; }
+    }
+    lilyLink = { L, t: 0 };
+    play('select');
+    const top = lilyTop(L), s = lilySize();
+    sparkle(top.x, top.y - s * 2, '#f6e2ff', 6, 0.9);
+    for (const uid of [L.a, L.b]) {
+      const f = byUid(uid);
+      if (!f) continue;
+      if (isFree(f) && !L.res) visitLily(f, L);
+      heart(f.x, f.y - Math.max(f.dh * 0.6, U * 3), 0.7);
+    }
+    tipText(lilyWords(L), toClient(top.x, top.y - s * 3.5), 3600);
+  }
+  function stepLilyLink(dt) {
+    const K = lilyLink;
+    if (!K) return;
+    K.t += dt;
+    if (K.t > LINK_S || K.L.t !== here || !lilies().includes(K.L) || (hatch && hatch.L === K.L)) lilyLink = null;
+  }
+  function drawLilyLink() {
+    const K = lilyLink;
+    if (!K || !sc) return;
+    const L = K.L, a = clamp(K.t / 0.35, 0, 1) * clamp((LINK_S - K.t) / 0.9, 0, 1) * (K.quiet ? 0.6 : 1);
+    if (a <= 0) return;
+    const s = lilySize(), top = lilyTop(L), o = { x: top.x, y: top.y - s * 2.2 };
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, s * 7);
+    g.addColorStop(0, `rgba(236,200,255,${0.32 * a})`); g.addColorStop(1, 'rgba(236,200,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(o.x - s * 7, o.y - s * 7, s * 14, s * 14);
+    for (const [j, uid] of [L.a, L.b].entries()) {
+      const f = byUid(uid);
+      if (!f || f.leaving || f.alpha < 0.3) continue;
+      // the thread: a gentle arc from the lily to the fish, pollen motes drifting along it
+      const cx = (o.x + f.x) / 2, cy = Math.min(o.y, f.y) - Math.max(U * 5, Math.abs(f.x - o.x) * 0.25);
+      const at = q => ({ x: (1 - q) * (1 - q) * o.x + 2 * (1 - q) * q * cx + q * q * f.x, y: (1 - q) * (1 - q) * o.y + 2 * (1 - q) * q * cy + q * q * f.y });
+      ctx.strokeStyle = `rgba(240,214,255,${0.16 * a})`; ctx.lineWidth = Math.max(1, U * 0.35);
+      ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.quadraticCurveTo(cx, cy, f.x, f.y); ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const q = (i / 12 + K.t * 0.3 + j * 0.04) % 1, p = at(q), tw = 0.6 + 0.4 * Math.sin(T * 6 + i * 1.7 + j);
+        ctx.fillStyle = `rgba(250,232,255,${0.85 * a * Math.sin(q * Math.PI) * tw})`;
+        ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, U * 0.28 * tw), 0, TAU); ctx.fill();
+      }
+      // a soft ring round the fish
+      const zs = 1 - f.z * 0.2, rx = Math.max(f.dw * 0.55 * zs, U * 3.4), ry = Math.max(f.dh * 0.62 * zs, U * 2.8), pulse = 0.8 + 0.2 * Math.sin(T * 4 + j * 2);
+      const rg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, rx * 1.2);
+      rg.addColorStop(0, `rgba(226,190,255,${0.2 * a})`); rg.addColorStop(0.7, `rgba(226,190,255,${0.12 * a})`); rg.addColorStop(1, 'rgba(226,190,255,0)');
+      ctx.fillStyle = rg; ctx.beginPath(); ctx.ellipse(f.x, f.y, rx * 1.2, ry * 1.2, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = `rgba(244,222,255,${0.55 * a * pulse})`; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.ellipse(f.x, f.y, rx * pulse, ry * pulse, 0, 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
   }
   /* How a bloom is going, in words, from its odds so far. */
   const hopeWord = p => (p >= 0.8 ? 'Looking very promising' : p >= 0.62 ? 'Looking promising' : p >= 0.45 ? 'Hopeful' : 'Uncertain');
@@ -811,6 +911,10 @@ const Tank = (() => {
   }
   // the hatching (or fading) of the lily on screen
   let hatch = null;
+  /* When a lily was planted, on the tank's own clock, so it can grow out of the sand while you watch.
+     Kept out of the save: the clock starts again from nothing on every visit, and a time saved from an
+     earlier one would keep the lily unborn (and invisible) for as long as the tank had been open then. */
+  const sprouts = new Map();
   const HATCH = { close: 0.9, rise: 1.1, crack: 0.55, fade: 1.6, wilt: 2.2 };
   function drawLilies() {
     if (!sc) return;
@@ -818,7 +922,7 @@ const Tank = (() => {
     for (const L of lilies()) {
       if (L.t !== here) continue;
       const b = lilyBase(L), H = hatch && hatch.L === L ? hatch : null;
-      const grow = L.sprout != null ? clamp((T - L.sprout) / 1.6, 0, 1) : 1;
+      const sp = sprouts.get(L.id), grow = sp != null ? clamp((T - sp) / 1.6, 0, 1) : 1;
       let k = L.res ? 0.2 : clamp((now - L.at) / (L.end - L.at), 0, 1) * 0.85 + 0.15, o = { ph: L.id, grow: grow * grow * (3 - 2 * grow) };
       if (L.res && !H) { o.bright = 0.6 + 0.4 * Math.sin(T * 3); k = 0.12; }
       if (H) {
@@ -931,6 +1035,8 @@ const Tank = (() => {
   let sel = null, view = 'tank', dirty = false, saveT = 0, socialT = 0, ambT = 3, cardT = 0;
   let drag = null, down = null, holdT = 0, sellAllArmed = 0, releaseArmed = 0, sellArmed = 0;
   const falling = new Map(), lifted = new Map(), pops = new Map();
+  // fish due to lay a pearl kept back for you to see, and how long until each does (see materialize)
+  const layQueue = new Map();
   const met = new Map();
   const affC = new Map();
   const TSCALE = { bowl: 1.15, reed: 1.05, lily: 1.0, reef: 0.95, wreck: 0.9, palace: 0.84 };
@@ -956,7 +1062,8 @@ const Tank = (() => {
       social: rand(3, 9), pearlAt: 0, faceLock: 0, leaving: null, eatDelay: 0, bury: 0, free: false, above: false, alpha: 1,
     };
     f.flip = f.face; f.tz = f.z;
-    if (DROP[sp.rarity]) f.pearlAt = nextPearlAt(sp.rarity, 0.6, 1.3);
+    // (while you watch, fish lay a little and often: see startLay)
+    if (DROP[sp.rarity]) f.pearlAt = nextPearlAt(sp.rarity, 0.4, 0.8);
     return f;
   }
   function dims(f) {
@@ -994,10 +1101,14 @@ const Tank = (() => {
 
   /* ---------- choosing what to do next ---------- */
   function pickNext(f) {
-    f.poi = null; f.boost = 1; f.with = null; f.wantLeap = false; f.hide = 0; f.path = null;
+    f.poi = null; f.boost = 1; f.with = null; f.wantLeap = false; f.hide = 0; f.path = null; f.wantKind = null; f.beg = false; f.lead = null;
+    // (a parade's leader, done waiting for its friends: off it goes)
+    if (f.paradeP) { f.path = f.paradeP; f.paradeP = null; f.pi = 0; f.trail = 1.5; go(f, 'lap', 12, f.path[0][0], f.path[0][1], Math.max(1.25, 1.6 / f.tr.spd)); return; }
     if (f.bury > 0 && f.react && f.react.kind === 'bury') return;
     const tr = f.tr, opts = [];
     const add = (w, fn) => { if (w > 0) opts.push([w, fn]); };
+    // how it feels colours what it does: a gloomy fish idles more and plays less, a joyful one plays more
+    const mm = f.mood ?? 1, playK = mm >= 1.35 ? 1.4 : mm < 1 ? 0.5 : 1;
     add(4, () => {
       const [x, y] = spot(f);
       go(f, 'wander', rand(6, 14), x, y);
@@ -1005,19 +1116,19 @@ const Tank = (() => {
       // where a wall would hide them, fish mostly swim in front of it
       if (sc.occluders && sc.occluders.some(o => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1) && Math.random() < 0.8) f.tz = rand(0.06, 0.42);
     });
-    add(tr.A ? 3 : tr.spd < 0.6 ? 2 : 1.1, () => go(f, 'idle', rand(2.5, 6), f.x, f.y));
+    add((tr.A ? 3 : tr.spd < 0.6 ? 2 : 1.1) * (mm < 1 ? 1.8 : 1), () => go(f, 'idle', rand(2.5, 6), f.x, f.y));
     for (const p of sc.pois) {
       let w = 0;
       switch (p.kind) {
         case 'hide': w = tr.Y || tr.H ? 1.5 : 0.12; break;
         case 'perch': w = tr.V ? 4 : 0; break;
         case 'nibble': w = tr.F || ['parrotfish', 'butterflyfish', 'tang', 'triggerfish'].includes(f.id) ? 1.1 : 0.06; break;
-        case 'ride': w = tr.P ? 1.3 : tr.C ? 0.45 : 0.15; break;
+        case 'ride': w = (tr.P ? 1.3 : tr.C ? 0.45 : 0.15) * playK; break;
         case 'gather': w = (tr.C ? 0.5 : 0.08) + (p.strand ? (p.strand.glow || 0) * 2 + (tr.G ? 0.8 : 0) : 0) + (p.port ? p.port.glow * 3 : 0); break;
         case 'anemone': w = f.id === 'clownfish' ? 9 : 0; break;
         case 'shade': w = tr.Y ? 0.5 : tr.zone === 't' ? 0.45 : 0.08; break;
-        case 'through': w = tr.P ? 0.8 : 0.3; break;
-        case 'ring': w = tr.P ? 1.1 : 0.15; break;
+        case 'through': w = (tr.P ? 0.8 : 0.3) * playK; break;
+        case 'ring': w = (tr.P ? 1.1 : 0.15) * playK; break;
         // decorations: a cosy nook for a nap, and a light that fish who glow are drawn to
         case 'nap': w = tr.spd < 0.7 || tr.A ? 1.4 : 0.35; break;
         case 'glow': w = tr.G ? 2.6 : tr.C ? 0.4 : 0.1; break;
@@ -1027,7 +1138,7 @@ const Tank = (() => {
       if (tr.J && !['gather', 'glow', 'shade'].includes(p.kind)) w *= 0.15;
       add(w, () => visit(f, p));
     }
-    if (sc.balls && !tr.V && !tr.J) add(tr.P ? 1.4 : tr.C ? 0.5 : 0.08, () => { const b = pick(sc.balls); f.poi = { kind: 'ball', ball: b }; go(f, 'poi', rand(6, 10), b.x, floorAt(b.x) - b.r); });
+    if (sc.balls && !tr.V && !tr.J) add((tr.P ? 1.4 : tr.C ? 0.5 : 0.08) * playK, () => { const b = pick(sc.balls); f.poi = { kind: 'ball', ball: b }; go(f, 'poi', rand(6, 10), b.x, floorAt(b.x) - b.r); });
     if (tr.F || tr.W) add(tr.W ? 3 : 2, () => { const [x] = spot(f); go(f, 'forage', rand(6, 12), x, floorAt(x) - f.hh); });
     if (AIR.has(f.id) || (tr.zone === 't' && !tr.W)) add(0.6, () => go(f, 'surface', rand(3, 5), f.x + rand(-2, 2) * f.len, sc.surf + f.hh * 0.6));
     if (tr.react === 'leap') add(0.35, () => { go(f, 'surface', 5, f.x + f.face * f.len * 3, sc.surf + f.hh, 1.6); f.wantLeap = true; });
@@ -1089,14 +1200,17 @@ const Tank = (() => {
     f.st += dt;
     if (f.faceLock > 0) f.faceLock -= dt;
     if (f.react) { f.react.t += dt; if (f.react.t > f.react.dur) endReact(f); }
-    if (f.pearlAt && !f.leaving && (S.acc[f.uid] || 0) >= f.pearlAt) {
-      const v = Math.floor(S.acc[f.uid]);
-      S.acc[f.uid] -= v;
-      f.pearlAt = nextPearlAt(f.sp.rarity, 0.7, 1.3);
-      if (v >= 1) dropPearl(f, v);
+    // a fish with a pearl ready goes down to the sand to lay it (see startLay); one kept busy too long
+    // simply lets it go where it is
+    if (f.pearlAt && !f.leaving && !f.lay) {
+      const q = layQueue.get(f.uid), acc = S.acc[f.uid] || 0;
+      if (q ? (q.t -= dt) <= 0 && acc >= 1 : acc >= f.pearlAt) {
+        if (!startLay(f) && (f.layWait = (f.layWait || 0) + dt) > 25) { f.layWait = 0; layQueue.delete(f.uid); quickDrop(f); }
+      }
     }
+    if (f.lay && f.state !== 'lay') f.lay = null;
     if (f.leaving) { f.leaving.t += dt; f.tx = f.x + f.face * f.len; f.ty = sc.surf - f.dh; f.boost = 1.6; return; }
-    if ((f.missT = (f.missT ?? rand(4, 10)) - dt) <= 0) { f.missT = rand(4, 10); f.lonely = !!missing(f.rec); }
+    if ((f.missT = (f.missT ?? rand(4, 10)) - dt) <= 0) { f.missT = rand(4, 10); f.lonely = !!missing(f.rec); f.mood = moodOf(f.rec).mult; }
     if (f.lonely && isFree(f) && Math.random() < dt / 26) pine(f);
     if (f.free) return;
     switch (f.state) {
@@ -1128,7 +1242,7 @@ const Tank = (() => {
         const g = f.with;
         if (!g || g.leaving || f.st > f.dur) { pickNext(f); break; }
         f.tx = g.x - g.face * g.len * 0.6; f.ty = g.y; f.tz = g.z;
-        if (Math.hypot(g.x - f.x, g.y - f.y) < (f.len + g.len) * 0.7 && isFree(g)) startInteraction(f, g, mateOf(f.uid) === g.uid && Math.random() < 0.5 ? pick(['kiss', 'dance']) : 'swimwith');
+        if (Math.hypot(g.x - f.x, g.y - f.y) < (f.len + g.len) * 0.7 && isFree(g)) { const k = f.wantKind; f.wantKind = null; startInteraction(f, g, k || (mateOf(f.uid) === g.uid && Math.random() < 0.5 ? pick(['kiss', 'dance']) : 'swimwith')); }
         break;
       }
       case 'surface':
@@ -1138,7 +1252,9 @@ const Tank = (() => {
           if (f.wantLeap) break;
           if (!f.gulpedAir) { f.gulpedAir = true; ripple(f.x + f.face * f.len * 0.4, sc.surf, 0.6); TankEnv.bubble(sc, f.x + f.face * f.len * 0.4, f.y, U * 0.4, { z: f.z }); }
         }
-        if (f.st > f.dur) { f.gulpedAir = false; pickNext(f); }
+        // a hungry fish at the top keeps mouthing at the surface, where food comes from
+        if (f.beg && f.y < sc.surf + f.hh * 2 && (f.begT = (f.begT || 0) - dt) <= 0) { f.begT = rand(0.6, 1.1); f.gulp = 1; ripple(f.x + f.face * f.len * 0.4, sc.surf, 0.45); }
+        if (f.st > f.dur) { f.gulpedAir = false; f.beg = false; pickNext(f); }
         break;
       case 'aim': {
         const tg = sc.target;
@@ -1149,6 +1265,7 @@ const Tank = (() => {
         break;
       }
       case 'eat': eatTick(f, dt); break;
+      case 'lay': layTick(f, dt); break;
       case 'chase': if (!drag) pickNext(f); else { f.tx = drag.x - f.face * f.len * 0.4; f.ty = drag.y; if (f.st > 8) pickNext(f); } break;
       case 'nuzzle':
         if (near(f, f.len * 0.35) && !f.nuzzled) { f.nuzzled = true; f.wobble = 1; TankEnv.bubble(sc, f.x + f.face * f.len * 0.45, f.y - f.hh * 0.2, U * 0.4, { z: 0 }); play('boop'); }
@@ -1161,6 +1278,14 @@ const Tank = (() => {
         break;
       }
       case 'social': if (!f.int) pickNext(f); break;
+      case 'follow': {
+        // one of a little parade: close behind the fish ahead, nose to tail
+        const g = f.lead;
+        if (!g || g.leaving || f.st > f.dur || !(['lap', 'follow'].includes(g.state) || g.paradeP)) { f.lead = null; pickNext(f); break; }
+        f.tx = g.x - g.flip * (g.len + f.len) * 0.55; f.ty = g.y + Math.sin(T * 2 + f.uid) * U * 0.5; f.tz = g.tz; f.boost = 1.5;
+        if (Math.random() < dt * 2.5) TankEnv.bubble(sc, f.x - f.face * f.len * 0.5, f.y, U * rand(0.1, 0.22), { z: f.z });
+        break;
+      }
       default: if (f.st > (f.dur || 4)) pickNext(f);
     }
   }
@@ -1172,7 +1297,7 @@ const Tank = (() => {
       switch (p.kind) {
         case 'hide': f.hide = 1; f.boost = 0.4; if (p.face) { f.face = p.face; f.faceLock = 0.5; } break;
         case 'perch': f.boost = 0.25; f.ty = p.y + Math.sin(T * 0.8 + f.uid) * U * 0.6; break;
-        case 'nibble': f.tx = p.x + Math.sin(T * 5 + f.uid) * f.len * 0.12; f.boost = 0.6; if (Math.random() < dt * 1.2) sparkle(p.x, p.y, 'rgba(255,255,255,0.6)', 1, 0.5); break;
+        case 'nibble': f.tx = p.x + Math.sin(T * 5 + f.uid) * f.len * 0.12; f.boost = 0.6; if (Math.random() < dt * 1.2) sparkle(p.x, p.y, 'rgba(255,255,255,0.6)', 1, 0.5); if (Math.random() < dt * 2) TankEnv.brush(sc, p.x, p.y, f.len * 0.6, 0.07, f.face); break;
         case 'ride': f.ty = sc.surf + f.hh * 1.5; f.tx = p.x + Math.sin(T * 3 + f.uid) * U * 1.5; f.boost = 1.4; f.wobble = Math.max(f.wobble, 0.3); if (f.y < sc.surf + f.hh * 2.5) pickNext(f); break;
         case 'gather': f.face = Math.sign(p.x - f.x) || f.face; f.faceLock = 0.3; f.boost = 0.4; break;
         case 'anemone': f.tx = p.x + Math.sin(T * 1.7 + f.uid) * p.r * 0.6; f.ty = p.y + Math.cos(T * 1.3 + f.uid) * p.r * 0.3; f.boost = 0.7; f.wobble = Math.max(f.wobble, 0.25); break;
@@ -1224,6 +1349,7 @@ const Tank = (() => {
     let sp = base * f.boost * (f.state === 'idle' || (f.state === 'poi' && f.arrived && f.poi && ['hide', 'perch', 'shade', 'gather'].includes(f.poi.kind)) ? 0.35 : 1);
     if (f.react && f.react.kind === 'bubble') sp *= 0.15;
     if (f.state === 'eat') sp *= 1.45;
+    else if (f.mood < 1 && f.boost <= 1) sp *= 0.8;
     // the fish being looked at keeps to the open water its card leaves, so it is never behind it
     if (f === sel && cardZone) {
       const z = cardZone, hx = f.len * 0.5, hy = f.hh;
@@ -1236,7 +1362,8 @@ const Tank = (() => {
     const dx = f.tx - f.x, dy = f.ty - f.y, d = Math.hypot(dx, dy) || 1;
     const arrive = clamp(d / (f.len * 1.1), 0, 1);
     let dvx = dx / d * sp * arrive, dvy = dy / d * sp * arrive;
-    if (!f.tr.V && !f.tr.J && !f.tr.E && f.state !== 'loop' && f.state !== 'leap') dvy = clamp(dvy, -sp * 0.65, sp * 0.65);
+    // (fish mostly swim level; one going down to lay a pearl dives more steeply)
+    if (!f.tr.V && !f.tr.J && !f.tr.E && f.state !== 'loop' && f.state !== 'leap') { const vk = f.state === 'lay' || f.beg ? 0.9 : 0.65; dvy = clamp(dvy, -sp * vk, sp * vk); }
     // a jellyfish rises a little with every pulse of its bell, and sinks between
     if (f.tr.J) dvy += (Math.sin(f.wave) - 0.15) * base * 0.7;
     for (const o of fish) {
@@ -1294,8 +1421,8 @@ const Tank = (() => {
   }
 
   /* ================= Meeting one another ================= */
-  const GAIN = { greet: 1.5, circle: 1.2, swimwith: 3, kiss: 4, dance: 5, tag: 2.5, boop: 2, flare: 0.3, puff: 0.5, shy: 0.4, ring: 3, clean: 3, lure: 1, escort: 3, huff: 0 };
-  const DUR = { greet: 2.4, circle: 3.8, swimwith: 7.5, kiss: 2.6, dance: 5.5, tag: 5.5, boop: 1.9, flare: 3, puff: 3.4, shy: 0.2, ring: 4.6, clean: 5.5, lure: 4.2, escort: 8, huff: 2.4 };
+  const GAIN = { greet: 1.5, circle: 1.2, swimwith: 3, kiss: 4, dance: 5, tag: 2.5, boop: 2, flare: 0.3, puff: 0.5, shy: 0.4, ring: 3, clean: 3, lure: 1, escort: 3, huff: 0, twirl: 2.5 };
+  const DUR = { greet: 2.4, circle: 3.8, swimwith: 7.5, kiss: 2.6, dance: 5.5, tag: 5.5, boop: 1.9, flare: 3, puff: 3.4, shy: 0.2, ring: 4.6, clean: 5.5, lure: 4.2, escort: 8, huff: 2.4, twirl: 2.8 };
   function chooseKind(a, b) {
     const v = bond(a.uid, b.uid), mates = mateOf(a.uid) === b.uid, same = a.id === b.id, A = a.tr, B = b.tr, o = [];
     // (a ruffled pair mostly huff at each other; one getting ruffled now and then)
@@ -1332,6 +1459,7 @@ const Tank = (() => {
     met.set(bkey(a.uid, b.uid), T);
     addBond(a, b, GAIN[kind] * aff(a, b), true);
     ints.push(I);
+    ev('int:' + kind, a);
     return I;
   }
   function interact(I, dt) {
@@ -1351,8 +1479,9 @@ const Tank = (() => {
         if (I.kind === 'puff') { const p = a.id === 'puffer' ? a : b, q = p === a ? b : a; p.puff = Math.min(1, p.puff + dt * 2); if (k > 0.35) { q.face = Math.sign(q.x - p.x) || 1; } if (!I.fx && k > 0.3) { I.fx = 1; play('puff'); } }
         break;
       }
-      case 'circle': case 'dance': {
-        const R = (a.len + b.len) * (I.kind === 'dance' ? 0.42 : 0.55), w = I.kind === 'dance' ? 2.3 : 1.6;
+      case 'circle': case 'dance': case 'twirl': {
+        const R = (a.len + b.len) * (I.kind === 'dance' ? 0.42 : I.kind === 'twirl' ? 0.36 : 0.55), w = I.kind === 'dance' ? 2.3 : I.kind === 'twirl' ? 3.6 : 1.6;
+        if (I.kind === 'twirl') { I.mid[1] = Math.max(sc.swim.y0 + R, I.mid[1] - U * 0.8 * dt); if (Math.random() < dt * 9) sparkle(I.mid[0] + rand(-1, 1) * R, I.mid[1] + rand(-0.5, 0.5) * R, '#fff1c2', 1, 0.5); }
         if (I.kind === 'dance') I.mid[1] = Math.max(sc.swim.y0 + R, I.mid[1] - U * 1.3 * dt);
         const th = I.t * w;
         a.tx = I.mid[0] + Math.cos(th) * R; a.ty = I.mid[1] + Math.sin(th) * R * 0.5;
@@ -1420,6 +1549,8 @@ const Tank = (() => {
     if (I.kind === 'puff') { const q = I.a.id === 'puffer' ? I.b : I.a; if (!q.leaving) flee(q, q.x - q.face, q.y, 0.9, 1.8); }
     // (a huff over, both turn their backs and swim off their separate ways)
     if (I.kind === 'huff') { if (!I.a.leaving) flee(I.a, I.b.x, I.b.y, 1.1, 1.5); if (!I.b.leaving) flee(I.b, I.a.x, I.a.y, 1.1, 1.5); }
+    // (a twirl ends with both spinning off, bright with it)
+    if (I.kind === 'twirl') { for (const f of [I.a, I.b]) if (!f.leaving && !f.free && !f.react) { startReact(f, 'spin', f.x, f.y); f.react.dur = 0.9; } spawn({ kind: 'hello', x: I.mid[0], y: I.mid[1] - U * 2, t: 0, best: true }); }
   }
   /* Two of a kind, closest of all, become mates. */
   function celebrate(a, b) {
@@ -1442,9 +1573,149 @@ const Tank = (() => {
         if (dx > R * 2.2 || dy > R * 2.2) continue;
         const d = Math.hypot(dx, dy), dz = Math.abs(a.z - b.z);
         if (d < R * 2.2 && dz < 0.5) addBond(a, b, 0.03 * dt * aff(a, b) * fed * BOND_PACE, true);
+        if (d < R * 1.6 && dz < 0.45 && !a.int && !b.int) passing(a, b);
         if (d < R && dz < 0.4 && a.social <= 0 && b.social <= 0 && isFree(a) && isFree(b) && T - (met.get(bkey(a.uid, b.uid)) ?? -99) > 25 && Math.random() < 0.45) startInteraction(a, b);
       }
     }
+  }
+
+  /* ================= Moments =================
+     So that how each fish feels, and whom it is among, shows without a tap:
+     - passing close: friends glance round at each other with a bright little hello; fish that ruffle each
+       other turn their backs with a harrumph and swim off their separate ways;
+     - every few seconds one fish (never the same one twice running) gets up to something that suits how
+       it is: a happy one has a burst of zoomies or a twirl, plays with the scenery (a moss ball, the
+       bubbles, an arch, the decorations) or swims off to find a friend for a game; one with friends about
+       leads them in a little parade; a ruffled one keeps to the far side from the one that ruffles it, or
+       the two stare each other down and turn away; a contented one potters about; a gloomy one mopes low
+       in a corner with a sigh; and when the tank is hungry, fish come up and mouth at the surface. */
+  const passed = new Map();
+  let momentT = 3;
+  // (what happened, for tests and the console: Tank._debug.events)
+  const evlog = { on: false, list: [] };
+  const ev = (k, f) => { if (evlog.on) evlog.list.push([+T.toFixed(1), k, f ? f.id : '']); };
+  function passing(a, b) {
+    const key = bkey(a.uid, b.uid);
+    if (T - (passed.get(key) ?? -99) < 14) return;
+    if (rubOf(a.uid, b.uid) >= 25) {
+      if (!isFree(a) && !isFree(b)) return;
+      passed.set(key, T);
+      if (Math.random() > 0.7) return;
+      for (const [f, o] of [[a, b], [b, a]]) {
+        if (!isFree(f)) continue;
+        const dir = Math.sign(f.x - o.x) || 1;
+        go(f, 'wander', rand(1.3, 1.9), clamp(f.x + dir * f.len * 2.6, sc.swim.x0 + f.len, sc.swim.x1 - f.len), f.y + rand(-0.3, 0.3) * f.len, 1.6);
+        f.face = dir; f.faceLock = 1.2; f.flare = 0.5;
+        TankEnv.bubble(sc, f.x - dir * f.len * 0.1, f.y - f.hh * 0.3, U * 0.3, { z: f.z });
+      }
+      spawn({ kind: 'ruffle', x: (a.x + b.x) / 2, y: Math.min(a.y - a.dh * 0.5, b.y - b.dh * 0.5) - U * 0.5, s: 0.7, ph: rand(0, TAU), t: 0 });
+      ev('snub', a);
+      return;
+    }
+    const v = bond(a.uid, b.uid);
+    if (v < 50 || mateOf(a.uid) === b.uid || !isFree(a) || !isFree(b)) return;
+    passed.set(key, T);
+    if (Math.random() > 0.6) return;
+    for (const [f, o] of [[a, b], [b, a]]) { f.face = Math.sign(o.x - f.x) || f.face; f.faceLock = 0.9; f.wobble = Math.max(f.wobble, 0.5); }
+    spawn({ kind: 'hello', x: (a.x + b.x) / 2, y: Math.min(a.y - a.dh * 0.4, b.y - b.dh * 0.4) - U, t: 0, best: v >= 80 });
+    ev('hello', a);
+  }
+  function moments(dt) {
+    if (!sc || view !== 'tank' || (momentT -= dt) > 0) return;
+    momentT = rand(4.5, 8) * clamp(Math.sqrt(6 / Math.max(1, fish.length)), 0.55, 1.4);
+    const free = fish.filter(f => isFree(f) && f !== sel && f.alpha > 0.8 && !f.grow && T - (f.featT ?? -99) > 16);
+    if (!free.length) return;
+    const f = pick(free), md = moodOf(f.rec), mult = md.mult, sat = satiety(here), opts = [];
+    const add = (w, fn) => { if (w > 0) opts.push([w, fn]); };
+    const fb = bondsOf(f.uid).filter(b => b.v >= 50 && b.v <= 100 && mateOf(f.uid) !== b.uid && byUid(b.uid)), friends = fb.map(b => byUid(b.uid)).filter(g => !g.leaving && !g.free);
+    const rivals = md.rivals.map(byUid).filter(g => g && !g.leaving);
+    // (a best friend first, most often)
+    if (friends.length) add(mult >= 1 ? 3 : 1.2, () => playDate(f, fb[0].v >= 80 || Math.random() < 0.5 ? friends[0] : pick(friends)));
+    // (a parade only with friends close enough to fall in)
+    const pals = friends.filter(g => isFree(g) && Math.abs(g.x - f.x) < sc.iw * 0.4 && Math.abs(g.y - f.y) < sc.ih * 0.45);
+    if (pals.length >= 1 && mult >= 1) add(pals.length >= 2 ? 2 : 0.8, () => parade(f, pals));
+    if (rivals.length) add(2.6, () => keepAway(f, pick(rivals)));
+    add(mult >= 1.35 ? 3.2 : mult >= 1.1 ? 1.2 : 0, () => zoomies(f));
+    add(mult >= 1 ? 2.4 : 0.8, () => playScenery(f));
+    add(mult < 1 ? 2.8 : 0, () => mope(f));
+    add(sat < 0.3 && !f.tr.W ? 3 : 0, () => beg(f));
+    if (!opts.length) return;
+    let sum = 0; for (const o of opts) sum += o[0];
+    let r = Math.random() * sum;
+    for (const o of opts) { r -= o[0]; if (r <= 0) { o[1](); break; } }
+    f.featT = T;
+    ev('moment:' + f.state + (f.wantKind ? ':' + f.wantKind : ''), f);
+  }
+  // off to find a friend for a game: tag for the playful, a twirl, a boop or a swim together
+  function playDate(f, g) {
+    const both = (f.tr.P ? 1 : 0) + (g.tr.P ? 1 : 0);
+    f.wantKind = pick(both ? ['tag', 'twirl', 'twirl', 'boop'] : ['twirl', 'boop', 'swimwith', 'swimwith']);
+    f.with = g; go(f, 'seek', 9, g.x, g.y, 1.8);
+    // (the friend notices, turns and waits for it)
+    if (isFree(g)) { go(g, 'idle', 3, g.x, g.y); g.face = Math.sign(f.x - g.x) || g.face; g.faceLock = 2; g.featT = T; }
+  }
+  // a little parade: the fish leads its friends across the tank, nose to tail
+  function parade(f, pals) {
+    const s = sc.swim, dir = f.x < (s.x0 + s.x1) / 2 ? 1 : -1, P = [];
+    for (let i = 1; i <= 5; i++) {
+      const x = lerp(f.x, dir > 0 ? s.x1 - f.len * 1.2 : s.x0 + f.len * 1.2, i / 5), top = s.y0 + f.hh * 2, bot = floorAt(x) - f.hh * 2.5;
+      P.push([x, lerp(top, bot, 0.45 + 0.28 * Math.sin(i * 1.9 + f.uid))]);
+    }
+    // it waits a moment, facing them, for its friends to fall in behind, then sets off (see pickNext)
+    go(f, 'idle', 1.3, f.x, f.y); f.face = dir; f.faceLock = 1.3; f.paradeP = P;
+    let ahead = f;
+    for (const g of pals.slice(0, 3)) { g.lead = ahead; go(g, 'follow', 12, ahead.x, ahead.y, 1.5); g.featT = T; ahead = g; }
+    spawn({ kind: 'hello', x: f.x, y: f.y - f.dh * 0.6 - U, t: 0, best: true });
+  }
+  // a ruffled fish: the two stare each other down and turn away, or it keeps to the far side
+  function keepAway(f, r) {
+    const near2 = Math.abs(f.x - r.x) < sc.iw * 0.45 && isFree(r);
+    if (near2 && Math.random() < 0.45) {
+      for (const [a, b] of [[f, r], [r, f]]) { go(a, 'look', 1.6, a.x, a.y, 0.3); a.face = Math.sign(b.x - a.x) || a.face; a.faceLock = 1.6; startReact(a, 'flare', a.x, a.y); a.react.dur = 1.4; }
+      spawn({ kind: 'ruffle', x: (f.x + r.x) / 2, y: Math.min(f.y, r.y) - Math.max(f.dh, r.dh) * 0.6 - U, s: 0.85, ph: rand(0, TAU), t: 0 });
+      play('huff');
+      setTimeout(() => { if (!isOpen) return; for (const [a, b] of [[f, r], [r, f]]) if (!a.leaving && a.state === 'look') flee(a, b.x, b.y, 1.2, 1.6); }, 1500);
+      return;
+    }
+    const left = r.x > (sc.swim.x0 + sc.swim.x1) / 2, x = left ? rand(sc.swim.x0 + f.len, sc.swim.x0 + sc.iw * 0.3) : rand(sc.swim.x1 - sc.iw * 0.3, sc.swim.x1 - f.len);
+    go(f, 'wander', rand(5, 8), x, clamp(f.y + rand(-1, 1) * f.len, sc.swim.y0 + f.hh, floorAt(x) - f.hh), 1.25);
+    f.face = left ? -1 : 1; f.faceLock = 1;
+    TankEnv.bubble(sc, f.x, f.y - f.hh * 0.4, U * 0.32, { z: f.z });
+  }
+  // happiness bubbling over: a lap of the tank, a loop-the-loop, or a twirl and a hop
+  function zoomies(f) {
+    spawn({ kind: 'hello', x: f.x, y: f.y - f.dh * 0.5 - U, t: 0, best: false });
+    const k = Math.random();
+    if (!f.tr.V && !f.tr.J && !f.tr.W && (LAPS.has(f.id) || f.tr.P ? k < 0.55 : k < 0.3)) { f.trail = 2.5; lap(f, 2.3); return; }
+    if (!f.tr.V && !f.tr.J && !f.tr.W && k < 0.7) { startReact(f, 'loop', f.x, f.y); return; }
+    startReact(f, 'spin', f.x, f.y); f.react.dur = 1.2; f.trail = 1;
+    go(f, 'wander', 2, clamp(f.x + f.face * f.len * 1.5, sc.swim.x0 + f.len, sc.swim.x1 - f.len), Math.max(sc.swim.y0 + f.hh, f.y - f.len * 0.9), 1.7);
+  }
+  // playing with the tank itself: a moss ball to nudge along, the bubbles to ride, an arch to swim through,
+  // a decoration to look at, a plant to nibble
+  function playScenery(f) {
+    const tr = f.tr, opts = [];
+    for (const p of sc.pois) {
+      const w = { ride: tr.P ? 2 : 1, through: 1.6, ring: tr.P ? 1.5 : 0.6, gather: 1.1, glow: tr.G ? 2 : 0.8, nibble: tr.F ? 1.5 : 0.6, nap: tr.spd < 0.7 ? 0.8 : 0.2, perch: tr.V ? 2 : 0, anemone: f.id === 'clownfish' ? 3 : 0 }[p.kind] || 0;
+      if (w > 0 && !(tr.W && p.kind !== 'nibble') && !(tr.J && !['gather', 'glow'].includes(p.kind))) opts.push([w, () => visit(f, p)]);
+    }
+    if (sc.balls && !tr.V && !tr.J && !tr.W) opts.push([tr.P ? 2.5 : 1.4, () => { const b = pick(sc.balls); f.poi = { kind: 'ball', ball: b }; go(f, 'poi', rand(6, 10), b.x, floorAt(b.x) - b.r); }]);
+    if (tr.F || tr.W || !opts.length) opts.push([1, () => { const [x] = spot(f); go(f, 'forage', rand(6, 10), x, floorAt(x) - f.hh); }]);
+    let sum = 0; for (const o of opts) sum += o[0];
+    let r = Math.random() * sum;
+    for (const o of opts) { r -= o[0]; if (r <= 0) { o[1](); f.boost = Math.max(f.boost, 1.2); return; } }
+  }
+  // a gloomy fish drifts low into a corner, faces the glass and sighs
+  function mope(f) {
+    const left = f.x < (sc.swim.x0 + sc.swim.x1) / 2, x = left ? sc.swim.x0 + f.len * rand(0.8, 2) : sc.swim.x1 - f.len * rand(0.8, 2);
+    go(f, 'look', rand(4.5, 6.5), x, floorAt(x) - f.hh * rand(1.1, 1.8), 0.5);
+    f.face = left ? -1 : 1; f.faceLock = 4;
+    setTimeout(() => { if (isOpen && !f.leaving && f.state === 'look') TankEnv.bubble(sc, f.x + f.face * f.len * 0.45, f.y - f.hh * 0.3, U * 0.5, { z: f.z }); }, 1800);
+  }
+  // a hungry tank: up to the surface to mouth at it, where food comes from
+  function beg(f) {
+    go(f, 'surface', rand(5, 7), clamp(f.x + rand(-1.5, 1.5) * f.len, sc.swim.x0 + f.len, sc.swim.x1 - f.len), sc.surf + f.hh * 0.7, Math.max(1.6, 1.8 / f.tr.spd));
+    f.beg = true; f.begT = 0.4;
   }
 
   /* ================= Touch ================= */
@@ -1668,14 +1939,100 @@ const Tank = (() => {
     }
     d.x = (x0 - sc.ix0) / sc.iw; d.row = Math.floor(rand(0, 3));
   }
-  function dropPearl(f, v) {
-    const y = f.y + f.hh * 0.3;
-    const d = addDrop(clamp((f.x - sc.ix0) / sc.iw, 0.04, 0.96), v, f.sp.rarity, f.uid);
+  /* ---------- laying a pearl ----------
+     A fish with a pearl ready swims down to a clear bit of sand, gives a happy little shimmy as a light
+     gathers beneath it, lets the pearl go (it drops the last few inches and lands with a gleam), and is off
+     with a twirl and a hop, glad of it; a curious tankmate often comes over to see. Jellies and the like
+     let theirs go where they drift. While you watch, fish lay a little more often, in smaller pearls. */
+  // (a fish can break off pottering, looking about or heading to a friend to lay; not a meal or a game)
+  const canLay = f => !f.leaving && !f.react && !f.free && !f.int && ['wander', 'idle', 'forage', 'poi', 'surface', 'look', 'seek', 'gather'].includes(f.state);
+  function startLay(f) {
+    if (!sc || !canLay(f)) return false;
+    const drift = f.tr.J || f.tr.V, lo = sc.swim.x0 + f.len, hi = sc.swim.x1 - f.len;
+    // the lowest open stretch of sand within a short swim (not the top of a rock or a root), ahead by preference
+    let x = f.x, best = -Infinity;
+    if (!drift) for (let i = 0; i < 9; i++) {
+      const cx = clamp(f.x + f.face * f.len * (i - 2) * 0.7, lo, hi), sc2 = floorAt(cx) - Math.abs(cx - f.x) * 0.08;
+      if (sc2 > best) { best = sc2; x = cx; }
+    }
+    const y = drift ? f.y : floorAt(x) - f.hh - U * rand(0.5, 1);
+    f.lay = { ph: 'go', t: 0 }; f.layWait = 0;
+    f.poi = null; f.path = null; f.with = null; f.hide = 0;
+    // (it comes to the front, so the pearl lands where you can see it)
+    if (!drift) f.tz = rand(0.04, 0.14);
+    go(f, 'lay', 5, x, y, drift ? 1 : Math.max(2.6, 2.2 / f.tr.spd));
+    return true;
+  }
+  function layTick(f, dt) {
+    const L = f.lay;
+    if (!L) { pickNext(f); return; }
+    L.t += dt;
+    if (L.ph === 'go') {
+      if (near(f, Math.max(f.len * 0.45, U * 1.5)) || f.st > f.dur) { L.ph = 'shimmy'; L.t = 0; f.tx = f.x; f.ty = f.y; f.face = f.flip < 0 ? -1 : 1; f.faceLock = 1.3; }
+    } else if (L.ph === 'shimmy') {
+      f.boost = 0.35; f.wobble = Math.max(f.wobble, 0.9); f.glow = Math.max(f.glow, 0.2 + 0.5 * Math.min(1, L.t / 0.9));
+      if (Math.random() < dt * 7) TankEnv.bubble(sc, f.x + rand(-0.3, 0.3) * f.len, f.y - f.hh * 0.4, U * rand(0.1, 0.22), { z: f.z });
+      if (Math.random() < dt * 10) sparkle(f.x + rand(-0.25, 0.25) * f.len, f.y + f.hh * 0.6, RARITIES[f.sp.rarity].color, 1, 0.45);
+      if (L.t > 0.95) { L.ph = 'joy'; L.t = 0; layDrop(f); }
+    } else if (L.t > 1.6 || f.st > f.dur) { f.lay = null; pickNext(f); }
+  }
+  function layDrop(f) {
+    layQueue.delete(f.uid);
+    f.pearlAt = nextPearlAt(f.sp.rarity, 0.4, 0.8);
+    const v = Math.floor(S.acc[f.uid] || 0);
+    if (v < 1) return;
+    S.acc[f.uid] -= v;
+    const x = f.x - f.flip * f.len * 0.04, y = f.y + f.hh * 0.62, d = addDrop(clamp((x - sc.ix0) / sc.iw, 0.04, 0.96), v, f.sp.rarity, f.uid);
+    if (!d) return;
+    falling.set(d.k, { x0: x, y0: y, y, vy: U * 1.5, bounce: 0, laid: true });
+    f.gulp = 1;
+    sparkle(f.x, y, RARITIES[f.sp.rarity].color, 5, 0.9);
+    play('pearlLay', f.tier);
+    ev('lay', f);
+    // off it goes, glad of it: a twirl and a little hop up and away
+    startReact(f, 'spin', f.x, f.y); f.react.dur = 1.1;
+    go(f, 'lay', 1.8, clamp(f.x + f.face * f.len * 1.3, sc.swim.x0 + f.len, sc.swim.x1 - f.len), Math.max(sc.swim.y0 + f.hh, f.y - f.len * 1.2), 1.8);
+    if (f.tr.P || moodOf(f.rec).mult >= 1.35) f.trail = 1.2;
+    // and a curious tankmate often comes to see
+    const R = restPos(d), o = fish.filter(q => q !== f && isFree(q) && (q.tr.C || q.tr.P) && !q.tr.W && Math.hypot(q.x - R.x, q.y - R.y) < U * 45)
+      .sort((a, b) => Math.hypot(a.x - R.x, a.y - R.y) - Math.hypot(b.x - R.x, b.y - R.y))[0];
+    if (o && Math.random() < 0.75) {
+      const side = Math.sign(o.x - R.x) || 1;
+      go(o, 'gather', rand(2.5, 3.5), clamp(R.x + side * o.len * 0.75, sc.swim.x0 + o.len, sc.swim.x1 - o.len), floorAt(R.x) - o.hh - U * 0.6, 1.25);
+      o.face = -side; o.faceLock = 3;
+    }
+  }
+  // the pearl taking shape beneath a fish in its shimmy: a soft light that gathers into a little pearl
+  function drawLaying() {
+    for (const f of fish) {
+      const L = f.lay;
+      if (!L || L.ph !== 'shimmy' || f.alpha < 0.5) continue;
+      const k = Math.min(1, L.t / 0.95), e = k * k * (3 - 2 * k), x = f.x - f.flip * f.len * 0.04, y = f.y + f.hh * 0.62 + Math.sin(T * 9) * U * 0.08;
+      const col = (RARITIES[f.sp.rarity] || RARITIES.rare).color, r = U * (0.35 + 0.55 * e);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4.5);
+      g.addColorStop(0, `rgba(255,250,240,${0.55 * e})`); g.addColorStop(0.4, `rgba(240,230,255,${0.22 * e})`); g.addColorStop(1, 'rgba(240,230,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - r * 4.5, y - r * 4.5, r * 9, r * 9);
+      ctx.globalAlpha = 0.6 * e; star(ctx, x, y, r * (2.2 + Math.sin(T * 14) * 0.4), col);
+      ctx.restore();
+      const pg = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+      pg.addColorStop(0, '#ffffff'); pg.addColorStop(0.55, '#f3eefb'); pg.addColorStop(1, '#c9bedd');
+      ctx.globalAlpha = Math.min(1, e * 1.4); ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+    }
+  }
+  // (a fish kept busy too long lets its pearl go where it is)
+  function quickDrop(f) {
+    const v = Math.floor(S.acc[f.uid] || 0);
+    f.pearlAt = nextPearlAt(f.sp.rarity, 0.4, 0.8);
+    if (v < 1) return;
+    S.acc[f.uid] -= v;
+    const y = f.y + f.hh * 0.3, d = addDrop(clamp((f.x - sc.ix0) / sc.iw, 0.04, 0.96), v, f.sp.rarity, f.uid);
     if (!d) return;
     falling.set(d.k, { x0: f.x, y0: y, y, vy: 0, bounce: 0 });
     f.gulp = 1;
     sparkle(f.x, y, RARITIES[f.sp.rarity].color, 4);
     play('pearlDrop', f.tier);
+    ev('drop', f);
   }
   // where a pearl is now: falling, being drawn to a finger, popping into view, or at rest
   function pearlPos(d) {
@@ -1811,6 +2168,8 @@ const Tank = (() => {
         case 'crumb': p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-dt * 2); p.vy += U * 0.8 * dt; dead = p.t > p.life; break;
         case 'heart': p.y -= U * 2.4 * dt; p.x += Math.sin(p.t * 3 + p.ph) * U * 0.7 * dt; dead = p.t > 2; break;
         case 'spark': dead = p.t > p.life; break;
+        case 'glint': dead = p.t > 1.6; break;
+        case 'hello': p.y -= U * 1.6 * dt; dead = p.t > 1.2; break;
         case 'text': p.y -= U * 2.6 * dt; dead = p.t > 1.4; break;
         case 'collect': dead = p.t > 0.75; break;
         case 'tally': p.y -= U * 0.8 * dt; p.pop = Math.max(0, p.pop - dt * 5); dead = p.t > 1.5; break;
@@ -1841,7 +2200,10 @@ const Tank = (() => {
         continue;
       }
       F.vy = Math.min(F.vy + U * 22 * dt, U * 15); F.y += F.vy * dt;
-      if (F.y >= R.y) { F.y = R.y; F.land = 0; play('pearlLand'); puffSand(R.x, R.y + R.r, 0.5); sparkle(R.x, R.y, '#ffffff', 2, 0.6); }
+      if (F.y >= R.y) {
+        F.y = R.y; F.land = 0; play('pearlLand'); puffSand(R.x, R.y + R.r, 0.5); sparkle(R.x, R.y, '#ffffff', 2, 0.6);
+        if (F.laid) spawn({ kind: 'glint', x: R.x, y: R.y, r: R.r, col: (RARITIES[d.r] || RARITIES.rare).color, t: 0 });
+      }
     }
     for (const [k, P] of pops) {
       const was = P.t;
@@ -2127,6 +2489,27 @@ const Tank = (() => {
         case 'crumb': { const k = p.t / p.life; c.globalAlpha = 1 - k; c.fillStyle = p.col; c.fillRect(p.x - U * p.s * 0.5, p.y - U * p.s * 0.5, U * p.s, U * p.s); c.globalAlpha = 1; break; }
         case 'heart': { const a = Math.min(1, p.t * 4) * (1 - Math.max(0, p.t - 1.3) / 0.7), s = U * 1.1 * p.s * (0.7 + Math.min(0.3, p.t)); c.save(); c.globalAlpha = a; c.shadowColor = 'rgba(255,120,170,0.8)'; c.shadowBlur = U * 1.2; heartPath(c, p.x, p.y, s); c.fillStyle = '#ff8ab4'; c.fill(); c.restore(); break; }
         case 'spark': { const k = p.t / p.life; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.sin(k * Math.PI); star(c, p.x, p.y, U * 0.9 * p.s, p.col); c.restore(); break; }
+        // friends saying hello (and other bright little moments): two small stars that pop out and drift apart
+        case 'hello': {
+          const k = p.t / 1.2, a = Math.min(1, p.t * 8) * (1 - k), sp = U * (0.6 + 1.8 * Math.min(1, p.t * 3));
+          c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a;
+          const col = p.best ? '#ffd36e' : '#fff0c0';
+          star(c, p.x - sp, p.y + Math.sin(p.t * 6) * U * 0.3, U * (0.9 + 0.4 * Math.sin(p.t * 9)), col);
+          star(c, p.x + sp, p.y - U * 0.4 + Math.cos(p.t * 6) * U * 0.3, U * (0.75 + 0.35 * Math.cos(p.t * 9)), col);
+          if (p.best) star(c, p.x, p.y - U * 1.4 - p.t * U, U * 0.6, '#ffffff');
+          c.restore();
+          break;
+        }
+        // a newly laid pearl's gleam: a ring of light opening out over the sand, and a star that winks twice
+        case 'glint': {
+          const k = Math.min(1, p.t / 0.7);
+          c.save(); c.globalCompositeOperation = 'lighter';
+          if (k < 1) { c.globalAlpha = (1 - k) * 0.8; c.strokeStyle = p.col; c.lineWidth = Math.max(1, U * 0.35 * (1 - k)); c.beginPath(); c.ellipse(p.x, p.y, p.r * (1.4 + 5 * k), p.r * (0.5 + 1.8 * k), 0, 0, TAU); c.stroke(); }
+          const w = Math.max(0, Math.sin(p.t / 1.6 * Math.PI * 2)), w2 = Math.pow(w, 3);
+          c.globalAlpha = w2; star(c, p.x + p.r * 0.35, p.y - p.r * 0.45, U * 1.6 * (0.5 + 0.5 * w), '#ffffff');
+          c.restore();
+          break;
+        }
         case 'ember': { const k = p.t / p.life; c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(255,${150 + Math.round(80 * (1 - k))},80,${1 - k})`; c.beginPath(); c.arc(p.x, p.y, U * 0.35 * (1 - k * 0.5), 0, TAU); c.fill(); c.restore(); break; }
         case 'petal': {
           const a = Math.min(1, p.t * 3) * (1 - Math.max(0, p.t / p.life - 0.6) / 0.4), s = U * 0.7 * p.s;
@@ -2205,7 +2588,7 @@ const Tank = (() => {
     fishLayer(order.filter(f => f.z < 0.5), sc.tint.near);
     Deco.drawFx(ctx, sc, T);
     glows();
-    ctx.save(); ctx.clip(sc.clip); drawParts(); ctx.restore();
+    ctx.save(); ctx.clip(sc.clip); drawParts(); drawLilyLink(); drawLaying(); ctx.restore();
     TankEnv.front(ctx, sc, T, () => { ctx.save(); ctx.clip(sc.clip); drawPearls(); ctx.restore(); });
     drawSelection();
     drawGather();
@@ -2219,6 +2602,8 @@ const Tank = (() => {
     accrue(dt / 3600, true);
     stepHold(dt);
     stepLilies(dt);
+    stepLilyLink(dt);
+    moments(dt);
     socialT -= dt;
     if (socialT <= 0) { socialT = 0.12; socialTick(0.12); }
     for (const f of fish) {
@@ -2348,6 +2733,8 @@ const Tank = (() => {
     const order = fish.slice().sort((a, b) => a.z - b.z);
     let f = order.find(q => !q.hide && hit(q));
     if (f) { select(f, x, y); return; }
+    const lily = lilyAt(x, y);
+    if (lily) { tapLily(lily); return; }
     const dh = Deco.hit(sc, x, y);
     if (dh) { Deco.tap(sc, x, y, envApi); badge('decotap', { id: dh.id }); return; }
     if (TankEnv.tap(sc, x, y, envApi)) return;
@@ -2361,7 +2748,7 @@ const Tank = (() => {
     if (!$('#breed-intro').hidden) { hideIntro(); if (!S.breedIntro) breedIntro(9000); }
     badge('tap');
     reactTo(f, x, y);
-    if (!again) play('select');
+    if (!again) { play('select'); const L = lilyHere(f.uid); if (L && !(lilyLink && lilyLink.L === L)) lilyLink = { L, t: 0, quiet: true }; }
     renderCard(true);
   }
   function tapWater(x, y) {
@@ -2496,16 +2883,25 @@ const Tank = (() => {
   /* The little pictures explain themselves: hover one with a mouse, or tap it, and a word or two
      appears above it. */
   let tipEl = null, tipOn = null, tipT = 0, tipPtr = 'mouse';
-  function showTip(el, linger) {
+  function placeTip(text, r) {
     if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'mood-tip'; tipEl.setAttribute('aria-hidden', 'true'); document.body.appendChild(tipEl); }
-    tipEl.textContent = el.dataset.tip;
-    tipOn = el;
-    const r = el.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    tipEl.textContent = text;
+    const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
     const x = clamp(r.left + r.width / 2 - w / 2, 8, window.innerWidth - w - 8), y = r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8;
     tipEl.style.left = `${Math.round(x)}px`; tipEl.style.top = `${Math.round(y)}px`;
     tipEl.classList.add('on');
     clearTimeout(tipT);
+  }
+  function showTip(el, linger) {
+    placeTip(el.dataset.tip, el.getBoundingClientRect());
+    tipOn = el;
     if (linger) tipT = setTimeout(hideTip, 2800);
+  }
+  // words over a spot in the tank (a point on the page), for a while
+  function tipText(text, at, ms = 3200) {
+    placeTip(text, { left: at.x, right: at.x, top: at.y, bottom: at.y, width: 0 });
+    tipOn = null;
+    tipT = setTimeout(hideTip, ms);
   }
   function hideTip() { clearTimeout(tipT); tipOn = null; if (tipEl) tipEl.classList.remove('on'); }
   // a redraw that took away what the tip points at takes the tip too
@@ -2997,13 +3393,13 @@ const Tank = (() => {
     if (t === here) return;
     for (const I of ints.slice()) endInt(I);
     parts = []; falling.clear(); lifted.clear(); pops.clear(); lifts = []; hold = null;
-    fish = []; sel = null; down = null; drag = null; pearlHinted = false;
+    fish = []; sel = null; down = null; drag = null; pearlHinted = false; lilyLink = null;
     $('#pearl-hint').hidden = true;
     hideIntro();
     here = S.at = t; drops = sandOf(t); dirty = true;
     hideTip();
     if (decorOpen) { decorMoving = null; setTimeout(renderDecor, 0); }
-    materialize(t);
+    materialize(t, true);
     sc = null;
     layout();
     popBorn();
@@ -3281,7 +3677,7 @@ const Tank = (() => {
     const t = pickTank(o.tank);
     if (t !== here) { fish = []; sc = null; }
     here = S.at = t; drops = sandOf(t);
-    materialize(t);
+    materialize(t, true);
     S.last = Date.now();
     isOpen = true;
     view = o.list ? 'list' : 'tank';
@@ -3555,11 +3951,11 @@ const Tank = (() => {
     // mated pairs sharing a tank (each pair once), and those with a Moonlily already
     pairs: () => { if (!S) return { n: 0, free: 0 }; let n = 0, free = 0; for (const r of api.save.net) { const m = mateRec(r); if (m && r.uid < m.uid && tankOf(m) === tankOf(r)) { n++; if (!lilyOf(r.uid)) free++; } } return { n, free }; },
     _ruffle: { temper: (a, b) => tempOf(a, b), tickRubs, get rubs() { return S.rubs; }, PRONE, RUFFLED },
-    _breed: { plant, canPlant, lilies: () => lilies(), tickLilies, resolveLily, lilyOdds, get hatch() { return hatch; }, force(k) { forceRes = k; }, pairH, nursery: () => nursery() },
+    _breed: { plant, canPlant, lilies: () => lilies(), spot: L => { const b = lilyBase(L), t = lilyTop(L); return toClient((b.x + t.x) / 2, b.y * 0.4 + t.y * 0.6); }, tickLilies, resolveLily, lilyOdds, get hatch() { return hatch; }, force(k) { forceRes = k; }, pairH, nursery: () => nursery() },
     icons: { get heart() { return heartSVG(false); }, friends: FRIENDS_SVG, food: FOOD.full, ruffle: RUFFLE_SVG },
     decosIn: t => decosIn(t),
     get isOpen() { return isOpen; },
     /* for tests and the console */
-    _debug: { bond: (u1, u2, v) => { const a = byUid(u1), b = byUid(u2); if (a && b) addBond(a, b, v, true); }, get fish() { return fish; }, get sel() { return sel; }, get zone() { return cardZone; }, get sc() { return sc; }, get parts() { return parts; }, reactTo, startInteraction, select, feed, tapAt, collect, settle, pearlPos, sweep, accrue, bedValue, bedCap, tankRate, pending, baseYield, pearlSprite, moveFish, swapFish, switchTank, fishIn, placeDecor, decoJoy, get decor() { return sc && sc.decos; }, get here() { return here; }, get falling() { return falling.size; }, get lifted() { return lifted.size; } },
+    _debug: { get S() { return S; }, moments: { playDate, parade, keepAway, zoomies, playScenery, mope, beg, passing, byUid }, events: evlog, sim(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); }, lay: uid => { const f = byUid(uid); if (f) { S.acc[uid] = Math.max(S.acc[uid] || 0, 3.2); return startLay(f); } }, get layQueue() { return [...layQueue].map(([u, q]) => [u, +q.t.toFixed(2)]); }, bond: (u1, u2, v) => { const a = byUid(u1), b = byUid(u2); if (a && b) addBond(a, b, v, true); }, get fish() { return fish; }, get sel() { return sel; }, get zone() { return cardZone; }, get sc() { return sc; }, get parts() { return parts; }, reactTo, startInteraction, select, feed, tapAt, collect, settle, pearlPos, sweep, accrue, bedValue, bedCap, tankRate, pending, baseYield, pearlSprite, moveFish, swapFish, switchTank, fishIn, placeDecor, decoJoy, get decor() { return sc && sc.decos; }, get here() { return here; }, get falling() { return falling.size; }, get lifted() { return lifted.size; } },
   };
 })();

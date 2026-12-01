@@ -1026,6 +1026,13 @@ const Sound = (() => {
     squirt() { noise({ type: 'bandpass', f: 2600, f1: 1600, q: 1.5, a: 0.004, d: 0.12, gain: 0.03, wet: 0.15 }); bubble(1100, { t: 0.3, dur: 0.04, gain: 0.02 }); },
     flakes() { for (let i = 0; i < 10; i++) noise({ t: i * rand(0.03, 0.06), kind: 'white', type: 'highpass', f: 4200, q: 0.7, a: 0.002, d: 0.02, gain: 0.02, pan: rand(-0.3, 0.3), wet: 0.1 }); for (let i = 0; i < 3; i++) S.plip(); },
     pearlDrop(tier = 1) { bell(midi(91 + tier + [0, 2, -1, 4][pickV('pearlDrop', 4)]), { gain: 0.016, dur: 1.4, partials: GLASS, wet: 0.45, beat: false }); },
+    // a fish lays a pearl: a glad little two-note chirp, a bubble, and the pearl's glassy ring
+    pearlLay(tier = 1) {
+      const [a, b, c] = [[79, 84, 91], [81, 86, 93], [77, 84, 89], [83, 88, 95]][pickV('pearlLay', 4)];
+      pluck(midi(a), { gain: 0.018, dur: 0.5, wet: 0.3 }); pluck(midi(b), { t: 0.09, gain: 0.02, dur: 0.6, wet: 0.3 });
+      bubble(rand(700, 900), { t: 0.04, dur: 0.05, gain: 0.014 });
+      bell(midi(c + Math.min(tier, 4)), { t: 0.17, gain: 0.016, dur: 1.6, partials: GLASS, wet: 0.5, beat: false });
+    },
     pearlLand() { bell(midi([98, 96, 100, 93][pickV('pearlLand', 4)]), { gain: 0.01, dur: 0.5, partials: GLASS, wet: 0.3, beat: false }); },
     /* run: how many pearls into a quick run of gathering this one is; each climbs a step up a pentatonic
        ladder, and later ones in a long sweep ring shorter and softer so a sweep of fifty stays a shimmer */
