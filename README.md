@@ -1300,6 +1300,20 @@ world rather than laid over it:
 The reel track is a groove with etched graduations, the green band a piece of polished jade, the
 fish a gilded needle, and the catch ring a groove cut into a stone disc.
 
+**Type.** Two typefaces, both from Google Fonts:
+- **Fraunces** gives the game its voice: names, titles, the prompt, the catch card and the
+  scrapbook. It is a warm old-style serif with its soft axis turned right up, which rounds its
+  serifs and stroke ends and gives its italics a brushed look.
+- **Livvic** is for everything you read at a glance: buttons, labels, figures and descriptions. It
+  is a crisp humanist sans with a geometric lilt (an open single-storey g, a straight-tailed y).
+
+Livvic replaced a stock rounded sans. It was chosen from about twenty candidates, each rendered
+in the game's own HUD, fish card and market and checked at 1× for the smallest labels. It was the
+one that kept the same comfort and clarity while adding character, and it has the lining, tabular
+figures that counting pearls and XP need. It is loaded from Medium (body text keeps its weight)
+to Bold, which also stands in for the extra-bold labels. The canvas and badge lettering (pearl
+counts, badge banners) use it too.
+
 ## Sound
 
 All sound is synthesised at runtime with the Web Audio API: there are no audio files. It is

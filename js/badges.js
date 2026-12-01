@@ -521,7 +521,7 @@ const Badges = (() => {
       let s = `<circle r="38" fill="rgba(122,98,60,0.06)" stroke="${pencil}" stroke-width="1.4" stroke-dasharray="3.4 3" />`;
       if (b.secret) return `<svg viewBox="-50 -50 100 100" aria-hidden="true">${s}<text y="13" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="38" font-weight="600" fill="${pencil}" opacity="0.7">?</text></svg>`;
       s += `<g transform="${gT}" fill="none" stroke="${pencil}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" opacity="0.62">${glyph}</g>`;
-      if (banner) s += `<path d="M-25 9h50l-3.6 6.5 3.6 6.5h-50l3.6-6.5z" fill="none" stroke="${pencil}" stroke-width="1" stroke-dasharray="2.4 2"/><text y="19.4" text-anchor="middle" font-family="Nunito, sans-serif" font-size="10.5" font-weight="800" fill="${pencil}">${banner}</text>`;
+      if (banner) s += `<path d="M-25 9h50l-3.6 6.5 3.6 6.5h-50l3.6-6.5z" fill="none" stroke="${pencil}" stroke-width="1" stroke-dasharray="2.4 2"/><text y="19.4" text-anchor="middle" font-family="Livvic, sans-serif" font-size="10.5" font-weight="700" fill="${pencil}">${banner}</text>`;
       return `<svg viewBox="-50 -50 100 100" aria-hidden="true">${s}</svg>`;
     }
     let s = '';
@@ -551,7 +551,7 @@ const Badges = (() => {
     s += `<g transform="${gT}" ${stroke} stroke="#fff8e8">${glyph}</g>`;
     if (banner) {
       s += '<path d="M-26 9h52l-3.8 6.5 3.8 6.5h-52l3.8-6.5z" fill="url(#bm-ban)" stroke="rgba(90,58,20,0.45)" stroke-width="0.6"/>';
-      s += `<text y="19.6" text-anchor="middle" font-family="Nunito, sans-serif" font-size="${banner.length > 4 ? 9.6 : 10.8}" font-weight="800" fill="#4a3313">${banner}</text>`;
+      s += `<text y="19.6" text-anchor="middle" font-family="Livvic, sans-serif" font-size="${banner.length > 4 ? 9.6 : 10.8}" font-weight="700" fill="#4a3313">${banner}</text>`;
     }
     return `<svg viewBox="-50 -50 100 100" aria-hidden="true">${s}</svg>`;
   }

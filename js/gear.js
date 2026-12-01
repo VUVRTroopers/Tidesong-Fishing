@@ -560,7 +560,7 @@ const Gear = (() => {
       ctx.fillStyle = '#ff9eb5'; ctx.beginPath(); ctx.moveTo(hx - r * 0.06, hy + r * 0.14); ctx.lineTo(hx + r * 0.06, hy + r * 0.14); ctx.lineTo(hx, hy + r * 0.22); ctx.closePath(); ctx.fill();
       const zph = (t * 0.5) % 1;
       ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - zph)})`;
-      ctx.font = `700 ${Math.max(8, r * 0.7)}px sans-serif`;
+      ctx.font = `700 ${Math.max(8, r * 0.7)}px Livvic, sans-serif`;
       ctx.fillText('z', hx + r * 0.45 + zph * r * 0.5, hy - r * 0.6 - zph * r * 0.9);
     },
     frog(ctx, x, y, r, t) {

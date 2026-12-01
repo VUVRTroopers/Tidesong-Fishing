@@ -2448,11 +2448,11 @@ const Tank = (() => {
       } else if (p.kind === 'tally') {
         const a = 1 - Math.max(0, p.t - 1) / 0.5, sz = U * (2 + Math.min(1.6, Math.log10(p.n + 1) * 1.2)) * (1 + p.pop * 0.18);
         c.save(); c.globalAlpha = clamp(a, 0, 1);
-        c.font = `800 ${Math.round(sz)}px Nunito, system-ui, sans-serif`; c.textAlign = 'center';
+        c.font = `700 ${Math.round(sz)}px Livvic, system-ui, sans-serif`; c.textAlign = 'center';
         const txt = `+${fmt(p.v)}`;
         c.lineWidth = Math.max(3, sz * 0.16); c.strokeStyle = 'rgba(10,16,34,0.75)'; c.strokeText(txt, p.x, p.y);
         c.fillStyle = '#ffe9a8'; c.fillText(txt, p.x, p.y);
-        if (p.n > 1) { c.font = `700 ${Math.round(sz * 0.42)}px Nunito, system-ui, sans-serif`; c.lineWidth = 3; c.strokeText(`${p.n} pearls`, p.x, p.y + sz * 0.55); c.fillStyle = '#dfe9ff'; c.fillText(`${p.n} pearls`, p.x, p.y + sz * 0.55); }
+        if (p.n > 1) { c.font = `700 ${Math.round(sz * 0.42)}px Livvic, system-ui, sans-serif`; c.lineWidth = 3; c.strokeText(`${p.n} pearls`, p.x, p.y + sz * 0.55); c.fillStyle = '#dfe9ff'; c.fillText(`${p.n} pearls`, p.x, p.y + sz * 0.55); }
         c.restore();
       }
     }
@@ -2547,7 +2547,7 @@ const Tank = (() => {
           for (const [w, col] of [[U * 0.5, `rgba(120,200,255,${0.35 * a})`], [U * 0.16, `rgba(235,250,255,${a})`]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); p.pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
           c.restore(); break;
         }
-        case 'text': { const a = 1 - Math.max(0, p.t - 0.8) / 0.6; c.save(); c.globalAlpha = a; c.font = `800 ${Math.round(U * 2.2)}px Nunito, system-ui, sans-serif`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(10,20,30,0.7)'; c.strokeText(`+${p.v}`, p.x, p.y); c.fillStyle = '#ffe9a8'; c.fillText(`+${p.v}`, p.x, p.y); c.restore(); break; }
+        case 'text': { const a = 1 - Math.max(0, p.t - 0.8) / 0.6; c.save(); c.globalAlpha = a; c.font = `700 ${Math.round(U * 2.2)}px Livvic, system-ui, sans-serif`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(10,20,30,0.7)'; c.strokeText(`+${p.v}`, p.x, p.y); c.fillStyle = '#ffe9a8'; c.fillText(`+${p.v}`, p.x, p.y); c.restore(); break; }
         case 'ring': { const a = (1 - p.t / p.life) * 0.85; c.save(); c.translate(p.x, p.y); c.rotate(-0.15); c.beginPath(); c.ellipse(0, 0, p.r * 0.42, p.r, 0, 0, TAU); c.strokeStyle = `rgba(225,245,255,${a})`; c.lineWidth = Math.max(1.5, U * 0.5); c.stroke(); c.restore(); break; }
         case 'jet': { const k = p.t / 0.6; c.save(); c.strokeStyle = `rgba(220,245,255,${0.9 * (1 - k)})`; c.lineWidth = Math.max(1.2, U * 0.35); c.lineCap = 'round'; c.beginPath(); const e = Math.min(1, k * 2.2); c.moveTo(p.x, p.y); c.quadraticCurveTo(lerp(p.x, p.tx, 0.4), Math.min(p.y, p.ty) - U * 3, lerp(p.x, p.tx, e), lerp(p.y, p.ty, e)); c.stroke(); c.restore(); break; }
         case 'sand': { const k = p.t / p.life; c.fillStyle = `rgba(${p.col},${0.55 * (1 - k)})`; c.beginPath(); c.arc(p.x, p.y, U * (0.3 + k * 0.5), 0, TAU); c.fill(); break; }
