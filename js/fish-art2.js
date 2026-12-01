@@ -2953,7 +2953,16 @@
       ctx.arc(b2[0], b2[1], r1, ang + Math.PI / 2, ang - Math.PI / 2, true);
       ctx.lineTo(a[0] - nx * r0, a[1] - ny * r0); ctx.arc(a[0], a[1], r0, ang - Math.PI / 2, ang + Math.PI / 2, true); ctx.closePath();
     };
+    // her shimmer forms, in the tail and its fins: Pearl, Abyssal and Prismatic
+    const TAILS = [
+      { tail: [[0, '#13706a'], [0.35, '#23a08c'], [0.7, '#4cc8a8'], [1, '#a4ead2']], fluke: ['rgba(30,150,138,0.96)', 'rgba(70,206,176,0.85)', 'rgba(255,214,120,0.85)'], fin: 'rgba(120,220,190,0.65)', frill: 'rgba(150,236,206,0.4)', line: 'rgba(10,70,64,0.45)', hi: 'rgba(255,220,130,0.6)', edge: 'rgba(10,70,64,0.6)' },
+      { tail: [[0, '#a67a98'], [0.35, '#e4c0d4'], [0.7, '#f6e2ec'], [1, '#fff8fb']], fluke: ['rgba(236,196,216,0.96)', 'rgba(255,236,244,0.9)', 'rgba(255,214,120,0.9)'], fin: 'rgba(250,220,236,0.7)', frill: 'rgba(255,236,246,0.5)', line: 'rgba(150,90,120,0.4)', hi: 'rgba(255,226,150,0.75)', edge: 'rgba(120,70,100,0.55)' },
+      { tail: [[0, '#041228'], [0.35, '#0a3a6a'], [0.7, '#0a8aa0'], [1, '#6ae8e0']], fluke: ['rgba(8,30,70,0.96)', 'rgba(20,120,150,0.88)', 'rgba(120,255,230,0.9)'], fin: 'rgba(40,150,180,0.65)', frill: 'rgba(110,240,230,0.45)', line: 'rgba(120,240,255,0.35)', hi: 'rgba(130,255,235,0.7)', edge: 'rgba(0,20,40,0.7)', glow: true },
+      { tail: null, fluke: null, fin: 'rgba(255,220,250,0.6)', frill: 'rgba(255,255,255,0.45)', line: 'rgba(255,255,255,0.35)', hi: 'rgba(255,255,255,0.8)', edge: 'rgba(60,40,90,0.5)', prism: true },
+    ];
+    const prism = (ctx, x0, x1, y, t, a = 1) => { const g = ctx.createLinearGradient(x0, y, x1, y); for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsla(${((i * 60 + t * 40) % 360).toFixed(0)},85%,${i % 2 ? 72 : 64}%,${a})`); return g; };
     reg('mermaid', (ctx, t) => {
+      const TL = TAILS[FishArt.variant || 0] || TAILS[0];
       const flow = Math.sin(t * 1.3), N = 16, pts = [], ws = [];
       for (let i = 0; i <= N; i++) {
         const u = i / N;
@@ -2966,7 +2975,7 @@
       // ---- the fluke: two flowing lobes, sea-green turning gold at the edges
       for (const d of [-1, 1]) {
         const res = ribbon(ctx, end[0] + Math.cos(dirA) * -3, end[1] + Math.sin(dirA) * -3, dirA + d * 0.6, 50, s => 3 + 18 * Math.sin(Math.min(1, s * 1.1) * Math.PI * 0.6), t, { freq: 1.5, k: 3, amp: 10, phase: d * 0.8 });
-        ctx.fillStyle = lg(ctx, end[0], end[1], end[0] + Math.cos(dirA + d * 0.6) * 60, end[1] + Math.sin(dirA + d * 0.6) * 60, [[0, 'rgba(30,150,138,0.96)'], [0.55, 'rgba(70,206,176,0.85)'], [1, 'rgba(255,214,120,0.85)']]); ctx.fill();
+        ctx.fillStyle = TL.prism ? prism(ctx, end[0] - 60, end[0], end[1], t, 0.9) : lg(ctx, end[0], end[1], end[0] + Math.cos(dirA + d * 0.6) * 60, end[1] + Math.sin(dirA + d * 0.6) * 60, [[0, TL.fluke[0]], [0.55, TL.fluke[1]], [1, TL.fluke[2]]]); ctx.fill();
         ribbonRays(ctx, res, 8, 'rgba(255,240,180,0.45)');
         res.build(); ctx.strokeStyle = 'rgba(255,210,110,0.85)'; ctx.lineWidth = 1.3; ctx.stroke();
       }
@@ -2974,18 +2983,19 @@
       {
         const i0 = 5, i1 = 10, base = [], tip = [];
         for (let i = i0; i <= i1; i++) { const [x, y] = pts[i]; base.push([x, y - ws[i] + 2]); tip.push([x - 6, y - ws[i] - 9 * Math.sin(((i - i0) / (i1 - i0)) * Math.PI) - Math.sin(t * 3 + i) * 1.5]); }
-        fin(ctx, () => { ctx.beginPath(); ctx.moveTo(base[0][0], base[0][1]); through(ctx, tip, false); for (let i = base.length - 1; i >= 0; i--) ctx.lineTo(base[i][0], base[i][1]); ctx.closePath(); }, 'rgba(150,236,206,0.4)', { edge: 'rgba(255,214,120,0.7)', ew: 0.9, fan: [base[2][0] + 10, base[2][1] + 8, 'rgba(255,240,190,0.35)', 30] });
+        fin(ctx, () => { ctx.beginPath(); ctx.moveTo(base[0][0], base[0][1]); through(ctx, tip, false); for (let i = base.length - 1; i >= 0; i--) ctx.lineTo(base[i][0], base[i][1]); ctx.closePath(); }, TL.frill, { edge: 'rgba(255,214,120,0.7)', ew: 0.9, fan: [base[2][0] + 10, base[2][1] + 8, 'rgba(255,240,190,0.35)', 30] });
       }
       // ---- the tail: green scales edged in gold, following its sway
       const tailP = spineBody(ctx, pts, ws);
-      tailP(); ctx.fillStyle = lg(ctx, 0, -14, 0, 26, [[0, '#13706a'], [0.35, '#23a08c'], [0.7, '#4cc8a8'], [1, '#a4ead2']]); ctx.fill();
+      tailP(); ctx.fillStyle = TL.prism ? prism(ctx, -110, 40, 0, t) : lg(ctx, 0, -14, 0, 26, TL.tail); ctx.fill();
       clipTo(ctx, tailP, () => {
         for (let i = 0; i < N; i++) {
           const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], ang = Math.atan2(y1 - y0, x1 - x0), w = ws[i];
           for (let k = -3; k <= 3; k++) {
             const off = (i % 2) * 0.5, v = (k + off) / 3.3, x = x0 + (-Math.sin(ang)) * v * w, y = y0 + Math.cos(ang) * v * w, r = 2.2 + w * 0.2;
-            ctx.beginPath(); ctx.arc(x, y, r, ang - Math.PI / 2, ang + Math.PI / 2); ctx.strokeStyle = 'rgba(10,70,64,0.45)'; ctx.lineWidth = 1.1; ctx.stroke();
-            ctx.beginPath(); ctx.arc(x - Math.cos(ang) * 0.8, y - Math.sin(ang) * 0.8, r * 0.78, ang - Math.PI * 0.35, ang + Math.PI * 0.35); ctx.strokeStyle = 'rgba(255,220,130,0.6)'; ctx.lineWidth = 0.9; ctx.stroke();
+            ctx.beginPath(); ctx.arc(x, y, r, ang - Math.PI / 2, ang + Math.PI / 2); ctx.strokeStyle = TL.line; ctx.lineWidth = 1.1; ctx.stroke();
+            ctx.beginPath(); ctx.arc(x - Math.cos(ang) * 0.8, y - Math.sin(ang) * 0.8, r * 0.78, ang - Math.PI * 0.35, ang + Math.PI * 0.35); ctx.strokeStyle = TL.hi; ctx.lineWidth = 0.9; ctx.stroke();
+            if (TL.glow && (i + k) % 3 === 0) { circle(ctx, x, y, 1.4); ctx.fillStyle = `rgba(140,255,240,${0.55 + 0.4 * Math.sin(t * 2 + i + k)})`; ctx.fill(); }
           }
         }
         // a gleam running down the tail
@@ -2993,10 +3003,10 @@
         ctx.fillStyle = lg(ctx, sx - 22, -30, sx + 22, 30, [[0, 'rgba(255,250,220,0)'], [0.5, 'rgba(255,250,220,0.45)'], [1, 'rgba(255,250,220,0)']]); ctx.fillRect(-130, -40, 170, 80);
         ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); through(ctx, pts.map(([x, y], i) => [x, y - ws[i] * 0.55]), true); through(ctx, pts.slice().reverse().map(([x, y], i, a) => [x, y - ws[a.length - 1 - i] * 0.2]), false); ctx.closePath(); ctx.fill();
       });
-      tailP(); ctx.strokeStyle = 'rgba(10,70,64,0.6)'; ctx.lineWidth = 1.4; ctx.stroke();
+      tailP(); ctx.strokeStyle = TL.edge; ctx.lineWidth = 1.4; ctx.stroke();
       // the little fin at her hip
       { const [fx, fy] = pts[2], fb = fy + ws[2] - 2;
-        fin(ctx, () => { ctx.beginPath(); ctx.moveTo(fx + 8, fb); ctx.quadraticCurveTo(fx, fb + 14 + flow * 2, fx - 18, fb + 15 + flow * 3); ctx.quadraticCurveTo(fx - 10, fb + 7, fx - 8, fb - 1); ctx.closePath(); }, 'rgba(120,220,190,0.65)', { edge: 'rgba(255,214,120,0.85)', ew: 1, fan: [fx + 6, fb, 'rgba(255,240,180,0.4)', 18] }); }
+        fin(ctx, () => { ctx.beginPath(); ctx.moveTo(fx + 8, fb); ctx.quadraticCurveTo(fx, fb + 14 + flow * 2, fx - 18, fb + 15 + flow * 3); ctx.quadraticCurveTo(fx - 10, fb + 7, fx - 8, fb - 1); ctx.closePath(); }, TL.fin, { edge: 'rgba(255,214,120,0.85)', ew: 1, fan: [fx + 6, fb, 'rgba(255,240,180,0.4)', 18] }); }
 
       // ---- hair behind her head, trailing back in the water in copper waves
       const backHair = () => {

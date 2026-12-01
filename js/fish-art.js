@@ -2755,5 +2755,6 @@ const FishArt = (() => {
   };
   function add(id, fn, box) { ART[id] = fn; BOX[id] = box; }
 
-  return { drawFitted, drawShowcase, drawRaw, aura, sparkle, BOX, hexA, kit, add, has: id => !!ART[id], set pose(p) { POSE = p; } };
+  // variant: a shimmer form that a drawing paints itself (the mermaid's), set while it is drawn (js/fish-gl.js)
+  return { drawFitted, drawShowcase, drawRaw, aura, sparkle, BOX, hexA, kit, add, has: id => !!ART[id], set pose(p) { POSE = p; }, variant: 0 };
 })();

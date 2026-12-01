@@ -884,6 +884,60 @@ const Sound = (() => {
       pluck(midi(tr(b)), { t: 0.22, gain: 0.05, dur: 1.7, bright: 0.25, wet: 0.27 });
     },
 
+    /* ---- shimmer, Moonlilies and the young ----
+       All glass and moonlight: a shimmering fish rings a rainbow run of glass bells (longer and wider for
+       the rarer), a Moonlily is planted with a soft rustle of sand and a rising pair of notes, closes with
+       a hush, sends up its seed-pearl on a slow climbing shimmer and cracks it with a bright pop, or wilts
+       on a falling sigh; and a young one's card opens on a lullaby the music box might play. */
+    shiny(tier = 1) {
+      const n = 7 + Math.min(4, tier | 0) * 2, root = tr([84, 86, 81][pickV('shiny', 3)]);
+      const run = [0, 4, 7, 12, 16, 19, 24, 28, 31, 36, 40, 43, 48, 52, 55];
+      for (let i = 0; i < n; i++) bell(midi(root + run[i] - 12), { t: i * 0.045, a: 0.003, gain: 0.016, dur: 1.6 + i * 0.05, partials: GLASS, pan: Math.sin(i * 1.3) * 0.7, wet: 0.55, beat: false });
+      noise({ type: 'bandpass', f: 3000, f1: 7000, fTime: 0.6, q: 2, a: 0.08, d: 0.7, gain: 0.014, pan: -0.5, panTo: 0.5, panTime: 0.7, wet: 0.6 });
+      glow(midi(root - 24), { t: 0.1, a: 0.3, hold: 0.4, d: 2.2, gain: 0.018, lp: 1400, wet: 0.45 });
+    },
+    lilyPlant() {
+      noise({ type: 'lowpass', f: 900, q: 0.7, a: 0.02, d: 0.25, gain: 0.03, wet: 0.2 });
+      for (let i = 0; i < 4; i++) bubble(rand(500, 900), { t: 0.06 + i * 0.07, dur: rand(0.04, 0.07), gain: 0.016, pan: rand(-0.3, 0.3), wet: 0.35 });
+      const [a, b, c] = [[76, 81, 88], [74, 79, 86], [72, 79, 84]][pickV('lilyPlant', 3)];
+      bell(midi(a), { t: 0.12, gain: 0.022, dur: 2.2, partials: GLASS, wet: 0.5 });
+      bell(midi(b), { t: 0.3, gain: 0.02, dur: 2.6, partials: GLASS, wet: 0.55 });
+      bell(midi(c), { t: 0.5, gain: 0.014, dur: 3, partials: GLASS, wet: 0.6, beat: false });
+    },
+    lilyClose() {
+      noise({ type: 'bandpass', f: 2400, f1: 700, fTime: 0.8, q: 1.2, a: 0.2, d: 0.6, gain: 0.018, wet: 0.5 });
+      glow(midi(64), { a: 0.5, hold: 0.3, d: 1.4, gain: 0.016, lp: 1200, wet: 0.5 });
+    },
+    lilyRise() {
+      for (let i = 0; i < 9; i++) bell(midi(79 + [0, 2, 4, 7, 9, 12, 14, 16, 19][i]), { t: i * 0.11, a: 0.004, gain: 0.009 + i * 0.0012, dur: 1.2, partials: GLASS, pan: (i / 8 - 0.5) * 0.4, wet: 0.6, beat: false });
+      glow(midi(55), { a: 0.9, hold: 0.2, d: 1.2, gain: 0.016, lp: 1200, wet: 0.5 });
+    },
+    hatch(tier = 1) {
+      // a bright pop of glass, a breath of air, and a chord that opens out
+      bubble(rand(900, 1100), { dur: 0.05, gain: 0.03, wet: 0.3 });
+      noise({ type: 'highpass', f: 3200, q: 0.7, a: 0.002, d: 0.09, gain: 0.03, wet: 0.3 });
+      const chord = [[0, 7, 12, 16, 19], [0, 4, 7, 12, 16, 21], [0, 7, 11, 14, 19, 24]][Math.min(2, Math.max(0, (tier | 0) - 1))];
+      chord.forEach((n, i) => bell(midi(tr(72 + n)), { t: 0.04 + i * 0.035, a: 0.004, gain: 0.02, dur: 2.4, partials: GLASS, pan: (i / (chord.length - 1) - 0.5) * 0.9, wet: 0.5 }));
+      pluck(midi(tr(60)), { t: 0.03, gain: 0.04, dur: 2, bright: 0.22, wet: 0.3 });
+    },
+    born(tier = 1) {
+      // a little lullaby on the music box, under the seed-pearl as it trembles
+      const P = [[[84, 0], [88, 0.18], [91, 0.36], [88, 0.54], [86, 0.72]], [[81, 0], [84, 0.18], [88, 0.36], [86, 0.54], [84, 0.72]], [[79, 0], [84, 0.18], [86, 0.36], [88, 0.54], [91, 0.72]]][pickV('born', 3)];
+      for (const [n, t] of P) bell(midi(tr(n)), { t, a: 0.003, gain: 0.018 + tier * 0.001, dur: 1.4, partials: GLASS, wet: 0.45, beat: false });
+      glow(midi(tr(60)), { a: 0.6, hold: 0.4, d: 1.6, gain: 0.014, lp: 1100, wet: 0.45 });
+    },
+    lilyWilt() {
+      [[81, 0], [79, 0.22], [76, 0.44], [72, 0.7]].forEach(([n, t]) => bell(midi(tr(n)), { t, gain: 0.014, dur: 1.6, partials: GLASS, wet: 0.55, beat: false }));
+      noise({ type: 'bandpass', f: 1800, f1: 500, fTime: 1.6, q: 1, a: 0.3, d: 1.2, gain: 0.014, wet: 0.5 });
+    },
+    /* A day's tide claimed: a wave washing in, and a climbing run of bells that grows with the run of days. */
+    tide(day = 1) {
+      noise({ type: 'bandpass', f: 500, f1: 1400, fTime: 0.5, q: 0.8, a: 0.25, d: 0.8, gain: 0.03, pan: -0.4, panTo: 0.4, panTime: 0.9, wet: 0.4 });
+      const run = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], k = 3 + Math.min(7, day);
+      for (let i = 0; i < k; i++) bell(midi(tr(72 + run[i])), { t: 0.18 + i * 0.07, a: 0.004, gain: 0.02, dur: 1.8, partials: GLASS, pan: (i / (k - 1) - 0.5) * 0.8, wet: 0.45 });
+      if (day >= 7) glow(midi(tr(48)), { t: 0.2, a: 0.5, hold: 0.6, d: 2.4, gain: 0.024, lp: 1000, wet: 0.4 });
+    },
+
     /* ---- the aquarium ---- */
     tankOpen() {
       for (let i = 0; i < 5; i++) bubble(rand(500, 1100), { t: i * 0.06 + rand(0, 0.03), dur: rand(0.04, 0.08), gain: 0.028, pan: rand(-0.5, 0.5), wet: 0.35 });

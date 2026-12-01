@@ -520,26 +520,105 @@ const VALUE = { common: 12, rare: 45, epic: 160, legendary: 1200, extreme: 5000 
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
-/* Sale price from rarity, weight and length (bigger fish within a species are worth more). */
-function fishValue(id, kg, cm) {
-  const sp = SPECIES[id];
-  const kgU = clamp01((kg - sp.kg[0]) / (sp.kg[1] - sp.kg[0]));
-  const cmU = clamp01((cm - sp.cm[0]) / (sp.cm[1] - sp.cm[0]));
-  return Math.max(1, Math.round(VALUE[sp.rarity] * (sp.worth || 1) * (0.7 + 0.4 * kgU + 0.3 * cmU)));
+/* ================= Genes and shimmer =================
+   Every fish carries two genes an aquarist cares about (its record's `g`):
+   - size, g.s (0..1): where its length and weight sit in its kind's range. A caught fish's is simply
+     where it sits; a bred one's comes from its parents: their mean, give or take, and now and then a
+     growth spurt. Big parents have big young.
+   - shimmer, g.a: two alleles, one from each parent. 0 is the ordinary form; 1, 2, 3 are its kind's
+     shimmer forms (one for Commons and Rares, two for Epics, three for Legendary and Extreme fish).
+     Shimmer is recessive: a fish shows a shimmer form only when both its alleles are shimmer ones (the
+     lower-numbered form shows when they differ, so the last form, the rarest, shows only when both
+     alleles are it). A fish with one shimmer allele looks ordinary but carries it; half the time a
+     faint shimmer in its scales gives it away (`tell`), and the young of a shimmering parent are known
+     to carry it (`known`).
+   In the wild a fish's alleles are each a shimmer one with chance q, so about 2q of wild fish carry the
+   shimmer, and a wild fish shimmers a quarter less often than q squared: very slightly less often than
+   two ordinary carriers, found by chance, would breed one. Two known carriers raise a shimmering young
+   a quarter of the time; a shimmering fish and a carrier, half the time. */
+const SHIMMER = {
+  forms: { common: 1, rare: 1, epic: 2, legendary: 3, extreme: 3 },
+  q: { common: 0.07, rare: 0.055, epic: 0.045, legendary: 0.035, extreme: 0.03 },
+  // which form a shimmer allele is, for kinds with one, two or three forms
+  w: [[1], [0.65, 0.35], [0.55, 0.3, 0.15]],
+  // what a shimmering fish is worth, as a multiple of an ordinary one, by form
+  mult: { common: [1, 6], rare: [1, 5], epic: [1, 4, 5], legendary: [1, 3, 3.6, 4.5], extreme: [1, 3, 3.6, 4.5] },
+  tell: 0.5, mutate: 0.005, wildDamp: 0.25,
+};
+const formsOf = id => SHIMMER.forms[(SPECIES[id] || {}).rarity] || 1;
+/* The form a fish shows: 0 ordinary, else its shimmer form. */
+const shimmerOf = a => (a && a[0] && a[1] ? Math.min(a[0], a[1]) : 0);
+const carries = a => !!(a && (a[0] || a[1]));
+function shimmerAllele(id, rnd = Math.random) {
+  const n = formsOf(id), w = SHIMMER.w[n - 1];
+  let r = rnd(), k = 0;
+  while (k < n - 1 && r > w[k]) { r -= w[k]; k++; }
+  return k + 1;
 }
-
-/* Roll the size of a freshly caught fish. Most are modest; trophies are rare. */
-function rollFish(id) {
-  const sp = SPECIES[id];
-  const size = Math.pow(Math.random(), 1.6);
-  const jitter = () => (Math.random() - 0.5) * 0.14;
-  const cmU = clamp01(size + jitter());
-  const kgU = clamp01(Math.pow(size, 1.1) + jitter());
+/* A wild fish's genes. */
+function wildGenes(id, s, rnd = Math.random) {
+  const q = SHIMMER.q[SPECIES[id].rarity] || 0.05;
+  const a = [rnd() < q ? shimmerAllele(id, rnd) : 0, rnd() < q ? shimmerAllele(id, rnd) : 0];
+  if (a[0] && a[1] && rnd() < SHIMMER.wildDamp) a[1] = 0;
+  return { s: clamp01(s), a };
+}
+/* A newborn's genes, from its parents' (each passes one of its two shimmer alleles; once in a long
+   while an ordinary allele turns shimmer on the way). */
+function breedGenes(A, B, rnd = Math.random) {
+  const gA = A.g || { s: 0.5, a: [0, 0] }, gB = B.g || { s: 0.5, a: [0, 0] }, id = A.id;
+  const gauss = () => { let u = 0; for (let i = 0; i < 4; i++) u += rnd(); return (u - 2) / 0.577; };
+  let s = (gA.s + gB.s) / 2 + gauss() * 0.1;
+  if (rnd() < 0.06) s += 0.12 + rnd() * 0.08; // a growth spurt
+  const pass = g => { let x = g.a[rnd() < 0.5 ? 0 : 1] || 0; if (!x && rnd() < SHIMMER.mutate) x = shimmerAllele(id, rnd); return x; };
+  return { s: clamp01(s), a: [pass(gA), pass(gB)] };
+}
+/* Length and weight for a size gene (a little scatter, so two siblings are not twins in every way). */
+function sizeFromGene(id, s, rnd = Math.random, spread = 0.14) {
+  const sp = SPECIES[id], jitter = () => (rnd() - 0.5) * spread;
+  const cmU = clamp01(s + jitter()), kgU = clamp01(Math.pow(s, 1.1) + jitter());
   const cm = Math.round((sp.cm[0] + (sp.cm[1] - sp.cm[0]) * cmU) * 10) / 10;
   // (to the gram for the tiny ones, to ten grams for the rest)
   const rawKg = sp.kg[0] + (sp.kg[1] - sp.kg[0]) * kgU, kg = rawKg < 0.1 ? Math.max(0.001, Math.round(rawKg * 1000) / 1000) : Math.round(rawKg * 100) / 100;
-  return { id, kg, cm, size, value: fishValue(id, kg, cm) };
+  return { kg, cm };
 }
+
+/* Sale price from rarity, weight, length and shimmer (bigger fish within a species are worth more, and a
+   shimmering one several times more). */
+function fishValue(id, kg, cm, v = 0) {
+  const sp = SPECIES[id];
+  const kgU = clamp01((kg - sp.kg[0]) / (sp.kg[1] - sp.kg[0]));
+  const cmU = clamp01((cm - sp.cm[0]) / (sp.cm[1] - sp.cm[0]));
+  const m = v ? (SHIMMER.mult[sp.rarity] || [1, 4])[Math.min(v, formsOf(id))] || 3 : 1;
+  return Math.max(1, Math.round(VALUE[sp.rarity] * (sp.worth || 1) * (0.7 + 0.4 * kgU + 0.3 * cmU) * m));
+}
+
+/* Roll a freshly caught fish: its size (most are modest; trophies are rare) and its genes. */
+function rollFish(id) {
+  const size = Math.pow(Math.random(), 1.6), { kg, cm } = sizeFromGene(id, size);
+  const g = wildGenes(id, size), v = shimmerOf(g.a);
+  const tell = !v && carries(g.a) && Math.random() < SHIMMER.tell;
+  return { id, kg, cm, size, g, v, tell, value: fishValue(id, kg, cm, v) };
+}
+
+/* ================= Moonlilies and breeding =================
+   A Moonlily blooms once, for a single night. Planted beside a mated pair, it opens over BLOOM hours;
+   the pair spawn in the shelter of its petals, and when it closes it gives up a seed-pearl of new life,
+   or simply fades. The chance rests on how happy the pair were when it was planted (a third) and while it
+   bloomed (two thirds): from 25% for a miserable pair to 95% for a joyful one. A very happy pair now and
+   then has twins. Bought at the market or given by the daily tides (below). */
+const LILY = { price: 2500, hours: 6, base: 0.25, span: 0.7, lead: 0.3, twins: 0.15, twinsFrom: 0.7 };
+// how happy a pair is, 0..1, from a fish's pearl mood multiplier (Restless 0.75 to Joyful 1.75)
+const happyOf = mult => clamp01((mult - 0.75) / 1.0);
+
+/* ================= Daily tides =================
+   A gift for coming back each day, on a seven-day round: claim once a day; a day missed and the round
+   starts again. Pearls grow through the week and with the richest water you have reached (by the square
+   root of what a bite there is worth next to Mistwillow, so a Sirensong angler's tides are worth about
+   three times a beginner's); bait on days 3 and 5, a Moonlily on day 4, two on day 7. */
+const TIDES = [
+  { p: 100 }, { p: 200 }, { p: 350, bait: 'worm' }, { p: 500, lily: 1 }, { p: 650, bait: 'shrimp' }, { p: 800 }, { p: 1200, lily: 2 },
+];
+const TIDE_SCALE = { mistwillow: 1, lanternfen: 1.15, coralspire: 1.68, frostveil: 1.83, dragonmere: 2.44, sirensong: 2.86 };
 
 /* Premium bait: used up whenever a fish bites. boost multiplies each rarity's bite weight;
    bite speeds up how soon fish bite. */

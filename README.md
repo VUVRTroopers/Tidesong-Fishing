@@ -16,7 +16,12 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - **A living aquarium** for the fish you keep: six tanks from a glass bowl to a moonlit palace, all
   kept as you buy them, where fish explore, meet, make friends and sometimes mates, and every one of
   them slowly makes pearls, about twice as many when they are well fed and among friends.
-- **144 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
+- **Shimmering fish and breeding.** Every species has a rare shimmer form (Legendary and Extreme fish
+  have several), carried hidden from parent to young. Plant a Moonlily beside a mated pair and, if
+  they are happy, it brings them a young one, perhaps one that shimmers.
+- **Daily tides:** a gift for every day you visit, grander for each day in a row, with Moonlilies on
+  the fourth and seventh.
+- **166 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
   to moon, with secrets to find.
 - **Progress saves automatically** in the browser.
 
@@ -29,6 +34,8 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - [The fish](#the-fish)
 - [The Driftwood Market](#the-driftwood-market)
 - [The aquarium](#the-aquarium)
+- [Shimmer and breeding](#shimmer-and-breeding)
+- [The daily tides](#the-daily-tides)
 - [Badges and the scrapbook](#badges-and-the-scrapbook)
 - [Leaderboards](#leaderboards)
 - [Graphics](#graphics)
@@ -733,13 +740,85 @@ whichever tank. A trinket pays for itself in about three days in a happy beginne
 sensible first purchase alongside a Tier I upgrade; centrepieces suit the middle tanks, and the grand
 pieces a grand tank full of fish, where the first of them pays back in about a week.
 
+## Shimmer and breeding
+
+### Shimmering fish
+
+Every species has a **shimmer form**: the same fish in brilliant colours, with a glitter that catches
+the light. Commons and Rares have one, Epics two, and Legendary and Extreme fish three (the last of
+them, Prismatic, a rainbow sheen). The Red-Headed Mermaid has her own: Pearl, Abyssal and Prismatic
+tails. A shimmering fish is worth several times as much (×6 for a common, ×5 rare, ×4 or ×5 epic,
+×3 to ×4.5 legendary and extreme), and its catch card says so with a rainbow pill and a card edged in
+moving light. Shimmering fish are starred when kept, so "Sell all unstarred" leaves them alone. The
+journal shows every form you have found, and keeps the rest a secret.
+
+**Genes.** Each fish carries two shimmer alleles, one from each parent: 0 is ordinary, 1 to 3 are the
+species' forms. A fish shimmers only when both its alleles are shimmer alleles (the lower form shows,
+so a Prismatic needs two Prismatic alleles). A fish with one is a **carrier**: it looks ordinary, but
+about half of carriers show a faint shimmer in their scales (its card says "Faint shimmer"), and the
+young of a shimmering fish are always known carriers ("Carries the shimmer"). Its size is a gene too:
+a young one's size falls near its parents', now and then a little beyond.
+
+**The odds.** In the wild a shimmer allele is rare (7% of commons carry one, 3.5% of legendaries,
+3% of extremes), so a wild shimmering fish is a once-in-a-long-while thing: about 1 in 260 commons and
+1 in 1,130 legendaries. Breeding beats the wild, but only just, unless you know your fish: a pair
+picked at random brings a shimmering legendary about 1 in 650 births, while two carriers bring one a
+quarter of the time.
+
+### Moonlilies and breeding
+
+Two fish of a kind who grow closest of all become mates. The first time you see a mated pair together
+(newly mated, or mated before breeding came), a note at the top of the tank says what they could do,
+and "Show me" opens their card.
+
+- **The Moonlily** is a pale, glowing lily bought in the market's **Decor** tab (2,500 Moonpearls) or
+  given by the daily tides. Plant one from a mated fish's card: the pair must share a tank, and the
+  aquariums need room for a young one.
+- **It blooms for six hours** on the sand beside them. The pair keep close to it, circling it and
+  trailing hearts. The card shows how far it has opened and how it is going (Uncertain, Hopeful,
+  Looking promising, Looking very promising).
+- **Whether it brings new life** depends on how happy the pair were when it was planted (30%) and
+  while it bloomed (70%), counted exactly from their tank's meals, friends and mates, and on chance:
+  from 25% for a hungry, lonely pair up to 95% for a well-fed pair among friends and decorations. The happiest pairs
+  (70% happiness or more) have a 15% chance of twins.
+- **The hatching.** When it closes while you watch, the lily glows, a seed-pearl of light rises out of
+  it, trembles and cracks, and the young one's card opens: a moonlit card that begins with the
+  seed-pearl hatching in a burst of light and petals, with a **Bred** pill, its generation, how its
+  size compares with its parents and what it carries. Keep it (it swims out of the lily, small, and
+  grows to size while its parents come to see it), sell it, or release it. If the aquariums are full,
+  "Decide later" leaves it waiting, and a button in the aquarium's header brings its card back. A bloom
+  that brought nothing wilts, its petals drifting down.
+- **While you are away** the lily keeps blooming. When one closes, a note tells you, and the aquarium
+  button glows lilac until you have seen it.
+- A young one is the same species as its parents, worth what its rarity, shimmer, weight and length
+  make it, and can be bred in turn: its card names its generation.
+
+## The daily tides
+
+Each day you visit, a tide comes in with a gift. Seven days in a row make a full round, each day's
+gift grander than the last; miss a day and the round begins again. Pearls grow with the finest water
+you have reached, so the gift keeps pace with the game.
+
+| Day | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Moonpearls (Mistwillow) | 100 | 200 | 350 | 500 | 650 | 800 | 1,200 |
+| And | | | 5 Glow Worms | a Moonlily | 5 Moon Shrimp | | 2 Moonlilies |
+
+Pearls scale by the finest water reached: ×1.15 at Lanternfen, ×1.68 Coralspire, ×1.83 Frostveil,
+×2.44 Dragonmere and ×2.86 Sirensong (a full round there brings about 10,900 Moonpearls, 10 bait and
+three Moonlilies). The tide's card offers itself once a day: after the welcome card for a new angler
+and after the news for a returning one, otherwise soon after the game opens or when you come back to
+it on a new day. The scrapbook's first page, **Daily Tides**, shows the round at any time: what came
+in, what is coming, when the next tide arrives, your run and best run, and the tide badges. While a
+tide waits, the scrapbook's button glows sea-blue. A day is your own calendar day.
+
 ## Badges and the scrapbook
 
 ![The scrapbook's On the Line page, with earned medals and pencilled-in ones still to earn, and the Master Angler badge up close](docs/screenshots/scrapbook.jpg)
 
-The ribbon medal on the wheel (top right) opens the scrapbook: 144 badges on nine pages (First Casts,
-On the Line, Field Journal, Driftwood Market, Tackle Box, The Aquarium, Friends & Mates, Seasons and
-Secrets). Earned badges are stuck onto the page as medals. The rest are pencilled in, with progress for
+The ribbon medal on the wheel (top right) opens the scrapbook: 166 badges on ten pages (Daily Tides,
+First Casts, On the Line, Field Journal, Driftwood Market, Tackle Box, The Aquarium, Friends & Mates,
+Seasons and Secrets). Earned badges are stuck onto the page as medals. The rest are pencilled in, with progress for
 the counting ones ("37 / 50"). Tap a badge to admire it up close. It sways gently, tilts toward your
 finger or pointer with light sliding across it, and spins when tapped. The page also shows when it was
 earned, how far there is to go, and the rest of its ladder.
@@ -1215,13 +1294,14 @@ js/
   rods.js           Rod modelling: materials, baked surfaces, lighting, guides, reels, ornaments, effects
   ui.js             Interface motion: cards glide to new sizes, new sections slide in, panels come and go, places are visited
   badges.js         Badges and the scrapbook: the catalogue, counters, medal art, unlock moment, the book
+  tides.js          The daily tides: the round of seven, the tide's card and its scrapbook page
   sync.js           Your progress on every device: signing in, the cloud save, copying a save by hand
   board.js          The leaderboards: your entry from the save, sending it up, the boards and the sheet
   shop.js           The Driftwood Market: bait, gear, aquariums and decorations
   tank-env.js       The six aquariums: glass, water, sand, plants and decor that can be touched
   tank-gl.js        The aquariums' light and glass on the GPU: caustics, shafts, bloom, lensing, glass
   deco.js           Aquarium decorations: the catalogue, their art, places for fish, taps and comfort
-  tank.js           The aquarium's life: swimming, temperaments, meetings, bonds, pearls, feeding
+  tank.js           The aquarium's life: swimming, temperaments, meetings, bonds, pearls, feeding, Moonlilies and young
   game.js           Game loop, cast, bite, reel and catch logic, input, saving, map and journal
 docs/
   social-preview.jpg  The 1200×630 banner shown when the site's link is shared
@@ -1365,6 +1445,10 @@ In the browser console:
 | `Tidesong.badges()` | Earns every badge, to see all the medals; `Tidesong.badges(['first-catch'])` earns just those |
 | `Badges.open('level-60')` | Opens the scrapbook at a badge |
 | `Tidesong.nagNow()` | Brings the sign-in reminder at the next calm moment (for a player with five fish, not signed in) |
+| `Tidesong.shiny(2)` | The next catch shimmers, in that form |
+| `Tidesong.lilies(3)` | Grants Moonlilies |
+| `Tidesong.bloom()` | Every blooming Moonlily closes now; `Tidesong.bloom('ok')`, `'fail'`, `'twins'` or `'shiny'` decides how |
+| `Tidesong.tideDay()` | The daily tides as if a day had passed since the last; `Tidesong.tideDay(true)` as if a day were missed |
 | `Tidesong.reset()` | Wipes the save |
 
 ## Browser support

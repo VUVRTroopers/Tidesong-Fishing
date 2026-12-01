@@ -243,7 +243,7 @@ const Shop = (() => {
         <span class="deco-why" data-tip="Decorations please fish, and happier fish make more Moonpearls">${HEART(true)}<svg class="dv-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M13 7l5 5-5 5"/></svg><span class="pearl"></span></span>
         <span class="dv-tanks">${tanksHtml}${stored ? `<span class="dv-store" data-tip="In your storeroom">${BOX}<b>${stored}</b></span>` : ''}</span>
         <button type="button" class="secondary-btn" data-action="visit">Visit</button>
-      </div><div class="items deco-grid">`;
+      </div>${renderLily()}<div class="items deco-grid">`;
     for (const D of Deco.LIST) {
       const n = have(D.id), afford = s.pearls >= D.price;
       html += `
@@ -262,6 +262,26 @@ const Shop = (() => {
         </article>`;
     }
     return html + '</div>';
+  }
+
+  /* The Moonlily: not a decoration to keep but one to give. Planted beside a mated pair it blooms for a
+     night, and may bring them young; it is used up as it blooms. Dear, as it should be, and given now
+     and then by the daily tides. */
+  function renderLily() {
+    const s = api.save, n = s.moonlilies || 0, afford = s.pearls >= LILY.price, P = Tank.pairs();
+    const hint = P.n ? (P.free ? `${P.free === 1 ? 'One pair is' : `${P.free} pairs are`} ready for one` : 'Every pair has one blooming') : 'For a mated pair sharing a tank';
+    return `<div class="items"><article class="item lily-item">
+        <canvas class="item-art lily-art" data-lily aria-hidden="true"></canvas>
+        <div class="item-body">
+          <h4>Moonlily <span class="have">You have ${n}</span></h4>
+          <p>Planted beside a mated pair, it blooms for ${LILY.hours} hours and may bring them young. The happier the pair, the better its chances.</p>
+          <p class="small">${Tank.lilyIcon}${hint} · also from the daily tides</p>
+        </div>
+        <div class="item-foot">
+          <button type="button" class="buy-btn lily-buy" data-action="buy-lily" ${afford ? '' : 'disabled'}>Buy · ${pearls(LILY.price)}</button>
+          ${afford ? '' : `<span class="need">Need ${pearls(LILY.price - s.pearls)} more</span>`}
+        </div>
+      </article></div>`;
   }
 
   /* ---------- previews ---------- */
@@ -289,6 +309,8 @@ const Shop = (() => {
         Tank.preview(c, c.dataset.tank, t);
       } else if (c.dataset.deco) {
         Deco.preview(c, c.dataset.deco, t);
+      } else if (c.dataset.lily !== undefined) {
+        Tank.lilyPreview(c, t);
       }
     });
   }
@@ -373,6 +395,15 @@ const Shop = (() => {
         api.play('buy');
         if (api.note) api.note('decorBuy', { id });
         api.toast(t >= 0 ? `${D.name} → ${TANKS[t].name}` : `${D.name} → storeroom (your tanks are full)`, '#9fe3b0', 3200);
+        break;
+      }
+      case 'buy-lily': {
+        if (!spend(LILY.price)) return;
+        s.moonlilies = (s.moonlilies || 0) + 1;
+        api.play('lilyPlant');
+        if (api.note) api.note('lilyBuy');
+        const P = Tank.pairs();
+        api.toast(P.free ? 'A Moonlily is yours. Plant it from a mated fish\'s card in the aquarium.' : 'A Moonlily is yours, for when two of your fish become mates.', '#e2cfff', 3800);
         break;
       }
       case 'visit':

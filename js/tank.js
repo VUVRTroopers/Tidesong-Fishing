@@ -484,6 +484,7 @@ const Tank = (() => {
       }
     }
     prune();
+    tickLilies(now);
     if (show) materialize(here);
   }
   function prune() {
@@ -504,12 +505,13 @@ const Tank = (() => {
   const poseAt = i => Math.sin(2.4 * (-0.65 + 1.3 * i / (NF - 1)));
   const SPR = new Map();
   const queue = [];
-  function sprite(id, px) {
-    const q = clamp(Math.round(px / 12) * 12, 24, 360), key = id + '|' + q;
+  // (each shimmer form of a kind is baked on its own)
+  function sprite(id, px, v = 0) {
+    const q = clamp(Math.round(px / 12) * 12, 24, 360), key = id + '|' + v + '|' + q;
     let s = SPR.get(key);
     if (!s) {
       const box = FishArt.BOX[id], bw = box[1] - box[0], bh = box[3] - box[2];
-      s = { id, w: q, h: Math.max(8, Math.round(q * bh / bw)), frames: new Array(NF), n: 0 };
+      s = { id, v, w: q, h: Math.max(8, Math.round(q * bh / bw)), frames: new Array(NF), n: 0 };
       SPR.set(key, s); queue.push(s);
     }
     return s;
@@ -521,7 +523,7 @@ const Tank = (() => {
       const i = s.n, t = -0.65 + 1.3 * i / (NF - 1);
       let img;
       FishArt.pose = poseAt(i);
-      try { img = FishGL.render(s.id, t, s.w, s.h, { still: true, fit: 1, fill: 0.92 }); } finally { FishArt.pose = null; }
+      try { img = FishGL.render(s.id, t, s.w, s.h, { still: true, fit: 1, fill: 0.92, v: s.v }); } finally { FishArt.pose = null; }
       const c = document.createElement('canvas');
       c.width = s.w; c.height = s.h;
       c.getContext('2d').drawImage(img, 0, 0);
@@ -536,6 +538,289 @@ const Tank = (() => {
     for (let d = 1; d < NF; d++) { if (s.frames[i - d]) return s.frames[i - d]; if (s.frames[i + d]) return s.frames[i + d]; }
     return null;
   }
+
+  /* ================= Moonlilies and breeding =================
+     A mated pair sharing a tank can be given a Moonlily (see LILY in js/data.js): planted on the sand
+     beside them, it opens over LILY.hours, the pair keep close to it, and when it closes it gives up a
+     seed-pearl of new life (once in a while, two) or simply fades. Whether it does rests on how happy the
+     pair were when it was planted and while it bloomed: every little while (and at every meal, and on
+     coming back after time away) the pair's happiness over the time since is added in, exactly from
+     their tank's meals, so a pair fed and among friends through the night does far better than one left
+     hungry. A young one's genes come from its parents (breedGenes): its size near theirs, and its shimmer
+     alleles one from each, so two carriers may raise a shimmering young.
+     The young wait in the nursery (S.nursery) until you choose: keep, sell or release; its card is the
+     catch card's, opened by game.js (api.birth). */
+  const lilies = () => (S.lilies || (S.lilies = []));
+  const nursery = () => (S.nursery || (S.nursery = []));
+  const lilyOf = uid => lilies().find(L => L.a === uid || L.b === uid) || null;
+  const lilyCount = () => api.save.moonlilies || 0;
+  const roomLeft = () => api.cap() - api.save.net.length - nursery().length;
+  // how happy a pair are, 0..1, over a stretch of time (or now)
+  function pairH(a, b, t0, t1) {
+    let h = 0;
+    for (const r of [a, b]) h += happyOf(moodOf(r, t0 != null && t1 - t0 > 1000 ? satietyAvg(tankOf(r), t0, t1) : satiety(tankOf(r))).mult);
+    return h / 2;
+  }
+  function lilyTick(L, now = Date.now()) {
+    if (L.res) return;
+    const end = Math.min(now, L.end);
+    if (end > L.last) {
+      const a = fishRec(L.a), b = fishRec(L.b);
+      if (a && b) { const h = pairH(a, b, L.last, end); L.hs += h * (end - L.last); L.ht += end - L.last; }
+      L.last = end;
+      dirty = true;
+    }
+    if (now >= L.end) resolveLily(L);
+  }
+  const tickLilies = (now = Date.now(), t) => { for (const L of lilies()) if (t === undefined || L.t === t) lilyTick(L, now); };
+  // the chance, from what is known so far (planting and the bloom so far)
+  function lilyOdds(L) {
+    const during = L.ht > 0 ? L.hs / L.ht : L.lead, h = LILY.lead * L.lead + (1 - LILY.lead) * during;
+    return { h, p: LILY.base + LILY.span * h };
+  }
+  let forceRes = null; // (for tests and the console: 'ok', 'fail', 'twins' or 'shiny')
+  function resolveLily(L) {
+    const a = fishRec(L.a), b = fishRec(L.b), { h, p } = lilyOdds(L), F = forceRes;
+    forceRes = null;
+    L.res = { ok: false, n: 0, p, h, shown: false };
+    dirty = true;
+    if (!a || !b) { L.res.why = 'parted'; return; }
+    if (F ? F !== 'fail' : Math.random() < p) {
+      L.res.ok = true;
+      const twins = F === 'twins' || (!F && h >= LILY.twinsFrom && Math.random() < LILY.twins);
+      if (F === 'shiny') { const k = 1 + Math.floor(Math.random() * formsOf(a.id)); L.forceV = k; }
+      nursery().push(makeKid(a, b, L, twins));
+      if (twins) nursery().push(makeKid(a, b, L, true));
+      L.res.n = twins ? 2 : 1;
+    }
+    badge('bloom', { ok: L.res.ok });
+  }
+  function makeKid(a, b, L, twins) {
+    const g = breedGenes(a, b);
+    if (L.forceV) g.a = [L.forceV, L.forceV];
+    const v = shimmerOf(g.a), { kg, cm } = sizeFromGene(a.id, g.s, Math.random, 0.1);
+    const kid = { k: `${L.id}-${nursery().length}-${Math.random().toString(36).slice(2, 6)}`, id: a.id, kg, cm, g, v, value: fishValue(a.id, kg, cm, v), gen: Math.max(a.gen || 0, b.gen || 0) + 1, par: [a.uid, b.uid], born: L.end, t: L.t, lily: L.id };
+    if (twins) kid.twins = 1;
+    // a carrier: known for certain if a parent shimmers, else now and then a faint shimmer gives it away
+    if (!v && carries(g.a)) { if ((a.v || 0) > 0 || (b.v || 0) > 0) kid.known = 1; else if (Math.random() < SHIMMER.tell) kid.tell = 1; }
+    // how it compares with its parents, for its card
+    const big = Math.max(a.g ? a.g.s : 0.5, b.g ? b.g.s : 0.5), small = Math.min(a.g ? a.g.s : 0.5, b.g ? b.g.s : 0.5);
+    kid.size = g.s > big + 0.04 ? 'bigger' : g.s < small - 0.04 ? 'smaller' : 'between';
+    return kid;
+  }
+  /* Whether a fish's pair can be given a Moonlily now, and if not, why. */
+  function canPlant(rec) {
+    const m = mateRec(rec);
+    if (!m) return { ok: false, why: 'mate' };
+    if (tankOf(m) !== tankOf(rec)) return { ok: false, why: 'apart', m };
+    if (lilyOf(rec.uid) || lilyOf(m.uid)) return { ok: false, why: 'busy', m };
+    if (roomLeft() < 1) return { ok: false, why: 'room', m };
+    if (lilyCount() < 1) return { ok: false, why: 'none', m };
+    return { ok: true, m };
+  }
+  function plant(rec) {
+    const c = canPlant(rec);
+    if (!c.ok) { play('deny'); return false; }
+    const now = Date.now(), m = c.m, t = tankOf(rec), fa = byUid(rec.uid), fb = byUid(m.uid);
+    // on the sand just beneath the pair
+    const x = sc && here === t && fa && fb ? clamp(((fa.x + fb.x) / 2 - sc.ix0) / sc.iw, 0.14, 0.86) : rand(0.25, 0.75);
+    const L = { id: (S.lilyN = (S.lilyN || 0) + 1), a: rec.uid, b: m.uid, t, x, at: now, end: now + LILY.hours * HOUR, last: now, hs: 0, ht: 0, lead: pairH(rec, m), res: null };
+    lilies().push(L);
+    api.save.moonlilies = lilyCount() - 1;
+    dirty = true; api.persist();
+    badge('plant', { id: rec.id });
+    play('lilyPlant');
+    if (isOpen && here === t) { L.sprout = T; for (let i = 0; i < 10; i++) sparkle(lilyBase(L).x + rand(-1, 1) * U * 3, lilyBase(L).y - U * rand(0, 5), '#ffe6f6', 1, 0.8); puffSand(lilyBase(L).x, lilyBase(L).y, 1); }
+    for (const f of [fa, fb]) if (f && isFree(f)) visitLily(f, L);
+    cardSig = ''; renderCard(true); renderHead(); api.refresh();
+    return true;
+  }
+  // where a lily stands in the tank on screen
+  const lilyBase = L => { const x = sc.ix0 + sc.iw * L.x; return { x, y: floorAt(x) + U * 0.4 }; };
+  const lilySize = () => U * (TSCALE[sc.id] || 1) * 0.95;
+  const lilyTop = L => { const b = lilyBase(L), s = lilySize(); return { x: b.x + Math.sin(T * 0.9 + L.id) * s * 0.25, y: b.y - s * 7.5 }; };
+  const lilyHere = uid => { const L = lilyOf(uid); return L && !L.res && L.t === here && sc ? L : null; };
+  function visitLily(f, L) {
+    const p = lilyTop(L);
+    f.poi = { kind: 'lily', L };
+    go(f, 'poi', rand(7, 13), p.x + rand(-1, 1) * U * 4, p.y - U * rand(1, 4), 1.1);
+  }
+  /* How a bloom is going, in words, from its odds so far. */
+  const hopeWord = p => (p >= 0.8 ? 'Looking very promising' : p >= 0.62 ? 'Looking promising' : p >= 0.45 ? 'Hopeful' : 'Uncertain');
+  const hoursText = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+
+  /* ---------- the lily in the tank ----------
+     A pale Moonlily on a slender stem with two leaves on the sand: a closed bud that opens petal by petal
+     over its night, glowing softly, its gold heart dusting the water with pollen. When it closes it glows
+     brighter, a seed-pearl of light rises out of it, trembles and cracks open (then the young one's card),
+     and the lily lets its petals go; or, if nothing came of it, it droops and its petals drift down. */
+  function lilyArt(c, x, y, s, k, t, o = {}) {
+    const sway = Math.sin(t * 0.9 + o.ph) * s * 0.25, H = s * 7.5 * (o.grow ?? 1), fx = x + sway, fy = y - H, droop = o.droop || 0, a = o.alpha ?? 1;
+    c.save(); c.globalAlpha = a;
+    // leaves, stem
+    c.fillStyle = '#2f7a60';
+    for (const d of [-1, 1]) { c.beginPath(); c.ellipse(x + d * s * 1.5, y - s * 0.2, s * 1.8 * (o.grow ?? 1), s * 0.5, d * 0.12, 0, TAU); c.fill(); }
+    c.strokeStyle = 'rgba(160,230,190,0.5)'; c.lineWidth = Math.max(0.6, s * 0.12);
+    for (const d of [-1, 1]) { c.beginPath(); c.moveTo(x + d * s * 0.2, y - s * 0.2); c.lineTo(x + d * s * 2.8, y - s * 0.35); c.stroke(); }
+    c.strokeStyle = '#3f8f6a'; c.lineWidth = Math.max(1, s * 0.42); c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + s * 0.8 + droop * s * 2, y - H * 0.55, fx + droop * s * 2.5, fy + s * 0.7 + droop * s * 2.5); c.stroke();
+    if ((o.grow ?? 1) < 0.35) { c.restore(); return; }
+    const cx = fx + droop * s * 2.5, cy = fy + droop * s * 2.5;
+    // its glow
+    const glow = (o.glow ?? 1) * (0.35 + 0.65 * Math.max(k, o.bright || 0));
+    c.save(); c.globalCompositeOperation = 'lighter';
+    const g = c.createRadialGradient(cx, cy, 0, cx, cy, s * (4 + 5 * k + 4 * (o.bright || 0)));
+    g.addColorStop(0, `rgba(255,232,250,${0.42 * glow})`); g.addColorStop(0.5, `rgba(230,200,255,${0.16 * glow})`); g.addColorStop(1, 'rgba(230,200,255,0)');
+    c.fillStyle = g; c.fillRect(cx - s * 14, cy - s * 14, s * 28, s * 28);
+    c.restore();
+    // petals: a back row and a front row, from a closed bud to a full bloom
+    const N = 7, grey = o.grey || 0;
+    for (const row of [0, 1]) for (let i = 0; i < N; i++) {
+      const u = (i / (N - 1)) * 2 - 1, spread = (0.1 + 1.2 * k) * u * (row ? 0.82 : 1) + droop * 0.9;
+      const L = s * (row ? 2.5 : 3) * (0.8 + 0.2 * k), w = s * (0.75 + 0.45 * k) * (1 - Math.abs(u) * 0.15);
+      c.save(); c.translate(cx, cy); c.rotate(spread + (row ? 0 : 0.06 * u));
+      c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-w, -L * 0.3, -w * 0.8, -L * 0.85, 0, -L); c.bezierCurveTo(w * 0.8, -L * 0.85, w, -L * 0.3, 0, 0);
+      const pg = c.createLinearGradient(0, 0, 0, -L);
+      pg.addColorStop(0, row ? `rgba(${230 - grey * 60},${190 - grey * 40},${236 - grey * 70},0.95)` : `rgba(${206 - grey * 50},${170 - grey * 30},${232 - grey * 70},0.95)`);
+      pg.addColorStop(0.7, `rgba(${250 - grey * 60},${236 - grey * 50},${250 - grey * 70},0.96)`); pg.addColorStop(1, `rgba(255,${226 - grey * 40},${240 - grey * 60},0.96)`);
+      c.fillStyle = pg; c.fill();
+      c.strokeStyle = `rgba(150,110,190,${0.35 + 0.2 * row})`; c.lineWidth = Math.max(0.5, s * 0.08); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.45)'; c.beginPath(); c.moveTo(0, -L * 0.1); c.lineTo(0, -L * 0.85); c.stroke();
+      c.restore();
+    }
+    // its golden heart, once open
+    if (k > 0.3 && !grey) {
+      c.fillStyle = `rgba(255,214,110,${(k - 0.3) / 0.7})`;
+      for (let i = 0; i < 6; i++) { const ang = -Math.PI / 2 + (i - 2.5) * 0.3; c.beginPath(); c.arc(cx + Math.cos(ang) * s * 0.9, cy + Math.sin(ang) * s * 0.9 - s * 0.3, s * 0.22, 0, TAU); c.fill(); }
+      c.fillStyle = `rgba(255,246,210,${(k - 0.3) / 0.7})`; c.beginPath(); c.arc(cx, cy - s * 0.35, s * 0.4, 0, TAU); c.fill();
+    }
+    c.restore();
+  }
+  /* The Moonlily in the market: blooming and closing on a moonlit sand, with a mote or two of pollen. */
+  function lilyPreview(c, t) {
+    const w = c.clientWidth, h = c.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (!w || !h) return;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const x = c.getContext('2d');
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const bg = x.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#26215a'); bg.addColorStop(0.6, '#152049'); bg.addColorStop(1, '#0d1630');
+    x.fillStyle = bg; x.fillRect(0, 0, w, h);
+    const moon = x.createRadialGradient(w * 0.78, h * 0.18, 0, w * 0.78, h * 0.18, h * 0.5);
+    moon.addColorStop(0, 'rgba(255,246,230,0.55)'); moon.addColorStop(0.12, 'rgba(255,240,220,0.35)'); moon.addColorStop(1, 'rgba(200,190,255,0)');
+    x.fillStyle = moon; x.fillRect(0, 0, w, h);
+    x.fillStyle = 'rgba(255,248,236,0.9)'; x.beginPath(); x.arc(w * 0.78, h * 0.18, h * 0.06, 0, TAU); x.fill();
+    // light from above, and the sand
+    x.save(); x.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) { const sx = w * (0.2 + i * 0.2) + Math.sin(t * 0.3 + i) * 10; const g = x.createLinearGradient(sx, 0, sx + 30, h); g.addColorStop(0, 'rgba(200,190,255,0.08)'); g.addColorStop(1, 'rgba(200,190,255,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(sx - 10, 0); x.lineTo(sx + 16, 0); x.lineTo(sx + 50, h); x.lineTo(sx + 10, h); x.fill(); }
+    x.restore();
+    x.fillStyle = '#2a2a48'; x.beginPath(); x.moveTo(0, h * 0.86); x.quadraticCurveTo(w * 0.5, h * 0.8, w, h * 0.87); x.lineTo(w, h); x.lineTo(0, h); x.fill();
+    const k = 0.5 + 0.5 * Math.sin(t * 0.7), s = h / 15;
+    lilyArt(x, w * 0.5, h * 0.88, s, 0.15 + 0.85 * k, t, { ph: 1 });
+    // pollen
+    for (let i = 0; i < 6; i++) { const u = (t * 0.12 + i / 6) % 1; x.globalAlpha = Math.sin(u * Math.PI) * k; x.fillStyle = '#ffe6a8'; x.beginPath(); x.arc(w * 0.5 + Math.sin(i * 2.1 + t * 0.8) * s * 3, h * 0.88 - s * 7.5 - u * h * 0.3, 1.3, 0, TAU); x.fill(); }
+    x.globalAlpha = 1;
+  }
+  // the hatching (or fading) of the lily on screen
+  let hatch = null;
+  const HATCH = { close: 0.9, rise: 1.1, crack: 0.55, fade: 1.6, wilt: 2.2 };
+  function drawLilies() {
+    if (!sc) return;
+    const s = lilySize(), now = Date.now();
+    for (const L of lilies()) {
+      if (L.t !== here) continue;
+      const b = lilyBase(L), H = hatch && hatch.L === L ? hatch : null;
+      const grow = L.sprout != null ? clamp((T - L.sprout) / 1.6, 0, 1) : 1;
+      let k = L.res ? 0.2 : clamp((now - L.at) / (L.end - L.at), 0, 1) * 0.85 + 0.15, o = { ph: L.id, grow: grow * grow * (3 - 2 * grow) };
+      if (L.res && !H) { o.bright = 0.6 + 0.4 * Math.sin(T * 3); k = 0.12; }
+      if (H) {
+        const q = clamp(H.t / HATCH[H.stage], 0, 1);
+        if (H.stage === 'close') { k = 0.85 * (1 - q) + 0.12; o.bright = q; }
+        else if (H.stage === 'rise' || H.stage === 'crack' || H.stage === 'card') { k = 0.12; o.bright = 1; }
+        else if (H.stage === 'fade') { k = 0.12 + q * 0.6; o.alpha = 1 - q; }
+        else if (H.stage === 'wilt') { k = 0.5 * (1 - q); o.droop = q; o.grey = q; o.alpha = 1 - Math.max(0, q - 0.6) / 0.4; o.glow = 1 - q; }
+      }
+      lilyArt(ctx, b.x, b.y, s, k, T, o);
+      // the seed-pearl, rising, trembling and cracking
+      if (H && (H.stage === 'rise' || H.stage === 'crack')) {
+        const top = lilyTop(L), q = clamp(H.t / HATCH[H.stage], 0, 1), up = H.stage === 'rise' ? q * q * (3 - 2 * q) : 1;
+        const shake = H.stage === 'crack' ? Math.sin(H.t * 60) * s * 0.25 * q : Math.sin(T * 5) * s * 0.08;
+        const px = top.x + shake, py = top.y - s * (1 + 4 * up), R = s * (0.9 + 0.5 * up);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(px, py, 0, px, py, R * 4); g.addColorStop(0, `rgba(255,250,235,${0.6 + 0.4 * q})`); g.addColorStop(1, 'rgba(255,230,250,0)');
+        ctx.fillStyle = g; ctx.fillRect(px - R * 4, py - R * 4, R * 8, R * 8); ctx.restore();
+        const pg = ctx.createRadialGradient(px - R * 0.35, py - R * 0.4, R * 0.1, px, py, R);
+        pg.addColorStop(0, '#ffffff'); pg.addColorStop(0.5, '#fbeef8'); pg.addColorStop(1, '#d8c0e8');
+        ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(px, py, R, 0, TAU); ctx.fill();
+        if (H.stage === 'crack') {
+          ctx.strokeStyle = `rgba(255,214,120,${0.4 + 0.6 * q})`; ctx.lineWidth = Math.max(1, s * 0.18);
+          ctx.beginPath(); ctx.moveTo(px - R * 0.8, py - R * 0.1); ctx.lineTo(px - R * 0.3, py + R * 0.15); ctx.lineTo(px, py - R * 0.2); ctx.lineTo(px + R * 0.35, py + R * 0.1); ctx.lineTo(px + R * 0.8, py - R * 0.15); ctx.stroke();
+        }
+      }
+    }
+  }
+  /* Each frame in the open tank: a lily whose night is over hatches (or fades) while you watch. */
+  function stepLilies(dt) {
+    if (!hatch) {
+      if (view !== 'tank' || !sc || cardOpen()) return;
+      const L = lilies().find(q => q.t === here && q.res && !q.res.shown);
+      if (!L) return;
+      hatch = { L, stage: L.res.ok ? 'close' : 'wilt', t: 0 };
+      play(L.res.ok ? 'lilyClose' : 'lilyWilt');
+      return;
+    }
+    const H = hatch, L = H.L;
+    H.t += dt;
+    const top = sc ? lilyTop(L) : null;
+    if (H.stage === 'close' && H.t >= HATCH.close) { H.stage = 'rise'; H.t = 0; play('lilyRise'); }
+    else if (H.stage === 'rise' && H.t >= HATCH.rise) { H.stage = 'crack'; H.t = 0; }
+    else if (H.stage === 'crack' && H.t >= HATCH.crack) {
+      H.stage = 'card'; H.t = 0;
+      L.res.shown = true; dirty = true;
+      if (top) { sparkle(top.x, top.y - lilySize() * 5, '#fff6dc', 12, 1.4); for (let i = 0; i < 4; i++) heart(top.x + rand(-1, 1) * U * 4, top.y - lilySize() * 5, 0.8); }
+      play('hatch');
+      const kids = nursery().filter(k => k.lily === L.id);
+      // (its card grows out of the seed-pearl, and a kept young one swims out of the lily)
+      api.birth(kids, () => { if (hatch === H) { H.stage = 'fade'; H.t = 0; } }, top ? toClient(top.x, top.y - lilySize() * 5) : null);
+    } else if ((H.stage === 'fade' && H.t >= HATCH.fade) || (H.stage === 'wilt' && H.t >= HATCH.wilt)) {
+      if (H.stage === 'wilt') {
+        L.res.shown = true;
+        api.toast(L.res.why === 'parted' ? 'The Moonlily faded: its pair were parted before it closed.' : 'The Moonlily faded without seed. A happier, well-fed pair blooms better.', '#e8c8f0', 4800);
+      }
+      lilies().splice(lilies().indexOf(L), 1);
+      hatch = null; dirty = true; renderHead(); cardSig = ''; api.refresh();
+    }
+    // petals drift down as it lets them go
+    if (top && (H.stage === 'fade' || H.stage === 'wilt') && Math.random() < dt * 9) spawn({ kind: 'petal', x: top.x + rand(-1, 1) * U * 2, y: top.y + rand(-1, 1) * U, vx: rand(-1, 1) * U * 1.5, vy: U * rand(0.6, 1.4), r: rand(0, TAU), s: rand(0.7, 1.1), grey: H.stage === 'wilt', t: 0, life: rand(2.2, 3.2) });
+    if (top && H.stage === 'rise' && Math.random() < dt * 14) sparkle(top.x + rand(-1, 1) * U * 1.5, top.y - lilySize() * 3, '#ffeefa', 1, 0.6);
+  }
+  const cardOpen = () => { const m = document.querySelector('#m-reveal'); return m && !m.hidden; };
+  /* A kept young one: into its parents' tank if there is room, else wherever there is; it swims out of
+     the lily small and grows to its size. */
+  function keepKid(kid) {
+    const i = nursery().indexOf(kid);
+    if (i < 0) return null;
+    nursery().splice(i, 1);
+    const room = t => fishIn(t).length < TANKS[t].cap;
+    const t = room(kid.t) ? kid.t : homeFor();
+    const prized = RARITIES[SPECIES[kid.id].rarity].tier >= 3 || !!kid.v;
+    const rec = { uid: api.save.uid++, id: kid.id, kg: kid.kg, cm: kid.cm, value: kid.value, at: Date.now(), fav: prized, seen: true, t, g: kid.g, v: kid.v || 0, gen: kid.gen, par: kid.par, born: kid.born };
+    if (kid.tell) rec.tell = 1;
+    if (kid.known) rec.known = 1;
+    api.save.net.push(rec);
+    compDirty = true; dirty = true;
+    if (isOpen && t === here && sc) {
+      const f = makeFish(rec), L = lilies().find(q => q.id === kid.lily), p = L ? lilyTop(L) : { x: (sc.swim.x0 + sc.swim.x1) / 2, y: (sc.swim.y0 + sc.swim.y1) / 2 };
+      dims(f); f.x = p.x; f.y = p.y - lilySize() * 4; f.state = 'enter'; f.st = 0; f.grow = 0; f.z = 0.2;
+      fish.push(f);
+      // its parents come to see it
+      for (const u of kid.par) { const g = byUid(u); if (g && isFree(g)) { g.with = f; go(g, 'seek', 6, f.x, f.y, 1.2); } }
+      setTimeout(() => isOpen && heart(f.x, f.y - f.dh * 0.6, 0.9), 900);
+    }
+    if (isOpen) { tabSig = ''; renderHead(); renderTabs(); renderBar(); if (view === 'list') renderList(); }
+    return rec;
+  }
+  function dropKid(kid) { const i = nursery().indexOf(kid); if (i >= 0) { nursery().splice(i, 1); dirty = true; } if (isOpen) renderHead(); }
 
   /* ================= The open tank ================= */
   let api = null;
@@ -660,6 +945,8 @@ const Tank = (() => {
     if (tr.react === 'leap') add(0.35, () => { go(f, 'surface', 5, f.x + f.face * f.len * 3, sc.surf + f.hh, 1.6); f.wantLeap = true; });
     if (sc.target && f.id === 'archerfish') add(7, () => go(f, 'aim', 7, sc.target.x - f.face * f.len * 0.5, sc.surf + f.hh * 1.4, 1.2));
     if (LAPS.has(f.id)) add(0.9, () => lap(f, 1.9));
+    const LH = lilyHere(f.uid);
+    if (LH) add(6, () => visitLily(f, LH));
     const friends = bondsOf(f.uid).filter(b => b.v >= 50 && byUid(b.uid));
     if (friends.length) add(mateOf(f.uid) !== undefined ? 2.6 : 1.2, () => {
       const g = byUid(friends[0].v > 100 || Math.random() < 0.6 ? friends[0].uid : pick(friends).uid);
@@ -804,6 +1091,14 @@ const Tank = (() => {
         case 'shade': f.boost = 0.3; break;
         case 'nap': f.boost = 0.15; f.tx = p.x + Math.sin(T * 0.4 + f.uid) * f.len * 0.08; f.ty = p.y + Math.sin(T * 0.7 + f.uid) * U * 0.3; break;
         case 'glow': f.face = Math.sign(p.x - f.x) || f.face; f.faceLock = 0.3; f.boost = 0.35; f.glow = Math.max(f.glow, 0.4); break;
+        case 'lily': {
+          // circling the flower, slow and close
+          if (p.L.res || p.L.t !== here) { pickNext(f); break; }
+          const q = lilyTop(p.L), a = T * 0.7 + (f.uid % 7);
+          f.tx = q.x + Math.cos(a) * U * 4.5; f.ty = q.y - U * 2.5 + Math.sin(a) * U * 2; f.boost = 0.6; f.tz = 0.3;
+          if (Math.random() < dt * 0.12) heart(f.x, f.y - f.dh * 0.6, 0.6);
+          break;
+        }
         case 'ring': {
           const R = (sc.rings || []).concat(sc.decoRings || []).find(r => r.t < r.life * 0.8 && Math.abs(r.x - f.x) < U * 40);
           if (R) { f.tx = R.x + U * 3; f.ty = R.y; f.boost = 1.8; if (Math.hypot(R.x - f.x, R.y - f.y) < R.r && !R.hit) { R.hit = true; sparkle(R.x, R.y, '#dff6ff', 5); play('ringpass'); } }
@@ -1037,6 +1332,7 @@ const Tank = (() => {
     play('mates');
     if (a.int) endInt(a.int);
     startInteraction(a, b, 'dance');
+    if (!S.breedIntro) breedIntro(4200);
   }
   function socialTick(dt) {
     const n = fish.length, fed = sociable(satiety(here));
@@ -1143,6 +1439,7 @@ const Tank = (() => {
     if (!isOpen || view !== 'tank') return;
     if (T - lastFeed < FEED_COOL) { play('deny'); return; }
     if (!fedRecently(here)) badge('meal');
+    tickLilies(Date.now(), here);
     lastFeed = T; S.fedAt[here] = Date.now(); dirty = true;
     renderRate(); tabSig = ''; renderTabs();
     const n = Math.min(24, 7 + Math.ceil(fish.length / 2.4));
@@ -1415,6 +1712,7 @@ const Tank = (() => {
         case 'sand': p.x += p.vx * dt; p.y += p.vy * dt; p.vy += U * 3 * dt; p.vx *= Math.exp(-dt * 2.5); dead = p.t > p.life; break;
         case 'ripple': dead = p.t > 1.1; break;
         case 'ember': p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= U * 2 * dt; dead = p.t > p.life; break;
+        case 'petal': p.y += p.vy * dt; p.x += (p.vx + Math.sin(p.t * 2 + p.r) * U * 1.2) * dt; p.r += dt * 1.5; dead = p.t > p.life || p.y > floorAt(p.x); break;
         case 'note': p.y -= U * 2.6 * dt; p.x += (p.vx + Math.sin(p.t * 2.4 + p.ph) * U * 1.2) * dt; dead = p.t > p.life || p.y < sc.surf; break;
         case 'ink': p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-dt); p.vy *= Math.exp(-dt); p.r += U * 1.5 * dt; dead = p.t > p.life; break;
         case 'bolt': dead = p.t > p.life + (p.delay || 0); break;
@@ -1454,9 +1752,9 @@ const Tank = (() => {
   }
   function drawFish(c, f) {
     if (!f.dw) return;
-    const s = sprite(f.id, f.dw * DPR), img = frameOf(s, Math.sin(f.wave - 0.7));
+    const s = sprite(f.id, f.dw * DPR, f.rec.v || 0), img = frameOf(s, Math.sin(f.wave - 0.7));
     if (!img) return;
-    const zs = 1 - f.z * 0.2;
+    const zs = (1 - f.z * 0.2) * (f.grow != null ? 0.35 + 0.65 * f.grow * f.grow * (3 - 2 * f.grow) : 1);
     let w = f.dw * zs * (1 + f.puff * 0.28), h = f.dh * zs * (1 + f.puff * 0.55) * (1 + f.flare * 0.12 * (0.75 + 0.25 * Math.sin(T * 18)));
     const g = f.gulp > 0 ? 1 + Math.sin((1 - f.gulp) * Math.PI) * 0.1 : 1;
     w *= g; h *= g;
@@ -1722,6 +2020,12 @@ const Tank = (() => {
         case 'heart': { const a = Math.min(1, p.t * 4) * (1 - Math.max(0, p.t - 1.3) / 0.7), s = U * 1.1 * p.s * (0.7 + Math.min(0.3, p.t)); c.save(); c.globalAlpha = a; c.shadowColor = 'rgba(255,120,170,0.8)'; c.shadowBlur = U * 1.2; heartPath(c, p.x, p.y, s); c.fillStyle = '#ff8ab4'; c.fill(); c.restore(); break; }
         case 'spark': { const k = p.t / p.life; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.sin(k * Math.PI); star(c, p.x, p.y, U * 0.9 * p.s, p.col); c.restore(); break; }
         case 'ember': { const k = p.t / p.life; c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(255,${150 + Math.round(80 * (1 - k))},80,${1 - k})`; c.beginPath(); c.arc(p.x, p.y, U * 0.35 * (1 - k * 0.5), 0, TAU); c.fill(); c.restore(); break; }
+        case 'petal': {
+          const a = Math.min(1, p.t * 3) * (1 - Math.max(0, p.t / p.life - 0.6) / 0.4), s = U * 0.7 * p.s;
+          c.save(); c.globalAlpha = a; c.translate(p.x, p.y); c.rotate(p.r);
+          c.fillStyle = p.grey ? '#c8bcc8' : '#f6e4f6'; c.beginPath(); c.ellipse(0, 0, s, s * 0.45, 0, 0, TAU); c.fill();
+          c.restore(); break;
+        }
         case 'note': {
           // a little musical note in gold, rocking as it rises
           const k = p.t / p.life, a = Math.min(1, p.t * 3) * (1 - Math.max(0, k - 0.6) / 0.4), s = U * 0.55 * p.s;
@@ -1779,6 +2083,7 @@ const Tank = (() => {
     TankEnv.mid(ctx, sc, T);
     // decorations stand in front of the tank's own decor, never behind it
     Deco.draw(ctx, sc, T);
+    drawLilies();
     fishLayer(order.filter(f => f.z < 0.5), sc.tint.near);
     Deco.drawFx(ctx, sc, T);
     glows();
@@ -1795,6 +2100,7 @@ const Tank = (() => {
     Deco.step(sc, dt, T, envApi);
     accrue(dt / 3600, true);
     stepHold(dt);
+    stepLilies(dt);
     socialT -= dt;
     if (socialT <= 0) { socialT = 0.12; socialTick(0.12); }
     for (const f of fish) {
@@ -1804,6 +2110,7 @@ const Tank = (() => {
       f.glow = f.react && ['glow', 'ember', 'pulse', 'zap', 'sing'].includes(f.react.kind) ? 1 : Math.max(0, f.glow - dt * 0.6);
       f.wobble = Math.max(0, f.wobble - dt * 0.9); f.gulp = Math.max(0, f.gulp - dt * 2.2); f.flash = Math.max(0, f.flash - dt * 1.6);
       f.blush = Math.max(0, f.blush - dt * 0.35); f.trail = Math.max(0, f.trail - dt);
+      if (f.grow != null) { f.grow += dt / 3.5; if (f.grow >= 1) f.grow = null; }
       if (f.cocoon > 0 && !(f.react && f.react.kind === 'bubble')) f.cocoon = Math.max(0, f.cocoon - dt * 2);
       if (f.react && f.react.kind === 'glide' && Math.random() < dt * 10) sparkle(f.x - f.face * f.len * 0.4, f.y, 'rgba(255,255,255,0.8)', 1, 0.5);
       if (f.trail > 0 && Math.random() < dt * 16) TankEnv.bubble(sc, f.x - f.flip * f.len * 0.5, f.y, U * rand(0.15, 0.35), { z: f.z });
@@ -1859,6 +2166,8 @@ const Tank = (() => {
   };
 
   /* ================= Pointer ================= */
+  // a point in the tank, as a point on the screen
+  function toClient(x, y) { const b = cv.getBoundingClientRect(); return { x: b.left + x * b.width / W, y: b.top + y * b.height / H }; }
   function local(e) {
     const b = cv.getBoundingClientRect();
     let x = (e.clientX - b.left) * W / b.width, y = (e.clientY - b.top) * H / b.height;
@@ -1931,6 +2240,7 @@ const Tank = (() => {
   function select(f, x, y) {
     const again = sel === f;
     sel = f;
+    if (!$('#breed-intro').hidden) { hideIntro(); if (!S.breedIntro) breedIntro(9000); }
     badge('tap');
     reactTo(f, x, y);
     if (!again) play('select');
@@ -1970,6 +2280,9 @@ const Tank = (() => {
     $('#tank-title').textContent = T0.name;
     $('#tank-sub').textContent = T0.blurb;
     $('#tank-pearls').innerHTML = pearlsHTML(api.save.pearls);
+    const n = lilyCount(), young = nursery().length, el = $('#tank-lilies');
+    el.innerHTML = `${young && (!hatch || hatch.stage === 'fade') ? `<button type="button" class="young-btn" data-young>🥚 ${young} young ${young === 1 ? 'one' : 'ones'} waiting</button>` : ''}${n || lilies().length ? `<span class="lily-chip"${tipAttr('Moonlilies: plant one beside a mated pair to raise young')}>${LILY_SVG}<b>${n}</b></span>` : ''}`;
+    el.hidden = !el.innerHTML;
   }
   /* The tank tabs: one per tank you own, with how full it is and a pearl when pearls wait on its sand
      (gold when its sand is full), and "All fish" for the list of every fish. Only shown with two or
@@ -2116,6 +2429,35 @@ const Tank = (() => {
     const b = bondsOf(rec.uid).find(q => q.v >= 80 && fishRec(q.uid));
     return b && tankOf(fishRec(b.uid)) !== tankOf(rec) ? { rec: fishRec(b.uid), mate: false } : null;
   }
+  /* A fish's genes, as it shows them: its shimmer form, a carrier's hint, and its generation if raised here. */
+  const LILY_SVG = '<svg class="lily-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5c-.4-3.6-.2-6.2.8-8.3" fill="none" stroke="#5fae86" stroke-width="1.6" stroke-linecap="round"/><path d="M12 13.5C9.2 12.6 7.4 10 7.6 6.2c2.4.8 4 2.6 4.4 5 .4-2.4 2-4.2 4.4-5 .2 3.8-1.6 6.4-4.4 7.3z" fill="#f1dcf6" stroke="#b48ad0" stroke-width=".9"/><path d="M12 12.6c-1.5-1.5-2-3.7-1.2-6.6 1.6 1.6 2 3.8 1.2 6.6z" fill="#fff6fb" stroke="#b48ad0" stroke-width=".8"/><circle cx="12" cy="11.6" r=".9" fill="#ffd27a"/></svg>';
+  function geneHTML(rec) {
+    const out = [];
+    if (rec.v) out.push(`<em class="gene shiny"${tipAttr('A shimmer form, rare as anything in the wild')}>✨ ${esc(FishGL.formName(rec.id, rec.v))}</em>`);
+    else if (rec.known) out.push(`<em class="gene carrier"${tipAttr('A shimmering parent passed its shimmer on: paired with another carrier, its young may shimmer')}>✧ Carries the shimmer</em>`);
+    else if (rec.tell) out.push(`<em class="gene carrier"${tipAttr('A faint shimmer in its scales: it carries the shimmer, hidden. Paired with another carrier, its young may shimmer')}>✧ Faint shimmer</em>`);
+    if (rec.gen) out.push(`<em class="gene bred"${tipAttr(`Raised in your aquarium${rec.gen > 1 ? `, its family's ${rec.gen === 2 ? 'second' : rec.gen === 3 ? 'third' : `${rec.gen}th`} generation` : ''}`)}>Bred${rec.gen > 1 ? ` · gen ${rec.gen}` : ''}</em>`);
+    return out.length ? `<p class="fc-genes">${out.join('')}</p>` : '';
+  }
+  /* Breeding, on a mated fish's card: a Moonlily to plant, or its bloom so far. */
+  let plantArmed = 0;
+  function breedHTML(rec) {
+    const m = mateRec(rec);
+    if (!m) return '';
+    const L = lilyOf(rec.uid), now = Date.now();
+    if (L && !L.res) {
+      const k = clamp((now - L.at) / (L.end - L.at), 0, 1), { p } = lilyOdds(L);
+      return `<div class="fc-breed blooming"><span class="fb-ico">${LILY_SVG}</span><div class="fb-main"><b>Their Moonlily is blooming</b><span class="fb-bar" aria-hidden="true"><i style="width:${(k * 100).toFixed(1)}%"></i></span><small>${hoursText(L.end - now)} to go · ${hopeWord(p)}${p < 0.62 ? '. Feed them and keep friends near' : ''}</small></div></div>`;
+    }
+    if (L && L.res) return `<div class="fc-breed"><span class="fb-ico">${LILY_SVG}</span><div class="fb-main"><b>Their Moonlily has closed</b><small>${L.t === here ? 'Watch it open' : `In the ${esc(TANKS[L.t].name)}`}</small></div></div>`;
+    const c = canPlant(rec);
+    if (c.why === 'apart') return `<p class="fc-breed-note">${LILY_SVG}Together in one tank, these mates could raise young.</p>`;
+    const armed = Date.now() - plantArmed < 3200;
+    const btn = c.ok ? `<button type="button" class="lily-btn${armed ? ' armed' : ''}" data-tk="plant">${LILY_SVG}${armed ? 'Tap again to plant' : `Plant a Moonlily <small>you have ${lilyCount()}</small>`}</button>`
+      : c.why === 'none' ? `<button type="button" class="lily-btn ghost" data-tk="getlily">${LILY_SVG}Get a Moonlily</button>`
+      : c.why === 'room' ? '<small class="fb-why">Make room for a young one first</small>' : '';
+    return `<div class="fc-breed${Date.now() - introGlow < 8000 ? ' lead' : ''}"><div class="fb-main"><b>These mates could raise young</b><small>A Moonlily planted beside them blooms for ${LILY.hours} hours; the happier they are, the likelier it brings new life.</small></div>${btn}</div>`;
+  }
   let cardSig = '';
   function renderCard(force) {
     const el = $('#fish-card');
@@ -2144,7 +2486,8 @@ const Tank = (() => {
     };
     const say = [T.face, T.food, T.friends, T.mate, T.rate].filter(Boolean).join('. ') + '.';
     const happyHTML = `<p class="fc-status" role="img" aria-label="${esc(say)}"><span class="mood-icons"><i class="mi"${tipAttr(T.face)}>${faceSVG(moodKey(md.mult))}</i><i class="mi"${tipAttr(T.food)}>${FOOD[foodKey(md.sat)]}</i><i class="mi${nf ? '' : ' zero'}"${tipAttr(T.friends)}>${FRIENDS_SVG}${nf}</i>${md.mate ? `<i class="mi"${tipAttr(T.mate)}>${heartSVG(md.mate === 'away')}</i>` : ''}</span><span class="pgauge"${tipAttr(T.rate)}>${gaugeHTML(rate)}</span></p>`;
-    const sig = [f.uid, rec.fav, armedS, armedR, bonds.map(b => b.uid + ':' + Math.floor(b.v / 10)).join(','), rec.pearls || 0, missHTML, multi(), happyHTML].join('|');
+    const genes = geneHTML(rec), breed = breedHTML(rec);
+    const sig = [f.uid, rec.fav, armedS, armedR, bonds.map(b => b.uid + ':' + Math.floor(b.v / 10)).join(','), rec.pearls || 0, missHTML, multi(), happyHTML, genes, breed].join('|');
     if (!force && sig === cardSig) return;
     cardSig = sig;
     const html = `<div class="fc-in">
@@ -2153,9 +2496,11 @@ const Tank = (() => {
         <button type="button" class="fc-close" data-tk="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <p class="fc-meta"><i class="dot"></i>${R.name} · ${kgText(rec.kg)} · ${Math.round(rec.cm)} cm</p>
+      ${genes}
       <p class="fc-mood">${temperament(f.id)}</p>
       ${happyHTML}
       ${bondHTML ? `<ul class="fc-bonds">${bondHTML}</ul>` : ''}
+      ${breed}
       ${missHTML ? `<p class="fc-miss">${missHTML}</p>` : ''}
       <p class="fc-since">${since(rec.at)}${rec.pearls ? ` · has left you ${pearlsHTML(rec.pearls)}` : ''}</p>
       <div class="fc-act">
@@ -2222,9 +2567,9 @@ const Tank = (() => {
     const mate = S.mates[f.uid] !== undefined, miss = mate && missing(f), md = moodOf(f), rate = baseYield(f) * md.mult;
     return `
           <li class="fishrow" style="--rc:${R.color}">
-            <canvas class="fr-art" data-fish="${f.id}" aria-hidden="true"></canvas>
+            <canvas class="fr-art" data-fish="${f.id}" data-v="${f.v || 0}" aria-hidden="true"></canvas>
             <div class="fr-main">
-              <button type="button" class="fr-name fr-link" data-tk="show" data-uid="${f.uid}">${esc(sp.name)}${mate ? `<span class="fr-heart" role="img" aria-label="${miss ? 'misses its mate' : 'has a mate'}">${heartSVG(!!miss)}</span>` : ''}${tags.map(t => `<em class="tag">${t}</em>`).join('')}</button>
+              <button type="button" class="fr-name fr-link" data-tk="show" data-uid="${f.uid}">${esc(sp.name)}${mate ? `<span class="fr-heart" role="img" aria-label="${miss ? 'misses its mate' : 'has a mate'}">${heartSVG(!!miss)}</span>` : ''}${f.v ? `<em class="tag shiny">✨ ${esc(FishGL.formName(f.id, f.v))}</em>` : ''}${lilyOf(f.uid) ? `<span class="fr-lily" role="img" aria-label="Moonlily blooming">${LILY_SVG}</span>` : ''}${tags.map(t => `<em class="tag">${t}</em>`).join('')}</button>
               <span class="fr-meta"><i class="dot"></i>${R.name} · ${kgText(f.kg)} · ${Math.round(f.cm)} cm<span class="fr-mood" role="img" aria-label="${esc(`${moodName(md.mult)}, about ${rateWord(rate)} pearls an hour`)}"><i class="mi"${tipAttr(`${moodName(md.mult)} · pearls ×${md.mult.toFixed(1)}`)}>${faceSVG(moodKey(md.mult))}</i><span class="pgauge sm"${tipAttr(`About ${rateWord(rate)} pearls an hour`)}>${gaugeHTML(rate)}</span></span></span>
             </div>
             <span class="fr-val">${pearlsHTML(f.value)}</span>
@@ -2273,7 +2618,7 @@ const Tank = (() => {
       if (!w) return;
       c.width = Math.round(w * d); c.height = Math.round(h * d);
       const x = c.getContext('2d');
-      x.drawImage(FishGL.render(c.dataset.fish, 0.6, w * d, h * d, { still: true, fit: 0.98 }), 0, 0);
+      x.drawImage(FishGL.render(c.dataset.fish, 0.6, w * d, h * d, { still: true, fit: 0.98, v: +(c.dataset.v || 0) }), 0, 0);
       c.dataset.done = '1';
     });
   }
@@ -2286,6 +2631,7 @@ const Tank = (() => {
   function toggleView() {
     view = view === 'list' ? 'tank' : 'list';
     closeMove();
+    hideIntro();
     play('click');
     if (view === 'list') { sel = null; staggerList = true; } else listAll = false;
     UIFX.swap($('#m-tank .card'), $('#tank-stage'), renderUI, view === 'list' ? 1 : -1);
@@ -2506,6 +2852,8 @@ const Tank = (() => {
   function pickTank(t) {
     const n = api.save.netTier;
     if (Number.isInteger(t)) return clamp(t, 0, n);
+    const ready = lilies().find(L => L.res && !L.res.shown);
+    if (ready) return clamp(ready.t, 0, n);
     const at = clamp(S.at | 0, 0, n);
     if (bedFull(at)) return at;
     for (let i = n; i >= 0; i--) if (bedFull(i)) return i;
@@ -2519,6 +2867,7 @@ const Tank = (() => {
     parts = []; falling.clear(); lifted.clear(); pops.clear(); lifts = []; hold = null;
     fish = []; sel = null; down = null; drag = null; pearlHinted = false;
     $('#pearl-hint').hidden = true;
+    hideIntro();
     here = S.at = t; drops = sandOf(t); dirty = true;
     hideTip();
     if (decorOpen) { decorMoving = null; setTimeout(renderDecor, 0); }
@@ -2529,6 +2878,52 @@ const Tank = (() => {
     play('tankOpen');
     greet();
   }
+  /* The first time you see a mated pair together (newly mated, or mated before breeding came to the
+     aquarium), a note rises at the top of the tank: mated pairs can raise young. "Show me" opens one of
+     them, its card's Moonlily row aglow. Shown once. */
+  let introT = 0, introGlow = 0;
+  function breedIntro(delay = 2600) {
+    if (S.breedIntro || introT) return;
+    introT = setTimeout(() => { introT = 0; showBreedIntro(); }, delay);
+  }
+  function introPair() {
+    for (const f of fish) { const m = mateRec(f.rec), g = m && byUid(m.uid); if (g && !f.leaving && !g.leaving) return [f, g]; }
+    return null;
+  }
+  function showBreedIntro() {
+    if (!isOpen || S.breedIntro) return;
+    if (view !== 'tank' || moving || decorOpen || hatch || sel || cardOpen()) { breedIntro(4000); return; }
+    const P = introPair();
+    if (!P) return;
+    const sp = SPECIES[P[0].id], n = lilyCount(), el = $('#breed-intro');
+    el.innerHTML = `<span class="bi-ico">${LILY_SVG}</span>
+      <div class="bi-main"><b>Your ${esc(sp.name)} pair are mates</b>
+        <p>Mated pairs can raise young. Plant a Moonlily beside them: it blooms for ${LILY.hours} hours, and the happier they are, the likelier it brings a young one, perhaps one that shimmers.</p>
+        <div class="bi-act"><button type="button" class="lily-btn" data-bi="show">Show me</button>${n ? '' : '<button type="button" class="secondary-btn" data-bi="shop">Get a Moonlily</button>'}<button type="button" class="text-btn" data-bi="later">Later</button></div>
+      </div>`;
+    el.dataset.uid = P[0].uid;
+    el.hidden = false;
+    el.classList.remove('out'); void el.offsetWidth;
+    play('lilyPlant');
+  }
+  function hideIntro(done) {
+    clearTimeout(introT); introT = 0;
+    const el = $('#breed-intro');
+    if (el.hidden) return;
+    if (done) { S.breedIntro = true; dirty = true; api.persist(); }
+    el.classList.add('out');
+    setTimeout(() => { el.hidden = true; el.classList.remove('out'); }, UIFX.reduced() ? 0 : 260);
+  }
+  function onIntro(e) {
+    const b = e.target.closest('[data-bi]');
+    if (!b) return;
+    const act = b.dataset.bi, f = byUid(+$('#breed-intro').dataset.uid);
+    hideIntro(true);
+    badge('breedIntro');
+    if (act === 'show' && f) { introGlow = Date.now(); select(f, f.x, f.y); }
+    else if (act === 'shop') api.openShop('decor');
+    else play('click');
+  }
   /* Fish who became mates while you were away, or who were brought back together, greet each other once
      you are looking at their tank. */
   function greet() {
@@ -2537,6 +2932,7 @@ const Tank = (() => {
     S.news = (S.news || []).filter(p => !both(p));
     S.meet = (S.meet || []).filter(p => !both(p));
     news.concat(meet).forEach(([a, b], i) => setTimeout(() => { const A = byUid(a), B = byUid(b); if (isOpen && A && B) celebrate(A, B); }, 2300 + i * 1800));
+    if (!S.breedIntro) breedIntro(news.length + meet.length ? 4400 + (news.length + meet.length) * 1800 : 3000);
   }
   /* A fish that misses someone in another tank now and then drifts to the side glass and looks out. */
   function pine(f) {
@@ -2601,6 +2997,10 @@ const Tank = (() => {
         if (Date.now() - releaseArmed > 3200) { releaseArmed = Date.now(); play('click'); renderCard(true); setTimeout(() => isOpen && renderCard(true), 3300); break; }
         sellFish([rec.uid], 'release'); break;
       case 'move': openMove(rec.uid); break;
+      case 'plant':
+        if (Date.now() - plantArmed > 3200) { plantArmed = Date.now(); play('click'); renderCard(true); setTimeout(() => isOpen && renderCard(true), 3300); break; }
+        plantArmed = 0; plant(rec); break;
+      case 'getlily': api.openShop('decor'); break;
       case 'goto': {
         const uid = +b.dataset.uid, o = fishRec(uid);
         if (!o) break;
@@ -2712,7 +3112,7 @@ const Tank = (() => {
       next.push(f);
     }
     fish = next.concat(fish.filter(f => f.leaving));
-    for (const f of fish) sprite(f.id, f.dw * DPR);
+    for (const f of fish) sprite(f.id, f.dw * DPR, f.rec.v || 0);
     bake(160);
   }
   /* o: { tank (which tank to show), list (open on the list), all (the list of every fish), check } */
@@ -2808,6 +3208,7 @@ const Tank = (() => {
     if (!isOpen) return;
     isOpen = false;
     hideTip();
+    hideIntro();
     decorOpen = false; $('#decor-menu').hidden = true;
     sel = null; down = null; drag = null; moving = null;
     $('#move-menu').hidden = true;
@@ -2824,7 +3225,7 @@ const Tank = (() => {
   }
   /* If anything in the aquarium goes wrong, say so once in the console, put every fish back somewhere
      sensible in its tank, and carry on: a bug here must never stop the game. */
-  let failedOnce = false;
+  let failedOnce = false, lilyT = 0;
   function frame(dt) {
     try { frameInner(dt); } catch (e) {
       if (!failedOnce) { failedOnce = true; console.error('Aquarium recovered from an error:', e); }
@@ -2845,7 +3246,7 @@ const Tank = (() => {
     if (!isOpen) {
       if ((idleT += dt) > 30) {
         idleT = 0;
-        const sig = P => `${P.pearls}|${P.full}|${P.hearts}`, before = sig(pending());
+        const sig = P => `${P.pearls}|${P.full}|${P.hearts}|${P.lilies}`, before = sig(pending());
         settle();
         if (sig(pending()) !== before) { api.persist(); api.refresh(); }
       }
@@ -2864,6 +3265,7 @@ const Tank = (() => {
       }
     }
     S.last = Date.now();
+    if ((lilyT -= dt) <= 0) { lilyT = 20; tickLilies(); }
     if ((cardT -= dt) <= 0) {
       cardT = 0.5;
       if ((rateT -= 1) <= 0) { rateT = 4; renderRate(); }
@@ -2881,8 +3283,10 @@ const Tank = (() => {
   /* What is waiting in the aquariums, in all and tank by tank: pearls on the sand or ready to appear,
      whether a tank's sand is full, and new friends. */
   function pending() {
-    const out = { pearls: 0, value: 0, full: false, hearts: S && S.news ? S.news.length : 0, tanks: [] };
+    const out = { pearls: 0, value: 0, full: false, hearts: S && S.news ? S.news.length : 0, tanks: [], lilies: 0, young: 0 };
     if (!S || !api) return out;
+    out.lilies = lilies().filter(L => L.res && !L.res.shown).length;
+    out.young = nursery().length;
     S.sands = S.sands || {}; S.acc = S.acc || {}; S.fedAt = S.fedAt || {};
     for (const t of tanks()) {
       let n = sandOf(t).length, v = 0;
@@ -2943,6 +3347,13 @@ const Tank = (() => {
     $('#fish-card').addEventListener('click', onCard);
     $('#tank-list').addEventListener('click', onList);
     $('#tank-tabs').addEventListener('click', onTabs);
+    $('#breed-intro').addEventListener('click', onIntro);
+    // young waiting for a decision (a card closed with "Later", or a hatch while the tank was shut)
+    $('#tank-lilies').addEventListener('click', e => {
+      if (!e.target.closest('[data-young]') || hatch || !nursery().length) return;
+      play('click');
+      api.birth(nursery().slice(), () => { renderHead(); cardSig = ''; renderCard(true); }, e.target.closest('[data-young]'));
+    });
     tipsOn($('#m-tank'));
     $('#move-menu').addEventListener('click', onMoveMenu);
     $('#decor-menu').addEventListener('click', onDecorMenu);
@@ -2960,6 +3371,21 @@ const Tank = (() => {
 
   return {
     init, open, onClosed, frame, settle, pending, preview, homeFor, addDecor, decoCap, tipsOn, hideTip, dropTip, takeNews, setGL,
+    // breeding: the young waiting for a decision, and what becomes of them
+    nursery: () => (S ? nursery() : []), keepKid, dropKid, lilyIcon: LILY_SVG, lilyCount: () => (api ? lilyCount() : 0), refreshHead: () => { if (isOpen) { renderHead(); cardSig = ''; renderCard(true); } },
+    lilyPreview,
+    // while the aquarium is shut: blooms carry on, and one that has just closed is told of once
+    lilyCheck() {
+      if (!S || !api) return 0;
+      if (!isOpen) tickLilies(Date.now());
+      let n = 0;
+      for (const L of lilies()) if (L.res && !L.res.shown && !L.res.told) { L.res.told = 1; n++; }
+      if (n || dirty) api.persist();
+      return n;
+    },
+    // mated pairs sharing a tank (each pair once), and those with a Moonlily already
+    pairs: () => { if (!S) return { n: 0, free: 0 }; let n = 0, free = 0; for (const r of api.save.net) { const m = mateRec(r); if (m && r.uid < m.uid && tankOf(m) === tankOf(r)) { n++; if (!lilyOf(r.uid)) free++; } } return { n, free }; },
+    _breed: { plant, canPlant, lilies: () => lilies(), tickLilies, resolveLily, lilyOdds, get hatch() { return hatch; }, force(k) { forceRes = k; }, pairH, nursery: () => nursery() },
     icons: { get heart() { return heartSVG(false); }, friends: FRIENDS_SVG },
     decosIn: t => decosIn(t),
     get isOpen() { return isOpen; },

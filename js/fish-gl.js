@@ -41,6 +41,9 @@ uniform sampler2D uSrc, uH;
 uniform vec2 uPx;
 uniform float uTime, uGloss, uShine, uIrid, uMetal, uScale, uBend, uBack, uCaust, uSweep, uSweepAt, uNorm, uDetail, uDel, uScaleSize;
 uniform vec3 uRim, uLightDir, uKey, uAmb;
+// shimmer forms: a five-stop colour map by brightness (uVar), a rainbow wash (uIri), glitter (uGlit)
+uniform float uVar, uMix, uIri, uGlit;
+uniform vec3 uM0, uM1, uM2, uM3, uM4, uGlitC;
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
 vec4 S(vec2 uv) { return texture2D(uSrc, uv); }
@@ -52,6 +55,12 @@ void main() {
   vec4 c = S(uv);
   if (c.a < 0.004) { gl_FragColor = vec4(0.0); return; }
   vec3 base = c.rgb;
+  if (uVar > 0.5) {
+    float l = clamp(lum(base) * 1.08, 0.0, 1.0);
+    vec3 m = l < 0.25 ? mix(uM0, uM1, l * 4.0) : l < 0.5 ? mix(uM1, uM2, (l - 0.25) * 4.0) : l < 0.75 ? mix(uM2, uM3, (l - 0.5) * 4.0) : mix(uM3, uM4, (l - 0.75) * 4.0);
+    if (uIri > 0.0) m = mix(m, hue(fract(l * 0.55 + uv.x * 0.9 + uv.y * 0.35 + uTime * 0.05)) * (0.28 + 0.92 * l), uIri);
+    base = mix(m, base, uMix);
+  }
   float h = Hh(uv);
   vec2 d = uPx * uDel;
   float hx = Hh(uv + vec2(d.x, 0.0)) - Hh(uv - vec2(d.x, 0.0));
@@ -90,6 +99,15 @@ void main() {
   col += vec3(0.85, 1.0, 1.0) * pow(max(ca, 0.0), 3.0) * uCaust * smoothstep(0.25, 0.6, h);
   float sw = uSweepAt > -5.0 ? uSweepAt : fract(uTime * 0.16) * 2.6 - 0.8;
   col += mix(vec3(1.0, 0.98, 0.92), uKey, 0.5) * exp(-pow((uv.x + uv.y * 0.45 - sw) / 0.07, 2.0)) * uSweep * smoothstep(0.15, 0.5, h);
+  if (uGlit > 0.0) {
+    // glitter: a twinkling point of light in some of the cells of a fine grid laid over the body
+    vec2 gp = uv * vec2(30.0, 30.0 * uPx.x / uPx.y), gi = floor(gp), gf = fract(gp);
+    float rn = fract(sin(dot(gi, vec2(12.9898, 78.233))) * 43758.5453);
+    vec2 dd = gf - (vec2(fract(rn * 7.13), fract(rn * 3.71)) * 0.6 + 0.2);
+    float tw = pow(max(0.0, sin(uTime * (1.4 + rn * 2.6) + rn * 40.0)), 6.0);
+    float star = 0.5 * (exp(-abs(dd.x) * 34.0 - abs(dd.y) * 5.0) + exp(-abs(dd.y) * 34.0 - abs(dd.x) * 5.0)) + exp(-dot(dd, dd) * 140.0);
+    col += uGlitC * star * tw * uGlit * step(0.5, rn) * smoothstep(0.2, 0.5, h);
+  }
   gl_FragColor = vec4(col * c.a, c.a);
 }`;
 
@@ -204,6 +222,14 @@ void main() {
         gl.uniform3fv(pr.u('uRim'), rim);
         gl.uniform3f(pr.u('uLightDir'), d[0] + sway, d[1], d[2]);
         gl.uniform3fv(pr.u('uKey'), Lt.key); gl.uniform3fv(pr.u('uAmb'), Lt.amb);
+        // a shimmer form's colour map and glitter
+        const V = o.shimmer;
+        gl.uniform1f(pr.u('uVar'), V && V.map ? 1 : 0);
+        gl.uniform1f(pr.u('uMix'), V ? V.mix ?? 0.12 : 0); gl.uniform1f(pr.u('uIri'), V ? V.iri || 0 : 0);
+        gl.uniform1f(pr.u('uGlit'), V ? V.glit || 0 : 0);
+        gl.uniform3fv(pr.u('uGlitC'), V ? V.gc || [1, 1, 1] : [1, 1, 1]);
+        const M5 = V && V.rgb ? V.rgb : [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+        for (let i = 0; i < 5; i++) gl.uniform3fv(pr.u('uM' + i), M5[i]);
       });
       return canvas;
     }
@@ -300,21 +326,132 @@ const FishGL = (() => {
   });
   const mat = id => Object.assign({}, BASE[SPECIES[id].rarity], OVR[id] || {});
 
+  /* ---------- shimmer forms ----------
+     A shimmering fish (see SHIMMER in js/data.js) is its own painting recoloured: its brightness mapped
+     onto a palette of five colours (so its markings, shading and eyes all survive), a little of its own
+     colour kept, sometimes a rainbow wash that shifts as it turns, and glitter twinkling over its body.
+     Each kind's forms are chosen to stand apart from how it usually looks: a golden fish is never given
+     a golden form. Commons and Rares have one form, Epics two, Legendary and Extreme fish three, the last
+     of them Prismatic. The mermaid's forms are painted into her own drawing (her tail and its fins). */
+  const STYLES = {
+    gilded: { name: 'Gilded', map: ['#231304', '#7a4a12', '#d8a030', '#ffe08a', '#fffbe8'], mix: 0.12, glit: 0.9, gc: [1, 0.9, 0.55] },
+    azure: { name: 'Azure', map: ['#020a1a', '#0a3a7a', '#2a8ae0', '#a8e0ff', '#f6fcff'], mix: 0.14, glit: 0.6, gc: [0.75, 0.92, 1] },
+    rose: { name: 'Rose Quartz', map: ['#200814', '#7a2a4a', '#e07a9a', '#ffd0e0', '#fff7fa'], mix: 0.14, glit: 0.6, gc: [1, 0.85, 0.92] },
+    jade: { name: 'Jade', map: ['#03120a', '#0e4a2e', '#2aa070', '#a8f0c8', '#f4fff8'], mix: 0.14, glit: 0.6, gc: [0.8, 1, 0.88] },
+    ember: { name: 'Ember', map: ['#140402', '#6a1404', '#e0501a', '#ffb04a', '#fff2c0'], mix: 0.12, glit: 0.7, gc: [1, 0.8, 0.5] },
+    moonsilver: { name: 'Moonsilver', map: ['#0c1014', '#4a5664', '#b4c0cc', '#eef4fa', '#ffffff'], mix: 0.1, iri: 0.12, glit: 0.8, gc: [0.9, 0.95, 1] },
+    obsidian: { name: 'Obsidian', map: ['#000000', '#120e1a', '#36265a', '#a07ad8', '#f2e6ff'], mix: 0.1, glit: 0.8, gc: [0.85, 0.7, 1] },
+    sunset: { name: 'Sunset', map: ['#1e0630', '#90285a', '#ff7040', '#ffd070', '#fff4e0'], mix: 0.12, glit: 0.7, gc: [1, 0.85, 0.6] },
+    starlight: { name: 'Starlight', map: ['#03041a', '#151a5a', '#4a50d0', '#a8c4ff', '#ffffff'], mix: 0.08, glit: 1.6, gc: [0.85, 0.95, 1] },
+    abyssal: { name: 'Abyssal', map: ['#00040a', '#002a3a', '#00a0b0', '#7affe8', '#eafffb'], mix: 0.1, glit: 1.2, gc: [0.5, 1, 0.92] },
+    prismatic: { name: 'Prismatic', map: ['#100818', '#5a3a8a', '#c08ae0', '#ffe0f4', '#ffffff'], mix: 0.05, iri: 0.85, glit: 1.9, gc: [1, 1, 1] },
+    // (the mermaid's, drawn by her own painting)
+    m1: { name: 'Pearl', custom: 1, glit: 1, gc: [1, 0.94, 0.96] }, m2: { name: 'Abyssal', custom: 2, glit: 1.3, gc: [0.5, 1, 0.92] }, m3: { name: 'Prismatic', custom: 3, glit: 1.9, gc: [1, 1, 1] },
+  };
+  const hexRGB = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+  for (const k in STYLES) if (STYLES[k].map) STYLES[k].rgb = STYLES[k].map.map(hexRGB);
+  const POOL = ['gilded', 'azure', 'rose', 'jade', 'ember', 'moonsilver', 'obsidian', 'sunset'];
+  // a kind's own colour, roughly: the average of its painting's well-coloured pixels
+  const toneCache = {};
+  function toneOf(id) {
+    if (toneCache[id]) return toneCache[id];
+    const c = document.createElement('canvas'); c.width = 64; c.height = 40;
+    const x = c.getContext('2d');
+    FishArt.drawFitted(x, id, 0.6, 32, 20, 62, 38, { fill: 1 });
+    const d = x.getImageData(0, 0, 64, 40).data;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    return (toneCache[id] = n ? [r / n / 255, g / n / 255, b / n / 255] : [0.5, 0.5, 0.5]);
+  }
+  const hsl = ([r, g, b]) => {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    if (!d) return [0, 0, l];
+    const s = d / (1 - Math.abs(2 * l - 1));
+    const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [h / 6, s, l];
+  };
+  // how far a form's middle colour sits from the kind's own: hue (when both are coloured) and brightness
+  function contrast(id, k) {
+    const [h0, s0, l0] = hsl(toneOf(id)), [h1, s1, l1] = hsl(STYLES[k].rgb[2]);
+    const dh = Math.min(Math.abs(h0 - h1), 1 - Math.abs(h0 - h1)) * 2 * Math.min(1, s0 * 2) * Math.min(1, s1 * 2);
+    return dh + Math.abs(l0 - l1) * 0.5 + Math.abs(s0 - s1) * 0.3;
+  }
+  // the form that stands apart most, or (for variety between kinds) one of those nearly as distinct
+  const hashOf = id => { let h = 2166136261; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return h >>> 0; };
+  const best = (id, list) => {
+    const sc = list.map(k => [k, contrast(id, k)]).sort((a, b) => b[1] - a[1]), top = sc.filter(([, c]) => c >= sc[0][1] * 0.75);
+    return top[hashOf(id + list.length) % top.length][0];
+  };
+  const formCache = {};
+  function formsFor(id) {
+    if (formCache[id]) return formCache[id];
+    const n = formsOf(id);
+    let ks;
+    if (id === 'mermaid') ks = ['m1', 'm2', 'm3'];
+    else if (n === 1) ks = [best(id, POOL)];
+    else if (n === 2) ks = [best(id, POOL), best(id, ['starlight', 'abyssal'])];
+    else ks = [best(id, ['gilded', 'moonsilver']), best(id, ['starlight', 'abyssal']), 'prismatic'];
+    return (formCache[id] = ks.map(k => STYLES[k]));
+  }
+  /* A kind's shimmer form v (1, 2, 3), or null for its ordinary self. */
+  const shimmer = (id, v) => (v ? formsFor(id)[Math.min(v, formsOf(id)) - 1] || null : null);
+  /* Without the GPU: the same colour map and glitter, on the painted canvas. */
+  function recolor(c, V, t) {
+    const x = c.getContext('2d'), w = c.width, h = c.height;
+    if (V.rgb) {
+      const img = x.getImageData(0, 0, w, h), d = img.data, M = V.rgb.map(a => a.map(v => v * 255)), mix = V.mix ?? 0.12, iri = V.iri || 0;
+      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+        if (d[i + 3] < 3) continue;
+        const l = Math.min(1, (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255 * 1.08);
+        const seg = Math.min(3, Math.floor(l * 4)), f = l * 4 - seg, A = M[seg], B = M[seg + 1];
+        let r = A[0] + (B[0] - A[0]) * f, g = A[1] + (B[1] - A[1]) * f, b = A[2] + (B[2] - A[2]) * f;
+        if (iri) {
+          const hh = ((l * 0.55 + (p % w) / w * 0.9 + Math.floor(p / w) / h * 0.35 + t * 0.05) % 1) * 6, k = (0.28 + 0.92 * l) * 255;
+          const rr = Math.min(1, Math.max(0, Math.abs(hh - 3) - 1)), gg = Math.min(1, Math.max(0, 2 - Math.abs(hh - 2))), bb = Math.min(1, Math.max(0, 2 - Math.abs(hh - 4)));
+          r += (rr * k - r) * iri; g += (gg * k - g) * iri; b += (bb * k - b) * iri;
+        }
+        d[i] = r + (d[i] - r) * mix; d[i + 1] = g + (d[i + 1] - g) * mix; d[i + 2] = b + (d[i + 2] - b) * mix;
+      }
+      x.putImageData(img, 0, 0);
+    }
+    if (V.glit) {
+      // glitter, twinkling over the body
+      const n = Math.round(14 * V.glit), seed = (w * 31 + h) | 0;
+      x.save(); x.globalCompositeOperation = 'source-atop';
+      for (let i = 0; i < n; i++) {
+        const rx = ((Math.sin(seed + i * 12.9898) * 43758.5453) % 1 + 1) % 1, ry = ((Math.sin(seed + i * 78.233) * 12345.678) % 1 + 1) % 1;
+        const tw = Math.pow(Math.max(0, Math.sin(t * (1.4 + (i % 5) * 0.5) + i * 2.1)), 6);
+        if (tw < 0.05) continue;
+        const px = (0.15 + rx * 0.7) * w, py = (0.2 + ry * 0.6) * h, r = Math.max(1.5, Math.min(w, h) * 0.035) * tw;
+        x.fillStyle = `rgba(${V.gc.map(v => Math.round(v * 255)).join(',')},${tw})`;
+        x.beginPath(); x.moveTo(px, py - r * 2); x.quadraticCurveTo(px, py, px + r * 2, py); x.quadraticCurveTo(px, py, px, py + r * 2); x.quadraticCurveTo(px, py, px - r * 2, py); x.quadraticCurveTo(px, py, px, py - r * 2); x.fill();
+      }
+      x.restore();
+    }
+  }
+
   /* Paint and light a species into a w×h (device pixel) canvas and return it.
      o.fit, o.fill: framing; o.still: no motion; o.light: scene light (studio light by default);
      o.gloss, o.shine: multiply the material's gloss and highlight tightness; o.sweepAt, o.sweepAmt: a
      shine run across the body at a set place and strength. */
   let enabled = true;
   function render(id, t, w, h, o = {}) {
-    if (!src) { src = document.createElement('canvas'); sctx = src.getContext('2d'); }
+    if (!src) { src = document.createElement('canvas'); sctx = src.getContext('2d', { willReadFrequently: false }); }
     w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h));
     if (src.width !== w || src.height !== h) { src.width = w; src.height = h; }
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     sctx.clearRect(0, 0, w, h);
-    FishArt.drawFitted(sctx, id, t, w / 2, h / 2, w * (o.fit ?? 0.9), h * (o.fit ?? 0.86), { fill: o.fill });
-    if (!enabled) return src;
-    return eng.light(src, mat(id), t, o.light, { still: o.still, gloss: o.gloss, shine: o.shine, sweepAt: o.sweepAt, sweepAmt: o.sweepAmt });
+    // o.v: a shimmer form (see above)
+    const V = shimmer(id, o.v);
+    FishArt.variant = V && V.custom ? V.custom : 0;
+    try { FishArt.drawFitted(sctx, id, t, w / 2, h / 2, w * (o.fit ?? 0.9), h * (o.fit ?? 0.86), { fill: o.fill }); } finally { FishArt.variant = 0; }
+    if (!enabled || !eng.ok) { if (V) recolor(src, V, t); if (!enabled) return src; }
+    return eng.light(src, mat(id), t, o.light, { still: o.still, gloss: o.gloss, shine: o.shine, sweepAt: o.sweepAt, sweepAmt: o.sweepAmt, shimmer: eng.ok ? V : null });
   }
 
-  return { render, get ok() { return enabled && eng.ok; }, set enabled(v) { enabled = !!v; }, get enabled() { return enabled; } };
+  return {
+    render, shimmer, formsFor, get ok() { return enabled && eng.ok; }, set enabled(v) { enabled = !!v; }, get enabled() { return enabled; },
+    /* the name of a kind's shimmer form ("Gilded"), or '' */
+    formName: (id, v) => { const V = shimmer(id, v); return V ? V.name : ''; },
+  };
 })();

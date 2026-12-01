@@ -29,6 +29,7 @@ const Badges = (() => {
     { id: 'moon', name: 'Moon', color: '#a9c4f0' },
   ];
   const PAGES = [
+    { id: 'tides', name: 'Daily Tides', sub: 'A gift with every day’s tide, grander for each day in a row.', color: '#4aa6c8' },
     { id: 'first', name: 'First Casts', sub: 'Your very first days by the water.', color: '#5fae7f' },
     { id: 'line', name: 'On the Line', sub: 'Catches, fights and feats of the reel.', color: '#4f9bd0' },
     { id: 'journal', name: 'Field Journal', sub: 'Rarities, species and the six waters.', color: '#8a6ad6' },
@@ -78,6 +79,12 @@ const Badges = (() => {
     chest: P('M4 10.5h16V19H4z') + P('M4 10.5C4 7.5 7.6 5 12 5s8 2.5 8 5.5') + P('M4 13.5h16') + '<rect x="10.5" y="12" width="3" height="3.2" rx=".6"/>',
     hearts: P('M9.5 18s-6-3.7-6-7.7A3.2 3.2 0 0 1 9.5 8.4a3.2 3.2 0 0 1 6 1.9c0 4-6 7.7-6 7.7z') + P('M15.5 6.8a3 3 0 0 1 5 2.3c0 2.2-1.6 4.2-3.3 5.6'),
     fishes: `<g transform="translate(2.2 11)">${P('M0 0c1.8-2.7 4.8-3.6 7.5-2.4.96.42 1.74 1.08 2.28 1.68l1.32-1.38v4.2l-1.32-1.38c-.54.6-1.32 1.26-2.28 1.68C4.8 3.6 1.8 2.7 0 0z')}<circle cx="2.4" cy="-.4" r=".45"/></g><g transform="translate(9.4 17)">${P('M0 0c1.8-2.7 4.8-3.6 7.5-2.4.96.42 1.74 1.08 2.28 1.68l1.32-1.38v4.2l-1.32-1.38c-.54.6-1.32 1.26-2.28 1.68C4.8 3.6 1.8 2.7 0 0z')}<circle cx="2.4" cy="-.4" r=".45"/></g>` + P('M16.6 9.2s-2.8-1.7-2.8-3.6a1.4 1.4 0 0 1 2.8-.6 1.4 1.4 0 0 1 2.8.6c0 1.9-2.8 3.6-2.8 3.6z'),
+    lily: P('M12 20.5c-.4-3.4-.2-5.9.8-7.9') + P('M12 13.5C8.8 12.5 6.8 9.6 7 5.4c2.7.9 4.5 2.9 5 5.6.5-2.7 2.3-4.7 5-5.6.2 4.2-1.8 7.1-5 8.1z') + P('M12 12.4c-1.6-1.7-2.2-4.1-1.3-7.4 1.8 1.8 2.2 4.2 1.3 7.4z') + P('M5 20.5c2-1.4 4.6-1.6 7-.6 2.4-1 5-.8 7 .6'),
+    egg: P('M12 3.5c3.6 0 6.5 5.2 6.5 9.6a6.5 6.5 0 0 1-13 0c0-4.4 2.9-9.6 6.5-9.6z') + P('M6 12.5l2.6 1.6 2-2 2.4 2.2 2.2-2 2.8 1.6') + P('M15.2 7.8a3.3 3.3 0 0 1 1.3 2'),
+    twins: P('M8.5 5c2.6 0 4.6 3.8 4.6 7a4.6 4.6 0 0 1-9.2 0c0-3.2 2-7 4.6-7z') + P('M15.5 9c2.4 0 4.4 3.3 4.4 6.2a4.4 4.4 0 0 1-8.8 0') + P('M7 9.6a2.4 2.4 0 0 1 1-1.4'),
+    shiny: P('M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z') + P('M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z') + P('M5.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z'),
+    family: P('M12 20.5v-6M12 14.5l-5-4M12 14.5l5-4') + '<circle cx="12" cy="17.6" r="1.6"/><circle cx="6.2" cy="9.4" r="2.2"/><circle cx="17.8" cy="9.4" r="2.2"/>' + P('M6.2 7.2V4.5M17.8 7.2V4.5M4.5 4.5h3.4M16.1 4.5h3.4'),
+    tide: P('M3 15.5c2.2-2 4.4-2 6.5 0s4.3 2 6.5 0 3.6-2 5 0') + P('M3 19.5c2.2-2 4.4-2 6.5 0s4.3 2 6.5 0 3.6-2 5 0') + P('M14.5 4a5 5 0 1 0 4.5 7.2A4 4 0 0 1 14.5 4z'),
     calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/>' + P('M4 10h16M8.5 3.5v4M15.5 3.5v4') + P('M8 13.5h2M12 13.5h2M8 16.5h2'),
     moon: P('M15 4a8 8 0 1 0 5 12.8A6.4 6.4 0 0 1 15 4z') + P('M7.5 4.5v2M6.5 5.5h2'),
     sunrise: P('M3 17.5h18M6.5 17.5a5.5 5.5 0 0 1 11 0') + P('M12 6.5V9M5.4 9.4L7 11M18.6 9.4L17 11M7 20.5h10'),
@@ -237,6 +244,26 @@ const Badges = (() => {
   add('friends', 'Mates', 4, 'hearts', 'love-legendary', 'Legendary Love', 'Two Legendary (or rarer) fish become mates.', 'loveLegendary', 1, { face: 'legendary', ser: 'love', note: MATE_NOTE });
   add('friends', 'Mates', 5, 'hearts', 'love-extreme', 'Dragons’ Dance', 'Two Extreme fish become mates.', 'loveExtreme', 1, { face: 'extreme', ser: 'love', note: MATE_NOTE });
 
+  const BREED_NOTE = 'Plant a Moonlily beside a mated pair sharing a tank. It blooms for six hours; the happier the pair while it blooms (well fed, among friends), the likelier it brings a young one.';
+  add('friends', 'Breeding', 2, 'lily', 'first-bloom', 'First Bloom', 'Plant a Moonlily beside a mated pair.', 'planted', 1, { note: BREED_NOTE });
+  ladder('friends', 'Breeding', 'births', 'egg', 'births', [[1, 2, 'First Hatchling'], [10, 3, 'Proud Parents'], [50, 4, 'Family Tree']],
+    n => (n === 1 ? 'Raise your first young one from a Moonlily.' : `Raise ${n} young ones from Moonlilies.`), { note: BREED_NOTE });
+  add('friends', 'Breeding', 3, 'twins', 'twins', 'Double Delight', 'A Moonlily brings twins.', 'twins', 1, { note: 'Twins come only to the happiest pairs, and only now and then.' });
+  add('friends', 'Breeding', 3, 'family', 'gen-3', 'Three Generations', 'Raise a young one whose parents were raised in your aquarium, from parents raised there too.', 'gen', 3, { note: 'A young one’s generation is one more than its parents’.' });
+  add('friends', 'Breeding', 3, 'egg', 'breed-epic', 'Epic Lineage', 'Raise an Epic (or rarer) young one.', 'breedEpic', 1, { face: 'epic', ser: 'lineage' });
+  add('friends', 'Breeding', 4, 'egg', 'breed-legendary', 'Legendary Lineage', 'Raise a Legendary (or rarer) young one.', 'breedLegendary', 1, { face: 'legendary', ser: 'lineage' });
+  const SHIMMER_NOTE = 'A shimmer is carried hidden. Two carriers may raise a shimmering young one; a fish with a faint shimmer in its scales is a carrier, and so is the young of a shimmering fish.';
+  add('friends', 'Breeding', 4, 'shiny', 'breed-shiny', 'Something Shiny', 'Raise a young one that shimmers.', 'breedShiny', 1, { ser: 'bshiny', note: SHIMMER_NOTE });
+  add('friends', 'Breeding', 5, 'shiny', 'breed-shiny-legend', 'Dazzling Legacy', 'Raise a shimmering Legendary or Extreme young one.', 'breedShinyLegend', 1, { face: 'legendary', ser: 'bshiny', note: SHIMMER_NOTE });
+  // ---- Field Journal: shimmer ----
+  add('journal', 'Shimmer', 4, 'shiny', 'shiny-wild', 'Wild Shimmer', 'Catch a shimmering fish in the wild.', 'shinyWild', 1, { note: 'Rare beyond words: far rarer than raising one.' });
+  ladder('journal', 'Shimmer', 'forms', 'shiny', 'forms', [[5, 4, 'Shimmer Collector'], [20, 5, 'Kaleidoscope']], n => `Find ${n} shimmer forms, caught or raised.`, { note: 'Every species has a shimmer form; Legendary and Extreme fish have several.' });
+  // ---- Daily Tides ----
+  add('tides', 'Tides', 1, 'tide', 'tide-1', 'Turn of the Tide', 'Gather your first daily tide.', 'tides', 1, { ser: 'tides' });
+  ladder('tides', 'Days in a row', 'tiderun', 'tide', 'tideBest', [[3, 1, 'Three Tides Running'], [7, 2, 'Spring Tide'], [14, 3, 'Fortnight of Tides'], [30, 4, 'Tide Keeper']],
+    n => (n === 7 ? 'Gather a full round: the tide seven days in a row.' : `Gather the tide ${n} days in a row.`));
+  ladder('tides', 'Tides gathered', 'tides', 'calendar', 'tides', [[30, 2, 'Moon Calendar'], [100, 3, 'Tidewatcher'], [365, 5, 'A Year of Tides']], n => `Gather ${n} daily tides.`);
+
   // ---- Seasons ----
   ladder('seasons', 'Levels', 'level', 'star', 'level', [[10, 2, 'Apprentice'], [20, 2, 'Journeyman'], [30, 3, 'Expert Angler'], [40, 3, 'Veteran of the Waters'], [50, 4, 'Master of the Waters'], [MAX_LEVEL, 5, 'Tidesinger']],
     n => (n === MAX_LEVEL ? `Reach level ${n}, the highest there is.` : `Reach level ${n}.`));
@@ -256,6 +283,7 @@ const Badges = (() => {
   secret(3, 'clam', 'clam', 'Pearl of the Reef', 'Something in the reef opens for those who wait.', 'Receive the giant clam’s pearls in the Coral Reef.', 'tr.clam');
   secret(3, 'chest', 'chest', 'Coral Chest', 'A chest that remembers treasure.', 'Open the chest in the Coral Reef.', 'tr.chest');
   secret(3, 'ship', 'wreck', 'Sunken Treasure', 'Every shipwreck keeps a secret.', 'Open the chest aboard the wreck in Shipwreck Cove.', 'tr.wreckchest');
+  secret(5, 'shiny', 'against-odds', 'Against the Odds', 'Two plain parents, one dazzling child.', 'Raise a shimmering Legendary or Extreme young one from two parents that do not shimmer.', 'againstOdds');
   secret(3, 'gate', 'moon-gate', 'Moon Blessing', 'The singing stones know a tune.', 'Play the singing stones of the Moon Palace in order, and receive its blessing.', 'tr.moon');
 
   /* ================= State ================= */
@@ -349,6 +377,12 @@ const Badges = (() => {
     M.decoPlaced = decos.filter(d => d.t >= 0).length;
     M.decoKinds = new Set(decos.map(d => d.id)).size;
     M.decoPalace = decos.filter(d => d.t === NTANKS - 1).length;
+    // shimmer forms found, and the daily tides
+    let forms = 0;
+    for (const id in s.caught) forms += ((s.caught[id] && s.caught[id].sh) || []).length;
+    M.forms = forms;
+    M.tides = (s.tides && s.tides.total) || 0;
+    M.tideBest = (s.tides && s.tides.best) || 0;
     return M;
   }
   const valueOf = (b, M) => (typeof b.of === 'function' ? b.of(M) : M[b.of] || 0);
@@ -405,6 +439,21 @@ const Badges = (() => {
       case 'reunited': case 'tap': case 'shy': case 'bonk': if (k[kind]) return; k[kind] = 1; break;
       case 'decotap': if (!v.id || k[`dt.${v.id}`]) return; k[`dt.${v.id}`] = 1; break;
       case 'decor': case 'decorBuy': break;
+      // breeding: a Moonlily planted, a bloom closed, a young one's card first seen (see js/tank.js, game.js)
+      case 'plant': inc('planted'); break;
+      case 'bloom': if (v.ok) inc('blooms'); break;
+      case 'birth': {
+        inc('births');
+        if (v.twins) k.twins = 1;
+        c.gen = Math.max(c.gen || 0, v.gen || 1);
+        if (v.tier >= 2) k.breedEpic = 1;
+        if (v.tier >= 3) k.breedLegendary = 1;
+        if (v.v) { k.breedShiny = 1; if (v.tier >= 3) { k.breedShinyLegend = 1; if (v.carrier) k.againstOdds = 1; } }
+        break;
+      }
+      case 'shinyWild': inc('shinyWild'); break;
+      case 'tide': break;
+      case 'keepBred': case 'lilyBuy': case 'breedIntro': return;
       default: return;
     }
     noted = true;
@@ -567,12 +616,12 @@ const Badges = (() => {
   function dot() {
     const d = $('#book-dot');
     if (!d || !api) return;
-    const n = state().fresh.length;
-    d.hidden = !n;
+    const n = state().fresh.length, tide = typeof Tides !== 'undefined' && Tides.waiting();
+    d.hidden = !n && !tide;
     const b = $('#btn-book');
-    // new badges glow softly behind the scrapbook's button
-    if (b) { b.classList.toggle('notify', !!n); if (n) b.dataset.glow = 'badge'; else delete b.dataset.glow; }
-    if (b) b.setAttribute('aria-label', n ? `Scrapbook: ${n} new ${n === 1 ? 'badge' : 'badges'}` : 'Scrapbook');
+    // new badges glow softly behind the scrapbook's button, and so does a tide waiting to be gathered
+    if (b) { b.classList.toggle('notify', !!n || tide); if (n || tide) b.dataset.glow = tide ? 'tide' : 'badge'; else delete b.dataset.glow; }
+    if (b) b.setAttribute('aria-label', `Scrapbook${tide ? ': today’s tide is waiting' : ''}${n ? `${tide ? ',' : ':'} ${n} new ${n === 1 ? 'badge' : 'badges'}` : ''}`);
   }
   /* Badges shown on a page count as admired once you leave it (or open one of them). */
   function settleSeen() {
@@ -592,7 +641,9 @@ const Badges = (() => {
       detail = null;
       const A = state();
       const firstNew = A.fresh.find(x => BY[x]);
-      if (firstNew) page = BY[firstNew].p;
+      // a tide waiting opens the book at the tides; else at the first new badge
+      if (Tides.waiting()) page = 'tides';
+      else if (firstNew) page = BY[firstNew].p;
     }
     openedAt = Date.now();
     render();
@@ -611,7 +662,7 @@ const Badges = (() => {
     }
     $('#book-tally').innerHTML = tally;
     $('#book-tabs').innerHTML = PAGES.map(p => {
-      const c = counts(p.id), fresh = A.fresh.some(id => BY[id] && BY[id].p === p.id);
+      const c = counts(p.id), fresh = A.fresh.some(id => BY[id] && BY[id].p === p.id) || (p.id === 'tides' && Tides.waiting());
       return `<button type="button" class="tab${p.id === page ? ' on' : ''}" role="tab" aria-selected="${p.id === page}" data-page="${p.id}" style="--pc:${p.color}">${esc(p.name)}<small>${c.got}/${c.n}</small>${fresh ? '<i class="tdot" aria-label="new badges"></i>' : ''}</button>`;
     }).join('');
     const body = $('#book-body');
@@ -667,6 +718,8 @@ const Badges = (() => {
   function pageHTML(pid) {
     const P = PAGE[pid], M = measure(), list = LIST.filter(b => b.p === pid), c = counts(pid);
     let h = `<div class="bk-paper"><header class="bk-head"><h3>${esc(P.name)}</h3><span class="bk-count">${c.got} / ${c.n}</span><p>${esc(P.sub)}</p></header>`;
+    // the daily tides' own page: the round of seven, today's tide and the runs so far, above its badges
+    if (pid === 'tides') h += Tides.pageHTML();
     let sec = null;
     for (const b of list) {
       if (b.sec !== sec) {
@@ -730,6 +783,11 @@ const Badges = (() => {
   }
 
   function onClick(e) {
+    const claim = e.target.closest('[data-tide-book]');
+    if (claim) {
+      if (Tides.bookClaim(claim)) { dot(); UIFX.morph($('#m-book .card'), render); }
+      return;
+    }
     const tab = e.target.closest('[data-page]');
     const card = $('#m-book .card'), body = $('#book-body');
     if (tab) {
@@ -790,5 +848,5 @@ const Badges = (() => {
     if (isOpen()) render();
   }
 
-  return { init, note, check, poke, open, onClosed, isOpen, medal, grant, get list() { return LIST; }, GRADES, PAGES, _measure: () => measure() };
+  return { init, note, check, poke, open, onClosed, isOpen, medal, grant, dot, refresh: () => { if (isOpen() && !detail) render(); }, get list() { return LIST; }, GRADES, PAGES, _measure: () => measure() };
 })();

@@ -59,6 +59,8 @@
     s2: true, // Series 2's news has been seen (a new angler finds it all new anyway)
     newSeen: [], // brand-new waters you have been to (until then their map card says so)
     pearls: 0, net: [], netTier: 0, uid: 1, gifts: [],
+    moonlilies: 0, // Moonlilies in hand (see LILY in js/data.js): one planted beside a mated pair may bring young
+    tides: null, // the daily tides: the last day claimed, the run so far, the best run and all claimed (see TIDES)
     fullWarned: 0, // the aquarium room the "full" reminder was last shown at (0: not full since)
     mapSeen: null, // the waters you have seen open on the map (a newly opened one opens before your eyes)
     ach: null, // badges and the scrapbook (js/badges.js fills this in)
@@ -68,7 +70,7 @@
     bait: { worm: 3, shrimp: 0, roe: 0 },
     owned: { rods: ['willow'], bobbers: ['classic'], lines: ['mono'] },
     equip: { rod: 'willow', bobber: 'classic', line: 'mono', bait: null },
-    stats: { sold: 0, earned: 0, released: 0 },
+    stats: { sold: 0, earned: 0, released: 0, bred: 0 },
     records: { heaviest: null, longest: null, priciest: null, rarest: null },
   });
 
@@ -113,6 +115,18 @@
     if (!Gear.LINE[s.equip.line] || !s.owned.lines.includes(s.equip.line)) s.equip.line = 'mono';
     if (s.equip.bait && !(s.bait[s.equip.bait] > 0)) s.equip.bait = null;
     s.netTier = clamp(s.netTier | 0, 0, TANKS.length - 1);
+    // fish kept before genes: each is given its own, steadily (from its number), sized as it is; none
+    // starts to shimmer, though some turn out to carry it
+    for (const r of s.net) {
+      if (r.g || !SPECIES[r.id]) continue;
+      let seed = (r.uid * 2654435761) >>> 0;
+      const rnd = () => ((seed = (Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 4294967296);
+      const sp = SPECIES[r.id];
+      r.g = wildGenes(r.id, clamp01((r.cm - sp.cm[0]) / (sp.cm[1] - sp.cm[0])), rnd);
+      if (r.g.a[0] && r.g.a[1]) r.g.a[1] = 0;
+      r.v = 0;
+      if (carries(r.g.a) && rnd() < SHIMMER.tell) r.tell = 1;
+    }
     s.fullWarned = Math.max(0, s.fullWarned | 0);
     // (a save from before the map showed waters opening has seen every water it has open)
     if (!Array.isArray(s.mapSeen)) s.mapSeen = LOCATIONS.filter(l => levelFromXp(s.xp).level >= l.level).map(l => l.id);
@@ -599,6 +613,21 @@
     if (R.el > REEL_GRACE) R.low = Math.min(R.low ?? 1, R.progress);
   }
 
+  /* A kept fish's record: its size, worth and genes (see SHIMMER in js/data.js), and where it lives. */
+  function netRec(f, x = {}) {
+    const r = { uid: save.uid++, id: f.id, kg: f.kg, cm: f.cm, value: f.value, at: Date.now(), fav: false, seen: false, t: 0, g: f.g || wildGenes(f.id, 0.5), v: f.v || 0 };
+    if (f.tell) r.tell = 1;
+    if (f.known) r.known = 1;
+    if (f.gen) { r.gen = f.gen; r.par = f.par; r.born = f.born || Date.now(); }
+    return Object.assign(r, x);
+  }
+  // a shimmer form of a kind, found
+  function formFound(id, v) {
+    const c = save.caught[id] || (save.caught[id] = { n: 0, best: 0, len: 0, top: 0, sold: 0 });
+    c.sh = c.sh || [];
+    if (!c.sh.includes(v)) { c.sh.push(v); c.sh.sort(); }
+  }
+
   function recordCatch(fish) {
     const r = save.records;
     if (!r.heaviest || fish.kg > r.heaviest.kg) r.heaviest = { id: fish.id, kg: fish.kg };
@@ -613,6 +642,7 @@
     const { id, rarity } = G.hooked;
     const R = RARITIES[rarity];
     const fish = G.hooked.fish || rollFish(id);
+    if (G.forcedV) { fish.g.a = [G.forcedV, G.forcedV]; fish.v = G.forcedV; fish.tell = false; fish.value = fishValue(id, fish.kg, fish.cm, fish.v); G.forcedV = 0; }
     const xp = Math.round(R.xp * (0.85 + 0.5 * fish.size));
     const prev = save.caught[id];
     const first = !prev;
@@ -623,7 +653,10 @@
       len: Math.max(fish.cm, prev ? prev.len || 0 : 0),
       top: Math.max(fish.value, prev ? prev.top || 0 : 0),
       sold: prev ? prev.sold || 0 : 0,
+      sh: prev && prev.sh ? prev.sh : undefined,
     };
+    // its shimmer form, found (the journal keeps every form you have caught or raised)
+    if (fish.v) { formFound(id, fish.v); Badges.note('shinyWild', { id, v: fish.v }); }
     recordCatch(fish);
     save.total += 1;
     Badges.note('land', { loc: save.loc, rarity, size: fish.size, bait: G.hooked.bait, slip: !!(G.reel && G.reel.slip), whisker: !!(G.reel && G.reel.low < REEL_ESCAPE + 0.035) });
@@ -1146,9 +1179,9 @@
     book: { btn: '#btn-book', on: () => !$('#book-dot').hidden, sig: () => 'new', first: () => 25 },
     tank: {
       btn: '#btn-net', on: () => !ui.tankDot.hidden,
-      sig: () => ui.tankDot.classList.contains('heart') ? 'mates' : ui.tankDot.classList.contains('full') ? 'full' : 'pearls',
-      // new mates and a full sand matter sooner than a few pearls lying about
-      first: sig => sig === 'pearls' ? 60 : 25,
+      sig: () => ui.tankDot.classList.contains('lily') ? 'lily' : ui.tankDot.classList.contains('heart') ? 'mates' : ui.tankDot.classList.contains('full') ? 'full' : 'pearls',
+      // a Moonlily closed, new mates and a full sand matter sooner than a few pearls lying about
+      first: sig => sig === 'lily' ? 15 : sig === 'pearls' ? 60 : 25,
     },
   };
   const NUDGE_GAP = 75, NUDGE_MAX = 300, NUDGE_CALM = ['idle', 'waiting', 'retrieving', 'escaped'];
@@ -1892,11 +1925,11 @@
     ctx.save();
     ctx.globalAlpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : Math.min(1, k / 0.06);
     // (lit on the GPU until its card arrives; then painted, so the two never share the lighting canvas)
-    if (G.pt < LEAP.card && FishGL.ok) {
+    if ((G.pt < LEAP.card && FishGL.ok) || Ld.v) {
       ctx.translate(x, y); ctx.rotate(Ld.dir * vy * 0.6);
       if (tier >= 2) FishArt.aura(ctx, Ld.rarity, G.t, size * 0.8, Ld.id);
       if (Ld.dir < 0) ctx.scale(-1, 1);
-      const img = FishGL.render(Ld.id, G.t, size * DPR, size * 0.7 * DPR, { fit: 1, light: lit });
+      const img = FishGL.render(Ld.id, G.t, size * DPR, size * 0.7 * DPR, { fit: 1, light: lit, v: Ld.v || 0 });
       ctx.drawImage(img, -size / 2, -size * 0.35, size, size * 0.7);
     } else {
       FishArt.drawFitted(ctx, Ld.id, G.t, x, y, size, size * 0.7, { rotate: Ld.dir * vy * 0.6, flip: Ld.dir < 0, aura: tier >= 2, auraR: size * 0.8 });
@@ -2047,7 +2080,7 @@
   function hoistBitmap() {
     const Ld = G.land, P = Ld.pose;
     if (Ld.loose || (!Ld.burst && !Ld.calm)) return null;
-    const wet = hoistWet(Ld), look = { gloss: 1 + 0.9 * wet, shine: 1 - 0.25 * wet };
+    const wet = hoistWet(Ld), look = { gloss: 1 + 0.9 * wet, shine: 1 - 0.25 * wet, v: Ld.v || 0 };
     const T = Ld.tada;
     if (T && !T.done) {
       const k = clamp((G.t - T.at) / 0.5, 0, 1);
@@ -2182,7 +2215,7 @@
     const Lm = flyLight(F.light, e);
     const lt = Lm && Object.assign({}, Lm, { dir: lightFor(Lm, ang, A.face).dir.map((d, i) => lerp(d, Lm.dir[i], e)) });
     const wet = (A.wet || 0) * (1 - e);
-    paintFish(x, Ld.id, Ld.ft, s, lt, bend, { gloss: 1 + 0.9 * wet, shine: 1 - 0.25 * wet });
+    paintFish(x, Ld.id, Ld.ft, s, lt, bend, { gloss: 1 + 0.9 * wet, shine: 1 - 0.25 * wet, v: Ld.v || 0 });
   }
   // from the lake's light into the card's soft studio light
   const STUDIO_FISH = { dir: [-0.5, 0.62, 0.72], key: [1, 1, 1], amb: [0.64, 0.64, 0.64] };
@@ -2553,13 +2586,14 @@
     const cap = netCap(), used = save.net.length;
     ui.netCount.textContent = `${used}/${cap}`;
     ui.netBtn.classList.toggle('full', used >= cap);
-    const pend = Tank.pending();
-    ui.tankDot.hidden = !pend.pearls && !pend.hearts;
+    const pend = Tank.pending(), lily = pend.lilies + pend.young;
+    ui.tankDot.hidden = !pend.pearls && !pend.hearts && !lily;
     ui.tankDot.classList.toggle('heart', !!pend.hearts);
     ui.tankDot.classList.toggle('full', !pend.hearts && pend.full);
-    // a waiting notification glows softly behind its button: pink for new mates, gold for a full sand,
-    // moonlight for pearls
-    glow(ui.netBtn, pend.hearts ? 'mates' : pend.full ? 'full' : pend.pearls ? 'pearls' : null);
+    ui.tankDot.classList.toggle('lily', !!lily);
+    // a waiting notification glows softly behind its button: lilac for a Moonlily closed or young
+    // waiting, pink for new mates, gold for a full sand, moonlight for pearls
+    glow(ui.netBtn, lily ? 'lily' : pend.hearts ? 'mates' : pend.full ? 'full' : pend.pearls ? 'pearls' : null);
     ui.netBtn.setAttribute('aria-label', `Your ${save.netTier ? 'aquariums' : 'aquarium'}: ${used} of ${cap} fish${used >= cap ? ', full' : ''}${pend.full ? `. ${fmt(pend.value)} Moonpearls are waiting and the sand is full` : pend.pearls ? `. ${fmt(pend.value)} Moonpearls are waiting` : ''}`);
     const bait = activeBait();
     const stocked = BAIT_ORDER.reduce((a, id) => a + (save.bait[id] || 0), 0);
@@ -2682,8 +2716,9 @@
     if (top && back && top.contains(back)) back.focus({ preventScroll: true });
     else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (m.id === 'm-reveal') afterReveal();
-    if (m.id === 'm-intro') { save.intro = true; persist(); unlockAudio(); }
-    if (m.id === 'm-new') { save.s2 = true; persist(); unlockAudio(); newsArt.stop(); }
+    if (m.id === 'm-intro') { save.intro = true; persist(); unlockAudio(); Tides.offer(1100); }
+    if (m.id === 'm-new') { save.s2 = true; persist(); unlockAudio(); newsArt.stop(); Tides.offer(1100); }
+    if (m.id === 'm-tide') Tides.onClosed();
     if (m.id === 'm-shop') { updateHUD(); if (revealOpen()) renderRevealActions(); }
     if (m.id === 'm-tank') { Tank.onClosed(); updateHUD(); if (revealOpen()) renderRevealActions(); }
     if (m.id === 'm-book') Badges.onClosed();
@@ -2712,9 +2747,23 @@
     const measure = sp.measure || 'Length';
     const cell = (label, value, note) => `<div><dt>${label}</dt><dd>${value}</dd>${note ? `<span class="rv-note">${note}</span>` : ''}</div>`;
     const xpLine = $('#rv-xp');
-    if (mode === 'catch') {
+    // a shimmering fish: its form named on a rainbow pill, the card edged in moving light
+    const v = mode === 'journal' ? 0 : data.v || 0, form = v ? FishGL.formName(data.id, v) : '', birth = mode === 'birth';
+    $('#rv-shiny').hidden = !v;
+    $('#rv-shiny').textContent = v ? `✨ Shiny · ${form}` : '';
+    // (a young one's shimmer waits for it to hatch)
+    card.classList.toggle('shiny', !!v && !birth);
+    card.classList.toggle('born', birth);
+    card.classList.toggle('hatching', birth && !UIFX.reduced());
+    $('#rv-bred').hidden = !birth;
+    $('#rv-new').textContent = 'New species';
+    const forms = $('#rv-forms');
+    forms.hidden = true;
+    let born = null;
+    if (birth) born = birthCard(data, sp, R, rec, cell, measure, form);
+    else if (mode === 'catch') {
       $('#rv-new').hidden = !data.first;
-      $('#rv-title').textContent = 'You caught';
+      $('#rv-title').textContent = v ? 'You caught a shimmering' : 'You caught';
       $('#rv-stats').innerHTML =
         cell('Weight', kgText(data.kg), data.heavier ? 'Heaviest yet' : '') +
         cell(measure, `${Math.round(data.cm)} cm`, data.longer ? 'Longest yet' : '') +
@@ -2731,20 +2780,156 @@
       xpLine.innerHTML = `${rec.sold ? `Sold ${fmt(rec.sold)}` : 'None sold yet'}${rec.top ? ` · most valuable ${pearlsHTML(rec.top)}` : ''}`;
       const where = whereFound(data.id).map(l => l.name).join(', ');
       $('#rv-blurb').textContent = `${sp.blurb} Found in ${where}.`;
+      // its shimmer forms: those found can be looked at, the rest are a secret
+      const n = formsOf(data.id), got = (rec.sh || []);
+      forms.innerHTML = `<button type="button" class="on" data-form="0">Ordinary</button>` + Array.from({ length: n }, (_, i) => i + 1).map(k => got.includes(k)
+        ? `<button type="button" data-form="${k}">✨ ${FishGL.formName(data.id, k)}</button>`
+        : '<button type="button" disabled aria-label="A shimmer form not yet found">✨ ???</button>').join('');
+      forms.hidden = !save.caught[data.id];
     }
     // a catch flies in from the line (see drawFly), so the card's own fish waits for it, facing the same way
     const fly = mode === 'catch' && G.land && G.land.fly;
-    revealState = { id: data.id, t0: G.t, mode, from, fly: !!fly, face: fly ? fly.from.face : 1 };
+    revealState = { id: data.id, t0: G.t, mode, from, fly: !!fly, face: fly ? fly.from.face : 1, v };
+    if (birth) Object.assign(revealState, born);
+    if (v && mode === 'catch') setTimeout(() => Sound.play('shiny', RARITIES[sp.rarity].tier), 380);
     renderRevealActions();
-    // and its details settle in one after another
+    // and its details settle in one after another (a young one's once it has hatched)
     card.classList.remove('arrive');
     if (mode === 'catch') { void card.offsetWidth; card.classList.add('arrive'); }
-    // a catch's card grows from where the fish hung on the line
-    openModal('#m-reveal', mode === 'catch' && G.land ? onScreen(G.land.openAt || G.land.from) : undefined);
+    if (birth) {
+      // it hatches on the card's own clock (see drawReveal), with a timer behind in case it is not drawn
+      const st = revealState;
+      Sound.play('born', R.tier);
+      if (UIFX.reduced()) birthHatch(st);
+      else setTimeout(() => birthHatch(st), BIRTH.hatch * 1000 + 2500);
+    }
+    // a catch's card grows from where the fish hung on the line (a young one's from its seed-pearl)
+    openModal('#m-reveal', mode === 'catch' && G.land ? onScreen(G.land.openAt || G.land.from) : birth ? from : undefined);
+  }
+
+  /* ---------- a young one's card ----------
+     Like a catch's card, but its own: it opens on a seed-pearl of moonlight that trembles and cracks, and
+     the young one springs out of a burst of light among drifting petals; the card is moonlit, with a
+     "Bred" pill, its generation, how it compares with its parents, and what it carries. The first time
+     a young one's card is shown, its birth is counted: XP, the journal's forms, badges. */
+  const BIRTH = { hatch: 1.05, burst: 0.55 };
+  const ORD = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
+  function birthCard(kid, sp, R, rec, cell, measure, form) {
+    const tank = TANKS[kid.t] ? TANKS[kid.t].name : 'aquarium';
+    const parents = (kid.par || []).map(u => save.net.find(r => r.uid === u)).filter(Boolean);
+    let xp = kid.xp || 0, leveled = 0;
+    if (!kid.noted) {
+      kid.newForm = kid.v && !(rec.sh || []).includes(kid.v) ? 1 : 0;
+      // its birth, counted once
+      kid.noted = 1;
+      xp = kid.xp = Math.round(R.xp * (kid.v ? 1.6 : 0.6));
+      const before = lvl().level;
+      save.xp += xp;
+      leveled = lvl().level > before ? lvl().level : 0;
+      save.stats.bred = (save.stats.bred || 0) + 1;
+      if (kid.v) formFound(kid.id, kid.v);
+      Badges.note('birth', { id: kid.id, tier: R.tier, v: kid.v || 0, twins: !!kid.twins, gen: kid.gen || 1, carrier: !!(parents.length === 2 && parents.every(p => !p.v)) });
+      persist();
+    }
+    // a form never seen before: the "New" pill says so
+    $('#rv-new').hidden = !kid.newForm;
+    $('#rv-new').textContent = 'New form';
+    $('#rv-title').textContent = kid.twins ? `Twins! Born in the ${tank}` : `Born in the ${tank}`;
+    const sizeNote = kid.size === 'bigger' ? 'Bigger than its parents' : kid.size === 'smaller' ? 'Smaller than its parents' : 'Between its parents';
+    $('#rv-stats').innerHTML =
+      cell('Weight', kgText(kid.kg), sizeNote) +
+      cell(measure, `${Math.round(kid.cm)} cm`, '') +
+      cell('Worth', pearlsHTML(kid.value));
+    const gen = kid.gen || 1;
+    $('#rv-xp').textContent = `+${fmt(xp)} XP · ${gen === 1 ? 'The first of its line raised here' : `${ORD[gen] || `${gen}th`} generation`}`;
+    const shimmerParent = parents.some(p => p.v);
+    $('#rv-blurb').textContent = kid.v
+      ? (shimmerParent ? `Its parents' shimmer shines on in it: ${/^[AEIOU]/i.test(form) ? 'an' : 'a'} ${form} ${sp.name}, raised in your own waters.`
+        : `A shimmer hidden in both its parents came to light in it: ${/^[AEIOU]/i.test(form) ? 'an' : 'a'} ${form} ${sp.name}, rarer than almost anything in the wild.`)
+      : kid.known ? 'It carries its parent\'s shimmer, hidden. Paired one day with another carrier, its young may shimmer.'
+      : kid.tell ? 'A faint shimmer in its scales: it carries the shimmer, hidden. Paired one day with another carrier, its young may shimmer.'
+      : `Raised from a Moonlily by your ${sp.name} pair. ${sp.blurb}`;
+    return { kid, leveled, decided: null };
+  }
+  // the seed-pearl cracks: the young one's details settle in, its shimmer shows, and it rings out
+  function birthHatch(st) {
+    if (revealState !== st || st.hatched) return;
+    st.hatched = true;
+    const card = $('#m-reveal .reveal'), tier = RARITIES[SPECIES[st.id].rarity].tier;
+    card.classList.remove('hatching'); card.classList.toggle('shiny', !!st.v); void card.offsetWidth; card.classList.add('arrive');
+    Sound.play('hatch', tier);
+    if (st.v) setTimeout(() => revealState === st && Sound.play('shiny', tier), 260);
+    buzz('heave');
+  }
+  // young ones' cards, one after another
+  let births = null;
+  function openBirths(kids, done, from) {
+    const list = kids.filter(k => Tank.nursery().includes(k));
+    if (!list.length) { if (done) done(); return; }
+    if (births) { births.kids.push(...list.filter(k => !births.kids.includes(k))); return; }
+    births = { kids: list, done, from };
+    nextBirth();
+  }
+  function nextBirth() {
+    const B = births;
+    if (!B) return;
+    let kid;
+    while ((kid = B.kids.shift()) && !Tank.nursery().includes(kid));
+    if (!kid) { births = null; if (B.done) B.done(); return; }
+    const from = B.from && B.from.getBoundingClientRect ? (B.from.isConnected ? B.from : null) : B.from;
+    openReveal(kid, 'birth', from || undefined);
+  }
+  function birthAct(act) {
+    const st = revealState, kid = st.kid;
+    if (st.decided) return;
+    if (act === 'later') { closeModal('#m-reveal'); return; }
+    if (act === 'keep') {
+      if (save.net.length >= netCap()) { renderRevealActions(); return; }
+      const r = Tank.keepKid(kid);
+      if (!r) return;
+      Badges.note('keepBred', { id: kid.id, v: kid.v || 0 });
+      Sound.play('equip');
+      if (r.t !== kid.t) setTimeout(() => toast(`The ${TANKS[kid.t].name} is full, so your young ${SPECIES[kid.id].name} swims off to the ${TANKS[r.t].name}.`, '#9fe3b0', 3600), 400);
+    } else if (act === 'sell') {
+      save.pearls += kid.value;
+      save.stats.earned += kid.value;
+      save.stats.sold += 1;
+      if (save.caught[kid.id]) save.caught[kid.id].sold = (save.caught[kid.id].sold || 0) + 1;
+      Badges.note('sale', { n: 1, top: kid.value });
+      Sound.play('coin', 1);
+      Tank.dropKid(kid);
+    } else if (act === 'release') {
+      save.stats.released += 1;
+      Sound.play('release');
+      Tank.dropKid(kid);
+    }
+    st.decided = act;
+    persist();
+    // the card goes where the young one went: into the tank, into the wallet, or away
+    const rv = $('#m-reveal'), wallet = Tank.isOpen ? $('#tank-pearls') : ui.pearlBtn;
+    rv._closeTo = act === 'sell' ? originOf(wallet) : st.from && !st.from.getBoundingClientRect ? st.from : rv._origin;
+    closeModal('#m-reveal', true);
+    if (act === 'sell') setTimeout(() => { flashWallet(); Tank.refreshHead(); const w = $('#tank-pearls'); w.classList.remove('flash'); void w.offsetWidth; w.classList.add('flash'); }, UIFX.reduced() ? 0 : 290);
   }
 
   function renderRevealActions() {
     const box = $('#rv-actions'), note = $('#rv-net');
+    if (revealState && revealState.mode === 'birth') {
+      const kid = revealState.kid, cap = netCap(), used = save.net.length, full = used >= cap;
+      note.hidden = false;
+      note.classList.toggle('full', full);
+      note.textContent = full
+        ? `Your ${save.netTier ? 'aquariums are' : 'aquarium is'} full (${used} of ${cap}). Sell or release it, or decide later.`
+        : `${save.netTier ? 'Aquariums' : 'Aquarium'}: ${used} of ${cap} fish`;
+      box.innerHTML = full
+        ? `<button type="button" class="primary-btn" data-rv="sell" data-autofocus>Sell · ${pearlsHTML(kid.value)}</button>
+           <button type="button" class="secondary-btn" data-rv="later">Decide later</button>
+           <button type="button" class="text-btn" data-rv="release">Release</button>`
+        : `<button type="button" class="primary-btn" data-rv="keep" data-autofocus>Keep it</button>
+           <button type="button" class="secondary-btn" data-rv="sell">Sell · ${pearlsHTML(kid.value)}</button>
+           <button type="button" class="text-btn" data-rv="release">Release</button>`;
+      return;
+    }
     if (!revealState || revealState.mode !== 'catch') {
       note.hidden = true;
       const fromJournal = revealState && revealState.from === 'journal' && !$('#m-journal').hidden;
@@ -2770,11 +2955,21 @@
     if (first && !$('#m-reveal').hidden && !Shop.isOpen() && !Tank.isOpen) setTimeout(() => first.focus({ preventScroll: true }), 30);
   }
 
+  // the journal's shimmer forms: show the one tapped
+  $('#rv-forms').addEventListener('click', e => {
+    const b = e.target.closest('[data-form]');
+    if (!b || !revealState) return;
+    revealState.v = +b.dataset.form;
+    $('#rv-forms').querySelectorAll('[data-form]').forEach(x => x.classList.toggle('on', x === b));
+    $('#m-reveal .reveal').classList.toggle('shiny', !!revealState.v);
+    Sound.play(revealState.v ? 'shiny' : 'click', 1);
+  });
   $('#rv-actions').addEventListener('click', e => {
     const b = e.target.closest('[data-rv]');
     if (!b) return;
     const act = b.dataset.rv;
     if (act === 'close') { closeModal('#m-reveal'); return; }
+    if (revealState && revealState.mode === 'birth') { birthAct(act); return; }
     if (act === 'room') { Tank.open({ list: true, all: true }); return; }
     const Ld = G.land;
     if (!Ld || Ld.decided) return;
@@ -2782,9 +2977,9 @@
     if (act === 'keep') {
       if (save.net.length >= netCap()) { renderRevealActions(); return; }
       // Legendary and Extreme catches are starred on the way in, so "Sell all" never parts with them by accident.
-      const prized = RARITIES[Ld.rarity].tier >= 3;
+      const prized = RARITIES[Ld.rarity].tier >= 3 || !!Ld.v;
       const home = Tank.homeFor();
-      save.net.push({ uid: save.uid++, id: Ld.id, kg: Ld.kg, cm: Ld.cm, value: Ld.value, at: Date.now(), fav: prized, seen: false, t: home });
+      save.net.push(netRec(Ld, { fav: prized, t: home }));
       Badges.note('keep');
       Sound.play('equip');
       if (save.netTier > 0) setTimeout(() => toast(`Your ${SPECIES[Ld.id].name} swims off to the ${TANKS[home].name}.`, '#9fe3b0', 2600), prized ? 4100 : 300);
@@ -2842,30 +3037,122 @@
     const x = c.getContext('2d');
     x.setTransform(DPR, 0, 0, DPR, 0, 0);
     x.clearRect(0, 0, w, h);
-    const k = clamp((G.t - revealState.t0) / 0.7, 0, 1);
+    const birth = revealState.mode === 'birth', hatchT = birth && !UIFX.reduced() ? BIRTH.hatch : 0, bt = G.t - revealState.t0;
+    if (birth) birthBack(x, w, h, bt, hatchT);
+    if (birth && bt < hatchT) { x.globalAlpha = 1; return; }
+    if (birth && !revealState.hatched) birthHatch(revealState);
+    const k = clamp((G.t - revealState.t0 - hatchT) / 0.7, 0, 1);
     // a fish that flew in arrives at full size; otherwise it springs up
     const e = revealState.flown ? 1 : easeOutBack(k);
     x.globalAlpha = Math.min(1, k * 2);
     const cy = h / 2 + Math.sin(G.t * 1.4) * 3;
     FishArt.drawShowcase(x, revealState.id, G.t, w / 2, cy, w * 0.9, h * 0.86, { scale: e, auraR: Math.max(w, h) * 0.62, maskW: w, maskH: h, noFish: true });
+    if (revealState.v) shimmerHalo(x, w / 2, cy, Math.max(w, h) * 0.5, G.t, k);
     if (!revealState.fly) {
       x.globalAlpha = revealState.flown ? 1 : Math.min(1, k * 2);
-      const img = FishGL.render(revealState.id, G.t + (revealState.tOff || 0), w * 0.96 * DPR, h * 0.94 * DPR, { fit: 0.92 });
+      const img = FishGL.render(revealState.id, G.t + (revealState.tOff || 0), w * 0.96 * DPR, h * 0.94 * DPR, { fit: 0.92, v: revealState.v || 0 });
       const dw = w * 0.96 * e, dh = h * 0.94 * e;
       if (dw > 1 && dh > 1) { x.translate(w / 2, cy); x.scale(revealState.face || 1, 1); x.drawImage(img, -dw / 2, -dh / 2, dw, dh); x.setTransform(DPR, 0, 0, DPR, 0, 0); }
     }
     x.globalAlpha = 1;
   }
 
+  /* Behind a young one's card: moonlight, petals drifting down, and (before it hatches) the seed-pearl
+     trembling and cracking, then bursting in a ring of light with its two halves flung apart. */
+  function birthBack(x, w, h, t, hatchT) {
+    const cx = w / 2, cy = h / 2, R = Math.min(w, h);
+    x.save();
+    // moonlight (fading out before the canvas's edges)
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, R * 0.5);
+    g.addColorStop(0, `rgba(226,206,255,${0.16 + 0.1 * Math.sin(t * 1.3)})`); g.addColorStop(1, 'rgba(226,206,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    // petals
+    for (let i = 0; i < 12; i++) {
+      const sp = 0.06 + (i % 5) * 0.012, life = ((t * sp + i * 0.137) % 1), px = ((i * 0.618) % 1) * w + Math.sin(t * 0.8 + i) * 18, py = -12 + life * (h + 24);
+      const a = Math.sin(life * Math.PI) * 0.75, rot = t * (0.6 + (i % 3) * 0.3) + i;
+      x.save(); x.translate(px, py); x.rotate(rot); x.globalAlpha = a;
+      x.fillStyle = i % 3 ? '#f1dcf6' : '#fff6fb';
+      x.beginPath(); x.ellipse(0, 0, 5.5, 2.6, 0, 0, Math.PI * 2); x.fill();
+      x.restore();
+    }
+    // the seed-pearl, before it hatches
+    if (t < hatchT) {
+      const q = t / hatchT, sh = q > 0.45 ? Math.sin(t * 70) * 3.5 * ((q - 0.45) / 0.55) : Math.sin(t * 6) * 0.8, pr = R * (0.1 + 0.03 * q);
+      const px = cx + sh, py = cy + Math.sin(t * 2.2) * 2;
+      x.globalCompositeOperation = 'lighter';
+      const hg = x.createRadialGradient(px, py, 0, px, py, pr * (3 + 3 * q));
+      hg.addColorStop(0, `rgba(255,248,236,${0.35 + 0.5 * q})`); hg.addColorStop(1, 'rgba(240,214,255,0)');
+      x.fillStyle = hg; x.beginPath(); x.arc(px, py, pr * (3 + 3 * q), 0, Math.PI * 2); x.fill();
+      x.globalCompositeOperation = 'source-over';
+      const pg = x.createRadialGradient(px - pr * 0.35, py - pr * 0.4, pr * 0.1, px, py, pr);
+      pg.addColorStop(0, '#ffffff'); pg.addColorStop(0.55, '#fbeef8'); pg.addColorStop(1, '#cdb3e2');
+      x.fillStyle = pg; x.beginPath(); x.arc(px, py, pr, 0, Math.PI * 2); x.fill();
+      if (q > 0.45) {
+        const c = (q - 0.45) / 0.55;
+        x.strokeStyle = `rgba(255,206,110,${0.5 + 0.5 * c})`; x.lineWidth = 1.6; x.lineJoin = 'round';
+        x.beginPath(); x.moveTo(px - pr * 0.85 * c, py - pr * 0.05); x.lineTo(px - pr * 0.4 * c, py + pr * 0.2); x.lineTo(px - pr * 0.05, py - pr * 0.18); x.lineTo(px + pr * 0.35 * c, py + pr * 0.14); x.lineTo(px + pr * 0.85 * c, py - pr * 0.12); x.stroke();
+      }
+    }
+    // the burst
+    const b = (t - hatchT) / BIRTH.burst;
+    if (hatchT && b >= 0 && b < 1) {
+      x.globalCompositeOperation = 'lighter';
+      const rr = R * (0.1 + 0.6 * Math.sqrt(b));
+      x.strokeStyle = `rgba(255,240,250,${0.8 * (1 - b)})`; x.lineWidth = 6 * (1 - b) + 1;
+      x.beginPath(); x.arc(cx, cy, rr, 0, Math.PI * 2); x.stroke();
+      const fg = x.createRadialGradient(cx, cy, 0, cx, cy, R * 0.5);
+      fg.addColorStop(0, `rgba(255,252,240,${0.85 * (1 - b) * (1 - b)})`); fg.addColorStop(1, 'rgba(255,240,250,0)');
+      x.fillStyle = fg; x.fillRect(0, 0, w, h);
+      x.globalCompositeOperation = 'source-over';
+      // the shell's two halves, flung apart
+      const pr = R * 0.13;
+      for (const d of [-1, 1]) {
+        x.save(); x.globalAlpha = 1 - b;
+        x.translate(cx + d * R * 0.32 * b, cy - R * 0.12 * b + R * 0.25 * b * b); x.rotate(d * b * 2.4);
+        x.fillStyle = '#f4e6f6'; x.beginPath(); x.arc(0, 0, pr, d < 0 ? Math.PI * 0.5 : -Math.PI * 0.5, d < 0 ? Math.PI * 1.5 : Math.PI * 0.5); x.closePath(); x.fill();
+        x.restore();
+      }
+      for (let i = 0; i < 10; i++) { const a = i * 0.628 + 0.3, r = R * (0.12 + 0.45 * b); FishArt.sparkle(x, cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.8, 3 + 5 * (1 - b), '#fff4d8', 1 - b); }
+    }
+    x.restore();
+  }
+
+  /* Around a shimmering fish: slow rays of rainbow light and stars that twinkle in and out. */
+  function shimmerHalo(x, cx, cy, R, t, k) {
+    x.save(); x.globalCompositeOperation = 'lighter'; x.globalAlpha = Math.min(1, k * 1.5);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + t * 0.15, w = 0.09;
+      const g = x.createRadialGradient(cx, cy, R * 0.15, cx, cy, R);
+      g.addColorStop(0, `hsla(${(i * 26 + t * 30) % 360},90%,75%,0.22)`); g.addColorStop(1, `hsla(${(i * 26 + t * 30) % 360},90%,75%,0)`);
+      x.fillStyle = g; x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, R, a - w, a + w); x.closePath(); x.fill();
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2.4 + t * 0.2, r = R * (0.3 + ((i * 37) % 60) / 100), tw = Math.pow(Math.max(0, Math.sin(t * 2 + i * 1.7)), 3);
+      if (tw < 0.05) continue;
+      FishArt.sparkle(x, cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.7, 3 + tw * 6, `hsl(${(i * 47 + t * 40) % 360},100%,85%)`, tw);
+    }
+    x.restore();
+  }
+
   function afterReveal() {
     endFly();
     const st = revealState;
     revealState = null;
+    if (st && st.mode === 'birth') {
+      // a young one undecided waits in the nursery; the rest of the litter waits with it
+      if (!st.decided && births) { const B = births; births = null; if (B.done) B.done(); }
+      Tank.refreshHead();
+      updateHUD();
+      let delay = 400;
+      if (st.leveled) { setTimeout(() => { toast(`Level ${st.leveled} reached`, '#e8c46c'); Sound.play('levelUp'); }, delay); delay += 900; }
+      if (st.decided) setTimeout(nextBirth, delay);
+      return;
+    }
     if (!st || st.mode !== 'catch' || !G.land) return;
     const Ld = G.land;
     if (!Ld.decided) {
       // closed without choosing (should not happen): keep it if there is room, otherwise sell it
-      if (save.net.length < netCap()) { save.net.push({ uid: save.uid++, id: Ld.id, kg: Ld.kg, cm: Ld.cm, value: Ld.value, at: Date.now(), fav: false, seen: false, t: Tank.homeFor() }); Badges.note('keep'); }
+      if (save.net.length < netCap()) { save.net.push(netRec(Ld, { fav: !!Ld.v, t: Tank.homeFor() })); Badges.note('keep'); }
       else { save.pearls += Ld.value; save.stats.earned += Ld.value; save.stats.sold += 1; Badges.note('sale', { n: 1, top: Ld.value }); }
       persist();
     }
@@ -3541,6 +3828,25 @@
 
   Tank.tipsOn($('#m-book')); Tank.tipsOn($('#m-intro'));
 
+  // the daily tides (js/tides.js): a gift each day, grander for each day in a row
+  Tides.init({
+    get save() { return save; },
+    persist,
+    refresh: () => { updateHUD(); Badges.dot(); },
+    toast,
+    play: (name, ...args) => Sound.play(name, ...args),
+    buzz,
+    openModal,
+    closeModal,
+    flashWallet,
+    note: (kind, v) => Badges.note(kind, v),
+    level: () => lvl().level,
+    lilyIcon: () => Tank.lilyIcon,
+    walletEl: () => (Tank.isOpen ? $('#tank-pearls') : Shop.isOpen() ? $('#shop-pearls') : shownBtn(ui.pearlBtn)),
+    // the tide's card waits for a quiet moment: no menu open, no fish on the line
+    busy: () => modalOpen() || wheel.open || !canUseMenus() || G.phase === 'landing',
+  });
+
   Shop.init({
     get save() { return save; },
     note: (kind, v) => Badges.note(kind, v),
@@ -3569,7 +3875,20 @@
     flashWallet,
     canUse: canUseMenus,
     openShop: tab => { closeModal('#m-tank'); setTimeout(() => openShop(tab), 320); },
+    cap: () => netCap(),
+    birth: (kids, done, from) => openBirths(kids, done, from),
   });
+  // a Moonlily closing while you fish: a word, and the aquarium button glows lilac
+  function lilyWatch() {
+    const n = Tank.lilyCheck();
+    if (!n) return;
+    updateHUD();
+    if (Tank.isOpen) return;
+    toast(n === 1 ? 'A Moonlily has closed in your aquarium. Come and see what it brought.' : `${n} Moonlilies have closed in your aquariums. Come and see what they brought.`, '#e2cfff', 4600);
+    Sound.play('lilyClose');
+  }
+  setInterval(lilyWatch, 15000);
+  setTimeout(lilyWatch, 5000);
   Tank.setGL(settings.gl);
   Scenes.lite = settings.lite;
 
@@ -3694,6 +4013,19 @@
     // the sign-in reminder now, at the next calm moment (as if enough time had passed)
     nagNow() { nag.n = Math.min(nag.n, NAG_GAPS.length); nag.next = 0; nagTick = 0; return nagApplies() ? 'Reminder due' : 'Not shown: signed in, or the pearls are already given'; },
     nudgeNow(kind) { const N = NUDGES[kind]; if (N && N.st) { N.st.wait = 0; nudgeAt = -1e9; } },
+    // breeding: Moonlilies in hand; every bloom closes now (how: 'ok', 'fail', 'twins' or 'shiny' to decide it)
+    lilies(n = 1) { save.moonlilies = (save.moonlilies || 0) + n; persist(); updateHUD(); Tank.refreshHead(); return save.moonlilies; },
+    bloom(how) {
+      const now = Date.now(), B = Tank._breed;
+      let n = 0;
+      for (const L of B.lilies()) if (!L.res) { const d = L.end - now + 1000; L.at -= d; L.end -= d; L.last = Math.min(L.last, L.end); if (how) B.force(how); B.tickLilies(now, L.t); n++; }
+      persist(); updateHUD();
+      return `${n} bloom${n === 1 ? '' : 's'} closed`;
+    },
+    // the daily tides as if a day had passed (gathered yesterday), or a day missed (skip: true)
+    tideDay(skip) { const T = Tides.state, d = new Date(); d.setDate(d.getDate() - (skip ? 2 : 1)); if (T.last) { T.last = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; T.shown = null; } persist(); updateHUD(); Badges.dot(); return Tides.status(); },
+    // the next wild catch shimmers (form v)
+    shiny(v = 1) { G.forcedV = v; return `Next catch shimmers (form ${v})`; },
     get state() { return { t: G.t, phase: G.phase, save: JSON.parse(JSON.stringify(save)), reel: G.reel && { progress: G.reel.progress, band: G.reel.band.x, width: G.reel.band.w, mods: G.reel.mods, fish: G.reel.fish.shown, inBand: G.reel.inBand, el: G.reel.el, best: G.reel.best, strain: G.reel.strain }, shadow: FS && { ...FS }, shoal: SHOAL.map(S => ({ x: S.x, y: S.y, k: +S.k.toFixed(3), mode: S.mode, alpha: +S.alpha.toFixed(3), taker: S.taker })), wait: G.wait && { eager: G.wait.eager, spooked: G.wait.spooked, taker: !!G.wait.taker, next: G.wait.next && { id: G.wait.next.id, cm: G.wait.next.fish.cm } }, lastBite: G.lastBite, bob: G.phase === 'reeling' ? { ...G.entry } : bobPos(), tip: rodTip(), cast: G.cast && { k: G.cast.k, struck: G.cast.obj ? G.cast.obj.kind : null, hit: G.cast.hit ? G.cast.hit.t : -1 } }; },
   };
   /* ================= Gifts =================
@@ -3797,6 +4129,7 @@
   toIdle();
   if (!save.intro) { openModal('#m-intro'); Sync.warm(); }
   else if (!save.s2) { openModal('#m-new'); requestAnimationFrame(() => newsArt.start()); }
+  else Tides.offer(1600);
   if (save.marketGift) {
     const gift = save.marketGift;
     delete save.marketGift;
