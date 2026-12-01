@@ -163,6 +163,7 @@ const Tides = (() => {
     if (H.first) h += `<p class="ta-hint">${api.lilyIcon()}<span>Moonlilies let mated fish raise young in your aquarium.</span></p>`;
     h += `<div class="ta-acts">${S.claimed ? '<button type="button" class="primary-btn" data-tide="close" data-autofocus>Close</button>'
       : '<button type="button" class="ta-claim" data-tide="claim" data-autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 14c2.4-2.4 4.8-2.4 7.2 0s4.8 2.4 7.2 0 3.6-2.4 4.6 0"/><path d="M2.5 18.5c2.4-2.4 4.8-2.4 7.2 0s4.8 2.4 7.2 0 3.6-2.4 4.6 0"/><path d="M15 3.5a4.6 4.6 0 1 0 4.2 6.6A3.7 3.7 0 0 1 15 3.5z"/></svg><span>Gather the tide</span></button>'}</div>`;
+    if (!S.claimed) h += '<p class="ta-later">Not now? It waits for you in the Scrapbook until midnight.</p>';
     return h + '</div>';
   }
 
@@ -232,6 +233,8 @@ const Tides = (() => {
         root.classList.toggle('full', res.day === 7);
         const acts = root.querySelector('.ta-acts');
         acts.innerHTML = '<button type="button" class="primary-btn ta-done" data-tide="close" data-autofocus>Lovely</button>';
+        const later = root.querySelector('.ta-later');
+        if (later) later.remove();
       });
       const done = root.querySelector('.ta-done');
       if (done) done.focus({ preventScroll: true });
@@ -265,7 +268,15 @@ const Tides = (() => {
     }
     setTimeout(() => api.flashWallet(), 820 + n * 45);
   }
-  function onClosed() { stopSky(); cardState = null; api.refresh(); }
+  function onClosed() {
+    const gathered = cardState && cardState.res;
+    stopSky(); cardState = null; api.refresh();
+    // closed without gathering: the tide still waits, and the scrapbook's button says where
+    if (!gathered && waiting()) {
+      st().later = today(); api.persist();
+      setTimeout(() => api.remind('Today’s tide is waiting', 'Gather it from the Scrapbook any time before midnight'), 420);
+    }
+  }
 
   /* ---------- the shore ----------
      A moonlit beach under the arc of moons: fine sand, darker and glossy where the sea has wet it, and
@@ -692,17 +703,28 @@ const Tides = (() => {
   }
 
   /* ---------- offering the card ----------
-     Once a day, when the tide is waiting and nothing else is in the way: after the welcome card or the
-     news for a newcomer or a returning angler, else soon after the game opens, or on coming back to the
-     game on a new day. */
+     Once a day, when the tide is waiting: after the welcome card or the news for a newcomer or a
+     returning angler, else soon after the game opens, or on coming back to the game on a new day. It
+     waits for a calm moment (api.busy: no line out, no menu open, no tap a moment ago), however long
+     that takes, so it never comes up over a cast or under a finger.
+     Closed without being gathered, it says where the tide waits (the scrapbook, until midnight) and
+     comes back once more, after the next catch. Only "Gather the tide" gives the gift. */
   let offerT = 0;
-  function offer(delay = 1400, tries = 12) {
+  function offer(delay = 1400) {
     clearTimeout(offerT);
     offerT = setTimeout(() => {
       if (!api || !waiting() || st().shown === today()) return;
-      if (api.busy()) { if (tries > 0) offer(4000, tries - 1); return; }
+      if (api.busy()) { offer(2000); return; }
       open();
     }, delay);
+  }
+  // after a catch: a tide closed earlier without being gathered is offered once more
+  function afterCatch() {
+    const T = api && st();
+    if (!T || !waiting() || T.later !== today() || T.again === today()) return;
+    T.again = today(); T.shown = null;
+    api.persist();
+    offer(1800);
   }
 
   function init(a) {
@@ -715,5 +737,5 @@ const Tides = (() => {
     api.refresh();
   }
 
-  return { init, open, onClosed, offer, waiting, status, claim, gift, pageHTML, bookClaim, leftText, get state() { return st(); } };
+  return { init, open, onClosed, offer, afterCatch, waiting, status, claim, gift, pageHTML, bookClaim, leftText, get state() { return st(); } };
 })();

@@ -2727,7 +2727,8 @@
   }
   const revealOpen = () => !$('#m-reveal').hidden && revealState && revealState.mode === 'catch';
   document.querySelectorAll('.modal').forEach(m => {
-    m.addEventListener('pointerdown', e => { if (e.target === m && m.id !== 'm-intro' && !catchPending(m)) closeModal(m); });
+    // (the welcome and the daily tide's card close only by their buttons: a tap meant for the water must not)
+    m.addEventListener('pointerdown', e => { if (e.target === m && m.id !== 'm-intro' && m.id !== 'm-tide' && !catchPending(m)) closeModal(m); });
     m.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(m)));
   });
 
@@ -3157,6 +3158,7 @@
       persist();
     }
     toIdle();
+    Tides.afterCatch();
     let delay = 150;
     if (Ld.leveled) {
       setTimeout(() => { toast(`Level ${Ld.leveled} reached`, '#e8c46c'); Sound.play('levelUp'); }, delay);
@@ -3843,8 +3845,11 @@
     level: () => lvl().level,
     lilyIcon: () => Tank.lilyIcon,
     walletEl: () => (Tank.isOpen ? $('#tank-pearls') : Shop.isOpen() ? $('#shop-pearls') : shownBtn(ui.pearlBtn)),
-    // the tide's card waits for a quiet moment: no menu open, no fish on the line
-    busy: () => modalOpen() || wheel.open || !canUseMenus() || G.phase === 'landing',
+    // the tide's card waits for a calm moment: the line in (not mid-cast, not waiting on a bite), no menu
+    // open, and no tap in the last moment (so it never appears under a finger on its way to the water)
+    busy: () => modalOpen() || wheel.open || G.phase !== 'idle' || Tank.isOpen || mapView.open || (lastPress && Date.now() - lastPress.at < 1500),
+    // a note under the scrapbook's button (or the wheel's, while it is folded away)
+    remind: (text, sub) => { const b = shownBtn($('#btn-book')); if (b && !modalOpen()) callout(b, text, sub, 5600); },
   });
 
   Shop.init({

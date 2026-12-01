@@ -824,7 +824,11 @@ Pearls scale by the finest water reached: ×1.15 at Lanternfen, ×1.68 Coralspir
 ×2.44 Dragonmere and ×2.86 Sirensong (a full round there brings about 10,900 Moonpearls, 10 bait and
 three Moonlilies). The tide's card offers itself once a day: after the welcome card for a new angler
 and after the news for a returning one, otherwise soon after the game opens or when you come back to
-it on a new day. The scrapbook's first page, **Daily Tides**, shows the round at any time: what came
+it on a new day. It always waits for a calm moment (the line in, no menu open, no tap a moment ago), so
+it never comes up over a cast or under a finger on its way to the water, and a tap outside it does
+not close it. Only "Gather the tide" gives the gift (closing the card during the wave keeps it). If the
+card is closed without gathering, a note under the wheel says the tide is waiting in the Scrapbook until
+midnight, and the card comes back once more after the next catch. The scrapbook's first page, **Daily Tides**, shows the round at any time: what came
 in, what is coming, when the next tide arrives, your run and best run, and the tide badges. While a
 tide waits, the scrapbook's button glows sea-blue. A day is your own calendar day.
 
