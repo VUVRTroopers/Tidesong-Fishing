@@ -1161,71 +1161,166 @@
   }
   @keyframes wnRibbon { from { opacity: 0; transform: translateX(-50%) translateY(-8px) scale(0.7); } }
   .wn-body { padding: 4px 24px 24px; position: relative; }
-  /* the daily tide: moonlit water that stands higher each day, seven shells for the round, today's gift */
-  .tidecard { width: min(100%, 460px); padding: 0; overflow: hidden auto; text-align: center; }
-  .tide-close { position: absolute; top: 12px; right: 12px; z-index: 2; background: rgba(8, 14, 30, 0.55); }
-  .tide-art { position: relative; height: 132px; }
-  .tide-art canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .tide-art::after { content: ''; position: absolute; inset: auto 0 0; height: 44px; background: linear-gradient(to bottom, rgba(24,37,49,0), rgba(24,37,49,0.96)); pointer-events: none; }
-  .tide-body { padding: 0 20px 22px; position: relative; margin-top: -18px; }
-  .tide-kicker { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #9fd8f0; display: flex; justify-content: center; align-items: center; gap: 8px; }
-  .tide-new { padding: 3px 9px; border-radius: 999px; font-size: 10.5px; color: var(--on-brass); background: var(--brass-fill); box-shadow: var(--brass-edge); letter-spacing: 0.14em; }
-  .tide-title { font-family: var(--display); font-weight: 500; font-style: italic; font-size: clamp(28px, 7.5vw, 34px); line-height: 1.15; margin: 4px 0 6px; }
-  .tide-sub { margin: 0 auto 12px; max-width: 36ch; font-size: 14px; line-height: 1.5; color: var(--ink-soft); text-wrap: pretty; }
-  .tide-strip { list-style: none; margin: 10px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
-  .tt { display: grid; justify-items: center; gap: 4px; position: relative; }
-  .tt-day { font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); white-space: nowrap; }
-  .tt-shell { position: relative; width: 100%; max-width: 50px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: var(--well-fill); box-shadow: var(--well-edge), inset 0 0 0 1px rgba(159, 216, 240, 0.18); }
-  .tt-shell .pearl { width: 42%; height: 42%; }
-  .tt-amt { font-size: 11.5px; font-weight: 800; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-  .tt-extra { position: absolute; right: -4px; bottom: -4px; display: inline-flex; align-items: center; gap: 1px; padding: 1px 4px 1px 2px; border-radius: 999px; background: rgba(20, 18, 44, 0.92); box-shadow: 0 0 0 1px rgba(200, 170, 255, 0.4); font-size: 9.5px; color: #eadcff; }
-  .tt-extra .lily-ico { width: 14px; height: 14px; }
-  .tt-extra b { font-weight: 800; }
-  .tt-bait { display: inline-block; width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 6px currentColor; }
-  .tt-bait.big { width: 18px; height: 18px; }
-  .tt-check { position: absolute; inset: 0; border-radius: 50%; opacity: 0; }
-  .tt.done .tt-shell { background: radial-gradient(circle at 40% 35%, rgba(159, 216, 240, 0.32), rgba(40, 90, 130, 0.4)); box-shadow: inset 0 0 0 1.5px rgba(159, 216, 240, 0.7); }
-  .tt.done .tt-check { opacity: 1; background: no-repeat center / 46% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23e8fbff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), rgba(20, 60, 90, 0.55); }
-  .tt.done .tt-amt { color: #9fd8f0; }
-  .tt.now .tt-shell { background: radial-gradient(circle at 40% 35%, #fff6dc, #f3cf7a 55%, #c98f2e); box-shadow: 0 0 0 2px rgba(255, 236, 180, 0.8), 0 0 18px rgba(255, 214, 120, 0.7); animation: ttBob 2.2s ease-in-out infinite; }
-  .tt.now .tt-day, .tt.now .tt-amt { color: var(--brass); }
-  .tt.d7 .tt-shell { max-width: 56px; }
-  .tt.d7:not(.done):not(.now) .tt-shell { box-shadow: var(--well-edge), inset 0 0 0 1px rgba(200, 170, 255, 0.5), 0 0 12px rgba(200, 170, 255, 0.35); }
-  .tt.fresh .tt-shell { animation: ttFresh 0.7s cubic-bezier(.2, .9, .3, 1.4) both; }
-  @keyframes ttBob { 50% { transform: translateY(-3px); } }
-  @keyframes ttFresh { from { transform: scale(1.5); filter: brightness(1.8); } }
-  .tide-gift { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
-  .tg-item { display: inline-grid; grid-template-columns: auto auto; grid-template-rows: auto auto; align-items: center; column-gap: 8px; padding: 9px 14px; border-radius: 14px; background: var(--well-fill); box-shadow: var(--well-edge), inset 0 0 0 1px rgba(232, 196, 108, 0.25); text-align: left; }
-  .tg-item > :first-child { grid-row: span 2; }
-  .tg-item .pearl { width: 22px; height: 22px; }
-  .tg-item b { font-size: 18px; font-weight: 800; color: var(--brass); font-variant-numeric: tabular-nums; line-height: 1.1; }
-  .tg-item small { font-size: 11px; color: var(--ink-faint); font-weight: 700; }
-  .tg-item.lily { box-shadow: var(--well-edge), inset 0 0 0 1px rgba(200, 170, 255, 0.45); }
-  .tg-item.lily b { color: #eadcff; }
-  .tg-item .lily-ico { width: 26px; height: 26px; }
-  .tide-hint { margin: -4px auto 14px; max-width: 34ch; font-size: 12.5px; color: #d9c8f2; display: flex; align-items: center; justify-content: center; gap: 6px; text-align: left; }
-  .tide-next { margin: 0 auto 14px; max-width: 38ch; font-size: 13.5px; color: var(--ink-soft); line-height: 1.5; }
-  .tide-next b { color: var(--ink); font-variant-numeric: tabular-nums; }
-  .tide-left { white-space: nowrap; }
-  .tide-acts { display: flex; justify-content: center; }
-  .tide-claim { padding: 14px 30px; font-size: 16px; }
+  /* The daily tide: a page from a night-sky almanac. A gilded frame on deep night, the moon above the sea,
+     a foil title on a ribbon, the seven moons of the round on the arc of the sky, and the gift washed up
+     on a moonlit shore (js/tides.js). */
+  .tidecard {
+    width: min(100%, 440px); padding: 0; overflow: hidden auto; text-align: center; isolation: isolate;
+    background: var(--grain), radial-gradient(130% 55% at 50% 0%, #1d2858 0%, #111a3e 55%, #0b1129 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.12), 0 0 0 1px rgba(232, 196, 108, 0.32), 0 0 60px rgba(120, 130, 255, 0.18), 0 30px 80px rgba(0, 0, 0, 0.55);
+  }
+  .tide-close { position: absolute; top: 18px; right: 18px; z-index: 5; width: 34px; height: 34px; background: rgba(8, 12, 32, 0.6); box-shadow: inset 0 0 0 1px rgba(232, 196, 108, 0.35); }
+  .ta { position: relative; }
+  .ta-sky { position: relative; height: 176px; }
+  .ta-sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .ta-sky::after { content: ''; position: absolute; inset: auto 0 0; height: 46px; background: linear-gradient(to bottom, rgba(17, 26, 62, 0), #111a3e 92%); pointer-events: none; }
+  /* the gilded frame, with a flourish and a star in each corner */
+  .ta-frame { position: absolute; inset: 9px; z-index: 4; pointer-events: none; border-radius: 18px; box-shadow: inset 0 0 0 1px rgba(232, 196, 108, 0.42), inset 0 0 0 3px rgba(10, 14, 36, 0.5), inset 0 0 0 4px rgba(232, 196, 108, 0.14); }
+  .ta-corner { position: absolute; width: 40px; height: 40px; fill: none; stroke: #e3c374; stroke-width: 1.2; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(240, 200, 110, 0.45)); }
+  .ta-corner .cs { fill: #f6dc94; stroke: none; }
+  .ta-corner:nth-child(1) { top: -3px; left: -3px; }
+  .ta-corner:nth-child(2) { top: -3px; right: -3px; transform: scaleX(-1); }
+  .ta-corner:nth-child(3) { bottom: -3px; left: -3px; transform: scaleY(-1); }
+  .ta-corner:nth-child(4) { bottom: -3px; right: -3px; transform: scale(-1, -1); }
+  .ta-body { position: relative; z-index: 1; margin-top: -30px; padding: 0 22px 24px; }
+  .ta-kicker { margin: 0; display: flex; justify-content: center; align-items: center; gap: 10px; font-size: 11px; font-weight: 800; letter-spacing: 0.34em; text-transform: uppercase; color: #d8c08a; }
+  .ta-kicker span { padding-left: 0.34em; }
+  .ta-kicker i { position: relative; width: 34px; height: 1px; background: linear-gradient(90deg, rgba(216, 192, 138, 0), #d8c08a); }
+  .ta-kicker i:last-child { transform: scaleX(-1); }
+  .ta-kicker i::after { content: ''; position: absolute; right: -3px; top: -2.5px; width: 6px; height: 6px; background: #f1d68e; transform: rotate(45deg); box-shadow: 0 0 6px rgba(240, 210, 140, 0.8); }
+  .tide-new { padding: 3px 9px; border-radius: 999px; font-size: 10px; letter-spacing: 0.14em; color: var(--on-brass); background: var(--brass-fill); box-shadow: var(--brass-edge); }
+  .ta-title { margin: 8px 0 0; font-family: var(--display); font-weight: 500; font-style: italic; font-size: clamp(30px, 8vw, 38px); line-height: 1.08; text-wrap: balance; }
+  .ta-title span {
+    display: inline-block; padding: 0 0.08em; background: linear-gradient(100deg, #f3dfa6 0%, #d9a84c 30%, #fff4d2 46%, #e8bf62 54%, #c99238 75%, #f6e2a8 100%);
+    background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 1px 0 rgba(60, 36, 8, 0.6)) drop-shadow(0 0 14px rgba(240, 200, 110, 0.28)); animation: taFoil 6s ease-in-out infinite;
+  }
+  @keyframes taFoil { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+  .ta-ribbon { margin: 10px 0 0; display: flex; justify-content: center; }
+  .ta-ribbon span {
+    position: relative; padding: 6px 26px 7px; font-size: 12.5px; font-weight: 800; letter-spacing: 0.04em; color: #f6e3ad; font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, #2f3f86, #1e2a62); clip-path: polygon(0 0, 100% 0, calc(100% - 11px) 50%, 100% 100%, 0 100%, 11px 50%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.3); text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  }
+  .ta-ribbon span::before { content: ''; position: absolute; inset: 3px 9px; border-top: 1px solid rgba(232, 196, 108, 0.45); border-bottom: 1px solid rgba(232, 196, 108, 0.45); pointer-events: none; }
+  .ta-sub { margin: 10px auto 0; max-width: 34ch; font-family: var(--display); font-style: italic; font-size: 15px; line-height: 1.45; color: #c9c6e6; text-wrap: pretty; }
+  /* the seven moons along the arc of the sky */
+  .ta-arc { display: block; width: calc(100% + 16px); margin: 8px -8px 0; overflow: visible; }
+  .am-path { fill: none; stroke: rgba(216, 192, 138, 0.45); stroke-width: 1.3; stroke-dasharray: 0.5 6; stroke-linecap: round; }
+  .am-prog { fill: none; stroke: #f0d28a; stroke-width: 2.2; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(240, 200, 110, 0.85)); }
+  .am-comet { fill: #fff8e4; filter: drop-shadow(0 0 4px #ffe6a8) drop-shadow(0 0 9px rgba(255, 214, 140, 0.8)); }
+  .am-dark { fill: #1c2452; }
+  .am-lit { fill: #e9e2c8; }
+  .am-rim { fill: none; stroke: rgba(200, 205, 255, 0.4); stroke-width: 1; }
+  .am-halo { fill: none; stroke: none; }
+  .am-num { font: 700 9.5px var(--ui); letter-spacing: 0.14em; text-anchor: middle; fill: #8c8fbd; }
+  .am-amt { font: 800 12.5px var(--ui); text-anchor: middle; fill: #a8a9d0; font-variant-numeric: tabular-nums; }
+  .am-x circle { fill: #241c48; stroke: rgba(210, 180, 255, 0.7); stroke-width: 0.8; }
+  .am-x.lily path { fill: #f1dcf6; stroke: #b48ad0; stroke-width: 0.5; }
+  .am-x.lily .lg-in { fill: #fff6fb; }
+  .am-x .am-bait { stroke: none; filter: drop-shadow(0 0 2px currentColor); }
+  .am-x text { font: 800 8px var(--ui); fill: #e2cfff; }
+  .am-rays { stroke: rgba(240, 210, 140, 0.55); stroke-width: 1.2; stroke-linecap: round; }
+  .am.ahead .am-lit { fill: rgba(233, 226, 200, 0.22); }
+  .am.ahead .am-rim { stroke-dasharray: 1.5 2.5; }
+  .am.done .am-lit { fill: #f6e6b6; filter: drop-shadow(0 0 4px rgba(255, 226, 160, 0.9)); }
+  .am.done .am-rim { stroke: rgba(240, 210, 140, 0.8); }
+  .am.done .am-num, .am.done .am-amt { fill: #e6c983; }
+  .am.now .am-lit { fill: #ffe9a8; filter: drop-shadow(0 0 6px rgba(255, 214, 120, 1)); }
+  .am.now .am-rim { stroke: #ffe6a0; stroke-width: 1.6; }
+  .am.now .am-halo { stroke: rgba(255, 220, 140, 0.8); stroke-width: 1.4; transform-box: fill-box; transform-origin: center; animation: amHalo 2s ease-out infinite; }
+  .am.now .am-num, .am.now .am-amt { fill: #ffe3a0; }
+  .am.now .am-amt { font-size: 14px; }
+  @keyframes amHalo { from { transform: scale(0.75); opacity: 1; } to { transform: scale(1.45); opacity: 0; } }
+  .am.d7 .am-rays { animation: amRays 8s linear infinite; transform-box: fill-box; transform-origin: center; }
+  .am.d7.done .am-rays, .am.d7.now .am-rays { stroke: #ffe3a0; }
+  @keyframes amRays { to { transform: rotate(45deg); } }
+  .am.fresh .am-lit, .am.fresh .am-rim { transform-box: fill-box; transform-origin: center; animation: amFresh 0.75s cubic-bezier(.2, .9, .3, 1.5); }
+  @keyframes amFresh { from { transform: scale(1.7); filter: brightness(2) drop-shadow(0 0 10px #fff3c8); } }
+  /* the shore, where the gift has washed up */
+  .ta-shore { position: relative; margin: 4px -22px 0; padding: 22px 22px 18px; min-height: 112px; overflow: hidden; background: linear-gradient(180deg, rgba(70, 92, 160, 0) 0, rgba(98, 90, 140, 0.24) 18px, rgba(128, 108, 140, 0.3) 62%, rgba(128, 108, 140, 0) 100%); }
+  .ta-shore.after { min-height: 0; }
+  .ta-foam { position: absolute; left: -40px; top: 0; width: calc(100% + 80px); height: 16px; fill: rgba(150, 180, 235, 0.22); animation: taLap 6s ease-in-out infinite; }
+  .ta-foam .f2 { fill: none; stroke: rgba(235, 245, 255, 0.7); stroke-width: 1.4; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(220, 235, 255, 0.8)); }
+  @keyframes taLap { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-26px, 4px); } }
+  .ta-gifts { display: flex; justify-content: center; align-items: flex-end; gap: 22px; }
+  .gi { display: grid; justify-items: center; gap: 1px; min-width: 70px; animation: giBob 3.6s ease-in-out infinite; }
+  .gi:nth-child(2) { animation-delay: -1.2s; }
+  .gi:nth-child(3) { animation-delay: -2.4s; }
+  @keyframes giBob { 50% { transform: translateY(-3px); } }
+  .gi .gi-art, .gi .lily-ico { width: 54px; height: 44px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35)) drop-shadow(0 0 10px rgba(255, 236, 200, 0.18)); }
+  .gi .lily-ico { width: 44px; height: 44px; }
+  .gi b { font-size: 21px; font-weight: 800; color: #f3d68c; font-variant-numeric: tabular-nums; line-height: 1.15; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5), 0 0 12px rgba(240, 200, 110, 0.35); }
+  .gi.lily b { color: #eadcff; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5), 0 0 12px rgba(200, 160, 255, 0.45); }
+  .gi small { font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #9f9cc8; }
+  .gi.lift { animation: giLift 0.9s cubic-bezier(.3, 0, .2, 1) var(--gd, 0ms) forwards; }
+  @keyframes giLift { 30% { transform: translateY(-10px) scale(1.08); filter: brightness(1.4); opacity: 1; } 100% { transform: translateY(-46px) scale(0.6); opacity: 0; } }
+  /* the wave that comes in when the tide is gathered */
+  .ta-wash { position: absolute; inset: 0; z-index: 2; pointer-events: none; transform: translateY(110%); background: linear-gradient(180deg, rgba(235, 245, 255, 0.9) 0, rgba(150, 190, 240, 0.55) 6px, rgba(70, 110, 190, 0.45) 30%, rgba(40, 70, 150, 0.25) 100%); border-radius: 50% 50% 0 0 / 14px 14px 0 0; }
+  .ta-shore.washing .ta-wash { animation: taWash 1.45s cubic-bezier(.3, .1, .3, 1) forwards; }
+  @keyframes taWash { 0% { transform: translateY(110%); } 45% { transform: translateY(-4%); } 100% { transform: translateY(115%); opacity: 0.6; } }
+  .ta-tmrw { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 14px; border-radius: 14px; background: rgba(12, 16, 40, 0.45); box-shadow: inset 0 0 0 1px rgba(216, 192, 138, 0.28); animation: tmIn 0.6s cubic-bezier(.2, .9, .3, 1.1) both; }
+  @keyframes tmIn { from { opacity: 0; transform: translateY(10px); } }
+  .ta-mini { width: 34px; height: 34px; flex: none; overflow: visible; }
+  .mm-dark { fill: #1c2452; } .mm-lit { fill: #f6e6b6; filter: drop-shadow(0 0 3px rgba(255, 226, 160, 0.8)); } .mm-rim { fill: none; stroke: rgba(240, 210, 140, 0.7); stroke-width: 1; }
+  .tm-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+  .tm-text small { font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #d8c08a; }
+  .tm-text b { font-size: 13.5px; font-weight: 700; color: #e8e6ff; line-height: 1.35; }
+  .ta-clock { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 5px 10px; border-radius: 999px; background: rgba(232, 196, 108, 0.12); box-shadow: inset 0 0 0 1px rgba(232, 196, 108, 0.35); font-size: 12.5px; color: #f3d68c; font-variant-numeric: tabular-nums; }
+  .ta-clock-ico { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .ta-hint { margin: 10px auto 0; max-width: 34ch; font-size: 12.5px; color: #d9c8f2; display: flex; align-items: center; justify-content: center; gap: 6px; text-align: left; }
+  .ta-hint .lily-ico { width: 22px; height: 22px; flex: none; }
+  .ta-acts { display: flex; justify-content: center; margin-top: 16px; }
+  /* the button: a pearl-and-gold pebble, with a wave and a moon on it and light sliding over it */
+  .ta-claim {
+    position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 10px; border: 0; border-radius: 999px; padding: 14px 30px 14px 24px; cursor: pointer;
+    font: 800 16px var(--ui); letter-spacing: 0.02em; color: #2a1a06; background: linear-gradient(180deg, #fff8e2 0%, #f6dc94 45%, #dcaa4c 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 0 rgba(140, 90, 20, 0.35), 0 0 0 1px rgba(120, 80, 20, 0.5), 0 6px 18px rgba(240, 190, 90, 0.35), 0 0 30px rgba(255, 220, 150, 0.25);
+    transition: transform 0.15s ease, filter 0.2s ease;
+  }
+  .ta-claim svg { width: 22px; height: 22px; fill: none; stroke: #6a4410; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ta-claim::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0)); transform: skewX(-20deg); animation: taSheen 3.2s ease-in-out 1s infinite; }
+  @keyframes taSheen { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+  .ta-claim:hover { filter: brightness(1.05); transform: translateY(-1px); }
+  .ta-claim:active { transform: translateY(1px) scale(0.98); }
+  .ta-claim.going { filter: saturate(0.6) brightness(0.95); cursor: default; }
+  .ta-claim.going::after { animation-duration: 0.9s; }
+  .ta-done { padding: 13px 34px; }
+  .ta.full .ta-ribbon span { background: linear-gradient(180deg, #8a5a1c, #5a3a10); color: #fff1c8; }
   .fly-pearl { position: fixed; left: 0; top: 0; width: 16px; height: 16px; margin: -8px 0 0 -8px; z-index: 90; pointer-events: none; }
-  @media (prefers-reduced-motion: reduce) { .tt.now .tt-shell, .tt.fresh .tt-shell { animation: none; } }
+  @media (max-width: 420px) {
+    .ta-sky { height: 156px; }
+    .ta-body { padding: 0 16px 20px; }
+    .ta-shore { margin: 4px -16px 0; padding: 20px 12px 14px; }
+    .ta-gifts { gap: 10px; }
+    .gi b { font-size: 19px; }
+    .ta-tmrw { gap: 9px; padding: 9px 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ta-title span, .ta-foam, .gi, .am.now .am-halo, .am.d7 .am-rays, .ta-claim::after { animation: none; } }
   /* its page in the scrapbook: a wash of sea-blue watercolour on the paper, in the book's own inks */
   .tide-page { display: grid; gap: 4px; margin: 4px 0 18px; padding: 14px; border-radius: 16px; background: linear-gradient(180deg, rgba(74, 166, 200, 0.16), rgba(74, 166, 200, 0.08)); box-shadow: inset 0 0 0 1.5px rgba(74, 140, 170, 0.28); color: #30241a; }
   .tp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; text-align: left; }
   .tp-head b { display: block; font-family: var(--display); font-size: 19px; font-weight: 600; color: #30241a; }
   .tp-head small { font-size: 12.5px; color: #6c5a40; font-variant-numeric: tabular-nums; }
   .tp-head .tide-claim { padding: 11px 20px; font-size: 14px; }
-  .tide-page .tide-strip { margin: 10px 0 8px; }
-  .tide-page .tt-day { color: #8a7656; }
-  .tide-page .tt-amt { color: #5b4a33; }
-  .tide-page .tt:not(.done):not(.now) .tt-shell { background: radial-gradient(circle at 40% 35%, #fffdf6, #efe4cc); box-shadow: inset 0 0 0 1.5px rgba(108, 90, 64, 0.3), 0 1px 2px rgba(60, 40, 20, 0.15); }
-  .tide-page .tt.d7:not(.done):not(.now) .tt-shell { box-shadow: inset 0 0 0 1.5px rgba(140, 100, 190, 0.6), 0 0 10px rgba(160, 120, 220, 0.35); }
-  .tide-page .tt.done .tt-shell { background: radial-gradient(circle at 40% 35%, #7cc3df, #3d86ad); box-shadow: inset 0 0 0 1.5px rgba(30, 80, 110, 0.5); }
-  .tide-page .tt.done .tt-check { background-color: transparent; }
-  .tide-page .tt.done .tt-amt { color: #2f7aa0; }
-  .tide-page .tt.now .tt-amt, .tide-page .tt.now .tt-day { color: #a8701c; }
+  .ta-arc.paper { width: 100%; max-width: 500px; margin: 6px auto 4px; }
+  .paper .am-path { stroke: rgba(108, 90, 64, 0.5); }
+  .paper .am-prog { stroke: #c8902c; filter: none; }
+  .paper .am-dark { fill: #e9dfc7; }
+  .paper .am-rim { stroke: rgba(108, 90, 64, 0.45); }
+  .paper .am-lit { fill: rgba(200, 150, 60, 0.25); }
+  .paper .am-num { fill: #8a7656; }
+  .paper .am-amt { fill: #5b4a33; }
+  .paper .am.done .am-lit { fill: #d9a443; filter: none; }
+  .paper .am.done .am-rim { stroke: #a8701c; }
+  .paper .am.done .am-num, .paper .am.done .am-amt { fill: #a8701c; }
+  .paper .am.now .am-lit { fill: #f2bf52; filter: drop-shadow(0 0 3px rgba(240, 180, 60, 0.8)); }
+  .paper .am.now .am-rim { stroke: #a8701c; }
+  .paper .am.now .am-halo { stroke: rgba(200, 140, 40, 0.8); }
+  .paper .am.now .am-num, .paper .am.now .am-amt { fill: #a8701c; }
+  .paper .am-x circle { fill: #fffaf0; stroke: rgba(140, 100, 190, 0.6); }
+  .paper .am-x text { fill: #7a5aa0; }
+  .paper .am-rays { stroke: rgba(168, 112, 28, 0.55); }
   .tp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
   .tp-stats div { background: rgba(255, 253, 246, 0.7); box-shadow: inset 0 0 0 1px rgba(108, 90, 64, 0.2); border-radius: 12px; padding: 8px 6px; text-align: center; }
   .tp-stats dt { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #8a7656; font-weight: 800; }

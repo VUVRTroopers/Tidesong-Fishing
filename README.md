@@ -804,6 +804,18 @@ you have reached, so the gift keeps pace with the game.
 | Moonpearls (Mistwillow) | 100 | 200 | 350 | 500 | 650 | 800 | 1,200 |
 | And | | | 5 Glow Worms | a Moonlily | 5 Moon Shrimp | | 2 Moonlilies |
 
+The tide's card is a page from a night-sky almanac in a gilded frame. The tides follow the moon, so the
+round is a moon waxing over seven nights: the first a thin crescent, the seventh full. Above the sea
+the moon shows the nights gathered so far, a lighthouse sweeps its beam on a far rock, stars twinkle
+and now and then fall, and the tide at the foot of the picture stands higher each night. Under a foil
+title and a ribbon with the day and the run, the seven moons stand along the arc of the sky (numbered
+I to VII, each with its gift), joined by a gold path as far as the nights gathered, and tonight's gift
+lies washed up on a moonlit shore: pearls in an open clam, a jar of bait, a Moonlily. Gathering it
+sends a wave up the shore that carries the gifts off (the pearls fly to your purse), draws the path on
+to tonight's moon, which flares alight, waxes the moon in the sky with a ring of light, and turns the
+page to tomorrow's tide and the time until it comes. On the seventh night the moon turns full and
+wears a slowly turning corona.
+
 Pearls scale by the finest water reached: ×1.15 at Lanternfen, ×1.68 Coralspire, ×1.83 Frostveil,
 ×2.44 Dragonmere and ×2.86 Sirensong (a full round there brings about 10,900 Moonpearls, 10 bait and
 three Moonlilies). The tide's card offers itself once a day: after the welcome card for a new angler
