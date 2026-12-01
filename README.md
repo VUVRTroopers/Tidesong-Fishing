@@ -810,10 +810,14 @@ the moon shows the nights gathered so far, a lighthouse sweeps its beam on a far
 and now and then fall, and the tide at the foot of the picture stands higher each night. Under a foil
 title and a ribbon with the day and the run, the seven moons stand along the arc of the sky (numbered
 I to VII, each with its gift), joined by a gold path as far as the nights gathered, and tonight's gift
-lies washed up on a moonlit shore: pearls in an open clam, a jar of bait, a Moonlily. Gathering it
-sends a wave up the shore that carries the gifts off (the pearls fly to your purse), draws the path on
-to tonight's moon, which flares alight, waxes the moon in the sky with a ring of light, and turns the
-page to tomorrow's tide and the time until it comes. On the seventh night the moon turns full and
+lies washed up on a moonlit beach, painted as the game paints it: a heap of glinting Moonpearls, the
+market's own bait, the aquarium's Moonlily opening and closing. The beach is drawn live: fine sand and
+pebbles, the sea's edge lapping with a line of foam, glints in the wet sand. Gathering the tide sends a
+wave running up out of the sea over the gifts (clear water with light moving in it, a churning crest of
+foam throwing spray, bubbles); the gifts lift and sway in it and go with it as it draws back (the
+pearls fly to your purse), leaving a lace of foam and wet, shining sand. The gold path then draws on to
+tonight's moon, which flares alight, the moon in the sky waxes with a ring of light, and the page turns
+to tomorrow's tide and the time until it comes. On the seventh night the moon turns full and
 wears a slowly turning corona.
 
 Pearls scale by the finest water reached: ×1.15 at Lanternfen, ×1.68 Coralspire, ×1.83 Frostveil,
