@@ -2716,7 +2716,7 @@
     if (top && back && top.contains(back)) back.focus({ preventScroll: true });
     else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (m.id === 'm-reveal') afterReveal();
-    if (m.id === 'm-intro') { save.intro = true; persist(); unlockAudio(); Tides.offer(1100); }
+    if (m.id === 'm-intro') { save.intro = true; persist(); unlockAudio(); if (giftWelcome) setTimeout(openNews, 450); else Tides.offer(1100); }
     if (m.id === 'm-new') { save.s2 = true; persist(); unlockAudio(); newsArt.stop(); Tides.offer(1100); }
     if (m.id === 'm-tide') Tides.onClosed();
     if (m.id === 'm-shop') { updateHUD(); if (revealOpen()) renderRevealActions(); }
@@ -4028,6 +4028,8 @@
     shiny(v = 1) { G.forcedV = v; return `Next catch shimmers (form ${v})`; },
     get state() { return { t: G.t, phase: G.phase, save: JSON.parse(JSON.stringify(save)), reel: G.reel && { progress: G.reel.progress, band: G.reel.band.x, width: G.reel.band.w, mods: G.reel.mods, fish: G.reel.fish.shown, inBand: G.reel.inBand, el: G.reel.el, best: G.reel.best, strain: G.reel.strain }, shadow: FS && { ...FS }, shoal: SHOAL.map(S => ({ x: S.x, y: S.y, k: +S.k.toFixed(3), mode: S.mode, alpha: +S.alpha.toFixed(3), taker: S.taker })), wait: G.wait && { eager: G.wait.eager, spooked: G.wait.spooked, taker: !!G.wait.taker, next: G.wait.next && { id: G.wait.next.id, cm: G.wait.next.fish.cm } }, lastBite: G.lastBite, bob: G.phase === 'reeling' ? { ...G.entry } : bobPos(), tip: rodTip(), cast: G.cast && { k: G.cast.k, struck: G.cast.obj ? G.cast.obj.kind : null, hit: G.cast.hit ? G.cast.hit.t : -1 } }; },
   };
+  // a gift whose welcome card is still to be shown (see openNews)
+  let giftWelcome = null;
   /* ================= Gifts =================
      A link to the game with ?gift=<id> grants that gift once per save: the claim is written into the
      save, so opening the link again does nothing. claim/index.html is a page with its own link preview
@@ -4035,6 +4037,8 @@
   const GIFTS = {
     playtest500: { pearls: 500, note: 'Thank you for playtesting Tidesong! 500 Moonpearls are in your purse.' },
     decor300: { pearls: 300, note: 'NEW: decorations for your tanks! 300 Moonpearls are in your purse: find the decorations in the market\'s Decor tab.' },
+    // (welcome: the gift is shown on the welcome card for what is new, which opens even if it was seen before)
+    catch150: { pearls: 2000, welcome: true, note: 'Thank you for playtesting Tidesong! 2,000 Moonpearls are in your purse.' },
   };
   (function claimGift() {
     const q = new URLSearchParams(location.search), id = q.get('gift');
@@ -4050,6 +4054,7 @@
     save.pearls += gift.pearls;
     persist();
     updateHUD();
+    if (gift.welcome) { giftWelcome = gift; return; }
     setTimeout(() => { toast(`🎁 ${gift.note}`, '#e8c46c', 6500); flashWallet(); }, 900);
   })();
 
@@ -4119,6 +4124,27 @@
     }
     return { start, stop() { cancelAnimationFrame(raf); raf = 0; } };
   })();
+  /* The welcome card for what is new. Opened by a gift link (catch150), it shows the gift's pearls
+     counting into the purse, even for an angler who has seen the card before. */
+  function openNews() {
+    const G = giftWelcome, box = $('#wn-gift');
+    box.hidden = !G;
+    openModal('#m-new');
+    requestAnimationFrame(() => newsArt.start());
+    if (!G) return;
+    giftWelcome = null;
+    const num = box.querySelector('.wg-num'), to = G.pearls;
+    if (UIFX.reduced()) { num.textContent = fmt(to); return; }
+    num.textContent = '0';
+    const c0 = performance.now() + 700, dur = 1400;
+    const count = now => {
+      const k = Math.min(1, Math.max(0, (now - c0) / dur)), e = 1 - Math.pow(1 - k, 3);
+      num.textContent = fmt(Math.round(to * e));
+      if (k < 1) requestAnimationFrame(count);
+      else { box.classList.add('landed'); Sound.play('coin', 3); flashWallet(); }
+    };
+    requestAnimationFrame(count);
+  }
   $('#new-go').addEventListener('click', () => closeModal('#m-new'));
   $('#new-map').addEventListener('click', () => { closeModal('#m-new', true); setTimeout(openMap, 320); });
 
@@ -4128,7 +4154,7 @@
   updateHUD();
   toIdle();
   if (!save.intro) { openModal('#m-intro'); Sync.warm(); }
-  else if (!save.s2) { openModal('#m-new'); requestAnimationFrame(() => newsArt.start()); }
+  else if (!save.s2 || giftWelcome) openNews();
   else Tides.offer(1600);
   if (save.marketGift) {
     const gift = save.marketGift;

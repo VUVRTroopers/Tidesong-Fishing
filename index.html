@@ -1342,8 +1342,68 @@
   .wn-hole b { background: linear-gradient(180deg, #e8fffa 10%, #7ae6d0 95%); -webkit-background-clip: text; background-clip: text; letter-spacing: 0.04em; }
   .wn-tile span { font-size: 13px; font-weight: 800; color: var(--ink-soft); }
   .wn-hint { font-size: 14px; line-height: 1.5; color: var(--ink-soft); margin: 0 auto 20px; max-width: 34ch; text-wrap: balance; }
+  /* a gift link's pearls, counted into the purse on the welcome card */
+  .wn-gift {
+    display: flex; align-items: center; gap: 14px; margin: -4px 0 16px; padding: 12px 16px; border-radius: 18px; text-align: left;
+    background: linear-gradient(120deg, rgba(232, 196, 108, 0.18), rgba(200, 180, 255, 0.12)); box-shadow: inset 0 0 0 1.5px rgba(232, 196, 108, 0.55), 0 0 24px rgba(240, 200, 120, 0.18);
+    animation: wnGift 0.7s 0.2s cubic-bezier(.2, .9, .3, 1.3) both;
+  }
+  .wn-gift[hidden] { display: none; }
+  @keyframes wnGift { from { opacity: 0; transform: translateY(8px) scale(0.92); } }
+  .wg-orb { flex: none; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #f4eeff 35%, #c9b6ef 75%, #9c86d4); box-shadow: 0 0 16px rgba(230, 215, 255, 0.9), 0 0 34px rgba(200, 180, 255, 0.5); animation: wgOrb 2.6s ease-in-out infinite; }
+  @keyframes wgOrb { 50% { transform: translateY(-3px); box-shadow: 0 0 22px rgba(240, 225, 255, 1), 0 0 44px rgba(200, 180, 255, 0.65); } }
+  .wg-text { display: grid; gap: 1px; min-width: 0; }
+  .wg-text small { font-size: 10.5px; font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass); }
+  .wg-text b { font-family: var(--display); font-size: 24px; font-weight: 600; color: #fff4d6; line-height: 1.15; }
+  .wg-num { font-variant-numeric: tabular-nums; }
+  .wg-text em { font-style: normal; font-size: 12.5px; color: var(--ink-soft); }
+  .wn-gift.landed .wg-orb { animation: wgLand 0.6s cubic-bezier(.2, .9, .3, 1.5), wgOrb 2.6s 0.6s ease-in-out infinite; }
+  @keyframes wgLand { 40% { transform: scale(1.25); filter: brightness(1.4); } }
+  /* the newest things, under the tiles */
+  .wn-more { list-style: none; margin: -4px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .wn-more li { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); animation: wnTile 0.6s cubic-bezier(.2, .9, .3, 1.2) both; }
+  .wn-more li:nth-child(1) { animation-delay: 0.62s; } .wn-more li:nth-child(2) { animation-delay: 0.72s; } .wn-more li:nth-child(3) { animation-delay: 0.82s; }
+  .wn-more i { flex: none; width: 30px; height: 30px; display: grid; place-items: center; font-style: normal; font-size: 18px; border-radius: 50%; background: rgba(10, 16, 36, 0.6); }
+  .wn-more i svg { width: 22px; height: 22px; }
+  .wn-more .sh i { box-shadow: inset 0 0 0 1px rgba(255, 214, 140, 0.6), 0 0 12px rgba(255, 200, 120, 0.3); }
+  .wn-more .li i { box-shadow: inset 0 0 0 1px rgba(210, 170, 255, 0.6); }
+  .wn-more .td i { box-shadow: inset 0 0 0 1px rgba(150, 210, 240, 0.55); }
+  .wn-more span { display: grid; font-size: 11.5px; color: var(--ink-soft); line-height: 1.3; }
+  .wn-more b { font-size: 13px; font-weight: 800; color: var(--ink); }
+  /* a phone: the new things are named, not described, and the card tightens around them */
+  @media (max-width: 430px) {
+    .wn-body { padding: 2px 16px 18px; }
+    .wn-more li { padding: 8px 4px; gap: 3px; }
+    .wn-more span { font-size: 0; gap: 0; }
+    .wn-more b { font-size: 12.5px; line-height: 1.2; }
+    .wn-more i { width: 26px; height: 26px; font-size: 15px; }
+    .wn-gift { gap: 11px; padding: 10px 12px; }
+    .wg-orb { width: 36px; height: 36px; }
+    .wg-text b { font-size: 21px; }
+    .wg-text em { font-size: 11.5px; }
+    .wn-tile b { font-size: 30px; }
+    .wn-tile span { font-size: 12px; }
+  }
+  /* a shorter screen: the card tightens so its button stays in view */
+  @media (max-height: 860px) {
+    .whatsnew .wn-art { height: 128px; }
+    .wn-tag { margin: 6px auto 14px; }
+    .wn-tiles { gap: 10px; margin-bottom: 12px; }
+    .wn-tile { padding: 9px 8px 8px; }
+    .wn-tile b { font-size: 32px; }
+    .wn-gift { margin-bottom: 12px; padding: 10px 14px; }
+    .wn-more { margin-bottom: 12px; }
+    .wn-hint { margin-bottom: 14px; font-size: 13.5px; }
+  }
+  @media (max-height: 720px) {
+    .whatsnew .wn-art { height: 104px; }
+    .wn-title { font-size: 29px; }
+    .wn-tag { font-size: 15px; margin: 4px auto 10px; }
+    .wn-hint { font-size: 12.5px; margin-bottom: 10px; }
+    .wn-acts { gap: 2px; }
+  }
   .wn-acts { display: grid; justify-items: center; gap: 8px; }
-  @media (prefers-reduced-motion: reduce) { .wn-ribbon, .wn-tile { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .wn-ribbon, .wn-tile, .wn-gift, .wg-orb, .wn-more li { animation: none; } }
   .steps { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 14px; text-align: left; counter-reset: step; }
   .steps li { counter-increment: step; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: start; font-size: 14.5px; line-height: 1.5; color: var(--ink-soft); }
   .steps li::before {
@@ -2310,10 +2370,19 @@
       <div class="wn-body">
         <h2 class="wn-title" id="new-title">The tide has turned</h2>
         <p class="wn-tag">So much has washed into Tidesong while you were away.</p>
+        <div class="wn-gift" id="wn-gift" hidden>
+          <span class="wg-orb" aria-hidden="true"></span>
+          <div class="wg-text"><small>A gift for our play testers</small><b><span class="wg-num">2,000</span> Moonpearls</b><em>Thank you for playing. They’re already in your purse.</em></div>
+        </div>
         <div class="wn-tiles">
           <div class="wn-tile"><b class="wn-num" data-from="58" data-to="150">150</b><span>species to collect</span></div>
           <div class="wn-tile wn-hole"><b class="wn-new">NEW</b><span>fishing hole to discover</span></div>
         </div>
+        <ul class="wn-more" aria-label="Also new">
+          <li class="sh"><i aria-hidden="true">✨</i><span><b>Shimmering fish</b>Rare, dazzling forms</span></li>
+          <li class="li"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20.5c-.4-3.6-.2-6.2.8-8.3" fill="none" stroke="#5fae86" stroke-width="1.6" stroke-linecap="round"/><path d="M12 13.5C9.2 12.6 7.4 10 7.6 6.2c2.4.8 4 2.6 4.4 5 .4-2.4 2-4.2 4.4-5 .2 3.8-1.6 6.4-4.4 7.3z" fill="#f1dcf6" stroke="#b48ad0" stroke-width=".9"/><path d="M12 12.6c-1.5-1.5-2-3.7-1.2-6.6 1.6 1.6 2 3.8 1.2 6.6z" fill="#fff6fb" stroke="#b48ad0" stroke-width=".8"/><circle cx="12" cy="11.6" r=".9" fill="#ffd27a"/></svg></i><span><b>Breed your fish</b>With a Moonlily</span></li>
+          <li class="td"><i aria-hidden="true">🌙</i><span><b>Daily tides</b>A gift every day</span></li>
+        </ul>
         <p class="wn-hint">Somewhere past Dragonmere a new water waits for you. Sailors swear they hear singing there.</p>
         <div class="wn-acts">
           <button class="primary-btn" id="new-go" type="button" data-autofocus>Cast off</button>

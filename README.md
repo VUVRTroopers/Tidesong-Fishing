@@ -1432,7 +1432,15 @@ https://vuvrtroopers.github.io/Tidesong-Fishing/decor/ shows "NEW: Decorate your
 Moon-Pearls" over a decorated Coral Reef (`docs/decor-preview.jpg`) and sends players to the game with
 `?gift=decor300`, which adds 300 Moonpearls and points them to the market's Decor tab. Each gift is
 claimed separately, so a player who took the first can still take this one.
-Gifts are listed in `GIFTS` in `js/game.js`; give one an `until` date to close it. The game runs in
+`new/` is the link for Series 2 and everything since:
+https://vuvrtroopers.github.io/Tidesong-Fishing/new/ shows "NEW: 150 Fish to Catch! Claim 2,000 FREE
+Moon-Pearls" over a moonlit shoal with the Red-Headed Mermaid and a Prismatic Gate Carp
+(`docs/new-preview.jpg`), and sends players to the game with `?gift=catch150`. That gift is a welcome
+gift: instead of a toast, it opens the welcome card for what is new ("The tide has turned", even for an
+angler who has seen it before, and after the intro for a newcomer), with the 2,000 Moonpearls counted
+into the purse on a plaque at its top, and the daily tide's card follows it.
+Gifts are listed in `GIFTS` in `js/game.js`; give one an `until` date to close it, or `welcome: true`
+to show it on the welcome card. The game runs in
 the browser with no server, so a gift is once per player's save rather than once in the world: someone
 could claim it again in another browser or after clearing their save.
 
