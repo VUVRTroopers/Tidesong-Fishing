@@ -394,6 +394,7 @@
   .vb-add { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 13.5px; }
   .vb-add svg, .vb-friend svg { width: 18px; height: 18px; }
   @media (max-width: 560px) { .vb-add, .vb-friend { padding: 7px 11px; font-size: 13px; } .vb-who b { font-size: 15.5px; } }
+  @media (max-width: 380px) { .vb-av { display: none; } }
   .vb-friend { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px; font-weight: 700; font-size: 13.5px; color: #ffd8b8; background: rgba(255, 170, 120, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 190, 140, 0.4); }
   body.visiting #m-tank .tankcard { box-shadow: var(--slab-edge), 0 0 0 1px rgba(255, 190, 140, 0.35), 0 24px 60px rgba(0, 0, 0, 0.5); }
   .feed-btn.given { color: var(--reed); }
@@ -1799,7 +1800,7 @@
   .pearl-hint { top: auto; bottom: 26%; white-space: normal; text-align: center; width: max-content; max-width: 86%; animation-duration: 9s; }
   .tank-dot.full { background: radial-gradient(circle at 35% 35%, #fff, #fff1c4 45%, #f3c86a); box-shadow: 0 0 0 2px rgba(8, 17, 28, 0.8), 0 0 14px rgba(255, 214, 120, 1); }
   .fish-card {
-    position: absolute; left: 12px; bottom: 12px; width: min(348px, calc(100% - 24px)); padding: 12px 14px; border-radius: 16px;
+    position: absolute; left: 12px; bottom: 12px; width: min(372px, calc(100% - 24px)); padding: 12px 14px; border-radius: 16px;
     background: var(--grain), linear-gradient(180deg, rgba(22, 36, 48, 0.86), rgba(8, 16, 24, 0.9));
     -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
     box-shadow: var(--slab-edge), 0 12px 30px rgba(0, 0, 0, 0.4), inset 3px 0 0 var(--rc);
@@ -1838,6 +1839,18 @@
   .fc-act { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
   .fc-act .sell-btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .fc-act .text-btn { padding: 8px 6px; font-size: 13px; }
+  /* the card never grows wider or taller than its place: its rows wrap rather than push it out (one
+     column no wider than the card), it is never taller than the tank leaves room for, scrolling inside
+     if it must, and its close button keeps to the corner, over any scrolling */
+  .fish-card { box-sizing: border-box; display: flex; flex-direction: column; max-height: calc(100% - 24px); }
+  .fc-in { grid-template-columns: minmax(0, 1fr); min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: -3px -6px; padding: 3px 6px; }
+  .fc-head { padding-right: 36px; }
+  .fc-close { position: absolute; top: 9px; right: 9px; z-index: 2; }
+  .fc-meta, .fc-status, .fc-act, .fc-breed { flex-wrap: wrap; }
+  .fc-status, .fc-act { row-gap: 6px; }
+  .fc-act { column-gap: 6px; }
+  .fc-breed .fb-main { flex: 1 1 150px; }
+  .fc-breed .lily-btn { max-width: 100%; }
   .sell-btn.armed { background: linear-gradient(180deg, #ffb6a8, var(--ember) 55%, #d8604f); color: #2a0d08; box-shadow: inset 0 1px 0 rgba(255, 240, 235, 0.7), 0 0 0 1px rgba(110, 30, 20, 0.5); }
   .text-btn.armed { color: var(--ember); text-decoration-color: rgba(255, 140, 124, 0.6); }
   /* tanks: one tab each, and one for every fish in the list */
@@ -1872,7 +1885,7 @@
   @keyframes rowIn { from { opacity: 0; transform: translateY(10px); } }
   #tank-capbar { transition: width 0.6s var(--ease), background 0.3s ease; }
   .mm-box {
-    width: min(360px, 100%); max-height: 100%; overflow: auto; padding: 14px; border-radius: 18px; display: grid; gap: 8px;
+    box-sizing: border-box; width: min(388px, 100%); max-height: 100%; overflow: auto; padding: 14px; border-radius: 18px; display: grid; gap: 8px;
     background: var(--grain), linear-gradient(180deg, rgba(22, 36, 48, 0.96), rgba(8, 16, 24, 0.97)); box-shadow: var(--slab-edge), 0 16px 40px rgba(0, 0, 0, 0.5);
   }
   .mm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -2081,6 +2094,22 @@
   @media (max-width: 560px) {
     .tank-stage { margin: 12px -10px 0; border-radius: 14px; }
     .fish-card { left: 8px; right: 8px; bottom: 8px; width: auto; padding: 10px 12px; }
+    /* docked along the foot of the sheet, over the toolbar, which steps aside while it is open (its
+       place and height are set by js/tank.js: dockCard) */
+    .tankcard > .fish-card {
+      right: auto; top: auto; bottom: 8px; z-index: 6; border-radius: 16px 16px 20px 20px;
+      background: var(--grain), linear-gradient(180deg, rgba(24, 40, 52, 0.95), rgba(9, 17, 25, 0.98));
+      box-shadow: var(--slab-edge), 0 -10px 30px rgba(0, 0, 0, 0.42), inset 3px 0 0 var(--rc);
+      transition: box-shadow 0.35s ease, opacity 0.2s ease, transform 0.25s var(--ease), visibility 0s;
+    }
+    .tankcard .tank-bar { transition: opacity 0.25s ease 0.08s, visibility 0s; }
+    .tankcard.card-docked .tank-bar { opacity: 0; visibility: hidden; transition: opacity 0.16s ease, visibility 0s linear 0.16s; }
+    /* a phone's card keeps to what matters: the Moonlily's how-to is in its introduction, Move is its arrows */
+    .fc-breed .fb-more { display: none; }
+    .fc-act { gap: 6px; }
+    .fc-act .sell-btn { padding: 0 12px; }
+    .fc-act .move-btn { width: 38px; height: 38px; padding: 0; justify-content: center; }
+    .tankcard.card-away > .fish-card { opacity: 0; visibility: hidden; transform: translateY(14px); pointer-events: none; transition: opacity 0.18s ease, transform 0.2s ease, visibility 0s linear 0.2s; }
     .fc-in { gap: 4px; }
     .fish-card.top { top: 8px; bottom: auto; }
     .fc-title h3 { font-size: 17px; }

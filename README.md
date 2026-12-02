@@ -561,10 +561,18 @@ tank (a tab, a fish's friend or mate, a tank in the list) is a walk along a gall
 aside and fades as the next glides in from its side at the same time (so the glass is never empty),
 its name sliding in, and it settles without any bounce, with just a glint and a few bubbles. Tap a fish to
 follow it with a card showing its weight, length, temperament and friendships, and to star, sell,
-move or release it. The card never hops about: it keeps its place (the bottom corner, or across the
-top of a phone screen over a low-sitting bowl, and slimmer in a short tank, such as a phone held
-sideways), and the fish it describes keeps to the roomiest open water beside or above it, swimming
-briskly out from under it when first chosen. The aquarium's menus move like the rest of the game's:
+move or release it. The card never hops about: it keeps its place (the bottom corner, and slimmer in
+a short tank, such as a phone held sideways), and the fish it describes keeps to the roomiest open
+water beside or above it, swimming briskly out from under it when first chosen. On a phone held
+upright the tank is about square, so the card docks instead along the foot of the aquarium sheet,
+over the toolbar (which steps aside while it is open, and comes back when it closes), reaching up
+only over the sand at the bottom of the tank; the water above stays clear for its fish. There it
+keeps to the essentials: Move is its arrows, and the Moonlily's how-to is left to its introduction.
+Wherever it is, the card is never wider than its place (its rows wrap instead), never taller than
+leaves a good part of the tank in view (anything more scrolls inside it), its close button stays in
+its corner, and on a screen too short for the whole sheet it scrolls itself into view. The tank's
+height is worked out from everything else in the sheet (the header, the row of tanks and the
+toolbar), so the sheet always fits the window when it can. The aquarium's menus move like the rest of the game's:
 the card rises in and settles out, a different fish's details slide in as the card glides to its new
 height, the Move and Decor panels fade their shade in and rise into place (and leave the same way),
 grow and shrink smoothly as rows unfold, switching tanks slides the new one in from its side of the

@@ -3000,12 +3000,12 @@ const Tank = (() => {
       : c.why === 'none' ? `<button type="button" class="lily-btn ghost" data-tk="getlily">${LILY_SVG}Get a Moonlily</button>`
       : c.why === 'room' ? '<small class="fb-why">Make room for a young one first</small>' : '';
     const fretful = moodOf(rec).rivals.length || moodOf(m).rivals.length;
-    return `<div class="fc-breed${Date.now() - introGlow < 8000 ? ' lead' : ''}"><div class="fb-main"><b>These mates could raise young</b><small>${fretful ? `${moodOf(rec).rivals.length ? 'This one' : 'Its mate'} is ruffled by a tankmate: a calmer tank would give a Moonlily a better chance.` : `A Moonlily planted beside them blooms for ${LILY.hours} hours; the happier they are, the likelier it brings new life.`}</small></div>${btn}</div>`;
+    return `<div class="fc-breed${Date.now() - introGlow < 8000 ? ' lead' : ''}"><div class="fb-main"><b>These mates could raise young</b>${fretful ? `<small>${moodOf(rec).rivals.length ? 'This one' : 'Its mate'} is ruffled by a tankmate: a calmer tank would give a Moonlily a better chance.</small>` : `<small class="fb-more">A Moonlily planted beside them blooms for ${LILY.hours} hours; the happier they are, the likelier it brings new life.</small>`}</div>${btn}</div>`;
   }
   let cardSig = '';
   function renderCard(force) {
     const el = $('#fish-card');
-    if (!sel || sel.leaving || view !== 'tank' || !isOpen) { UIFX.overlay(el, false); cardSig = ''; cardUid = null; cardRect = cardZone = null; zoneFor = null; return; }
+    if (!sel || sel.leaving || view !== 'tank' || !isOpen) { if (!el.hidden && !UIFX.leaving(el)) UIFX.overlay(el, false, dockCard); cardSig = ''; cardUid = null; cardRect = cardZone = null; zoneFor = null; dockCard(); return; }
     const f = sel, rec = f.rec, sp = f.sp, R = RARITIES[sp.rarity], c = api.save.caught[f.id] || {};
     const tags = [];
     if (c.best && rec.kg >= c.best) tags.push('Heaviest');
@@ -3054,7 +3054,7 @@ const Tank = (() => {
       ${GV ? '' : `<div class="fc-act">
         <button type="button" class="star-btn${rec.fav ? ' on' : ''}" data-tk="fav" aria-pressed="${rec.fav ? 'true' : 'false'}" aria-label="${rec.fav ? 'Unstar' : 'Star'} ${esc(sp.name)}">${STAR}</button>
         <button type="button" class="sell-btn${armedS ? ' armed' : ''}" data-tk="sell">${armedS ? 'Tap again to sell' : `Sell · ${pearlsHTML(rec.value)}`}</button>
-        ${multi() ? `<button type="button" class="secondary-btn move-btn" data-tk="move">${MOVE}Move</button>` : ''}
+        ${multi() ? `<button type="button" class="secondary-btn move-btn" data-tk="move" aria-label="Move ${esc(sp.name)} to another tank">${MOVE}<span class="wide-only">Move</span></button>` : ''}
         <button type="button" class="text-btn${armedR ? ' armed' : ''}" data-tk="release">${armedR ? 'Tap again to release' : 'Release'}</button>
       </div>`}</div>`;
     el.style.setProperty('--rc', R.color);
@@ -3062,8 +3062,14 @@ const Tank = (() => {
       // coming in: settle where it will sit first, then rise into view
       el.innerHTML = html;
       UIFX.overlay(el, true);
+      dockCard();
       cardUid = f.uid;
       placeCard(true);
+      // on a short screen (a phone held sideways) the sheet scrolls: bring the whole card into view
+      requestAnimationFrame(() => {
+        const r = el.getBoundingClientRect();
+        if (!el.hidden && (r.bottom > window.innerHeight - 4 || r.top < 0)) el.scrollIntoView({ block: 'nearest', behavior: UIFX.reduced() ? 'auto' : 'smooth' });
+      });
     } else {
       // already showing: glide to the new height, and a different fish's details slide in
       const other = cardUid !== f.uid;
@@ -3079,18 +3085,42 @@ const Tank = (() => {
      keeps out from under it instead, swimming in the water beside or above it (see move). If its place
      has to change (the screen turned), it glides there. */
   let cardRect = null, cardUid = null, cardZone = null, zoneSide = null, zoneFor = null;
+  /* On a phone the tank is about square and a fish's card is nearly as tall as it, so the card docks
+     instead along the foot of the aquarium sheet: over the toolbar (which steps aside while you look at
+     a fish), reaching up over the sand at the bottom of the tank, the water above left clear for the fish
+     it describes. It is never taller than leaves 40% of the tank in view; anything more scrolls inside
+     it, under its close button, which stays put. Everywhere else it floats in the tank's corner. */
+  const dockMQ = window.matchMedia('(max-width: 560px)');
+  const docked = () => $('#fish-card').parentElement !== $('#tank-stage');
+  function dockCard() {
+    const el = $('#fish-card'), stage = $('#tank-stage'), sheet = stage.closest('.card'), dock = dockMQ.matches;
+    if (dock && el.parentElement !== sheet) { sheet.appendChild(el); el.classList.remove('top'); }
+    else if (!dock && el.parentElement !== stage) { stage.insertBefore(el, $('#breed-intro')); el.style.left = el.style.width = el.style.maxHeight = ''; }
+    const showing = !el.hidden && !UIFX.leaving(el);
+    if (dock) {
+      el.style.left = stage.offsetLeft + 'px';
+      el.style.width = stage.offsetWidth + 'px';
+      el.style.maxHeight = Math.max(160, sheet.clientHeight - 8 - (stage.offsetTop + stage.offsetHeight * 0.4)) + 'px';
+    }
+    // (a panel over the tank, moving a fish or the decorations, has the card step aside until it closes)
+    sheet.classList.toggle('card-docked', dock && showing);
+    sheet.classList.toggle('card-away', dock && showing && !!(moving || decorOpen));
+  }
   function placeCard(instant) {
     const el = $('#fish-card');
+    dockCard();
     if (el.hidden || !sel || UIFX.leaving(el)) { cardRect = cardZone = null; zoneFor = null; return; }
     // a short tank (a phone held sideways) gets a slimmer card
     el.classList.toggle('short', H < 380);
-    const top = el.offsetWidth > W * 0.6 && (sc.swim.y0 + sc.swim.y1) / 2 > H * 0.55;
+    const dock = docked(), top = !dock && el.offsetWidth > W * 0.6 && (sc.swim.y0 + sc.swim.y1) / 2 > H * 0.55;
     if (top !== el.classList.contains('top')) {
       const y0 = el.offsetTop;
       el.classList.toggle('top', top);
       if (!instant && !UIFX.reduced() && el.animate) el.animate([{ transform: `translateY(${y0 - el.offsetTop}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
     }
-    const r = cardRect = { x0: el.offsetLeft, y0: el.offsetTop, x1: el.offsetLeft + el.offsetWidth, y1: el.offsetTop + el.offsetHeight };
+    // where the card sits over the water, in the tank's own terms (docked, it is placed in the sheet)
+    const st = $('#tank-stage'), ox = dock ? st.offsetLeft : 0, oy = dock ? st.offsetTop : 0;
+    const r = cardRect = { x0: el.offsetLeft - ox, y0: el.offsetTop - oy, x1: el.offsetLeft - ox + el.offsetWidth, y1: Math.min(H, el.offsetTop - oy + el.offsetHeight) };
     // the open water beside or above the card: the roomiest, chosen once for each fish looked at
     const sw = sc.swim, m = 10, Z = {
       above: { x0: sw.x0, y0: sw.y0, x1: sw.x1, y1: Math.min(sw.y1, r.y0 - m) },
@@ -3261,6 +3291,7 @@ const Tank = (() => {
      pieces to place here, and the way to the market. Pictures and icons; the words wait in tips. */
   function renderDecor() {
     const el = $('#decor-menu');
+    dockCard();
     if (!decorOpen || !isOpen) { UIFX.overlay(el, false, () => { if (!decorOpen) el.innerHTML = ''; }); return; }
     const T0 = TANKS[here], cap = decoCap(here), mine = decosIn(here), stored = (S.decos || []).filter(d => d.t < 0), full = mine.length >= cap;
     let h = `<div class="mm-box dm-box"><div class="mm-head"><h3>Decorations</h3><span class="dm-cap" data-tip="${esc(`${T0.name}: ${mine.length} of ${cap} spaces`)}">${slotDots(mine.length, cap)}</span><button type="button" class="fc-close" data-dm="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
@@ -3313,6 +3344,7 @@ const Tank = (() => {
   function closeMove() { if (!moving) return; moving = null; renderMove(); }
   function renderMove() {
     const el = $('#move-menu');
+    dockCard();
     const rec = moving && fishRec(moving.uid);
     if (!rec) { moving = null; UIFX.overlay(el, false, () => { if (!moving) el.innerHTML = ''; }); return; }
     const from = tankOf(rec), name = SPECIES[rec.id].name, m = mateRec(rec);
@@ -3629,12 +3661,16 @@ const Tank = (() => {
   function layout() {
     const stage = $('#tank-stage'), card = stage.closest('.card'), w = Math.max(200, stage.clientWidth);
     const narrow = window.innerWidth < 600;
-    // the tank takes whatever height the window has left once the header and toolbar are placed
-    const cs = getComputedStyle(card), ms = getComputedStyle(card.parentElement);
-    const chrome = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(ms.paddingTop) + parseFloat(ms.paddingBottom)
-      + card.querySelector('.sheet-head').offsetHeight + card.querySelector('.tank-bar').offsetHeight + 30
-      // (and the band across the top of a friend's aquarium)
-      + (GV ? $('#visit-bar').offsetHeight + 8 : 0);
+    // the tank takes whatever height the window has left once everything else in the sheet is placed: the
+    // header, the row of tanks, the toolbar (and the band across the top of a friend's aquarium), with
+    // their margins, and the sheet's own padding
+    const cs = getComputedStyle(card), ms = getComputedStyle(card.parentElement), px = v => parseFloat(v) || 0;
+    let chrome = px(cs.paddingTop) + px(cs.paddingBottom) + px(ms.paddingTop) + px(ms.paddingBottom) + 2;
+    for (const k of card.children) {
+      const ks = getComputedStyle(k);
+      if (k.hidden || ks.display === 'none' || ks.position === 'absolute' || ks.position === 'fixed') continue;
+      chrome += px(ks.marginTop) + px(ks.marginBottom) + (k === stage ? 0 : k.offsetHeight);
+    }
     const avail = window.innerHeight - chrome;
     const h = Math.round(clamp(Math.min(avail, w * (narrow ? 1.5 : 0.62)), 250, 700));
     stage.style.height = h + 'px';
@@ -3922,6 +3958,7 @@ const Tank = (() => {
     fish = fish.filter(f => !f.leaving);
     for (const f of fish) { f.react = null; f.free = false; f.leaving = null; f.taps = []; if (f.y < sc.surf) f.y = sc.surf + f.len; }
     $('#fish-card').hidden = true;
+    dockCard();
     api.persist();
     dirty = false;
     api.refresh();
