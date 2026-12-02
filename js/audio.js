@@ -1033,6 +1033,13 @@ const Sound = (() => {
       bubble(rand(700, 900), { t: 0.04, dur: 0.05, gain: 0.014 });
       bell(midi(c + Math.min(tier, 4)), { t: 0.17, gain: 0.016, dur: 1.6, partials: GLASS, wet: 0.5, beat: false });
     },
+    /* the last pearl on a tank's sand gathered after a good sweep: the sand swept clean, a soft glassy
+       run up the water's chord settling on a low plucked note, so clearing it feels finished */
+    pearlsClear() {
+      [0, 4, 7, 12, 16].forEach((n, i) => bell(midi(tr(84 + n)), { t: 0.2 + i * 0.065, gain: 0.013, dur: 1.9, partials: GLASS, pan: (i - 2) * 0.18, wet: 0.5, beat: false }));
+      pluck(midi(tr(72)), { t: 0.2, gain: 0.02, dur: 1.5, wet: 0.35 });
+      pluck(midi(tr(79)), { t: 0.48, gain: 0.014, dur: 1.4, wet: 0.35 });
+    },
     pearlLand() { bell(midi([98, 96, 100, 93][pickV('pearlLand', 4)]), { gain: 0.01, dur: 0.5, partials: GLASS, wet: 0.3, beat: false }); },
     /* run: how many pearls into a quick run of gathering this one is; each climbs a step up a pentatonic
        ladder, and later ones in a long sweep ring shorter and softer so a sweep of fifty stays a shimmer */

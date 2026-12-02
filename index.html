@@ -1862,6 +1862,10 @@
   .tank-tab.full-tank small { color: var(--ember); }
   .tt-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 35%, #fff, #f2e8ff 45%, #c8b4f0); box-shadow: 0 0 6px rgba(220, 200, 255, 0.85); }
   .tt-dot.full { background: radial-gradient(circle at 35% 35%, #fff, #fff1c4 45%, #f3c86a); box-shadow: 0 0 8px rgba(255, 214, 120, 1); }
+  /* a tank's pearls all gathered: its dot swells with a glint, then shrinks away and the tab closes up */
+  .tt-dot.gone { animation: ttGone 0.62s cubic-bezier(.3, .7, .3, 1) forwards; }
+  @keyframes ttGone { 0% { transform: scale(1); opacity: 1; } 32% { transform: scale(1.9); opacity: 1; box-shadow: 0 0 14px rgba(255, 244, 214, 1); } 100% { transform: scale(0.2); opacity: 0; width: 0; margin-right: -6px; } }
+  @media (prefers-reduced-motion: reduce) { .tt-dot.gone { display: none; } }
   /* moving a fish: a small panel over the tank */
   .move-menu {
     position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 14px; background: rgba(4, 10, 16, 0.5);

@@ -445,7 +445,7 @@ leap out of the water while its card fades in, with no burst, shaking or flight.
 
 **Notifications glow, and now and then nudge.** A notification waiting behind a button lights a soft
 glow around it that breathes slowly: gold on the scrapbook for new badges, moonlight on the aquarium
-button for pearls waiting (gold when a tank's sand is full, pink for new mates), green on the place
+button for pearls waiting to be gathered (gold when a tank's sand is full, pink for new mates), green on the place
 card for new waters, and warm coral on the Lodge for a new note in your visitors' book. Now and then the button also nudges: it hops and wiggles, its glow flares, a ring
 of its colour spreads out, and a soft sound comes from that corner (a bubble and chime for the
 aquarium, a rustle and chime for the scrapbook, two rising notes for the map), in the water's key.
@@ -724,10 +724,13 @@ The game explains almost none of what follows; players find it by watching and t
     curious tankmate often comes over to see. Jellies and seahorses let theirs go where they drift.
   - **How often:** while you watch, fish lay a little and often, so a tank of eight lays about one a
     minute.
-  - **Coming back:** when you come back to a tank, a pearl or two of what its fish made meanwhile is
-    kept back for the happiest of them to lay in the first half-minute; the rest is waiting on the
-    sand. If you leave before they lay, nothing is lost. None of this changes how many pearls fish
-    make.
+  - **Coming back:** when a tank's fish have made a good batch since you last looked (about 45
+    minutes of what they make when well fed, or its sand is full), it is waiting on the sand when you
+    arrive, but for a pearl or two kept back for the happiest of them to lay in the first half-minute.
+    Less than that stays with the fish: each that has a pearl ready lays it in turn as you watch, a few
+    seconds apart. So every pearl in a tank you have just looked over arrives in front of you, and
+    flicking between tanks never scatters stray pearls about them. If you leave before they lay,
+    nothing is lost. None of this changes how many pearls fish make.
 
   Pearls rest on the strip of sand nearest the glass, in front of every rock, plant and wreck, so
   none is ever hidden. Bigger pearls are worth more.
@@ -742,8 +745,17 @@ The game explains almost none of what follows; players find it by watching and t
   - **Seeing them:** pearls float and bob a little above the sand over a breathing shadow, sit in a
     pool of shade and a soft glow in their rarity's colour, stand in a faint moonbeam, send out a ring
     now and then, and a glint runs along the row.
-  - Pearls waiting light a soft glow around the aquarium button, gold when a tank's sand is full; the
-    tank tabs show which.
+  - **Notifications mean something to gather, and sweeping it clears them.** A dot on a tank's tab
+    (and the soft glow around the aquarium button) means pearls you can go and gather. For the tank
+    you are looking at, that is only the pearls lying on its sand: gather the last one and its dot
+    swells with a glint and shrinks away at once. Any other tank (or every tank, with the aquarium
+    closed) also counts what its fish have made and not yet let go, but only once it is a good batch
+    (as above), never the pearl or two a fish is always halfway through; the glow turns gold when a
+    tank's sand is full. So after you sweep your tanks the glow stays off until there is a proper
+    handful again, about 45 minutes for well-fed fish. A fish laying a pearl while you watch lights
+    its tank's dot as it lands, and gathering it clears it.
+  - **Sweeping a tank clean** (three pearls or more, the last of them gathered) rings a soft run up the
+    water's chord, sets glints winking along the sand, and the run's total says "all gathered".
 
 <details>
 <summary>Spoilers: what each tank's decor does</summary>

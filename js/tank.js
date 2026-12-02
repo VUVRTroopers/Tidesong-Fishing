@@ -363,6 +363,10 @@ const Tank = (() => {
     return v;
   }
   const bedFull = (t = here) => { const c = bedCap(t); return c > 0 && bedValue(t) >= c - 0.01; };
+  // what a tank's fish have made and not yet let go is a batch worth a notification (and comes out on
+  // the sand when you arrive) once it is about READY_H of what they make when well fed (see pending)
+  const READY_H = 0.75, READY_MIN = 6;
+  const readyAt = t => Math.max(READY_MIN, fishIn(t).reduce((a, r) => a + yieldOf(r, 1), 0) * READY_H);
   /* How a mood reads, from its multiplier. */
   const MOODS = [[1.75, 'Joyful'], [1.35, 'Happy'], [1.0, 'Content'], [0.75, 'Restless'], [0, 'Unhappy']];
   const moodName = mult => MOODS.find(([v]) => mult >= v)[1];
@@ -466,18 +470,22 @@ const Tank = (() => {
     }
   }
   /* What a tank's fish made while you were away appears on its sand: one pearl from each fish, or two
-     when it made a lot, merged further if the sand gets crowded.
-     On arriving at a tank (fresh), a pearl or two of it is kept back for the happiest fish to lay while you
-     watch (layQueue: each fish's turn, a few seconds apart); nothing is lost if you leave first, as it
-     simply waits in what the fish has made. */
+     when it made a lot, merged further if the sand gets crowded. That is when it is a good batch, the
+     one a notification promised (see pending), or the sand is full; then on arriving (fresh) a pearl
+     or two of it is kept back for the happiest fish to lay while you watch (layQueue: each fish's turn,
+     a few seconds apart). Less than a batch stays with the fish, and each that has a pearl ready lays it
+     in turn as you watch, so every pearl you find in a tank you have just looked over arrives in front
+     of you, and visiting tanks over and over never scatters stray pearls about them. Nothing is lost if
+     you leave first: it simply waits in what the fish has made. */
+  function madeIn(t) { let v = 0; for (const r of fishIn(t)) { const a = Math.floor(S.acc[r.uid] || 0); if (a >= 1) v += a; } return v; }
   function materialize(t = here, fresh = false) {
     let made = 0;
     if (GV) return 0;
-    const keep = new Map();
+    const keep = new Map(), batch = madeIn(t) >= readyAt(t) || bedFull(t);
     if (fresh) {
       layQueue.clear();
       const recs = fishIn(t), ready = recs.filter(r => (S.acc[r.uid] || 0) >= 1 && DROP[rarityOf(r)]);
-      let n = Math.min(ready.length, 1 + (recs.length >= 5 ? 1 : 0) + (recs.length >= 9 ? 1 : 0)), at = rand(2.5, 4.5);
+      let n = batch ? Math.min(ready.length, 1 + (recs.length >= 5 ? 1 : 0) + (recs.length >= 9 ? 1 : 0)) : ready.length, at = rand(2.5, 4.5);
       while (n-- > 0) {
         // the happier, the likelier to be the one
         let sum = 0; for (const r of ready) sum += moodOf(r).mult;
@@ -486,9 +494,10 @@ const Tank = (() => {
         const r = ready.splice(i, 1)[0];
         keep.set(r.uid, Math.max(1, Math.round(DROP[rarityOf(r)] * rand(0.5, 0.9))));
         layQueue.set(r.uid, { t: at });
-        at += rand(7, 14);
+        at += batch ? rand(7, 14) : rand(4.5, 8);
       }
     }
+    if (!batch) return 0;
     for (const rec of fishIn(t)) {
       const a = S.acc[rec.uid] || 0, r = rarityOf(rec), v = Math.floor(a) - Math.min(Math.floor(a), keep.get(rec.uid) || 0);
       if (v < 1 || !r) continue;
@@ -2004,6 +2013,8 @@ const Tank = (() => {
     sparkle(f.x, y, RARITIES[f.sp.rarity].color, 5, 0.9);
     play('pearlLay', f.tier);
     ev('lay', f);
+    // (a new pearl on the sand is news on its tank's tab at once)
+    renderTabs();
     // off it goes, glad of it: a twirl and a little hop up and away
     startReact(f, 'spin', f.x, f.y); f.react.dur = 1.1;
     go(f, 'lay', 1.8, clamp(f.x + f.face * f.len * 1.3, sc.swim.x0 + f.len, sc.swim.x1 - f.len), Math.max(sc.swim.y0 + f.hh, f.y - f.len * 1.2), 1.8);
@@ -2048,6 +2059,7 @@ const Tank = (() => {
     sparkle(f.x, y, RARITIES[f.sp.rarity].color, 4);
     play('pearlDrop', f.tier);
     ev('drop', f);
+    renderTabs();
   }
   // where a pearl is now: falling, being drawn to a finger, popping into view, or at rest
   function pearlPos(d) {
@@ -2064,10 +2076,13 @@ const Tank = (() => {
   /* Gathering pearls: one by one, or many in a sweep or a held finger, where each one in a quick run
      rings a note higher and the run's total counts up beside your finger. */
   const run = { n: 0, t: -9, sum: 0, label: null };
+  // (pearls gathered from this tank's sand since it was last bare)
+  let clearRun = 0, clearTank = -1;
   function collect(d, at) {
     const i = drops.indexOf(d);
     if (i < 0) return;
     drops.splice(i, 1);
+    clearRun = clearTank === here ? clearRun + 1 : 1; clearTank = here;
     const p = pearlPos(d), s = api.save;
     falling.delete(d.k); lifted.delete(d.k); pops.delete(d.k);
     s.pearls += d.v;
@@ -2085,7 +2100,18 @@ const Tank = (() => {
     sparkle(p.x, p.y, col, 2);
     play('pearlGet', d.v, run.n - 1);
     dirty = true;
+    // the last pearl on the sand: after a good sweep, the sand glints clean with a soft flourish and the
+    // tally says so; the tank's notification goes with it (renderTabs, and the aquarium button)
+    if (!drops.length) {
+      if (clearRun >= 3) {
+        Lb.clear = 1; Lb.t = Math.min(Lb.t, 0.2);
+        play('pearlsClear');
+        for (let k = 0; k < 14; k++) { const sx = rand(sc.swim.x0, sc.swim.x1); setTimeout(() => { if (isOpen && sc) sparkle(sx, floorAt(sx) - U * 0.6, k % 3 ? '#fff4d6' : '#dfe6ff', 1, 0.8); }, 140 + k * 45); }
+      }
+      clearRun = 0;
+    }
     api.refresh();
+    renderTabs();
     renderHead();
     const w = $('#tank-pearls');
     w.classList.remove('flash'); void w.offsetWidth; w.classList.add('flash');
@@ -2187,7 +2213,7 @@ const Tank = (() => {
         case 'hello': p.y -= U * 1.6 * dt; dead = p.t > 1.2; break;
         case 'text': p.y -= U * 2.6 * dt; dead = p.t > 1.4; break;
         case 'collect': dead = p.t > 0.75; break;
-        case 'tally': p.y -= U * 0.8 * dt; p.pop = Math.max(0, p.pop - dt * 5); dead = p.t > 1.5; break;
+        case 'tally': p.y -= U * 0.8 * dt; p.pop = Math.max(0, p.pop - dt * 5); dead = p.t > (p.clear ? 2.1 : 1.5); break;
         case 'ring': p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-dt * 0.35); p.r += U * 1.3 * dt; dead = p.t > p.life || p.y < sc.surf + p.r; break;
         case 'jet': dead = p.t > 0.6; break;
         case 'sand': p.x += p.vx * dt; p.y += p.vy * dt; p.vy += U * 3 * dt; p.vx *= Math.exp(-dt * 2.5); dead = p.t > p.life; break;
@@ -2461,13 +2487,14 @@ const Tank = (() => {
         star(c, x, y, U * 1.5 * s, 'rgba(255,255,255,0.9)');
         c.restore();
       } else if (p.kind === 'tally') {
-        const a = 1 - Math.max(0, p.t - 1) / 0.5, sz = U * (2 + Math.min(1.6, Math.log10(p.n + 1) * 1.2)) * (1 + p.pop * 0.18);
+        const hold = p.clear ? 1.6 : 1, a = 1 - Math.max(0, p.t - hold) / 0.5, sz = U * (2 + Math.min(1.6, Math.log10(p.n + 1) * 1.2)) * (1 + p.pop * 0.18);
         c.save(); c.globalAlpha = clamp(a, 0, 1);
         c.font = `700 ${Math.round(sz)}px Livvic, system-ui, sans-serif`; c.textAlign = 'center';
         const txt = `+${fmt(p.v)}`;
         c.lineWidth = Math.max(3, sz * 0.16); c.strokeStyle = 'rgba(10,16,34,0.75)'; c.strokeText(txt, p.x, p.y);
         c.fillStyle = '#ffe9a8'; c.fillText(txt, p.x, p.y);
-        if (p.n > 1) { c.font = `700 ${Math.round(sz * 0.42)}px Livvic, system-ui, sans-serif`; c.lineWidth = 3; c.strokeText(`${p.n} pearls`, p.x, p.y + sz * 0.55); c.fillStyle = '#dfe9ff'; c.fillText(`${p.n} pearls`, p.x, p.y + sz * 0.55); }
+        const sub = p.clear ? (p.n > 1 ? `${p.n} pearls · all gathered` : 'all gathered') : p.n > 1 ? `${p.n} pearls` : '';
+        if (sub) { c.font = `700 ${Math.round(sz * 0.42)}px Livvic, system-ui, sans-serif`; c.lineWidth = 3; c.strokeText(sub, p.x, p.y + sz * 0.55); c.fillStyle = p.clear ? '#fff1c4' : '#dfe9ff'; c.fillText(sub, p.x, p.y + sz * 0.55); }
         c.restore();
       }
     }
@@ -2811,10 +2838,15 @@ const Tank = (() => {
      (gold when its sand is full), and "All fish" for the list of every fish. Only shown with two or
      more tanks. */
   let tabSig = '';
+  let tabDots = {};
   function renderTabs() {
     const el = $('#tank-tabs'), s = api.save;
     if (!multi()) { el.hidden = true; tabSig = ''; return; }
     const P = pending(), all = view === 'list' && listAll;
+    // (a tank whose pearls have just been gathered: its dot pops away)
+    const was = tabDots;
+    tabDots = {};
+    for (const T of P.tanks) tabDots[T.t] = T.pearls > 0;
     const sig = [here, all, s.net.length, P.tanks.map(T => `${T.fish}.${T.pearls > 0}.${T.full}.${hungry(T.t)}`).join(',')].join('|');
     if (sig === tabSig) return;
     tabSig = sig;
@@ -2823,7 +2855,7 @@ const Tank = (() => {
     for (const T of P.tanks) {
       const on = !all && T.t === here, name = TANKS[T.t].name;
       const hg = hungry(T.t), say = `${name}: ${T.fish} of ${T.cap} fish${hg ? ', hungry' : ''}${T.full ? ', its sand is full of pearls' : T.pearls ? ', pearls waiting' : ''}`;
-      h += `<button type="button" class="filter tank-tab${on ? ' on' : ''}${T.fish >= T.cap ? ' full-tank' : ''}" data-tab="${T.t}" aria-pressed="${on}" aria-label="${esc(say)}">${hg ? `<i class="tt-hungry" aria-hidden="true">${FOOD.hungry}</i>` : ''}${T.pearls ? `<i class="tt-dot${T.full ? ' full' : ''}" aria-hidden="true"></i>` : ''}${esc(name)} <small>${T.fish}/${T.cap}</small></button>`;
+      h += `<button type="button" class="filter tank-tab${on ? ' on' : ''}${T.fish >= T.cap ? ' full-tank' : ''}" data-tab="${T.t}" aria-pressed="${on}" aria-label="${esc(say)}">${hg ? `<i class="tt-hungry" aria-hidden="true">${FOOD.hungry}</i>` : ''}${T.pearls ? `<i class="tt-dot${T.full ? ' full' : ''}" aria-hidden="true"></i>` : was[T.t] && T.t === here ? '<i class="tt-dot gone" aria-hidden="true"></i>' : ''}${esc(name)} <small>${T.fish}/${T.cap}</small></button>`;
     }
     el.innerHTML = h;
     el.hidden = false;
@@ -4021,8 +4053,15 @@ const Tank = (() => {
     if (dirty && (saveT -= dt) <= 0) { saveT = 5; dirty = false; api.persist(); }
   }
   function onResize() { if (isOpen) { clearTimeout(rT); rT = setTimeout(() => { layout(); renderCard(true); }, 140); } }
-  /* What is waiting in the aquariums, in all and tank by tank: pearls on the sand or ready to appear,
-     whether a tank's sand is full, and new friends. */
+  /* What is waiting in the aquariums, in all and tank by tank: pearls you can go and gather, whether a
+     tank's sand is full, and new friends. A notification means something to reap, and sweeping it up
+     clears it:
+     - the tank you are looking at waits only on the pearls lying on its sand; what its fish are making
+       comes out as they lay it in front of you (and is news when it lands);
+     - any other tank (or every tank, with the aquarium closed) also waits on what its fish have made and
+       not yet let go, but only once that is a good handful, about READY_H of what they make when well
+       fed (it all comes out on the sand when you visit), not the pearl or two any fish is always halfway
+       through. Its sand being full always counts. */
   function pending() {
     const out = { pearls: 0, value: 0, full: false, hearts: S && S.news ? S.news.length : 0, tanks: [], lilies: 0, young: 0 };
     if (!S || !api) return out;
@@ -4032,8 +4071,12 @@ const Tank = (() => {
     for (const t of tanks()) {
       let n = sandOf(t).length, v = 0;
       for (const d of sandOf(t)) v += d.v;
-      for (const r of fishIn(t)) { const a = Math.floor(S.acc[r.uid] || 0); if (a >= 1) { n++; v += a; } }
       const full = bedFull(t);
+      if (!(isOpen && t === here)) {
+        let made = 0, m = 0;
+        for (const r of fishIn(t)) { const a = Math.floor(S.acc[r.uid] || 0); if (a >= 1) { m++; made += a; } }
+        if (made && (full || made >= readyAt(t))) { n += m; v += made; }
+      }
       out.tanks.push({ t, pearls: n, value: v, full, fish: fishIn(t).length, cap: TANKS[t].cap });
       out.pearls += n; out.value += v; out.full = out.full || full;
     }
