@@ -134,15 +134,21 @@ const Social = (() => {
   function inbox(list) {
     const S = st(), fresh = [];
     for (const n of list || []) {
-      if (!n || (n.kind !== 'fed' && n.kind !== 'friend')) continue;
+      if (!n || !['fed', 'friend', 'gift'].includes(n.kind)) continue;
+      // (a gift is a decoration or a sticker the game knows; anything else is dropped)
+      const gift = n.kind === 'gift' && giftOk(n.what, n.item) ? { what: n.what, id: n.item } : null;
+      if (n.kind === 'gift' && !gift) { Sync.social().then(B => B && B.drop(S.code, n.id)).catch(() => {}); continue; }
       const key = `${n.id}@${n.at}`;
       if (!S.notes.some(x => x.key === key)) {
         const rec = {
           key, kind: n.kind, name: String(n.name || 'An angler').slice(0, 24), code: CODE_RE.test(n.code || '') && n.code !== S.code ? n.code : null,
           tank: n.kind === 'fed' ? Math.max(0, Math.min(TANKS.length - 1, n.tank | 0)) : null, at: Math.min(+n.at || Date.now(), Date.now()), seen: false,
+          ...(gift ? { what: gift.what, item: gift.id } : {}),
         };
         S.notes.push(rec); fresh.push(rec);
         if (rec.kind === 'fed') Tank.friendFed(rec.tank, rec.at);
+        // a gift goes into the gift box in the aquarium (Decorations), for you to place where you like
+        if (gift) Tank.receiveGift({ what: gift.what, id: gift.id, from: rec.name, at: rec.at, key });
         const f = rec.code && S.friends.find(x => x.code === rec.code);
         if (f) f.name = rec.name;
       }
@@ -161,7 +167,7 @@ const Social = (() => {
     // while you play, a friendly word as it happens (coming back, the glow and the book say it)
     if (!wasFirst) {
       const n = fresh[0];
-      api.toast(n.kind === 'fed' ? `🐟 ${n.name} just fed your fish in the ${tankName(n.tank)}!` : `💛 ${n.name} added you as a friend`, '#ffcf9e', 5200);
+      api.toast(n.kind === 'fed' ? `🐟 ${n.name} just fed your fish in the ${tankName(n.tank)}!` : n.kind === 'gift' ? `🎁 ${n.name} sent you ${giftName(n.what, n.item)}! It's waiting in your aquarium's gift box.` : `💛 ${n.name} added you as a friend`, '#ffcf9e', 5600);
     }
     if (isOpen() && page === 'friends') renderFriends();
   }
@@ -212,6 +218,11 @@ const Social = (() => {
       return true;
     } finally { opening = false; }
   }
+  /* ---------- gifts: a decoration of yours, or a sticker bought for giving ---------- */
+  const giftOk = (what, id) => (what === 'deco' ? !!Deco.DEF[id] : what === 'sticker' ? !!Stickers.DEF[id] : false) && /^[a-z0-9-]{1,24}$/.test(id);
+  const aAn = s => (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
+  const giftName = (what, id) => what === 'sticker' ? `${aAn((Stickers.DEF[id] || {}).name || 'sticker')} sticker` : aAn((Deco.DEF[id] || {}).name || 'decoration');
+  const nonce = () => Array.from({ length: 10 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('');
   function hooks(code, name, shelf) {
     const S = st();
     return {
@@ -240,6 +251,19 @@ const Social = (() => {
           return true;
         } catch (e) { return false; }
       },
+      canGift: () => (!Sync.enabled ? { why: 'cloud' } : !signedIn() ? { why: 'signin' } : { ok: true }),
+      // a gift to this angler: true once it is in their inbox (the caller then takes it from yours)
+      gift: async (what, id) => {
+        if (!giftOk(what, id)) return false;
+        try {
+          const B = await Sync.social(), mine = S.code;
+          if (!B) return false;
+          await B.note(code, `gift-${Sync.uid}-${nonce()}`, { v: 1, kind: 'gift', by: Sync.uid, name: myName(), what, item: id, ...(mine ? { code: mine } : {}) });
+          api.note('giftsent');
+          return true;
+        } catch (e) { return false; }
+      },
+      giftName,
       onLeave: () => { const f = S.friends.find(x => x.code === code); if (f) f.seen = Date.now(); api.persist(); },
     };
   }
@@ -325,6 +349,7 @@ const Social = (() => {
   const FR_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5c2.2-3.6 6.6-4.4 9.6-1.4L16 8.5v8l-3.4-2.6c-3 3-7.4 2.2-9.6-1.4z"/><circle cx="6.8" cy="11.8" r=".8"/><path d="M17.6 6.3c.8-1 2.6-.9 3 .6.5 1.7-2.3 3.4-3 3.8-.7-.4-3.5-2.1-3-3.8.4-1.5 2.2-1.6 3-.6z"/></svg>';
   const BOARD_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5h7v4.2a3.5 3.5 0 0 1-7 0z"/><path d="M8.5 6H6a2.6 2.6 0 0 0 2.7 3.6M15.5 6H18a2.6 2.6 0 0 1-2.7 3.6M12 12.2v2.3"/><path d="M3.5 20.5v-4h5v4M8.5 20.5v-6h7v6M15.5 20.5v-3h5v3"/></svg>';
   const BOWL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z" fill="currentColor" opacity=".22"/><path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z"/><circle cx="8.5" cy="8.6" r="1.2"/><circle cx="12.4" cy="7.4" r="1.3"/><circle cx="15.8" cy="9" r="1.1"/></svg>';
+  const GIFT = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 7.5h18V10H3zM12 7.5V20"/><path d="M12 7.5c-1.5-3.5-5.5-4-5.5-1.6 0 1.6 3 1.6 5.5 1.6zM12 7.5c1.5-3.5 5.5-4 5.5-1.6 0 1.6-3 1.6-5.5 1.6z"/></svg>';
   const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg>';
   const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.8M7.5 8.2 12 3.8l4.5 4.4"/><path d="M6.5 11.5H5a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 5 20.5h14a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-1.5"/></svg>';
   const LINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.2-3.2a4 4 0 0 0-5.7-5.7l-1.1 1.1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3.2 3.2a4 4 0 0 0 5.7 5.7l1.1-1.1"/></svg>';
@@ -348,11 +373,12 @@ const Social = (() => {
         <div class="fr-acts"><button type="button" class="primary-btn" data-fr="share">${SHARE}<span>Share</span></button><button type="button" class="secondary-btn" data-fr="copy">${LINK}<span>Copy link</span></button></div></div>`;
     const noteHTML = nt => {
       const isFriend = nt.code && S.friends.some(x => x.code === nt.code);
-      const act = nt.kind === 'friend' && nt.code ? (isFriend ? `<button type="button" class="secondary-btn" data-fr="visit" data-code="${nt.code}">Visit</button>` : `<button type="button" class="primary-btn" data-fr="addback" data-code="${nt.code}" data-name="${esc(nt.name)}">Add back</button>`)
+      const act = nt.kind === 'gift' ? `<button type="button" class="primary-btn" data-fr="gifts">Open</button>`
+        : nt.kind === 'friend' && nt.code ? (isFriend ? `<button type="button" class="secondary-btn" data-fr="visit" data-code="${nt.code}">Visit</button>` : `<button type="button" class="primary-btn" data-fr="addback" data-code="${nt.code}" data-name="${esc(nt.name)}">Add back</button>`)
         : nt.code ? `<button type="button" class="text-btn" data-fr="visit" data-code="${nt.code}">Visit back</button>` : '';
       return `<li class="fr-note ${nt.kind}${nt.seen ? '' : ' new'}">
-        <span class="fn-ico" aria-hidden="true">${nt.kind === 'fed' ? BOWL : FR_ICO}<i>${HEART}</i></span>
-        <span class="fn-text"><span>${nt.kind === 'fed' ? `<b>${esc(nt.name)}</b> fed your fish in the <b>${esc(tankName(nt.tank))}</b>` : `<b>${esc(nt.name)}</b> added you as a friend`}</span><small>${ago(nt.at)}${nt.seen ? '' : ' · <em>new</em>'}</small></span>
+        <span class="fn-ico" aria-hidden="true">${nt.kind === 'fed' ? BOWL : nt.kind === 'gift' ? GIFT : FR_ICO}<i>${HEART}</i></span>
+        <span class="fn-text"><span>${nt.kind === 'fed' ? `<b>${esc(nt.name)}</b> fed your fish in the <b>${esc(tankName(nt.tank))}</b>` : nt.kind === 'gift' ? `<b>${esc(nt.name)}</b> sent you <b>${esc(giftName(nt.what, nt.item))}</b>` : `<b>${esc(nt.name)}</b> added you as a friend`}</span><small>${ago(nt.at)}${nt.seen ? '' : ' · <em>new</em>'}</small></span>
         ${act}</li>`;
     };
     const notes = S.notes.slice(0, 12);
@@ -400,6 +426,8 @@ const Social = (() => {
     const act = b.dataset.fr;
     if (act === 'signin') Sync.signIn(Sync.providers.includes('google') ? 'google' : Sync.providers[0]);
     else if (act === 'how') api.openModal('#m-cloud', b);
+    // a gift's line: off to the aquarium, its gift box open
+    else if (act === 'gifts') { api.play('click'); closeLodge(); setTimeout(() => api.openTank({ gifts: true }), 320); }
     else if (act === 'open') {
       b.disabled = true; b.classList.add('busy');
       api.play('click');

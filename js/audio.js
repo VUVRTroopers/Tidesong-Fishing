@@ -1040,6 +1040,12 @@ const Sound = (() => {
       pluck(midi(tr(72)), { t: 0.2, gain: 0.02, dur: 1.5, wet: 0.35 });
       pluck(midi(tr(79)), { t: 0.48, gain: 0.014, dur: 1.4, wet: 0.35 });
     },
+    /* a sticker stuck on the glass: the backing peeled away, a little pat, and a bright pop */
+    sticker() {
+      noise({ type: 'bandpass', f: 2400, f1: 5200, fTime: 0.12, q: 1.4, a: 0.005, d: 0.12, gain: 0.03, wet: 0.1 });
+      wood(midi(tr(74)), { t: 0.13, gain: 0.03, dur: 0.07, wet: 0.1 });
+      pluck(midi(tr(88)), { t: 0.16, gain: 0.022, dur: 0.6, bright: 0.4, wet: 0.3 });
+    },
     pearlLand() { bell(midi([98, 96, 100, 93][pickV('pearlLand', 4)]), { gain: 0.01, dur: 0.5, partials: GLASS, wet: 0.3, beat: false }); },
     /* run: how many pearls into a quick run of gathering this one is; each climbs a step up a pentatonic
        ladder, and later ones in a long sweep ring shorter and softer so a sweep of fifty stays a shimmer */

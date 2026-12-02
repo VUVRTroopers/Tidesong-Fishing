@@ -2632,6 +2632,7 @@ const Tank = (() => {
     glows();
     ctx.save(); ctx.clip(sc.clip); drawParts(); drawLilyLink(); drawLaying(); ctx.restore();
     TankEnv.front(ctx, sc, T, () => { ctx.save(); ctx.clip(sc.clip); drawPearls(); ctx.restore(); });
+    drawStickers();
     drawSelection();
     drawGather();
   }
@@ -2728,14 +2729,16 @@ const Tank = (() => {
   function onDown(e) {
     if (!sc) return;
     const [x, y] = local(e);
+    if (placing) aimPlacing(x, y);
     down = { x, y, lx: x, ly: y, t: performance.now(), moved: false };
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     clearTimeout(holdT);
-    holdT = setTimeout(() => { if (down && !down.moved && view === 'tank') { hold = { x: down.lx, y: down.ly, t: 0, r: U * 4 }; down.held = true; } }, 230);
+    holdT = setTimeout(() => { if (down && !down.moved && view === 'tank' && !placing) { hold = { x: down.lx, y: down.ly, t: 0, r: U * 4 }; down.held = true; } }, 230);
   }
   function onMove(e) {
     const [x, y] = local(e);
     ptrTo[0] = clamp(x / W, 0, 1); ptrTo[1] = clamp(y / H, 0, 1);
+    if (placing) { aimPlacing(x, y); if (down) { down.lx = x; down.ly = y; } return; }
     if (!down) return;
     if (!down.moved && !hold && Math.hypot(x - down.x, y - down.y) > 10) {
       down.moved = true;
@@ -2755,6 +2758,7 @@ const Tank = (() => {
     clearTimeout(holdT);
     if (!down) return;
     const [x, y] = local(e), quick = performance.now() - down.t < 650;
+    if (placing) { down = null; placeSticker(x, y); return; }
     if (!down.moved && !down.held && quick) tapAt(x, y);
     if (hold && hold.t > 0.15) seenGather();
     down = null; drag = null; hold = null;
@@ -2762,6 +2766,10 @@ const Tank = (() => {
   // after the first gather by sweep or hold, the pearl hint has done its job
   function seenGather() { if (!S.swept) { S.swept = true; dirty = true; } }
   function tapAt(x, y) {
+    // a sticker on the glass, in front of everything
+    const stk = stickerAt(x, y);
+    if (stk) { showStickPop(stk); return; }
+    hideStickPop();
     // a pearl on the sand (generously, for fingers)
     let best = null, bd = Infinity;
     for (const d of drops) { const p = pearlPos(d), dd = Math.hypot(p.x - x, p.y - y); if (dd < Math.max(U * 3, 22) + p.r && dd < bd) { bd = dd; best = d; } }
@@ -2906,6 +2914,7 @@ const Tank = (() => {
     v.querySelector('span').textContent = view === 'list' ? 'Tank' : 'List';
     $('#tank-feed').hidden = view === 'list';
     for (const id of ['#tank-decor', '#tank-view', '#tank-sellall']) $(id).hidden = !!GV;
+    $('#tank-gift').hidden = !GV || view === 'list';
     if (GV) {
       $('#tank-count').innerHTML = `<b>${n}</b> ${n === 1 ? 'fish' : 'fish'} here${multi() ? ` <span class="wide-only">· ${s.net.length} in all</span>` : ''}`;
       const fed = GV.hooks.fedAt(here), fb = $('#tank-feed');
@@ -3136,7 +3145,7 @@ const Tank = (() => {
     }
     // (a panel over the tank, moving a fish or the decorations, has the card step aside until it closes)
     sheet.classList.toggle('card-docked', dock && showing);
-    sheet.classList.toggle('card-away', dock && showing && !!(moving || decorOpen));
+    sheet.classList.toggle('card-away', dock && showing && !!(moving || decorOpen || giftOpen));
   }
   function placeCard(instant) {
     const el = $('#fish-card');
@@ -3328,6 +3337,13 @@ const Tank = (() => {
     const T0 = TANKS[here], cap = decoCap(here), mine = decosIn(here), stored = (S.decos || []).filter(d => d.t < 0), full = mine.length >= cap;
     let h = `<div class="mm-box dm-box"><div class="mm-head"><h3>Decorations</h3><span class="dm-cap" data-tip="${esc(`${T0.name}: ${mine.length} of ${cap} spaces`)}">${slotDots(mine.length, cap)}</span><button type="button" class="fc-close" data-dm="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
     const others = tanks().filter(t => t !== here);
+    // the gift box: what friends have given, to place where you like
+    const box = gifts(), onHere = stickersIn(here), stickFull = onHere.length >= STICKER_CAP;
+    if (box.length) h += `<div class="dm-sub gift-sub"><span class="gs-ico">${GIFT_SVG}</span><span>Gifts from friends</span></div><ul class="dm-list gift-list">${box.slice().reverse().map(g => `<li class="dm-item">${g.what === 'sticker' ? `<canvas class="dm-art" data-sticker="${g.id}" aria-hidden="true"></canvas>` : decoThumb(g.id)}<span class="dm-name">${esc(g.what === 'sticker' ? stickerName(g.id) : Deco.DEF[g.id].name)}<small>from ${esc(g.from)}</small></span>${g.what === 'sticker'
+      ? `<button type="button" class="secondary-btn dm-gbtn" data-dm="gstick" data-k="${esc(g.k)}" ${stickFull ? 'disabled title="This glass has all the stickers it can take"' : ''}>Stick on</button>`
+      : `<button type="button" class="secondary-btn dm-gbtn" data-dm="gplace" data-k="${esc(g.k)}" ${full ? 'disabled title="This tank has no room"' : ''}>Place here</button>`}</li>`).join('')}</ul>`;
+    if (onHere.length) h += `<div class="dm-sub gift-sub"><span>Stickers on this glass</span><span class="dm-cap">${slotDots(onHere.length, STICKER_CAP)}</span></div><ul class="dm-list">${onHere.map(s => `<li class="dm-item"><canvas class="dm-art" data-sticker="${s.id}" aria-hidden="true"></canvas><span class="dm-name">${esc(stickerName(s.id))}${s.from ? `<small>from ${esc(s.from)}</small>` : ''}</span><span class="dm-acts"><button type="button" class="secondary-btn dm-gbtn" data-dm="smove" data-uid="${s.uid}">Move</button><button type="button" class="text-btn" data-dm="speel" data-uid="${s.uid}">Peel off</button></span></li>`).join('')}</ul>`;
+    if (box.length || onHere.length) h += `<div class="dm-sub"><span>${esc(T0.name)}</span></div>`;
     if (mine.length) h += `<ul class="dm-list">${mine.map(d => {
       const D = Deco.DEF[d.id];
       let row = `<li class="dm-item">${decoThumb(d.id)}<span class="dm-name">${esc(D.name)}</span><span class="dm-acts">${others.length ? icoBtn('move', 'move', d.uid, 'Move to another tank', `aria-expanded="${decorMoving === d.uid}"`) : ''}${icoBtn('store', 'store', d.uid, 'Put away in your storeroom')}</span></li>`;
@@ -3345,7 +3361,7 @@ const Tank = (() => {
     }
     h += `<button type="button" class="secondary-btn dm-shop" data-dm="shop">${ico('bag')}<span>Market</span></button></div>`;
     // previews are painted straight away, so nothing blinks when the panel is written afresh
-    const write = () => { el.innerHTML = h; el.querySelectorAll('canvas[data-deco]').forEach(paintThumb); };
+    const write = () => { el.innerHTML = h; el.querySelectorAll('canvas[data-deco]').forEach(paintThumb); el.querySelectorAll('canvas[data-sticker]').forEach(c => Stickers.preview(c, c.dataset.sticker)); };
     if (el.hidden || UIFX.leaving(el)) { el.classList.remove('settled'); UIFX.overlay(el, true); write(); }
     else { el.classList.add('settled'); UIFX.glide(() => el.querySelector('.mm-box'), write); }
     decorFresh = null;
@@ -3363,8 +3379,209 @@ const Tank = (() => {
       case 'store': placeDecor(uid, -1); break;
       case 'place': placeDecor(uid, here); break;
       case 'shop': closeDecor(); api.openShop('decor'); return;
+      // from the gift box: a decoration placed here (it is then yours like any other), or a sticker stuck on
+      case 'gplace': {
+        const i = gifts().findIndex(g => g.k === b.dataset.k);
+        if (i < 0 || decosIn(here).length >= decoCap(here)) return;
+        const g = gifts().splice(i, 1)[0];
+        S.decos = S.decos || [];
+        const nu = S.decoUid = Math.max(S.decoUid || 0, ...S.decos.map(d => d.uid)) + 1;
+        S.decos.push({ uid: nu, id: g.id, t: -1, from: g.from });
+        placeDecor(nu, here);
+        api.persist();
+        break;
+      }
+      case 'gstick': { const g = gifts().find(q => q.k === b.dataset.k); if (!g) return; closeDecor(); startPlacing({ k: g.k, id: g.id }); return; }
+      case 'smove': { const s = stickersAll().find(q => q.uid === uid); if (!s) return; closeDecor(); startPlacing({ uid: s.uid, id: s.id, r: s.r || 0 }); return; }
+      case 'speel': peelSticker(uid); return;
     }
     renderDecor(); renderTabs(); renderRate();
+  }
+
+
+  /* ================= Gifts and stickers =================
+     Friends give each other things (js/social.js carries them): a decoration of their own, or a sticker
+     bought for giving (js/stickers.js; nobody can buy stickers for themselves). A gift never lands in
+     a tank by itself: it waits in the gift box (S.gifts), at the top of the Decorations panel, until you
+     place it. A decoration then becomes one of yours like any other. A sticker goes on the glass of the
+     tank you are looking at, wherever you tap (up to STICKER_CAP to a tank), tilted a touch as a hand
+     would stick it; tap it later to move it or peel it off (back into the gift box). Stickers please no
+     fish and make no pearls: they are for showing off, and friends who visit see them, and who gave
+     them. Visiting a friend, the Gift button opens a panel of what you could give them. */
+  const STICKER_CAP = 6;
+  const STK = () => U * 5.4;
+  const GIFT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 7.5h18V10H3zM12 7.5V20"/><path d="M12 7.5c-1.5-3.5-5.5-4-5.5-1.6 0 1.6 3 1.6 5.5 1.6zM12 7.5c1.5-3.5 5.5-4 5.5-1.6 0 1.6-3 1.6-5.5 1.6z"/></svg>';
+  const gifts = () => (S.gifts || (S.gifts = []));
+  const stickersAll = () => (S.stickers || (S.stickers = []));
+  const stickersIn = t => stickersAll().filter(s => s.t === t);
+  const stickerName = id => (Stickers.DEF[id] || {}).name || 'Sticker';
+  // a gift from a friend (social.js): into the gift box (yours, even while you visit someone)
+  function receiveGift(g) {
+    const R = GV ? GV.real.save.tank : S;
+    if (!R || !g || (g.what === 'deco' ? !Deco.DEF[g.id] : !Stickers.DEF[g.id])) return false;
+    R.gifts = R.gifts || [];
+    if (g.key && R.gifts.some(x => x.k === g.key)) return false;
+    R.gifts.push({ k: g.key || `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, what: g.what, id: g.id, from: String(g.from || 'A friend').slice(0, 24), at: g.at || Date.now() });
+    if (R.gifts.length > 60) R.gifts.splice(0, R.gifts.length - 60);
+    if (isOpen && decorOpen && !GV) renderDecor();
+    return true;
+  }
+  const stickerPos = s => ({ x: sc.ix0 + s.x * sc.iw, y: sc.iy0 + s.y * sc.ih });
+  function drawStickers() {
+    const list = stickersIn(here), ghost = placing && placing.x != null;
+    if (!list.length && !ghost) return;
+    ctx.save(); ctx.clip(sc.clip);
+    const k = STK();
+    for (const s of list) {
+      if (placing && placing.uid === s.uid) continue;
+      const p = stickerPos(s), pop = popT && popOn === s.uid ? 1 + 0.08 * Math.sin(Math.min(1, (T - popT) * 4) * Math.PI) : 1;
+      Stickers.draw(ctx, s.id, p.x, p.y, k * pop, s.r || 0);
+    }
+    if (ghost) {
+      ctx.globalAlpha = 1;
+      Stickers.draw(ctx, placing.id, placing.x, placing.y - U * 0.6, k * 1.06, placing.r, placing.ok ? 0.72 : 0.32);
+    }
+    ctx.restore();
+  }
+  // on the glass? (the bowl is round; the rest are the tank's own window)
+  function onGlass(x, y) {
+    const m = STK() * 0.4;
+    if (x < sc.ix0 + m || x > sc.ix1 - m || y < sc.iy0 + m || y > sc.iy1 - m) return false;
+    if (sc.bowlPath) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const ok = ctx.isPointInPath(sc.bowlPath, x * DPR, y * DPR); ctx.restore(); return ok; }
+    return true;
+  }
+  /* sticking one on: from the gift box (k) or moving one already on the glass (uid) */
+  let placing = null, popOn = null, popT = 0;
+  function startPlacing(p) {
+    hideStickPop();
+    placing = Object.assign({ x: null, y: null, r: rand(-0.2, 0.2), ok: false }, p);
+    const el = $('#stick-hint');
+    el.innerHTML = `<span>Tap the glass where you'd like your <b>${esc(stickerName(placing.id))}</b></span><button type="button" class="text-btn" data-stick="cancel">Cancel</button>`;
+    UIFX.overlay(el, true);
+  }
+  function stopPlacing() { placing = null; UIFX.overlay($('#stick-hint'), false); }
+  function aimPlacing(x, y) { if (placing) { placing.x = x; placing.y = y; placing.ok = onGlass(x, y); } }
+  function placeSticker(x, y) {
+    const p = placing;
+    if (!p) return;
+    if (!onGlass(x, y)) { aimPlacing(x, y); play('deny'); return; }
+    const nx = Math.round((x - sc.ix0) / sc.iw * 1000) / 1000, ny = Math.round((y - sc.iy0) / sc.ih * 1000) / 1000, r = Math.round(p.r * 100) / 100;
+    let s;
+    if (p.uid) { s = stickersAll().find(q => q.uid === p.uid); if (s) Object.assign(s, { t: here, x: nx, y: ny, r }); }
+    else {
+      const i = gifts().findIndex(g => g.k === p.k);
+      if (i < 0 || stickersIn(here).length >= STICKER_CAP) { stopPlacing(); return; }
+      const g = gifts().splice(i, 1)[0];
+      S.stickerUid = Math.max(S.stickerUid || 0, ...stickersAll().map(q => q.uid)) + 1;
+      s = { uid: S.stickerUid, id: g.id, t: here, x: nx, y: ny, r, from: g.from };
+      stickersAll().push(s);
+      api.note('sticker');
+    }
+    stopPlacing();
+    if (s) { popOn = s.uid; popT = T; }
+    play('sticker');
+    sparkle(x, y, '#ffffff', 6, 0.8);
+    dirty = true; api.persist(); api.refresh();
+  }
+  function stickerAt(x, y) {
+    const k = STK() * 0.6;
+    let best = null, bd = Infinity;
+    for (const s of stickersIn(here)) { const p = stickerPos(s), d = Math.hypot(p.x - x, p.y - y); if (d < k && d < bd) { bd = d; best = s; } }
+    return best;
+  }
+  // a sticker tapped: what it is and who gave it, and (in your own tank) Move and Peel off
+  function showStickPop(s) {
+    const el = $('#stick-pop'), p = stickerPos(s);
+    el.innerHTML = `<p><b>${esc(stickerName(s.id))}</b><small>${s.from ? `A gift from ${esc(s.from)}` : 'A sticker'}</small></p>${GV ? '' : `<span class="sp-acts"><button type="button" class="secondary-btn" data-stick="move" data-uid="${s.uid}">Move</button><button type="button" class="text-btn" data-stick="peel" data-uid="${s.uid}">Peel off</button></span>`}`;
+    el.style.left = `${clamp(p.x, 90, W - 90)}px`;
+    el.style.top = `${p.y}px`;
+    el.classList.toggle('below', p.y < H * 0.35);
+    UIFX.overlay(el, true);
+    popOn = s.uid; popT = T;
+    play('click');
+    clearTimeout(el._t); el._t = setTimeout(hideStickPop, GV ? 3200 : 6000);
+  }
+  function hideStickPop() { const el = $('#stick-pop'); if (el && !el.hidden) UIFX.overlay(el, false); }
+  function onStick(e) {
+    const b = e.target.closest('[data-stick]');
+    if (!b) return;
+    const s = stickersAll().find(q => q.uid === +b.dataset.uid);
+    if (b.dataset.stick === 'cancel') { stopPlacing(); play('click'); return; }
+    if (!s) return;
+    hideStickPop();
+    if (b.dataset.stick === 'move') startPlacing({ uid: s.uid, id: s.id, r: s.r || 0 });
+    else if (b.dataset.stick === 'peel') peelSticker(s.uid);
+  }
+  // peeled off the glass, back into the gift box (to stick on again wherever you like)
+  function peelSticker(uid) {
+    const s = stickersAll().find(q => q.uid === uid);
+    if (!s) return;
+    S.stickers = stickersAll().filter(q => q.uid !== uid);
+    gifts().push({ k: `peel${uid}t${Date.now().toString(36)}`, what: 'sticker', id: s.id, from: s.from || 'A friend', at: Date.now() });
+    play('click'); dirty = true; api.persist(); api.refresh();
+    if (decorOpen) renderDecor();
+  }
+
+  /* ---------- giving, while you visit a friend ---------- */
+  let giftOpen = false, giftArmed = null, giftArmedT = 0;
+  function openGift() { giftOpen = true; giftArmed = null; play('click'); renderGift(); }
+  function closeGift() { if (!giftOpen) return; giftOpen = false; renderGift(); }
+  function giftStock() {
+    const R = GV ? GV.real.save : api.save, have = R.stickers || {}, decos = (R.tank && R.tank.decos) || [];
+    const stickers = Stickers.LIST.filter(s => have[s.id] > 0).map(s => ({ key: `s:${s.id}`, what: 'sticker', id: s.id, n: have[s.id] }));
+    const by = {};
+    for (const d of decos) if (Deco.DEF[d.id]) (by[d.id] = by[d.id] || []).push(d);
+    // a stored one goes first; otherwise one from a tank (it leaves that tank)
+    const decorations = Object.entries(by).map(([id, ds]) => { const d = ds.find(q => q.t < 0) || ds[0]; return { key: `d:${id}`, what: 'deco', id, n: ds.length, from: d.t, uid: d.uid }; });
+    return { stickers, decorations };
+  }
+  function renderGift() {
+    const el = $('#gift-menu');
+    dockCard();
+    if (!giftOpen || !GV) { UIFX.overlay(el, false, () => { if (!giftOpen) el.innerHTML = ''; }); return; }
+    const name = esc(GV.name), ok = GV.hooks.canGift(), st = giftStock();
+    if (Date.now() - giftArmedT > 3200) giftArmed = null;
+    const row = (g, art, label, sub) => `<li class="dm-item gm-item">${art}<span class="dm-name">${label}<small>${sub}</small></span>
+      <button type="button" class="${giftArmed === g.key ? 'primary-btn armed' : 'secondary-btn'} gm-give" data-gm="give" data-key="${g.key}" ${ok.ok ? '' : 'disabled'}>${giftArmed === g.key ? 'Give it?' : 'Give'}</button></li>`;
+    let h = `<div class="mm-box gm-box"><div class="mm-head"><h3>${GIFT_SVG}A gift for ${name}</h3><button type="button" class="fc-close" data-gm="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+    if (!ok.ok) h += `<p class="mm-note">${ok.why === 'signin' ? `Sign in to give gifts, so ${name} knows who they're from.` : 'Giving gifts needs the cloud, which isn\'t available here.'}</p>${ok.why === 'signin' ? `<div class="gm-acts">${Sync.button(Sync.providers.includes('google') ? 'google' : Sync.providers[0], 'Sign in with Google', 'data-visit="signin"')}</div>` : ''}`;
+    else h += `<p class="mm-note">It goes into ${name}'s gift box, and they put it wherever they like.</p>`;
+    h += `<div class="dm-sub gm-sub"><span>Stickers</span></div>`;
+    h += st.stickers.length ? `<ul class="dm-list">${st.stickers.map(g => row(g, `<canvas class="dm-art" data-sticker="${g.id}" aria-hidden="true"></canvas>`, esc(stickerName(g.id)), `${g.n} to give`)).join('')}</ul>`
+      : `<p class="gm-empty">No stickers to give yet. <button type="button" class="text-btn" data-gm="shop">Get stickers at the Market</button></p>`;
+    h += `<div class="dm-sub gm-sub"><span>Your decorations</span></div>`;
+    h += st.decorations.length ? `<ul class="dm-list">${st.decorations.map(g => row(g, decoThumb(g.id), esc(Deco.DEF[g.id].name), g.from < 0 ? `from your storeroom${g.n > 1 ? ` · you have ${g.n}` : ''}` : `from your ${esc(TANKS[g.from].name)}${g.n > 1 ? ` · you have ${g.n}` : ''}`)).join('')}</ul>`
+      : `<p class="gm-empty">You have no decorations to give.</p>`;
+    h += '</div>';
+    const write = () => { el.innerHTML = h; el.querySelectorAll('canvas[data-deco]').forEach(paintThumb); el.querySelectorAll('canvas[data-sticker]').forEach(c => Stickers.preview(c, c.dataset.sticker)); };
+    if (el.hidden || UIFX.leaving(el)) { el.classList.remove('settled'); UIFX.overlay(el, true); write(); }
+    else { el.classList.add('settled'); UIFX.glide(() => el.querySelector('.mm-box'), write); }
+    dropTip();
+  }
+  function onGiftMenu(e) {
+    if (e.target === e.currentTarget) { closeGift(); return; }
+    const b = e.target.closest('[data-gm]');
+    if (!b || b.disabled) return;
+    if (b.dataset.gm === 'close') { closeGift(); return; }
+    if (b.dataset.gm === 'shop') { closeGift(); api.openShop('stickers'); return; }
+    if (b.dataset.gm !== 'give' || !GV) return;
+    const key = b.dataset.key;
+    if (giftArmed !== key) { giftArmed = key; giftArmedT = Date.now(); play('click'); renderGift(); return; }
+    const g = [...giftStock().stickers, ...giftStock().decorations].find(q => q.key === key);
+    if (!g) return;
+    giftArmed = null;
+    b.disabled = true;
+    const hooks = GV.hooks, real = GV.real;
+    hooks.gift(g.what, g.id).then(sent => {
+      if (!sent) { if (GV) visitNote('giftunsent'); renderGift(); return; }
+      // it leaves your things: a sticker from your stock, a decoration from your storeroom (or its tank)
+      const R = real.save;
+      if (g.what === 'sticker') { R.stickers[g.id] = Math.max(0, (R.stickers[g.id] || 0) - 1); if (!R.stickers[g.id]) delete R.stickers[g.id]; }
+      else R.tank.decos = R.tank.decos.filter(d => d.uid !== g.uid);
+      real.persist();
+      if (GV) visitNote('gift', here, hooks.giftName(g.what, g.id));
+      renderGift();
+    });
   }
 
   /* ================= Moving fish between tanks =================
@@ -3484,6 +3701,9 @@ const Tank = (() => {
   function switchTank(t) {
     t = clamp(t | 0, 0, api.save.netTier);
     if (t === here) return;
+    // (a sticker being stuck on goes on the tank it was meant for: going elsewhere puts it back)
+    if (placing) stopPlacing();
+    hideStickPop();
     for (const I of ints.slice()) endInt(I);
     parts = []; falling.clear(); lifted.clear(); pops.clear(); lifts = []; hold = null;
     fish = []; sel = null; down = null; drag = null; pearlHinted = false; lilyLink = null;
@@ -3782,6 +4002,7 @@ const Tank = (() => {
       net: s.net.map(r => ({ u: r.uid, i: r.id, kg: R(r.kg), cm: R(r.cm), v: r.v || 0, t: r.t | 0, at: r.at || 0, ...(r.gen ? { gen: r.gen } : {}), ...(r.g ? { g: r.g } : {}) })),
       bonds, mates: Y.mates || {}, rubs,
       decos: (Y.decos || []).filter(d => d.t >= 0).map(d => ({ uid: d.uid, id: d.id, t: d.t })),
+      stickers: (Y.stickers || []).map(q => ({ uid: q.uid, id: q.id, t: q.t, x: q.x, y: q.y, r: q.r || 0, ...(q.from ? { from: q.from } : {}) })),
       fedAt: Y.fedAt || {},
       lilies: (Y.lilies || []).filter(L => !L.res).map(L => ({ id: L.id, a: L.a, b: L.b, t: L.t, x: L.x, at: L.at, end: L.end, last: L.end, hs: 0, ht: 0, lead: L.lead, res: null })),
     };
@@ -3801,6 +4022,8 @@ const Tank = (() => {
         hinted: true, swept: true, breedIntro: true, ruffleIntro: true, at: 0, last: now, rubAt: now,
         bonds: obj(snap.bonds), mates: obj(snap.mates), rubs: obj(snap.rubs), acc: {}, sands: {}, fedAt, feedAt: 0,
         decos: (Array.isArray(snap.decos) ? snap.decos : []).filter(d => d && Deco.DEF[d.id] && (d.t | 0) <= tier).map(d => ({ uid: d.uid | 0, id: d.id, t: d.t | 0 })),
+        stickers: (Array.isArray(snap.stickers) ? snap.stickers : []).filter(q => q && Stickers.DEF[q.id] && (q.t | 0) >= 0 && (q.t | 0) <= tier).slice(0, 60)
+          .map(q => ({ uid: q.uid | 0, id: q.id, t: q.t | 0, x: clamp(num(q.x), 0, 1), y: clamp(num(q.y), 0, 1), r: clamp(num(q.r), -0.5, 0.5), from: typeof q.from === 'string' ? q.from.slice(0, 24) : '' })),
         lilies: (Array.isArray(snap.lilies) ? snap.lilies : []).filter(L => L && L.end > now).map(L => ({ ...L, res: null, last: now, hs: 0, ht: 0 })),
         nursery: [],
       },
@@ -3823,6 +4046,7 @@ const Tank = (() => {
     return true;
   }
   function leaveVisit() {
+    giftOpen = false; $('#gift-menu').hidden = true;
     const v = GV;
     GV = null;
     api = v.real; S = api.save.tank;
@@ -3834,7 +4058,7 @@ const Tank = (() => {
   }
   // (fish of the two aquariums share numbers, so everything remembered about this one's fish goes)
   function swapClean() {
-    fish = []; sc = null; sel = null; hatch = null; lilyLink = null; moving = null;
+    fish = []; sc = null; sel = null; hatch = null; lilyLink = null; moving = null; placing = null; popOn = null;
     met.clear(); passed.clear(); layQueue.clear(); affC.clear(); tempC.clear(); sprouts.clear();
     compDirty = true; joyCache = null; tabSig = ''; cardSig = '';
     parts = []; falling.clear(); lifted.clear(); pops.clear(); ints = [];
@@ -3851,7 +4075,7 @@ const Tank = (() => {
   }
   /* A word in the tank while visiting: how feeding went, or why it can't happen. */
   let visitNoteT = 0;
-  function visitNote(why, t = here) {
+  function visitNote(why, t = here, what = '') {
     const el = $('#visit-note');
     if (!el || !GV) return;
     const name = esc(GV.name), tank = esc(TANKS[t].name);
@@ -3861,13 +4085,16 @@ const Tank = (() => {
       done: `<p><b>You've fed this tank already</b><span>Come back in a few hours and they'll be glad of another meal.</span></p>`,
       fed: `<p><b>You fed ${name}'s fish!</b><span>They'll see it was you who fed the ${tank}.</span></p>`,
       unsent: `<p><b>They're eating happily</b><span>But the cloud couldn't be reached, so ${name} may not hear of it.</span></p>`,
+      gift: `<p><b>Your gift is on its way!</b><span>${name} will find ${esc(what || 'it')} in their gift box.</span></p>`,
+      giftunsent: `<p><b>Your gift couldn't be sent</b><span>The cloud couldn't be reached. It's still yours: try again in a moment.</span></p>`,
     }[why];
     if (!H) return;
     el.className = `visit-note ${why}`;
     el.innerHTML = H;
     UIFX.overlay(el, true);
     clearTimeout(visitNoteT);
-    if (why !== 'signin') visitNoteT = setTimeout(() => UIFX.overlay(el, false), why === 'fed' ? 4200 : 3600);
+    if (why !== 'signin') visitNoteT = setTimeout(() => UIFX.overlay(el, false), why === 'fed' || why === 'gift' ? 4200 : 3600);
+    if (why === 'gift') { el.className = 'visit-note fed gift'; play('buy'); for (let i = 0; i < 6; i++) setTimeout(() => { if (isOpen && sc) heart(rand(sc.swim.x0, sc.swim.x1), rand(sc.swim.y0, sc.surf + (sc.swim.y1 - sc.swim.y0) * 0.5), 0.9); }, i * 160); }
     if (why === 'fed') { play('kiss'); renderBar(); for (let i = 0; i < 6; i++) setTimeout(() => { if (isOpen && sc) heart(rand(sc.swim.x0, sc.swim.x1), rand(sc.swim.y0, sc.surf + (sc.swim.y1 - sc.swim.y0) * 0.5), 0.9); }, i * 160); }
   }
   function onVisitClick(e) {
@@ -3911,6 +4138,8 @@ const Tank = (() => {
     renderUI();
     arrive();
     renderMove();
+    // (opened from a gift's note: straight to the gift box)
+    if (o.gifts && !GV) setTimeout(() => { if (isOpen && !decorOpen) openDecor(); }, 450);
     $('#tank-hint').hidden = !!S.hinted || view === 'list';
     if (!S.hinted) { S.hinted = true; dirty = true; }
     greet();
@@ -3981,6 +4210,8 @@ const Tank = (() => {
     hideTip();
     hideIntro();
     decorOpen = false; $('#decor-menu').hidden = true;
+    giftOpen = false; $('#gift-menu').hidden = true;
+    placing = null; $('#stick-hint').hidden = true; $('#stick-pop').hidden = true;
     sel = null; down = null; drag = null; moving = null;
     $('#move-menu').hidden = true;
     S.at = here;
@@ -4067,6 +4298,7 @@ const Tank = (() => {
     if (!S || !api) return out;
     out.lilies = lilies().filter(L => L.res && !L.res.shown).length;
     out.young = nursery().length;
+    out.gifts = (S.gifts || []).length;
     S.sands = S.sands || {}; S.acc = S.acc || {}; S.fedAt = S.fedAt || {};
     for (const t of tanks()) {
       let n = sandOf(t).length, v = 0;
@@ -4194,6 +4426,10 @@ const Tank = (() => {
     tipsOn($('#m-tank'));
     $('#move-menu').addEventListener('click', onMoveMenu);
     $('#decor-menu').addEventListener('click', onDecorMenu);
+    $('#gift-menu').addEventListener('click', onGiftMenu);
+    $('#tank-gift').addEventListener('click', () => { if (GV) openGift(); });
+    $('#stick-hint').addEventListener('click', onStick);
+    $('#stick-pop').addEventListener('click', onStick);
     $('#tank-decor').addEventListener('click', () => (decorOpen ? closeDecor() : openDecor()));
     $('#empty-move').addEventListener('click', () => { listAll = true; view = 'list'; play('click'); UIFX.swap($('#m-tank .card'), $('#tank-stage'), renderUI, 1); });
     // Escape closes the move panel before it closes the aquarium
@@ -4209,7 +4445,8 @@ const Tank = (() => {
   return {
     init, open, onClosed, frame, settle, preview, homeFor, addDecor, decoCap, tipsOn, hideTip, dropTip, setGL,
     // (while visiting a friend, the game still hears about your own aquarium, as it was)
-    pending: () => (GV ? GV.P : pending()),
+    pending: () => (GV ? Object.assign({}, GV.P, { gifts: (GV.real.save.tank.gifts || []).length }) : pending()),
+    receiveGift,
     takeNews: () => (GV ? null : takeNews()),
     visit, shareSnap, friendFed,
     get visiting() { return !!GV; },

@@ -24,7 +24,7 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - **Friends' aquariums.** Share a link to your aquarium (on a phone, straight from the share sheet),
   look round your friends' tanks, feed their fish while you're there, and find in your visitors' book
   who came by and fed yours.
-- **170 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
+- **172 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
   to moon, with secrets to find.
 - **Progress saves automatically** in the browser.
 
@@ -938,7 +938,7 @@ tide waits, the scrapbook's button glows sea-blue. A day is your own calendar da
 
 ![The scrapbook's On the Line page, with earned medals and pencilled-in ones still to earn, and the Master Angler badge up close](docs/screenshots/scrapbook.jpg)
 
-The ribbon medal on the wheel (top right) opens the scrapbook: 170 badges on ten pages (Daily Tides,
+The ribbon medal on the wheel (top right) opens the scrapbook: 172 badges on ten pages (Daily Tides,
 First Casts, On the Line, Field Journal, Driftwood Market, Tackle Box, The Aquarium, Friends & Mates,
 Seasons and Secrets). Earned badges are stuck onto the page as medals. The rest are pencilled in, with progress for
 the counting ones ("37 / 50"). Tap a badge to admire it up close. It sways gently, tilts toward your
@@ -949,7 +949,7 @@ Every badge has a grade, shown by its rim, that says roughly when it comes:
 
 | Grade | Medal | When it usually comes | Badges |
 | --- | --- | --- | --- |
-| Bronze | A plain bronze coin | The first day | 33 |
+| Bronze | A plain bronze coin | The first day | 35 |
 | Silver | A beaded silver rim | The first week | 45 |
 | Gold | A scalloped gold rosette with ribbons | A few weeks in | 43 |
 | Pearl | A rosette studded with pearls | A season of fishing | 32 |
@@ -1140,7 +1140,7 @@ recorded (fish lost, meals served, streaks, trophy sizes, days played) start cou
 | Treasure Trove | Pearl | Open 50 aquarium treasures. |
 | Treasure Map | Gold | Find all four kinds of aquarium treasure. |
 
-**Friends & Mates** (23)
+**Friends & Mates** (25)
 
 | Badge | Grade | To earn it |
 | --- | --- | --- |
@@ -1153,6 +1153,8 @@ recorded (fish lost, meals served, streaks, trophy sizes, days played) start cou
 | Peacemaker | Silver | Settle two ruffled fish by giving them a little space. |
 | Open House | Bronze | Open your aquarium to visitors. |
 | Fishing Buddies | Bronze | Add a friend while visiting their aquarium. |
+| Bearing Gifts | Bronze | Give a friend a gift when you visit. |
+| Stuck on You | Bronze | Stick a sticker a friend gave you on your glass. |
 | Good Neighbour | Silver | Feed a friend's fish while you visit. |
 | Rare Romance | Gold | Two Epic (or rarer) fish become mates. |
 | Legendary Love | Pearl | Two Legendary (or rarer) fish become mates. |
@@ -1260,21 +1262,45 @@ there is something new in the visitors' book, and otherwise on the page you were
   Friends page with how many fish they keep and when you last fed theirs; **Visit** takes you round any
   time, and the × takes a friend off the list (tap it twice). The box at the foot of the page visits by
   code, or by a pasted link.
+- **Gifts.** In a friend's aquarium, **Gift** (beside Feed) opens a panel of what you could give them:
+  a sticker from your stock, or one of your own decorations (one from your storeroom first, otherwise
+  from a tank). Tap **Give**, then **Give it?** to be sure. It needs you signed in, like feeding, and it
+  leaves your things once it's in their inbox ("Your gift is on its way!"). A gift never lands in their
+  tanks by itself: it waits in their **gift box**, at the top of each aquarium's **Decorations**, with
+  who it's from. They hear of it like a meal (a toast if they're playing, a line in the visitors' book
+  with **Open**, which goes straight to the gift box, and the Lodge glows), and the Aquarium button
+  glows lilac while gifts are waiting. A decoration is placed with **Place here** and is then theirs
+  like any other (it pleases fish as usual). A sticker is stuck on with **Stick on**.
+- **Stickers** are little die-cut vinyl stickers, fishing themed, for giving only: the market's
+  **Stickers** tab sells them (40 to 120 Moonpearls), and nobody can stick one on their own tanks unless
+  a friend gave it to them. Ten to choose from: a Happy Bobber, Gone Fishin', Nice Catch!, a Fish Kiss,
+  a Rubber Duck, a Starfish, an Anchor, a Lucky Lure, a Big Wave and a Trophy Fish (`js/stickers.js`,
+  painted on a canvas with a white die-cut border, a soft shadow and a sheen). **Stick on** closes the
+  panel, a ghost of the sticker follows your finger, and a tap on the glass sticks it there, tilted a
+  touch, with a peel and a pat. Up to six go on each tank's glass, on any tank. Tap one to see what it
+  is and who gave it, and to **Move** or **Peel off** it (back into the gift box). Friends who visit
+  see your stickers, and tapping one tells them who gave it. Stickers please no fish and make no
+  pearls: they're just for fun.
 - **Your name** among friends is your angler name, the same made-up one you have on the leaderboards,
   so nobody's real name is shown. Change it with the pencil on the Leaderboards page.
 - **Badges:** **Open House** (open your aquarium to visitors), **Fishing Buddies** (add a friend while
-  visiting) and **Good Neighbour** (feed a friend's fish), on the scrapbook's Friends & Mates page.
+  visiting), **Bearing Gifts** (give a friend a gift), **Stuck on You** (stick on a sticker a friend
+  gave you) and **Good Neighbour** (feed a friend's fish), on the scrapbook's Friends & Mates page.
 - **In the cloud** (`js/social.js`, with the cloud calls in `js/sync.js`): each open aquarium is a
   public document, `aquaria/{code}`, holding the angler name, level, the numbers of fish and tanks, and
   the showcase. Visitors leave notes under it, `aquaria/{code}/notes/{id}`: one for each visitor and
-  tank for meals (`fed-{tank}-{uid}`) and one for each visitor for a friendship (`friend-{uid}`). While
+  tank for meals (`fed-{tank}-{uid}`), one for each visitor for a friendship (`friend-{uid}`), and one
+  for each gift (`gift-{uid}-{a few letters}`, holding what it is: a decoration or a sticker, by id). While
   you're signed in, the game listens to your notes, moves each into the save (`save.social`: your
   code, your friends, the visitors' book with the latest 40 notes, and when you last fed each friend's
-  tanks) and then deletes it from the cloud, so it is only ever told once. The rules (`firestore.rules`)
+  tanks; a gift goes into the aquarium's gift box, `save.tank.gifts`, and stickers on the glass are kept
+  in `save.tank.stickers` and sent with your showcase) and then deletes it from the cloud, so it is only ever told once. The rules (`firestore.rules`)
   let anyone read a showcase but only its owner write it (its shape checked, no more than every 15
   seconds), let any signed-in angler leave a note in their own name and of the right shape (no more
-  than every 10 minutes for the same note), and let only the aquarium's owner read or delete its
-  notes.
+  than every 10 minutes for the same note; a gift can't be rewritten), and let only the aquarium's
+  owner read or delete its notes. Without a server of its own, the cloud can't check that a gift was
+  really the giver's to give (a determined cheat could send decorations they never bought); the game
+  takes it from the giver's save when it is sent, and only accepts gifts of things the game knows.
 
 ### Leaderboards
 
@@ -1543,6 +1569,7 @@ js/
   sync.js           Your progress on every device: signing in, the cloud save, copying a save by hand
   board.js          The leaderboards: your entry from the save, sending it up, the boards and their page
   social.js         The Anglers' Lodge: your showcase and link, visiting friends, the visitors' book, friends
+  stickers.js       Tank stickers, given between friends: the catalogue and their die-cut art
   shop.js           The Driftwood Market: bait, gear, aquariums and decorations
   tank-env.js       The six aquariums: glass, water, sand, plants and decor that can be touched
   tank-gl.js        The aquariums' light and glass on the GPU: caustics, shafts, bloom, lensing, glass

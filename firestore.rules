@@ -66,13 +66,19 @@ service cloud.firestore {
         && d.snap is string && d.snap.size() < 200000
         && num(d, 'fish', 5000) && num(d, 'tanks', 20) && num(d, 'level', 10000);
     }
+    // a note left by a visitor: a meal (fed), a friendship (friend) or a gift (a decoration or a sticker,
+    // by its id; each gift a note of its own, gift-{uid}-{a few letters})
     function note(d, id) {
-      return d.keys().hasOnly(['v', 'kind', 'by', 'name', 'code', 'tank', 'at'])
+      return d.keys().hasOnly(['v', 'kind', 'by', 'name', 'code', 'tank', 'at', 'what', 'item'])
         && d.v == 1 && d.by == request.auth.uid && anglerName(d.name) && d.at == request.time
-        && (d.kind == 'fed' || d.kind == 'friend')
+        && (d.kind == 'fed' || d.kind == 'friend' || d.kind == 'gift')
         && (!('code' in d) || code6(d.code))
         && (d.kind != 'fed' || (d.tank is int && d.tank >= 0 && d.tank <= 9))
-        && id == (d.kind == 'fed' ? 'fed-' + string(d.tank) + '-' + request.auth.uid : 'friend-' + request.auth.uid);
+        && (d.kind != 'gift' || ((d.what == 'deco' || d.what == 'sticker') && d.item is string && d.item.matches('^[a-z0-9-]{1,24}$')))
+        && (d.kind == 'gift' || (!('what' in d) && !('item' in d)))
+        && (d.kind != 'fed' || id == 'fed-' + string(d.tank) + '-' + request.auth.uid)
+        && (d.kind != 'friend' || id == 'friend-' + request.auth.uid)
+        && (d.kind != 'gift' || id.matches('^gift-' + request.auth.uid + '-[a-z0-9]{6,12}$'));
     }
     match /aquaria/{code} {
       allow read: if true;
@@ -85,7 +91,7 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/aquaria/$(code)).data.uid == request.auth.uid;
         allow create: if request.auth != null && exists(/databases/$(database)/documents/aquaria/$(code))
           && note(request.resource.data, id);
-        allow update: if request.auth != null && resource.data.by == request.auth.uid
+        allow update: if request.auth != null && resource.data.by == request.auth.uid && resource.data.kind != 'gift'
           && request.time > resource.data.at + duration.value(10, 'm') && note(request.resource.data, id);
       }
     }

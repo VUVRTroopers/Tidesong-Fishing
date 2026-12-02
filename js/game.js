@@ -2596,7 +2596,8 @@
     const cap = netCap(), used = save.net.length;
     ui.netCount.textContent = `${used}/${cap}`;
     ui.netBtn.classList.toggle('full', used >= cap);
-    const pend = Tank.pending(), lily = pend.lilies + pend.young;
+    // (a gift from a friend waiting in the aquarium's gift box glows like a Moonlily's news)
+    const pend = Tank.pending(), lily = pend.lilies + pend.young + (pend.gifts || 0);
     ui.tankDot.hidden = !pend.pearls && !pend.hearts && !lily;
     ui.tankDot.classList.toggle('heart', !!pend.hearts);
     ui.tankDot.classList.toggle('full', !pend.hearts && pend.full);
@@ -3943,7 +3944,7 @@
     play: (name, ...a) => Sound.play(name, ...a),
     canUse: canUseMenus,
     note: (kind, v) => Badges.note(kind, v),
-    openTank: () => Tank.open({ check: true }),
+    openTank: (o = {}) => Tank.open({ check: true, ...o }),
     // (the bowl floats up by the Aquarium button at the next calm moment)
     friendFed: n => { friendFedN += n; updateHUD(); },
   });
@@ -3979,7 +3980,7 @@
     refresh() { updateHUD(); if (revealOpen()) renderRevealActions(); },
     toast,
     play: (name, ...args) => Sound.play(name, ...args),
-    openModal,
+    openModal, closeModal,
     loc: () => locById(save.loc),
     netCap,
     openTank: t => Tank.open({ check: true, tank: t }),

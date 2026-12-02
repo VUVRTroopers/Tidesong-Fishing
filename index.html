@@ -408,7 +408,7 @@
   body.visiting #m-tank .tankcard { box-shadow: var(--slab-edge), 0 0 0 1px rgba(255, 190, 140, 0.35), 0 24px 60px rgba(0, 0, 0, 0.5); }
   .feed-btn.given { color: var(--reed); }
   .visit-note {
-    position: absolute; left: 50%; top: 12px; z-index: 4; width: min(400px, calc(100% - 24px)); transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center;
+    position: absolute; left: 50%; top: 12px; z-index: 7; width: min(400px, calc(100% - 24px)); transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center;
     padding: 12px 14px; border-radius: 16px; background: var(--grain), linear-gradient(180deg, rgba(92, 52, 38, 0.92), rgba(36, 20, 22, 0.94));
     -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--slab-edge), 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 190, 140, 0.38);
     animation: biIn 0.5s cubic-bezier(.2, .9, .3, 1.12) both;
@@ -1958,6 +1958,51 @@
   .dm-name { flex: 1 1 auto; min-width: 0; font-weight: 800; font-size: 13.5px; color: var(--ink); }
   .dm-name small { color: var(--ink-faint); font-weight: 700; }
   .dm-acts { display: flex; gap: 6px; flex: none; }
+  /* gifts and stickers (js/tank.js, js/stickers.js): the gift box, the giving panel, sticking one on */
+  .dm-name small { display: block; font-size: 11.5px; margin-top: 1px; }
+  .dm-gbtn { flex: none; padding: 7px 12px; font-size: 12.5px; }
+  .dm-sub span { font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); }
+  .gift-sub { cursor: default; }
+  .gift-sub .dm-cap { margin-left: auto; }
+  .gs-ico svg, .gm-box h3 svg, .gift-btn svg { width: 17px; height: 17px; fill: none; stroke: #ffb4cf; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .gs-ico { display: inline-flex; }
+  .gift-list .dm-item { box-shadow: var(--well-edge), inset 0 0 0 1px rgba(255, 170, 200, 0.28); }
+  .gm-box { width: min(400px, 100%); }
+  .gm-box .mm-head h3 { display: flex; align-items: center; gap: 8px; margin-right: auto; }
+  .gm-sub { cursor: default; margin-top: 6px; }
+  .gm-give { flex: none; padding: 7px 14px; font-size: 13px; }
+  .gm-give.armed { padding: 7px 12px; }
+  .gm-empty { margin: 0; font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+  .gm-empty .text-btn { padding: 2px 0; font-size: 13px; }
+  .gm-acts { display: flex; }
+  .gift-btn svg { stroke: currentColor; }
+  .visit-note.gift { background: var(--grain), linear-gradient(180deg, rgba(96, 52, 78, 0.92), rgba(36, 18, 32, 0.94)); box-shadow: var(--slab-edge), 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 170, 205, 0.4); }
+  .stick-hint {
+    position: absolute; left: 50%; top: 12px; z-index: 5; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); box-sizing: border-box;
+    display: flex; align-items: center; gap: 12px; padding: 9px 10px 9px 16px; border-radius: 999px; font-size: 13.5px; color: var(--ink);
+    background: rgba(8, 16, 24, 0.82); box-shadow: var(--slab-edge), 0 10px 24px rgba(0, 0, 0, 0.4); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    animation: fcEnter 0.42s cubic-bezier(.2, .9, .3, 1.12) both; --fc-dy: -10px;
+  }
+  .stick-hint .text-btn { padding: 4px 6px; font-size: 13px; }
+  .stick-hint.ov-out { animation: fcLeave 0.21s ease both; }
+  .stick-pop {
+    position: absolute; z-index: 6; transform: translate(-50%, calc(-100% - 30px)); display: grid; gap: 8px; justify-items: center; text-align: center;
+    padding: 10px 14px; border-radius: 14px; min-width: 150px; background: var(--grain), linear-gradient(180deg, rgba(22, 36, 48, 0.94), rgba(8, 16, 24, 0.96));
+    box-shadow: var(--slab-edge), 0 10px 24px rgba(0, 0, 0, 0.45); animation: popIn 0.3s cubic-bezier(.2, .9, .3, 1.2) both;
+  }
+  .stick-pop.below { transform: translate(-50%, 30px); }
+  .stick-pop p { margin: 0; display: grid; gap: 2px; font-size: 14px; }
+  .stick-pop small { font-size: 12px; color: #ffcfe0; font-weight: 700; }
+  .sp-acts { display: flex; gap: 8px; align-items: center; }
+  .sp-acts .secondary-btn { padding: 6px 13px; font-size: 13px; }
+  .sp-acts .text-btn { padding: 6px 4px; font-size: 13px; }
+  @keyframes popIn { from { opacity: 0; scale: 0.9; } }
+  .stick-pop.ov-out { animation: fcLeave 0.2s ease both; }
+  .sticker-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+  .item.sticker-item { grid-template-columns: 72px minmax(0, 1fr); grid-template-areas: "art body" "art foot"; }
+  .item.sticker-item .item-art.sticker-art { width: 72px; height: 72px; }
+  .sticker-item .have { color: #ffcfe0; }
+  @media (max-width: 600px) { .item.sticker-item { grid-template-columns: 56px minmax(0, 1fr); } .item.sticker-item .item-art.sticker-art { width: 56px; height: 56px; } .sticker-item .item-body p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } }
   .dm-ibtn { width: 36px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; color: var(--ink-soft); background: var(--pebble-fill); box-shadow: var(--pebble-edge); }
   .dm-ibtn:hover { color: var(--ink); }
   .dm-ibtn[aria-expanded="true"] { color: var(--brass); box-shadow: var(--well-edge), inset 0 0 0 1px rgba(232, 196, 108, 0.5); background: var(--well-fill); }
@@ -2686,11 +2731,16 @@
         <div class="empty-tank" id="empty-tank" hidden><p>This tank is empty. Move fish in from your other tanks, or keep a new catch here.</p><button type="button" class="secondary-btn" id="empty-move">Move fish in</button></div>
         <div class="move-menu" id="move-menu" hidden role="dialog" aria-modal="false"></div>
         <div class="move-menu decor-menu" id="decor-menu" hidden role="dialog" aria-modal="false" aria-label="Decorations"></div>
+        <!-- gifts and stickers (js/tank.js): a visitor's gift panel, sticking one on, and a sticker's word -->
+        <div class="move-menu gift-menu" id="gift-menu" hidden role="dialog" aria-modal="false" aria-label="Give a gift"></div>
+        <div class="stick-hint" id="stick-hint" hidden role="status"></div>
+        <div class="stick-pop" id="stick-pop" hidden></div>
       </div>
       <div class="tank-bar">
         <div class="tank-cap" id="tank-cap"><span id="tank-count"></span><span class="netbar"><i id="tank-capbar"></i></span><span class="tank-rate" id="tank-rate" hidden></span></div>
         <div class="tank-btns">
           <button class="secondary-btn feed-btn" id="tank-feed" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9.5h7l1 10.5h-9z"/><path d="M9 9.5V6.5h6v3"/><path d="M10 4.5h4"/><circle cx="10.6" cy="14" r=".5"/><circle cx="13.4" cy="15.6" r=".5"/><circle cx="11.6" cy="17.2" r=".5"/></svg>Feed</button>
+          <button class="secondary-btn gift-btn" id="tank-gift" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 7.5h18V10H3zM12 7.5V20"/><path d="M12 7.5c-1.5-3.5-5.5-4-5.5-1.6 0 1.6 3 1.6 5.5 1.6zM12 7.5c1.5-3.5 5.5-4 5.5-1.6 0 1.6-3 1.6-5.5 1.6z"/></svg><span>Gift</span></button>
           <button class="secondary-btn" id="tank-decor" type="button" aria-label="Decorations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M6 20v-8h3v8M15 20v-8h3v8"/><path d="M5.5 12l2-3 2 3M14.5 12l2-3 2 3"/><path d="M9 20v-5a3 3 0 0 1 6 0v5"/><path d="M7.5 9V6.5M16.5 9V6.5"/><path d="M7.5 6.5l1.6.7-1.6.7M16.5 6.5l1.6.7-1.6.7"/></svg><span>Decor</span></button>
           <button class="secondary-btn" id="tank-view" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7h11M9 12h11M9 17h11"/><circle cx="5" cy="7" r=".6"/><circle cx="5" cy="12" r=".6"/><circle cx="5" cy="17" r=".6"/></svg><span>List</span></button>
           <button class="secondary-btn" id="tank-sellall" type="button"></button>
@@ -2775,6 +2825,7 @@
 
 <script src="js/data.js"></script>
 <script src="js/deco.js"></script>
+<script src="js/stickers.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/voices.js"></script>
 <script src="js/fish-art.js"></script>

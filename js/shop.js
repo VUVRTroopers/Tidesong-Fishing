@@ -22,6 +22,7 @@ const Shop = (() => {
     { id: 'lines', label: 'Lines' },
     { id: 'tanks', label: 'Aquariums' },
     { id: 'decor', label: 'Decor' },
+    { id: 'stickers', label: 'Stickers' },
   ];
 
   function init(a) {
@@ -94,7 +95,7 @@ const Shop = (() => {
     markTabs();
     const panel = $('#shop-panel');
     panel.setAttribute('aria-labelledby', `tab-${tab}`);
-    panel.innerHTML = tab === 'bait' ? renderBait() : tab === 'tanks' ? renderTanks() : tab === 'decor' ? renderDecor() : renderGear(tab);
+    panel.innerHTML = tab === 'bait' ? renderBait() : tab === 'tanks' ? renderTanks() : tab === 'decor' ? renderDecor() : tab === 'stickers' ? renderStickers() : renderGear(tab);
     Tank.dropTip();
     requestAnimationFrame(() => paint(api.time()));
   }
@@ -220,6 +221,26 @@ const Shop = (() => {
     return html;
   }
 
+  /* Stickers: little fun things only for giving. Buy them here, then visit a friend's aquarium and tap
+     Gift; your friend sticks them on their glass wherever they like. You can't stick your own: the only
+     stickers on your tanks are ones friends have given you. */
+  function renderStickers() {
+    const s = api.save, have = s.stickers || {}, total = Object.values(have).reduce((a, n) => a + n, 0);
+    let html = `<p class="tab-note">Stickers are for giving. Buy them here, then visit a friend's aquarium from the Anglers' Lodge and tap <b>Gift</b>: they go into your friend's gift box, and your friend sticks them on whichever glass they like, for every visitor to see. You can't stick them on your own tanks: the only stickers you'll have are ones friends give you. They're just for fun, and make no pearls.</p>
+      <div class="tank-visit stick-visit"><span>${total ? `You have <b>${total}</b> ${total === 1 ? 'sticker' : 'stickers'} to give.` : 'You have no stickers to give yet.'}</span><button type="button" class="secondary-btn" data-action="lodge">Visit a friend</button></div>
+      <div class="items sticker-grid">`;
+    for (const S of Stickers.LIST) {
+      const n = have[S.id] || 0, afford = s.pearls >= S.price;
+      html += `
+        <article class="item sticker-item">
+          <canvas class="item-art sticker-art" data-sticker="${S.id}" aria-hidden="true"></canvas>
+          <div class="item-body"><h4>${esc(S.name)}</h4><p>${esc(S.about)}</p>${n ? `<span class="have">${n} to give</span>` : ''}</div>
+          <div class="item-foot"><button type="button" class="buy-btn" data-action="buy-sticker" data-id="${S.id}" ${afford ? '' : 'disabled'}>Buy · ${pearls(S.price)}</button></div>
+        </article>`;
+    }
+    return html + '</div>';
+  }
+
   function renderTanks() {
     const s = api.save, cur = s.netTier, room = tanksRoom(cur), inTank = i => s.net.filter(f => (f.t | 0) === i).length;
     let html = `<p class="tab-note">Fish you keep live in your aquariums. Every tank you buy is yours to keep: each one adds its room to the tanks you already have, and is more elaborate than the last. Move fish between tanks whenever you like. Tanks are bought in order. <b>Happy fish make the most Moonpearls:</b> feed them, give them time to make friends, keep pairs of a kind together, and they will make about twice what hungry, lonely fish do; finer tanks please them a little more.</p>
@@ -331,6 +352,9 @@ const Shop = (() => {
         Deco.preview(c, c.dataset.deco, t);
       } else if (c.dataset.lily !== undefined) {
         Tank.lilyPreview(c, t);
+      } else if (c.dataset.sticker && !c.dataset.done) {
+        Stickers.preview(c, c.dataset.sticker);
+        c.dataset.done = '1';
       }
     });
   }
@@ -420,6 +444,17 @@ const Shop = (() => {
         api.toast(t >= 0 ? `${D.name} → ${TANKS[t].name}` : `${D.name} → storeroom (your tanks are full)`, '#9fe3b0', 3200);
         break;
       }
+      case 'buy-sticker': {
+        const D = Stickers.DEF[id];
+        if (!D || !spend(D.price)) return;
+        s.stickers = s.stickers || {};
+        s.stickers[id] = (s.stickers[id] || 0) + 1;
+        api.play('buy');
+        if (api.note) api.note('stickerBuy');
+        api.toast(`${D.name} sticker: ${s.stickers[id]} to give. Visit a friend and tap Gift.`, '#ffcf9e', 3400);
+        break;
+      }
+      case 'lodge': api.closeModal('#m-shop'); setTimeout(() => document.querySelector('#btn-board').click(), 330); return;
       case 'buy-lily': {
         if (!spend(LILY.price)) return;
         s.moonlilies = (s.moonlilies || 0) + 1;
