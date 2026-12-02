@@ -45,6 +45,7 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - [Sound](#sound)
 - [Project structure](#project-structure)
 - [Tuning the game](#tuning-the-game)
+- [Installing it as an app](#installing-it-as-an-app)
 - [Testing shortcuts](#testing-shortcuts)
 - [Browser support](#browser-support)
 
@@ -1532,7 +1533,11 @@ js/
   tank-gl.js        The aquariums' light and glass on the GPU: caustics, shafts, bloom, lensing, glass
   deco.js           Aquarium decorations: the catalogue, their art, places for fish, taps and comfort
   tank.js           The aquarium's life: swimming, temperaments, meetings, bonds, pearls, feeding, Moonlilies and young
+  app.js            Tidesong as an app: the offline worker's registration, the install offer, the install sheet
   game.js           Game loop, cast, bite, reel and catch logic, input, saving, map and journal
+manifest.webmanifest  The app's name, colours, icons and store-style screenshots
+sw.js               The service worker: the game's files kept for offline play, fonts kept, the cloud left alone
+icons/              The app icon (any, maskable, Apple), the favicon and the install screenshots
 visit/
   index.html        The page a friend's aquarium link points to: its own preview, then on to the game
 docs/
@@ -1590,6 +1595,42 @@ each tank's sand holds, and
 
 The badge catalogue is built at the top of `js/badges.js` with `add()` and `ladder()`. Each badge names
 its page, grade, glyph, what it measures and its goal. `GLYPH` holds the engraved icons.
+
+## Installing it as an app
+
+Tidesong is a Progressive Web App: it can be installed from the browser, and then has its own icon on
+the home screen, the Start menu or the dock, opens full screen with no browser bars, and plays
+offline. It is the same game, updated the moment the site is.
+
+- **The icon** is a koi leaping across a moonlit pond, painted by the game's own fish renderer, in
+  every shape the platforms want: a rounded one, a maskable one (Android trims it to its own shape;
+  the koi stays inside the safe circle) and Apple's.
+- **Install** is in the Settings (an **App** group). Where the browser offers to install the game
+  (Chrome and Edge on Android, Windows, macOS and Linux), it makes that offer in a tap. On iPhone and
+  iPad, which have no offer to make, it opens a short guide: tap **Share**, then **Add to Home
+  Screen**, then **Add**. Other browsers get the steps for their own menus; a social app's own
+  browser (Instagram, Facebook, TikTok) is told to open the game in Safari or Chrome first; Firefox on
+  a computer, which can't install web apps, suggests Chrome, Edge or Safari. In the installed app the
+  row simply says **Installed**.
+- **An invitation**, once a player has settled in (a dozen minutes of play and ten fish), in a
+  browser that installs in a tap or a few clear steps: a card like the sign-in reminder's, at a calm
+  moment, never over another card or within three minutes of the reminder, with **Install** (or
+  **Show me how** on iPhone) and **Not now**. If not taken up, once more an hour and a half of play
+  later, and never again. Kept on the device (`tidesong.appnag.v1`).
+- **Your progress** is shared between the browser and the installed app on Android and computers. On
+  iPhone and iPad the home-screen app keeps its own save, apart from Safari's, so the guide there asks
+  a player who hasn't signed in to sign in first (and once more in the app): their progress then
+  comes along through the cloud.
+- **Offline** (`sw.js`): the game's own files come from the network first, so an update pushed to the
+  site arrives the next time it is opened, and each is kept; with no connection the kept copies are
+  used, and the core files are kept the moment it installs, so it opens offline from the first.
+  Fonts are kept once fetched. Sign-in, cloud saves, the leaderboards and friends' aquariums go
+  straight to the network, and offline say the cloud can't be reached, as ever. `VERSION` at the top
+  of `sw.js` only needs changing to throw every kept copy away.
+- **Links:** a friend's aquarium link opens in the installed app on Android (it is within the app's
+  scope), and opening the app again brings back the running one (`launch_handler`).
+- **The app stores:** the same app can be packaged for Google Play and the Microsoft Store with
+  PWABuilder (pwabuilder.com), from the live site's address.
 
 ## Playing on every device
 

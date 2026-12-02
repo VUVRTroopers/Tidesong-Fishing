@@ -3,12 +3,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#08111c">
+<!-- As an app (js/app.js, sw.js): its manifest and icons, and on iPhone and iPad, the home-screen app's look -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<meta name="application-name" content="Tidesong">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tidesong">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- Link previews (social sites, chat apps): title, description and a 1200×630 banner. -->
-<meta name="description" content="A calm fishing game for phone and desktop. Cast into five enchanted waters, discover fifty-eight fish from clownfish to a legendary dolphin, and play free in your browser.">
+<meta name="description" content="A calm fishing game for phone and desktop. Cast into six enchanted waters, discover 150 fish from a pond bluegill to a red-headed mermaid, tend your aquariums and visit friends'. Free in your browser, or install it as an app.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Tidesong Fishing">
 <meta property="og:title" content="Tidesong Fishing: a relaxing fishing game">
-<meta property="og:description" content="Five enchanted waters and fifty-eight fish to discover. Cast, wait for a bite and land your catch. Free to play in your browser on phone or desktop.">
+<meta property="og:description" content="Six enchanted waters and 150 fish to discover. Cast, wait for a bite and land your catch. Free to play in your browser on phone or desktop, or install it as an app.">
 <meta property="og:url" content="https://vuvrtroopers.github.io/Tidesong-Fishing/">
 <meta property="og:image" content="https://vuvrtroopers.github.io/Tidesong-Fishing/docs/social-preview.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -17,7 +26,7 @@
 <meta property="og:image:alt" content="Tidesong Fishing: a fishing rod over a misty willow pond at dawn, with a clownfish, lionfish, betta, dolphin and dragon fish">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Tidesong Fishing: a relaxing fishing game">
-<meta name="twitter:description" content="Five enchanted waters and fifty-eight fish to discover. Free to play in your browser on phone or desktop.">
+<meta name="twitter:description" content="Six enchanted waters and 150 fish to discover. Free to play in your browser on phone or desktop.">
 <meta name="twitter:image" content="https://vuvrtroopers.github.io/Tidesong-Fishing/docs/social-preview.jpg">
 <meta name="twitter:image:alt" content="Tidesong Fishing: a fishing rod over a misty willow pond at dawn, with a clownfish, lionfish, betta, dolphin and dragon fish">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%2312303a'/%3E%3Cpath d='M14 32c6-9 16-13 26-10 4 1 7 4 9 6l6-6v20l-6-6c-2 2-5 5-9 6-10 3-20-1-26-10z' fill='%23e8c46c'/%3E%3Ccircle cx='22' cy='30' r='2.4' fill='%2312303a'/%3E%3C/svg%3E">
@@ -547,6 +556,39 @@
   .sync-nag:hover .sn-timer, .sync-nag:focus-within .sn-timer { animation-play-state: paused; }
   @keyframes snTime { to { transform: scaleX(0); } }
   @media (prefers-reduced-motion: reduce) { .sync-nag.in, .sync-nag.out { animation-name: fadeOnly; } .sync-nag.out { animation-direction: reverse; } .sn-pearls .pearl { animation: none; } }
+
+  /* ---------- Tidesong as an app (js/app.js): the sheet, the Settings row and the invitation ---------- */
+  .appcard { width: min(100%, 480px); }
+  .app-body { display: grid; gap: 14px; margin-top: 12px; }
+  .ap-hero { display: flex; align-items: center; gap: 14px; }
+  .ap-hero img { flex: none; width: 72px; height: 72px; border-radius: 17px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08); }
+  .ap-hero h3 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 21px; }
+  .ap-hero p { margin: 3px 0 0; font-size: 14px; color: var(--ink-soft); line-height: 1.45; }
+  .ap-perks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ap-perks li { display: grid; justify-items: center; text-align: center; gap: 5px; padding: 11px 8px; border-radius: 14px; background: var(--well-fill); box-shadow: var(--well-edge); font-size: 12px; color: var(--ink-soft); line-height: 1.3; }
+  .ap-perks li b { display: block; font-size: 13px; color: var(--ink); }
+  .ap-perks svg, .ap-key svg, .ap-go svg { width: 22px; height: 22px; fill: none; stroke: var(--brass); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ap-perks svg circle, .ap-key svg circle { fill: currentColor; stroke: none; }
+  .ap-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .ap-go { display: inline-flex; align-items: center; gap: 9px; padding: 12px 22px; font-size: 15.5px; }
+  .ap-go svg { stroke: currentColor; }
+  .ap-fine { margin: 0; font-size: 12.5px; color: var(--ink-faint); line-height: 1.5; }
+  .ap-note { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-soft); }
+  .ap-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: none; }
+  .ap-steps li { display: flex; align-items: flex-start; gap: 12px; padding: 11px 13px; border-radius: 14px; background: var(--panel-fill); box-shadow: var(--panel-edge); font-size: 14px; line-height: 1.6; color: var(--ink-soft); }
+  .ap-steps li b { color: var(--ink); }
+  .ap-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #2a1d06; background: linear-gradient(180deg, #ffe7a8, #e8c46c); margin-top: 1px; }
+  .ap-key { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 6px; border-radius: 8px; background: var(--well-fill); box-shadow: var(--well-edge); color: var(--ink); white-space: nowrap; vertical-align: -3px; }
+  .ap-key svg { width: 17px; height: 17px; stroke: #8fc8ff; }
+  .ap-key svg circle { color: #8fc8ff; }
+  .ap-warn { display: grid; gap: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(232, 196, 108, 0.08); box-shadow: inset 0 0 0 1px rgba(232, 196, 108, 0.32); }
+  .ap-warn p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-soft); }
+  .ap-warn b { color: var(--ink); }
+  @media (max-width: 400px) { .ap-perks { grid-template-columns: 1fr; } .ap-perks li { grid-template-columns: auto 1fr; justify-items: start; text-align: left; align-items: center; } }
+  .set-app { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; font-size: 14px; flex: none; }
+  .set-app svg, .set-installed svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .set-installed { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 13.5px; font-weight: 800; color: #9fe3b0; }
+  .app-nag .an-icon { flex: none; width: 46px; height: 46px; border-radius: 12px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4); }
 
   /* Settings › Reduce motion: like a device set to reduce motion, the menus (every sheet and card, the
      wheel, the sign-in card) settle in place rather than moving. Nothing else changes: the lake, the
@@ -2322,6 +2364,8 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
   <p class="sr-only" id="bond-live" aria-live="polite"></p>
   <div class="sync-nag" id="sync-nag" role="dialog" aria-labelledby="sn-title" hidden></div>
+  <!-- the invitation to install the game as an app (js/game.js, js/app.js) -->
+  <div class="sync-nag app-nag" id="app-nag" role="dialog" aria-labelledby="an-title" hidden></div>
 
   <div class="dock">
     <div class="reel" id="reel" hidden>
@@ -2409,6 +2453,17 @@
           <div class="lb-body" id="lb-body" role="tabpanel" aria-live="polite"></div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Tidesong as an app: what it is, and how to install it in this browser (js/app.js) -->
+  <div class="modal" id="m-app" hidden role="dialog" aria-modal="true" aria-labelledby="app-title">
+    <div class="card sheet appcard">
+      <div class="sheet-head">
+        <h2 id="app-title">Install the app</h2>
+        <button class="close-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="app-body" id="app-body"></div>
     </div>
   </div>
 
@@ -2620,4 +2675,5 @@
 <script src="js/sync.js"></script>
 <script src="js/board.js"></script>
 <script src="js/social.js"></script>
+<script src="js/app.js"></script>
 <script src="js/game.js"></script>

@@ -1009,6 +1009,7 @@
     nudges(dt);
     bondNews(dt);
     syncNag();
+    appNag();
     // the meter's entrance is over a second after it began
     if (G.enterAt != null && G.t - G.enterAt > 1.05 && ui.reel.classList.contains('enter')) ui.reel.classList.remove('enter');
     animateRod(dt);
@@ -3678,8 +3679,20 @@
         ${row('haptics', 'Vibration', !Haptics.supported ? 'This device or browser can\'t vibrate.' : Haptics.way === 'switch' ? 'A tap in your hand at a bite, a kick and a catch. On iPhone, Safari taps lightly (iOS 18 and later).' : 'A buzz in your hand at a bite, a kick and a catch. Soft is gentle; Strong is the full feel.', seg('haptics', [['off', 'Off'], ['soft', 'Soft'], ['strong', 'Strong']], Haptics.supported ? settings.haptics : 'off', !Haptics.supported), 'stack' + (Haptics.supported ? '' : ' off'))}
         ${row('sound', 'Sound', 'Music and the sounds of the water', sw('sound', save.sound))}
       </div></section>
+      ${appRowHTML(row)}
       ${Sync.enabled ? '<section class="set-group"><h3>Account</h3><div class="set-list set-acct"><div class="sync-pane"></div></div></section>' : ''}
       <div class="set-foot"><button type="button" class="text-btn" data-set="reset">Back to the defaults</button></div>`;
+  }
+  // Tidesong as an app (js/app.js): Install, or a word that this is it
+  const APP_DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10.5M7.8 10.6 12 14.8l4.2-4.2"/><path d="M5 16.5v1.8A1.7 1.7 0 0 0 6.7 20h10.6a1.7 1.7 0 0 0 1.7-1.7v-1.8"/></svg>';
+  const APP_OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function appRowHTML(row) {
+    const w = App.way();
+    if (w === 'none') return '';
+    const r = w === 'installed'
+      ? row('app', 'Tidesong app', 'You’re playing the installed app: its own icon, full screen, and it plays offline.', `<span class="set-installed">${APP_OK}Installed</span>`)
+      : row('app', 'Install as an app', App.mobile ? 'Its own icon on your home screen, full screen with no browser bars, and it plays offline' : 'Its own window and a place in your Start menu or dock, and it plays offline', `<button type="button" class="primary-btn set-app" data-set="app">${APP_DL}Install</button>`);
+    return `<section class="set-group"><h3>App</h3><div class="set-list">${r}</div></section>`;
   }
   const setBody = $('#settings-body');
   function openSettings(from) {
@@ -3702,6 +3715,7 @@
     if (!b || b.disabled) return;
     const k = b.dataset.set;
     if (k === 'sound') { toggleSound(); return; }
+    if (k === 'app') { Sound.play('click'); App.install(b); return; }
     if (k === 'reset') Object.assign(settings, SET_DEFAULT);
     else if (b.dataset.v !== undefined) settings[k] = k === 'fps' ? Number(b.dataset.v) : b.dataset.v;
     else if (k === 'motion') settings.motion = settings.motion === 'reduce' ? 'device' : 'reduce';
@@ -3782,11 +3796,13 @@
     if (nag.secs - nagSaved > 15) { nagSaved = nag.secs; saveNag(); }
     if ((nagTick -= rdt) > 0) return;
     nagTick = 1;
-    if (!nagEl.hidden || nag.secs < nag.next || save.total < 5) return;
+    if (!nagEl.hidden || nag.secs < nag.next || save.total < 5 || document.querySelector('.badge-pop') || (anEl && !anEl.hidden)) return;
     if (!['idle', 'waiting'].includes(G.phase) || G.pt < 2 || modalOpen() || wheel.open || Tank.isOpen || mapView.open || G.t < bondBusy) return;
     showNag();
   }
+  let nagShownAt = -1e9;
   function showNag() {
+    nagShownAt = performance.now();
     nag.n += 1;
     nag.next = nag.secs + (NAG_GAPS[nag.n - 1] || 1e9);
     saveNag();
@@ -3825,6 +3841,69 @@
   });
   nagEl.addEventListener('animationend', e => { if (e.target.classList.contains('sn-timer') && !UIFX.reduced()) hideNag(); });
   Sync.onChange(() => { if (!nagApplies()) hideNag(); });
+
+  /* ================= An invitation to install the app =================
+     A player who has settled in (a dozen minutes of play and ten fish) in a browser that can install
+     Tidesong in a tap, or in a few clear steps on iPhone and iPad (js/app.js), is invited once, at a
+     calm moment, by a card like the sign-in reminder's, never within three minutes of it: Install (or,
+     on iPhone, Show me how) and Not now. If not taken up, once more after another hour and a half of
+     play, and never again; Install stays in the Settings. Kept on this device. */
+  const APPNAG_KEY = 'tidesong.appnag.v1', APPNAG_FIRST = 12 * 60, APPNAG_GAP = 90 * 60, APPNAG_MAX = 2;
+  const anag = { secs: 0, n: 0, next: APPNAG_FIRST };
+  try { Object.assign(anag, JSON.parse(localStorage.getItem(APPNAG_KEY)) || {}); } catch (e) { /* storage unavailable */ }
+  const saveAnag = () => { try { localStorage.setItem(APPNAG_KEY, JSON.stringify({ secs: Math.round(anag.secs), n: anag.n, next: Math.round(anag.next) })); } catch (e) { /* storage unavailable */ } };
+  const anEl = $('#app-nag');
+  let anTick = 0, anLast = 0, anSaved = anag.secs, anT = 0;
+  function appNag() {
+    const now = performance.now(), rdt = anLast ? Math.min(1, (now - anLast) / 1000) : 0;
+    anLast = now;
+    if (!anEl.hidden && (['bite', 'reeling', 'landing'].includes(G.phase) || modalOpen() || wheel.open)) hideAppNag();
+    if (document.hidden || !save.intro || anag.n >= APPNAG_MAX || !App.invitable()) return;
+    if (Date.now() - nagInput < 120000) anag.secs += rdt;
+    if (anag.secs - anSaved > 15) { anSaved = anag.secs; saveAnag(); }
+    if ((anTick -= rdt) > 0) return;
+    anTick = 1;
+    if (!anEl.hidden || anag.secs < anag.next || save.total < 10) return;
+    // (nor over another card: the sign-in reminder, or a badge's moment)
+    if (!nagEl.hidden || now - nagShownAt < 180000 || document.querySelector('.badge-pop')) return;
+    if (!['idle', 'waiting'].includes(G.phase) || G.pt < 2 || modalOpen() || wheel.open || Tank.isOpen || mapView.open || G.t < bondBusy) return;
+    showAppNag();
+  }
+  function showAppNag() {
+    anag.n += 1;
+    anag.next = anag.secs + APPNAG_GAP;
+    saveAnag();
+    const ios = App.way() === 'ios';
+    anEl.innerHTML = `<div class="sn-head"><img class="an-icon" src="icons/icon-192.png" alt="" width="46" height="46"><span><h3 id="an-title">Play Tidesong as an app</h3><p>Free · its own icon · plays offline</p></span></div>
+      <p class="sn-body">${ios ? 'Add Tidesong to your Home Screen: it opens full screen, like any app, and plays even with no signal.' : App.mobile ? 'Install Tidesong on your phone: its own icon on your home screen, full screen with no browser bars, and it plays even with no signal.' : 'Install Tidesong on this computer: its own window and icon, a place in your Start menu or dock, and it plays offline.'}</p>
+      <div class="sn-acts"><button type="button" class="primary-btn" data-an="install">${ios ? 'Show me how' : 'Install'}</button><button type="button" class="text-btn" data-an="later">Not now</button></div>
+      <i class="sn-timer" aria-hidden="true" style="--life:${NAG_LIFE}s"></i>`;
+    clearTimeout(anT);
+    anEl.hidden = false;
+    anEl.classList.remove('out', 'in');
+    void anEl.offsetWidth;
+    anEl.classList.add('in');
+    Sound.play('nudge', 'book');
+    if (UIFX.reduced()) anT = setTimeout(hideAppNag, NAG_LIFE * 1000);
+  }
+  function hideAppNag() {
+    if (anEl.hidden || anEl.classList.contains('out')) return;
+    clearTimeout(anT);
+    anEl.classList.remove('in');
+    anEl.classList.add('out');
+    anT = setTimeout(() => { anEl.hidden = true; anEl.classList.remove('out'); }, UIFX.reduced() ? 0 : 320);
+  }
+  anEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-an]');
+    if (!b) return;
+    if (b.dataset.an === 'later') { Sound.play('click'); hideAppNag(); return; }
+    hideAppNag();
+    App.install(b);
+  });
+  anEl.addEventListener('animationend', e => { if (e.target.classList.contains('sn-timer') && !UIFX.reduced()) hideAppNag(); });
+  App.init({ toast, openModal, closeModal, play: (name, ...a) => Sound.play(name, ...a) });
+  // (Settings follows: an install made, or a browser that has just offered one)
+  App.onChange(() => { if (!$('#m-settings').hidden) { setBody.innerHTML = settingsHTML(); Sync.render(); } if (!App.invitable()) hideAppNag(); });
 
   // the leaderboards (js/board.js): your figures from the save, against every angler's
   Board.init({
