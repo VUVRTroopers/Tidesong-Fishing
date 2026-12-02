@@ -2280,6 +2280,128 @@
   .ss-stats .pearl { width: 13px; height: 13px; }
   .ss-when { font-size: 12.5px; font-weight: 700; color: var(--ink-faint); }
   .ss-keep { justify-self: stretch; text-align: center; padding: 9px; border-radius: 12px; font-weight: 800; color: var(--on-brass, #2a1606); background: var(--brass-fill, #e8c46c); box-shadow: var(--brass-edge, none); }
+
+  /* ================= Phones: every menu in reach =================
+     On a phone each menu fits the screen, and its header (title, wallet, close) stays pinned at the top
+     with its tabs just beneath, so only the contents scroll and the close button is always under your
+     thumb. The common things sit where the hand expects them: in the market, each item is a slim row
+     with its button beside it (every bait's Buy on the first screen), gear comes two to a row and opens
+     at your next upgrade, and the scrapbook, journal and map are denser, the journal with a row of
+     rarities to jump between. (--head-h is the pinned header's height, kept by js/game.js.) */
+  @media (max-width: 600px) {
+    .card { box-sizing: border-box; }
+    .card.sheet { --pt: 18px; --px: 16px; }
+    .card.sheet.shop { --pt: 20px; }
+    .card.sheet:not(.tankcard) > .sheet-head {
+      position: sticky; top: calc(-1 * var(--pt)); z-index: 5;
+      margin: calc(-1 * var(--pt)) calc(-1 * var(--px)) 0; padding: calc(var(--pt) - 4px) var(--px) 10px;
+      background: var(--grain), linear-gradient(180deg, rgb(25, 39, 51), rgb(20, 33, 44));
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35), 0 12px 16px -14px rgba(0, 0, 0, 0.8);
+    }
+    .card.sheet:not(.tankcard) > .sheet-head h2 { font-size: 22px; }
+    .card.sheet > .tabs { top: calc(var(--head-h, 62px) - var(--pt)); margin-top: 0; }
+    .card.sheet .jtabs { top: calc(var(--head-h, 62px) - var(--pt)); margin-top: 0; }
+    .card.sheet > .lodge-pages { position: sticky; top: calc(var(--head-h, 62px) - var(--pt) + 6px); z-index: 4; margin-top: 10px; }
+    .card.sheet > .sheet-sub { margin: 10px 0 12px; font-size: 13px; }
+    .tier-group { scroll-margin-top: calc(var(--head-h, 62px) + 44px); }
+    .jgroup { scroll-margin-top: calc(var(--head-h, 62px) + 50px); }
+
+    /* the market */
+    .tab-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; margin-bottom: 10px; cursor: pointer; }
+    .tab-note.open { display: block; }
+    .items { gap: 8px; }
+    .item { padding: 10px 12px; gap: 4px 12px; border-radius: 14px; }
+    .item:not(.gear):not(.deco-item):not(.lily-item) { grid-template-columns: 52px minmax(0, 1fr); }
+    .item:not(.gear):not(.deco-item):not(.lily-item) .item-art { width: 52px; height: 52px; }
+    .item-body { gap: 3px; }
+    .item-body h4 { font-size: 16px; }
+    .item-body p { font-size: 12.5px; line-height: 1.45; }
+    .item-foot { margin-top: 2px; gap: 6px 8px; }
+    .buy-btn { padding: 8px 13px; font-size: 13px; }
+    .bait-item .item-body > p:not(.small), .bait-item .item-body > .small { display: none; }
+    .bait-item .odds-legend { font-size: 11.5px; }
+    .item.no-bait { order: 9; grid-template-columns: 36px minmax(0, 1fr); align-items: center; }
+    .item.no-bait .item-art { width: 36px; height: 36px; }
+    .item.no-bait .item-body p { display: none; }
+    .item.tank-item { grid-template-columns: 104px minmax(0, 1fr); grid-template-areas: "art body" "art foot"; }
+    .item.tank-item .item-art.tank-art { width: 104px; height: 78px; border-radius: 10px; }
+    .tank-item .item-body p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .tank-item .on-pill { padding: 5px 10px; }
+    .card.sheet:not(.tankcard) > .sheet-head h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .shop .sheet-head h2, .book .sheet-head h2 { font-size: 19.5px; }
+    .book .sheet-head .sheet-sub { font-size: 12.5px; }
+    .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--px, 16px)) 12px; padding: 2px var(--px, 16px); }
+    .filters::-webkit-scrollbar { display: none; }
+    .filter { flex: none; }
+    .gear-grid, .deco-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .item.gear, .deco-item { padding: 8px; gap: 6px; }
+    .item.gear .item-art { height: 62px; }
+    .item.gear .item-art.bobbers { height: 78px; }
+    .deco-item .item-art.deco-art { height: 96px; }
+    .item.gear .item-body p { display: none; }
+    .item.gear .item-body h4, .deco-item .item-body h4 { font-size: 14.5px; line-height: 1.2; }
+    .item.gear .item-foot, .deco-item .item-foot { margin-top: auto; }
+    .item.gear .buy-btn, .deco-item .buy-btn, .item.gear .secondary-btn { width: 100%; justify-content: center; padding: 8px 8px; font-size: 12.5px; }
+    .item.gear .need, .deco-item .need { display: none; }
+    .item.gear .on-pill { width: 100%; text-align: center; box-sizing: border-box; }
+    .deco-meta { gap: 6px 8px; }
+    .dchip { width: 24px; height: 24px; }
+    .dchip .dg { width: 15px; height: 15px; }
+    .tier-group { margin-bottom: 14px; }
+    .kit { gap: 9px; }
+
+    /* a catch: its buttons (Keep, Sell, Release) pinned along the card's foot, where the thumb is,
+       whatever the fish; the card above them a little more compact */
+    .reveal { padding: 14px 14px 0; }
+    .rv-canvas { height: clamp(118px, 22vh, 190px); }
+    .rv-name { font-size: 30px; }
+    .rv-stats { margin: 10px 0 8px; gap: 6px; }
+    .rv-stats div { padding: 8px 4px 7px; border-radius: 12px; }
+    .rv-stats dt { font-size: 9.5px; letter-spacing: 0.1em; }
+    .rv-stats dd { font-size: 16.5px; white-space: nowrap; }
+    .rv-xp { margin: -2px 0 6px; font-size: 12.5px; }
+    .rv-blurb { font-size: 14px; line-height: 1.45; margin-bottom: 8px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .rv-net { margin-bottom: 4px; font-size: 12.5px; }
+    .rv-actions {
+      position: sticky; bottom: 0; z-index: 3; flex-wrap: wrap; gap: 8px; margin: 0 -14px; padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+      background: linear-gradient(to top, rgb(11, 20, 29) 72%, rgba(11, 20, 29, 0));
+    }
+    .rv-actions > * { flex: 1 1 auto; justify-content: center; }
+    .rv-actions .secondary-btn, .rv-actions .primary-btn { padding: 12px 12px; font-size: 14px; }
+
+    /* the scrapbook: three medals to a row */
+    .bk-paper { padding: 16px 8px 16px; }
+    .bk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 2px; }
+    .bk-cell { padding: 6px 2px 6px; gap: 2px; }
+    .bk-medal { width: 56px; height: 56px; }
+    .bk-name { font-size: 12.5px; }
+    .bk-meta { font-size: 10.5px; }
+    .bk-sec { margin: 14px 0 6px; }
+
+    /* the journal: a compact tally, three fish to a row, and the rarities to jump between */
+    .records { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+    .records div { padding: 8px 9px; border-radius: 12px; }
+    .records dt { font-size: 9px; letter-spacing: 0.1em; }
+    .records dd { font-size: 15px; }
+    .jgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .jcard { padding: 6px 6px 8px; border-radius: 12px; gap: 2px; }
+    .jcard canvas { height: 50px; }
+    .jname { font-size: 12.5px; }
+    .jmeta { font-size: 10.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .jgroup { margin-bottom: 14px; }
+
+    /* the map: shorter views of each water */
+    .places { gap: 10px; }
+    .vista { aspect-ratio: 16 / 8; }
+    .place-body { padding: 10px 12px 12px; gap: 8px; }
+    .place-blurb { font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  }
+  /* the journal's row of rarities (on every screen): each jumps to its fish */
+  .jgroup { scroll-margin-top: 64px; }
+  .jtabs .tab { display: inline-flex; align-items: center; gap: 6px; }
+  .jtabs .tab i { width: 7px; height: 7px; border-radius: 50%; background: var(--rc); box-shadow: 0 0 6px var(--rc); }
+  @media (max-width: 600px) { .jgroup { scroll-margin-top: calc(var(--head-h, 62px) + 50px); } }
+  .jtabs .tab small { font-size: 11px; font-weight: 700; opacity: 0.75; font-variant-numeric: tabular-nums; }
 </style>
 
 <div id="app">

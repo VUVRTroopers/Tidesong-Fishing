@@ -35,11 +35,12 @@ const Shop = (() => {
       tab = b.dataset.tab;
       api.play('click');
       markTabs();
-      // if the panel is scrolled down, glide back up so the new section starts under the tabs
+      // if the panel is scrolled down, glide back up so the new section starts under the tabs (and, on a
+      // phone, under the pinned header too); a phone's gear section then opens at your next upgrade
       const card = $('#shop-panel').closest('.card'), tabsEl = $('#shop-tabs');
-      const top = Math.max(0, $('#shop-panel').offsetTop - tabsEl.offsetHeight - 16);
+      const top = Math.max(0, $('#shop-panel').offsetTop - tabsEl.offsetHeight - pinned() - 16);
       if (card.scrollTop > top) card.scrollTo({ top, behavior: UIFX.reduced() ? 'auto' : 'smooth' });
-      UIFX.swap(card, $('#shop-panel'), render, dir);
+      UIFX.swap(card, $('#shop-panel'), () => { render(); nextUp(); }, dir);
     });
     $('#shop-panel').addEventListener('click', onClick);
     Tank.tipsOn($('#m-shop'));
@@ -48,8 +49,27 @@ const Shop = (() => {
   function open(which) {
     if (which && TABS.some(t => t.id === which)) tab = which;
     render();
+    // (it opens at the top of its section, every time: or, for gear on a phone, at your next upgrade)
+    $('#m-shop .card').scrollTop = 0;
     api.openModal('#m-shop');
     api.play('open');
+    nextUp();
+  }
+  /* On a phone the market's header is pinned (its height, when it is); and a gear section opens scrolled
+     to your next upgrade, the tier after the gear you're using, so buying the next rod is the same few
+     taps every time. Scrolling up shows your kit and the tiers before. */
+  const phone = () => window.matchMedia('(max-width: 600px)').matches;
+  function pinned() { const h = $('#m-shop .sheet-head'); return h && getComputedStyle(h).position === 'sticky' ? h.offsetHeight : 0; }
+  function nextUp() {
+    if (!phone() || !Gear.SLOT[tab]) return;
+    const s = api.save, cur = Gear.CATALOG[tab].find(g => g.id === s.equip[Gear.SLOT[tab]]) || Gear.CATALOG[tab][0];
+    const n = cur.tier + 1;
+    requestAnimationFrame(() => {
+      const sec = document.getElementById(`tier-${tab}-${n}`), card = $('#shop-panel').closest('.card');
+      if (!sec || !card) return;
+      const tabsH = $('#shop-tabs').offsetHeight, y = sec.getBoundingClientRect().top - card.getBoundingClientRect().top + card.scrollTop;
+      card.scrollTop = Math.max(0, y - pinned() - tabsH - 4);
+    });
   }
 
   const isOpen = () => !$('#m-shop').hidden;
@@ -90,7 +110,7 @@ const Shop = (() => {
     const s = api.save, loc = api.loc(), using = s.equip.bait;
     let html = `<p class="tab-note">Bait is used up each time a fish bites, caught or not. It never guarantees a rare catch, but it tilts the odds toward rarer fish and brings bites a little sooner. The figures below are for <b>${esc(loc.name)}</b>.</p><div class="items">`;
     html += `
-      <article class="item${!using ? ' on' : ''}">
+      <article class="item no-bait${!using ? ' on' : ''}">
         <canvas class="item-art bait-art" data-bait="" aria-hidden="true"></canvas>
         <div class="item-body"><h4>No bait</h4><p>Fish the old-fashioned way. Bites come at their usual pace.</p></div>
         <div class="item-foot">${!using ? '<span class="on-pill">In use</span>' : '<button type="button" class="secondary-btn" data-action="use-bait" data-id="">Fish without bait</button>'}</div>
@@ -99,7 +119,7 @@ const Shop = (() => {
       const B = BAITS[id], have = s.bait[id] || 0, on = using === id;
       const afford = s.pearls >= B.price;
       html += `
-        <article class="item${on ? ' on' : ''}">
+        <article class="item bait-item${on ? ' on' : ''}">
           <canvas class="item-art bait-art" data-bait="${id}" aria-hidden="true"></canvas>
           <div class="item-body">
             <h4>${B.name} <span class="have">You have ${have}</span></h4>
@@ -324,6 +344,9 @@ const Shop = (() => {
   }
 
   function onClick(e) {
+    // (on a phone a section's note is cut to two lines: a tap opens the rest)
+    const note = e.target.closest('.tab-note');
+    if (note && !e.target.closest('a, button')) { note.classList.toggle('open'); return; }
     const b = e.target.closest('[data-action]');
     if (!b || b.disabled) return;
     const s = api.save, id = b.dataset.id;

@@ -3564,10 +3564,23 @@
     const found = SPECIES_ORDER.filter(id => save.caught[id]).length;
     $('#journal-count').textContent = `${found} of ${SPECIES_ORDER.length} species discovered. Records stay here even after you sell a fish.`;
     buildRecords();
+    // a row of the rarities, each jumping to its fish (pinned under the header as you scroll)
+    const jt = document.createElement('nav');
+    jt.className = 'tabs jtabs'; jt.setAttribute('aria-label', 'Jump to a rarity');
+    jt.innerHTML = RARITY_ORDER.map(r => { const ids = SPECIES_ORDER.filter(id => SPECIES[id].rarity === r); return `<button type="button" class="tab" data-jump="${r}" style="--rc:${RARITIES[r].color}"><i></i>${RARITIES[r].name}<small>${ids.filter(id => save.caught[id]).length}/${ids.length}</small></button>`; }).join('');
+    jt.addEventListener('click', e => {
+      const b = e.target.closest('[data-jump]');
+      if (!b) return;
+      Sound.play('click');
+      const sec = root.querySelector(`[data-r="${b.dataset.jump}"]`);
+      if (sec) sec.scrollIntoView({ block: 'start', behavior: UIFX.reduced() ? 'auto' : 'smooth' });
+    });
+    root.appendChild(jt);
     for (const r of RARITY_ORDER) {
       const ids = SPECIES_ORDER.filter(id => SPECIES[id].rarity === r);
       const sec = document.createElement('section');
       sec.className = 'jgroup';
+      sec.dataset.r = r;
       sec.style.setProperty('--rc', RARITIES[r].color);
       sec.innerHTML = `<h3><i></i>${RARITIES[r].name}<span>${ids.filter(id => save.caught[id]).length} / ${ids.length}</span></h3><div class="jgrid"></div>`;
       const grid = sec.querySelector('.jgrid');
@@ -3632,6 +3645,11 @@
   }
 
   const canUseMenus = () => !['bite', 'reeling', 'landing'].includes(G.phase);
+  // each menu's header height, for the tabs pinned beneath it on a phone (index.html, "Phones")
+  if (window.ResizeObserver) {
+    const headRO = new ResizeObserver(es => { for (const e of es) { const c = e.target.closest('.card'); if (c) c.style.setProperty('--head-h', e.target.offsetHeight + 'px'); } });
+    document.querySelectorAll('.card.sheet > .sheet-head').forEach(h => headRO.observe(h));
+  }
   const openShop = tab => { if (canUseMenus()) Shop.open(tab); };
 
   $('#btn-place').addEventListener('click', openMap);

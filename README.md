@@ -1406,6 +1406,21 @@ lake, a tank that keeps missing about 38 frames a second renders at a lower reso
 
 ### Interface
 
+**On a phone, everything is in reach.** Every menu fits the screen, and its header (the title, the
+wallet and the close button) stays pinned at the top with its tabs just beneath, so only the contents
+scroll and closing is always one tap. The common things are where the thumb expects them:
+
+- **A catch** keeps Keep, Sell and Release in one row pinned along the card's foot, whatever the fish.
+- **The market:** each item is a slim row with its button beside it, so every bait's Buy is on the
+  first screen. A section's note is cut to two lines (a tap shows the rest). Gear comes two to a row
+  with its theme filters on one sliding line, and Rods, Bobbers and Lines open at your next upgrade
+  (the tier after what you're using); scrolling up shows your kit and the tiers before. The market
+  always opens at the top of its section.
+- **The scrapbook** sets three medals to a row; **the journal** three fish to a row, under a compact
+  tally, with a row of the rarities (on every screen) that jumps to each and stays pinned as you
+  scroll; **the map** shows shorter views of each water.
+- In the aquarium, a fish's card docks along the foot of the sheet (see [The aquarium](#the-aquarium)).
+
 The interface is made of four materials, lit from above like the scenes, so it feels set into the
 world rather than laid over it:
 
