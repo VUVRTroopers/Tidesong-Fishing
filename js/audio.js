@@ -1040,6 +1040,22 @@ const Sound = (() => {
       pluck(midi(tr(72)), { t: 0.2, gain: 0.02, dur: 1.5, wet: 0.35 });
       pluck(midi(tr(79)), { t: 0.48, gain: 0.014, dur: 1.4, wet: 0.35 });
     },
+    /* A glimpse of the fish on the line (js/game.js): 'out', the water tearing as it breaks the surface;
+       'top', a soft glassy run up the water's chord at the top of its leap, longer the rarer the fish;
+       'in', a deep plunge as it dives back. */
+    breach(part = 'out', tier = 2) {
+      const s = 0.85 + 0.12 * tier;
+      if (part === 'out') {
+        noise({ type: 'bandpass', f: 700, f1: 2600, fTime: 0.22, q: 0.7, a: 0.01, d: 0.3, gain: 0.07 * s, wet: 0.2 });
+        splashFx(0.55 * s, { pan: rand(-0.2, 0.2) });
+      } else if (part === 'top') {
+        const run = [0, 4, 7, 12, 16, 19], n = 2 + Math.min(4, tier);
+        for (let i = 0; i < n; i++) bell(midi(tr(79 + run[i])), { t: i * 0.06, gain: 0.011, dur: 1.5, partials: GLASS, pan: (i / Math.max(1, n - 1) - 0.5) * 0.6, wet: 0.5, beat: false });
+      } else {
+        osc(92, { a: 0.004, d: 0.24, glide: 52, glideTime: 0.2, gain: 0.07 * s, lp: 380, wet: 0.08 });
+        splashFx(1.05 * s, { t: 0.01, pan: rand(-0.2, 0.2) });
+      }
+    },
     /* a sticker stuck on the glass: the backing peeled away, a little pat, and a bright pop */
     sticker() {
       noise({ type: 'bandpass', f: 2400, f1: 5200, fTime: 0.12, q: 1.4, a: 0.005, d: 0.12, gain: 0.03, wet: 0.1 });

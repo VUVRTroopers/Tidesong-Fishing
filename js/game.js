@@ -557,6 +557,8 @@
     };
     G.acc = 0;
     G.entry = bobPos();
+    G.breach = null;
+    G.reel.glimpse = planGlimpse();
     setPrompt('');
     G.reel.fx = { s: 1, v: 0, step: -1, flash: 0, d: 0, beat: 0, t: 0 };
     updateReelUI(0);
@@ -639,6 +641,7 @@
   }
 
   function landFish() {
+    G.breach = null;
     Sound.stopReel('land');
     const { id, rarity } = G.hooked;
     const R = RARITIES[rarity];
@@ -706,6 +709,186 @@
     setPrompt('It got away…');
   }
 
+
+  /* ================= A glimpse of the fish =================
+     Now and then, in a fight with an Epic, Legendary or Extreme fish, the fish breaks the surface for a
+     moment: a brief, deliberate glimpse of what is on the line, timed to the fight's turning points so
+     it draws the player in rather than distracting them. It never changes the fight: the meter, the
+     band and the golden marker go on exactly as they would.
+     - Whether: once per fight at most, and not every fight (GLIMPSE.chance, rolled as the fight begins;
+       never with reduced motion).
+     - When: not in the first few seconds, and then at the first of these moments: closing in (the ring
+       past 70%: one last bid for freedom), nearly lost (the ring draining toward the edge, the fish out of
+       the band, after it had been well up or the fight has gone on a while: it leaps to throw the hook,
+       straight away), or a long, even fight
+       (past 16 seconds). Then it waits for the start of a surge on the meter, so the leap runs with the
+       chase, the way the marker is already going.
+     - What: the fish itself (its shimmer form too) noses out of the water where the line goes in, arcs
+       up with a shake of its head and a beat of its tail, lit by the lake's light, with a soft glow of
+       its rarity, and dives back in near where the line now enters. The line lifts out of the water to
+       its mouth. Spray as it leaves, drops from its tail, a crown of spray and rings where it goes back;
+       its shadow below is gone while it is in the air.
+     - The call: at the top of the leap, a word in its rarity's colour, as anyone watching would shout:
+       "It's a Dragon Fish!" for a fish in your journal, "What is that?!" for one you have never caught.
+     - If the ring fills while it is in the air, the landing waits for the splash (under a second) and
+       the hoist bursts out from there; if it gets away while in the air, it finishes its leap, free. */
+  const GLIMPSE = { chance: [0, 0, 0.45, 0.65, 0.85], after: 5, close: 0.7, long: 16, surge: 0.35, wait: 1.4 };
+  function planGlimpse() {
+    const tier = RARITIES[G.hooked.rarity].tier;
+    return { want: !UIFX.reduced() && (G.forceGlimpse || Math.random() < GLIMPSE.chance[tier]), armed: null, done: false };
+  }
+  function glimpseTick(R) {
+    const P = R.glimpse;
+    if (!P || !P.want || P.done || G.breach) return;
+    if (!P.armed) {
+      if (R.el < GLIMPSE.after && !G.forceGlimpse) return;
+      const brink = (R.best > 0.42 || R.el > 8) && R.progress < REEL_ESCAPE + 0.1 && !R.inBand;
+      const close = R.progress > GLIMPSE.close;
+      const long = R.el > GLIMPSE.long && R.progress > 0.4;
+      if (brink || close || long || G.forceGlimpse) P.armed = { at: R.el, why: brink ? 'brink' : close ? 'close' : 'long' };
+      return;
+    }
+    // too late now (it is all but in), or the moment has come: the start of a surge
+    if (R.progress > 0.95) { P.done = true; return; }
+    // (slipping away, it goes almost at once: there may be no time to wait)
+    if (Math.abs(R.fish.v) > GLIMPSE.surge || R.el - P.armed.at > (P.armed.why === 'brink' ? 0.35 : GLIMPSE.wait)) { P.done = true; G.forceGlimpse = false; startBreach(R); }
+  }
+  // the fish's length on screen where the line goes in, as the hoist would show it (see showLen)
+  function breachLen(y) {
+    const f = camF(), Ze = Math.min(25, f * HC.eye / Math.max(6, y - L.horizon));
+    // (a little larger than life at that distance, so a glimpse can be read)
+    return clamp(1.5 * showLen(G.hooked.fish || {}) * f / Ze, L.m * 0.11, L.m * 0.24);
+  }
+  function startBreach(R) {
+    const tier = RARITIES[G.hooked.rarity].tier, e = G.entry, len = breachLen(e.y);
+    const dir = Math.abs(R.fish.v) > 0.05 ? Math.sign(R.fish.v) : G.facing || 1;
+    G.breach = {
+      t: 0, dur: 0.9 + 0.05 * (tier - 2), x0: e.x, wy: e.y, dir, len, tier,
+      // a short, tall leap: about its own length forward (kept on the screen), its height a little more
+      run: len * 1.1 * (clamp(e.x + dir * len * 1.4, L.m * 0.08, W - L.m * 0.08) === e.x + dir * len * 1.4 ? 1 : -1),
+      hgt: len * (1.05 + 0.15 * (tier - 2)) * (L.portrait ? 0.85 : 1), k: -1, out: false, top: false, back: false, shed: 0,
+      known: !!save.caught[G.hooked.id] && save.caught[G.hooked.id].n > 0, name: SPECIES[G.hooked.id].name,
+    };
+  }
+  // where it is in its leap (k: 0 leaving the water, 1 back in; it begins and ends a little below)
+  function breachAt(B) {
+    const k = lerp(-0.2, 1.2, clamp(B.t / B.dur, 0, 1)), kk = clamp(k, 0, 1);
+    const go = B.dir * B.run, x = B.x0 + go * kk, y = B.wy - 4 * B.hgt * k * (1 - k);
+    // nose up as it leaves, level at the top, nose down going back in; and a shake of its head up there
+    const shake = Math.sin(B.t * 27) * 0.2 * Math.sin(kk * Math.PI);
+    return { k, x, y, ang: Math.atan2(-4 * B.hgt * (1 - 2 * k), Math.abs(go)) + shake, face: go >= 0 ? 1 : -1 };
+  }
+  function stepBreach(dt) {
+    const B = G.breach;
+    if (!B) return;
+    B.t += dt;
+    const P = breachAt(B), ps = Math.sqrt(L.m / 700) * (0.9 + 0.12 * B.tier);
+    if (!B.out && P.k >= 0) {
+      B.out = true;
+      // it tears out of the water: a cone of spray thrown up after it
+      for (let i = 0; i < 14; i++) G.drops.push({ x: P.x + rand(-0.25, 0.25) * B.len, y: B.wy, vx: rand(-110, 110) * ps + B.dir * 40, vy: -rand(180, 380) * ps, t: 0, floor: B.wy + 2, r: rand(1.2, 2.8) * ps });
+      ripple(P.x, B.wy, 2, 0.9 + 0.15 * B.tier);
+      Sound.play('breach', 'out', B.tier);
+      buzz('splash');
+    }
+    if (!B.top && P.k >= 0.5) { B.top = true; B.callT = G.t; Sound.play('breach', 'top', B.tier); }
+    if (P.k > 0.05 && P.k < 0.95 && (B.shed -= dt) <= 0) {
+      // drops shed from its tail in the air
+      B.shed = 0.03;
+      const tx = P.x - P.face * Math.cos(P.ang) * B.len * 0.45, ty = P.y + Math.sin(P.ang) * B.len * 0.45;
+      G.drops.push({ x: tx, y: ty, vx: rand(-40, 40), vy: rand(-60, 20), t: 0, floor: B.wy + 2, r: rand(1, 2) * ps });
+    }
+    if (!B.back && P.k >= 1) {
+      B.back = true;
+      splash({ x: P.x, y: B.wy }, 1.1 + 0.2 * B.tier);
+      for (let i = 0; i < 10; i++) G.drops.push({ x: P.x + rand(-0.3, 0.3) * B.len, y: B.wy, vx: rand(-60, 60) * ps, vy: -rand(220, 420) * ps, t: 0, floor: B.wy + 2, r: rand(1.4, 3) * ps });
+      ripple(P.x, B.wy, 3, 1.2 + 0.2 * B.tier);
+      Sound.play('breach', 'in', B.tier);
+    }
+    if (B.t >= B.dur && (!B.callT || G.t - B.callT > 1.6)) G.breach = null;
+  }
+  // in the air (it has left the water and not yet gone back): for the line, the shadow and the landing
+  const airborne = () => !!G.breach && G.breach.out && !G.breach.back;
+  function breachMouth() {
+    const B = G.breach, P = breachAt(B), r = B.len * 0.47;
+    return { x: P.x + P.face * Math.cos(P.ang) * r, y: P.y - Math.sin(P.ang) * r };
+  }
+  function drawBreach() {
+    const B = G.breach;
+    if (!B || B.t >= B.dur) { if (B) drawCall(B); return; }
+    const P = breachAt(B), wy = B.wy, len = B.len, id = G.hooked ? G.hooked.id : null;
+    if (!id) return;
+    const v = (G.hooked.fish && G.hooked.fish.v) || 0, col = RARITIES[G.hooked.rarity].color;
+    const air = P.y < wy + len * 0.6;
+    if (!air && P.k > 0.5) { drawCall(B); return; }
+    // the body: a beat of its tail, and the whole of it curling a little with the flight
+    const bend = { curl: 0.18 * Math.sin(B.t * 9) - 0.12 * (P.k - 0.5), amp: 0.32, wave: B.t * 24 };
+    const B2 = FishGL.ok ? fishBitmap(id, G.t, len * 0.92 * 0.9 / (FishArt.BOX[id][1] - FishArt.BOX[id][0]), lightFor(lit, P.ang, P.face), bend, { gloss: 1.9, shine: 0.75, v }) : null;
+    const place = () => { ctx.translate(P.x, P.y); ctx.scale(P.face, 1); ctx.rotate(P.ang); };
+    const body = () => {
+      if (B2) drawBitmap(ctx, B2);
+      else FishArt.drawFitted(ctx, id, G.t, 0, 0, len, len * 0.6, {});
+    };
+    // a soft glow of its rarity about it in the air
+    if (P.y < wy && B.tier >= 2) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const a = 0.1 + 0.05 * B.tier, R = len * 0.85, g = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, R);
+      g.addColorStop(0, FishArt.hexA(col, a)); g.addColorStop(0.5, FishArt.hexA(col, a * 0.35)); g.addColorStop(1, FishArt.hexA(col, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(P.x, P.y, R, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    // below the surface: a dim shape, rising into view and diving away
+    ctx.save();
+    ctx.beginPath(); ctx.rect(P.x - len * 2, wy, len * 4, len * 2); ctx.clip();
+    ctx.globalAlpha = 0.3 * clamp(1.3 - Math.max(0, P.y - wy) / (len * 0.8), 0, 1);
+    ctx.translate(0, wy); ctx.scale(1, 0.72); ctx.translate(0, -wy);
+    place(); body();
+    ctx.restore();
+    if (P.y - len < wy) {
+      // its reflection, fading as it rises
+      ctx.save();
+      ctx.beginPath(); ctx.rect(P.x - len * 2, wy, len * 4, len * 3); ctx.clip();
+      ctx.globalAlpha = 0.22 * Math.max(0, 1 - (wy - P.y) / (len * 2.2));
+      ctx.translate(0, wy * 2); ctx.scale(1, -1);
+      place(); body();
+      ctx.restore();
+      // in the air
+      ctx.save();
+      ctx.beginPath(); ctx.rect(P.x - len * 2, P.y - len * 2, len * 4, wy - (P.y - len * 2)); ctx.clip();
+      place(); body();
+      ctx.restore();
+      // a bright line of water where it cuts the surface
+      if (Math.abs(P.y - wy) < len * 0.5) {
+        const w = len * 0.32 * (1 - Math.abs(P.y - wy) / (len * 0.5));
+        ctx.fillStyle = 'rgba(235,248,255,0.75)';
+        ctx.beginPath(); ctx.ellipse(P.x, wy, w, Math.max(1, w * 0.18), 0, 0, TAU); ctx.fill();
+      }
+    }
+    drawCall(B);
+  }
+  // the call, as anyone watching would shout it: rises a little and fades
+  function drawCall(B) {
+    if (!B.callT) return;
+    const age = G.t - B.callT, life = 1.7;
+    if (age > life) return;
+    const a = Math.min(1, age / 0.14) * (age > life - 0.5 ? (life - age) / 0.5 : 1);
+    const name = B.name, txt = B.known ? `It's ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}!` : 'What is that?!';
+    const sz = Math.round(clamp(L.m * 0.034, 17, 28)), col = RARITIES[G.hooked ? G.hooked.rarity : 'epic'].color;
+    const x = clamp(B.x0 + B.dir * B.run * 0.5, sz * 5, W - sz * 5), y = clamp(B.wy - B.hgt - B.len * 0.55 - age * sz * 0.7, sz * 3.2, H - sz * 2);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = `italic 600 ${sz}px Fraunces, Georgia, serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, sz * 0.2); ctx.strokeStyle = 'rgba(6,12,22,0.7)';
+    ctx.strokeText(txt, x, y);
+    ctx.shadowColor = col; ctx.shadowBlur = sz * 0.6;
+    ctx.fillStyle = '#fffaf0';
+    ctx.fillText(txt, x, y);
+    ctx.shadowBlur = 0; ctx.globalAlpha = a * 0.55; ctx.fillStyle = col;
+    ctx.fillText(txt, x, y);
+    ctx.restore();
+  }
+
   function startRetrieve() {
     if (G.phase === 'waiting') for (const S of SHOAL) if (LOOKING.has(S.mode) || S.taker) leave(S);
     G.retrieve = { from: bobPos() };
@@ -719,7 +902,7 @@
     if (G.land) endTada(G.land);
     G.timeScale = 1;
     if (FS) { FS.mode = 'sink'; FS.gone = true; FS = null; }
-    G.hooked = null; G.reel = null; G.land = null; G.cast = null; G.wait = null;
+    G.hooked = null; G.reel = null; G.land = null; G.cast = null; G.wait = null; G.breach = null;
     G.biteFx = null; G.staged = false; G.enterAt = null;
     ui.prompt.classList.remove('alert');
     ui.reel.hidden = true;
@@ -980,6 +1163,7 @@
   function hookedTarget(S, dt) {
     const p = G.phase, len = shadowLen(S);
     if (p === 'bite') return Object.assign(circling(S, dt, true), { alpha: 0.62, depth: 0.22, swing: 0.9, beat: 6, fade: 2 });
+    if (p === 'reeling' && G.reel && G.breach && !G.breach.back) return { tx: S.x, ty: S.y, ta: S.a, follow: 4, alpha: 0, depth: 0.4, swing: 0.6, beat: 8, fade: 14 };
     if (p === 'reeling' && G.reel) {
       const v = G.reel.fish.v;
       const ta = (G.facing > 0 ? 0 : Math.PI) + Math.sin(G.t * 1.3) * 0.25 + clamp(v, -1, 1) * 0.15 * G.facing;
@@ -1272,9 +1456,9 @@
         G.acc += dt;
         while (G.acc >= STEP) { stepReel(STEP); G.acc -= STEP; }
         const tgt = entryTarget();
-        const k = 1 - Math.exp(-dt * 9);
-        G.entry.x += (tgt.x - G.entry.x) * k;
-        G.entry.y += (tgt.y - G.entry.y) * k;
+        const k = 1 - Math.exp(-dt * (G.breach && G.breach.back ? 4 : 9));
+        if (G.breach && !G.breach.back) { const P = breachAt(G.breach); G.entry.x = P.x; G.entry.y = G.breach.wy; }
+        else { G.entry.x += (tgt.x - G.entry.x) * k; G.entry.y += (tgt.y - G.entry.y) * k; }
         if (Math.abs(R.fish.v) > 0.12) G.facing = R.fish.v > 0 ? 1 : -1;
         R.splashT -= dt;
         if (R.splashT <= 0 && Math.abs(R.fish.v) > 0.45) {
@@ -1283,6 +1467,8 @@
           R.splashT = rand(0.25, 0.5);
         }
         if (holding()) G.spin += dt * 16;
+        glimpseTick(R);
+        stepBreach(dt);
         lineStrain(R, dt);
         Sound.updateReel(dt, {
           tire: R.strainShown,
@@ -1291,12 +1477,14 @@
           speed: clamp(Math.abs(R.fish.v), 0, 1), fishPos: R.fish.shown,
         });
         updateReelUI(dt);
-        if (R.progress >= 1) landFish();
+        // (a fish in the air when the ring fills is landed as it splashes back: the hoist bursts out there)
+        if (R.progress >= 1 && !airborne()) landFish();
         else if (R.progress < REEL_ESCAPE && R.el > REEL_GRACE) escapeFish();
         break;
       }
       case 'landing': stepHoist(dt); break;
       case 'escaped':
+        stepBreach(dt);
         if (G.pt >= 1.3) startRetrieve();
         break;
       case 'retrieving':
@@ -1378,6 +1566,7 @@
     const landing = G.phase === 'landing';
     if (landing && !G.land.calm) { G.land.pose = hoistPose(); G.land.bmp = hoistBitmap(); }
     drawLine(gpu);
+    if (G.breach && (G.phase === 'reeling' || G.phase === 'escaped')) drawBreach();
     drawDrops();
     if (landing) { drawHoistWater(); if (G.land.calm) drawLeap(); }
     Scenes.drawFront(ctx, L, G.t);
@@ -1518,6 +1707,7 @@
       case 'reeling': {
         const e = G.entry, r = bobR();
         const quiver = Math.sin(G.t * 47) * 0.6;
+        if (airborne() && breachAt(G.breach).y < G.breach.wy) { line(tip, breachMouth(), -L.m * 0.012); break; }
         // under the surface the line runs on, faint and bent by the water, down to the fish
         const hd = FS ? shadowHead() : e;
         ctx.strokeStyle = 'rgba(220,236,240,0.22)'; ctx.lineWidth = 1;
@@ -4131,6 +4321,10 @@
     },
     // win the fight on the line now (to see a landing)
     land() { if (G.phase === 'reeling' && G.reel) { G.reel.progress = 2; return 'Landing'; } return 'No fish on the line'; },
+    __lose() { if (G.reel) { G.reel.progress = REEL_ESCAPE - 0.01; G.reel.el = Math.max(G.reel.el, REEL_GRACE + 0.1); } },
+    __glimpse() { const R = G.reel; return R && R.glimpse && { want: R.glimpse.want, done: R.glimpse.done, why: R.glimpse.armed && R.glimpse.armed.why, at: R.glimpse.armed && +R.glimpse.armed.at.toFixed(1) }; },
+    __breach() { return G.breach && { t: +G.breach.t.toFixed(3), k: +breachAt(G.breach).k.toFixed(3), len: Math.round(G.breach.len), hgt: Math.round(G.breach.hgt) }; },
+    glimpse() { G.forceGlimpse = true; if (G.reel && G.reel.glimpse) Object.assign(G.reel.glimpse, { want: true, done: false, armed: null }); return 'The fish will show itself in this fight (or the next)'; },
     hookRarity(r) { const ids = SPECIES_ORDER.filter(id => SPECIES[id].rarity === r); if (ids.length) G.forced = ids[Math.floor(Math.random() * ids.length)]; return G.forced; },
     addXp(n) { save.xp += n; persist(); updateHUD(); },
     addPearls(n) { save.pearls += n; persist(); updateHUD(); },

@@ -213,6 +213,40 @@ more often, dart across the slider and thrash in place.
 
 The first catch of each species earns a discovery bonus.
 
+### A glimpse of the fish
+
+Now and then, in a fight with an Epic, Legendary or Extreme fish, the fish breaks the surface for a
+moment: a brief glimpse of what is on the line, timed to the fight's turning points. It never touches
+the fight itself: the slider, the band and the golden marker carry on exactly as they would.
+
+- **Not too often:** at most once a fight, and not every fight (about 45% of Epic fights, 65% of
+  Legendary and 85% of Extreme, decided as the fight begins), and never with reduced motion.
+- **At the turning points:** never in the first five seconds, then at the first of these. **Closing
+  in:** the ring passes 70%, and the fish makes one last bid for freedom. **Nearly lost:** the ring
+  drains toward the edge with the fish outside your band (once it had been well up, or the fight has
+  gone on a while), and it leaps to throw the hook, straight away. **A long, even fight:** past 16
+  seconds. Otherwise it waits for the start of a surge on the slider, so the leap goes the way the
+  golden marker is already going.
+- **What you see:** the fish itself (in its shimmer form, if it has one), lit by the water's light,
+  noses out where the line goes in, a little larger than life so it can be read at a distance. It
+  arcs up about its own length forward and a little more than that high, shaking its head and beating
+  its tail at the top, with a soft glow of its rarity, and dives back in. The line lifts out of the
+  water to its mouth, its shadow below is gone, spray follows it up, drops fall from its tail, and it
+  goes back in a crown of spray and rings. Then the point where the line meets the water glides back
+  to where the fight has the fish.
+- **The call:** at the top of its leap, a word in its rarity's colour, as anyone watching would shout
+  it: "It's a Dragon Fish!" for a fish already in your journal, or "What is that?!" for one you have
+  never caught (its name waits for the catch card).
+- **Sound:** the water tearing as it leaves, a soft glassy run up the water's chord at the top (longer
+  the rarer the fish) and a deep plunge as it goes back.
+- **If the ring fills while it is in the air,** the landing waits for its splash (under a second), and
+  the hoist bursts out from there. **If it gets away while in the air,** the line springs back and the
+  fish finishes its leap, free.
+
+Played by a simulated angler over many fights: a strong player sees it as the ring closes in, most
+often a few seconds before the catch; a weaker one, as the ring drains and the fish is about to get
+away, or in a long fight.
+
 ### Why fights tire
 
 Before the tiring line, a legendary or extreme fish fought with gear just short of what it needed
@@ -1768,6 +1802,7 @@ In the browser console:
 | `Tidesong.hook('dolphin')` | The next bite is that species (any id from `SPECIES`) |
 | `Tidesong.hookRarity('epic')` | The next bite is a random species of that rarity |
 | `Tidesong.land()` | Wins the fight on the line now, to see a landing |
+| `Tidesong.glimpse()` | The fish on the line (or the next one) shows itself as soon as it can, whatever its rarity |
 | `Tidesong.aim()` | The next cast comes down on something floating in this water; `Tidesong.aim(0.6, 0.3)` aims it at a point (across, and down from the horizon) |
 | `Tidesong.addXp(500)` | Grants XP |
 | `Tidesong.addPearls(1000)` | Grants Moonpearls |
