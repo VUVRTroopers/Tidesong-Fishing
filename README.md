@@ -234,9 +234,6 @@ the fight itself: the slider, the band and the golden marker carry on exactly as
   water to its mouth, its shadow below is gone, spray follows it up, drops fall from its tail, and it
   goes back in a crown of spray and rings. Then the point where the line meets the water glides back
   to where the fight has the fish.
-- **The call:** at the top of its leap, a word in its rarity's colour, as anyone watching would shout
-  it: "It's a Dragon Fish!" for a fish already in your journal, or "What is that?!" for one you have
-  never caught (its name waits for the catch card).
 - **Sound:** the water tearing as it leaves, a soft glassy run up the water's chord at the top (longer
   the rarer the fish) and a deep plunge as it goes back.
 - **If the ring fills while it is in the air,** the landing waits for its splash (under a second), and

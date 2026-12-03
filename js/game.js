@@ -728,8 +728,6 @@
        its rarity, and dives back in near where the line now enters. The line lifts out of the water to
        its mouth. Spray as it leaves, drops from its tail, a crown of spray and rings where it goes back;
        its shadow below is gone while it is in the air.
-     - The call: at the top of the leap, a word in its rarity's colour, as anyone watching would shout:
-       "It's a Dragon Fish!" for a fish in your journal, "What is that?!" for one you have never caught.
      - If the ring fills while it is in the air, the landing waits for the splash (under a second) and
        the hoist bursts out from there; if it gets away while in the air, it finishes its leap, free. */
   const GLIMPSE = { chance: [0, 0, 0.45, 0.65, 0.85], after: 5, close: 0.7, long: 16, surge: 0.35, wait: 1.4 };
@@ -767,7 +765,6 @@
       // a short, tall leap: about its own length forward (kept on the screen), its height a little more
       run: len * 1.1 * (clamp(e.x + dir * len * 1.4, L.m * 0.08, W - L.m * 0.08) === e.x + dir * len * 1.4 ? 1 : -1),
       hgt: len * (1.05 + 0.15 * (tier - 2)) * (L.portrait ? 0.85 : 1), k: -1, out: false, top: false, back: false, shed: 0,
-      known: !!save.caught[G.hooked.id] && save.caught[G.hooked.id].n > 0, name: SPECIES[G.hooked.id].name,
     };
   }
   // where it is in its leap (k: 0 leaving the water, 1 back in; it begins and ends a little below)
@@ -791,7 +788,7 @@
       Sound.play('breach', 'out', B.tier);
       buzz('splash');
     }
-    if (!B.top && P.k >= 0.5) { B.top = true; B.callT = G.t; Sound.play('breach', 'top', B.tier); }
+    if (!B.top && P.k >= 0.5) { B.top = true; Sound.play('breach', 'top', B.tier); }
     if (P.k > 0.05 && P.k < 0.95 && (B.shed -= dt) <= 0) {
       // drops shed from its tail in the air
       B.shed = 0.03;
@@ -805,7 +802,7 @@
       ripple(P.x, B.wy, 3, 1.2 + 0.2 * B.tier);
       Sound.play('breach', 'in', B.tier);
     }
-    if (B.t >= B.dur && (!B.callT || G.t - B.callT > 1.6)) G.breach = null;
+    if (B.t >= B.dur) G.breach = null;
   }
   // in the air (it has left the water and not yet gone back): for the line, the shadow and the landing
   const airborne = () => !!G.breach && G.breach.out && !G.breach.back;
@@ -815,12 +812,12 @@
   }
   function drawBreach() {
     const B = G.breach;
-    if (!B || B.t >= B.dur) { if (B) drawCall(B); return; }
+    if (!B || B.t >= B.dur) return;
     const P = breachAt(B), wy = B.wy, len = B.len, id = G.hooked ? G.hooked.id : null;
     if (!id) return;
     const v = (G.hooked.fish && G.hooked.fish.v) || 0, col = RARITIES[G.hooked.rarity].color;
     const air = P.y < wy + len * 0.6;
-    if (!air && P.k > 0.5) { drawCall(B); return; }
+    if (!air && P.k > 0.5) return;
     // the body: a beat of its tail, and the whole of it curling a little with the flight
     const bend = { curl: 0.18 * Math.sin(B.t * 9) - 0.12 * (P.k - 0.5), amp: 0.32, wave: B.t * 24 };
     const B2 = FishGL.ok ? fishBitmap(id, G.t, len * 0.92 * 0.9 / (FishArt.BOX[id][1] - FishArt.BOX[id][0]), lightFor(lit, P.ang, P.face), bend, { gloss: 1.9, shine: 0.75, v }) : null;
@@ -864,29 +861,6 @@
         ctx.beginPath(); ctx.ellipse(P.x, wy, w, Math.max(1, w * 0.18), 0, 0, TAU); ctx.fill();
       }
     }
-    drawCall(B);
-  }
-  // the call, as anyone watching would shout it: rises a little and fades
-  function drawCall(B) {
-    if (!B.callT) return;
-    const age = G.t - B.callT, life = 1.7;
-    if (age > life) return;
-    const a = Math.min(1, age / 0.14) * (age > life - 0.5 ? (life - age) / 0.5 : 1);
-    const name = B.name, txt = B.known ? `It's ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}!` : 'What is that?!';
-    const sz = Math.round(clamp(L.m * 0.034, 17, 28)), col = RARITIES[G.hooked ? G.hooked.rarity : 'epic'].color;
-    const x = clamp(B.x0 + B.dir * B.run * 0.5, sz * 5, W - sz * 5), y = clamp(B.wy - B.hgt - B.len * 0.55 - age * sz * 0.7, sz * 3.2, H - sz * 2);
-    ctx.save();
-    ctx.globalAlpha = a;
-    ctx.font = `italic 600 ${sz}px Fraunces, Georgia, serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, sz * 0.2); ctx.strokeStyle = 'rgba(6,12,22,0.7)';
-    ctx.strokeText(txt, x, y);
-    ctx.shadowColor = col; ctx.shadowBlur = sz * 0.6;
-    ctx.fillStyle = '#fffaf0';
-    ctx.fillText(txt, x, y);
-    ctx.shadowBlur = 0; ctx.globalAlpha = a * 0.55; ctx.fillStyle = col;
-    ctx.fillText(txt, x, y);
-    ctx.restore();
   }
 
   function startRetrieve() {
