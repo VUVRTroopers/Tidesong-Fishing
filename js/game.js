@@ -3810,6 +3810,11 @@
   }
 
   const canUseMenus = () => !['bite', 'reeling', 'landing'].includes(G.phase);
+  // what the game was doing when something went wrong (js/report.js): no names, no save
+  Report.setContext(() => {
+    const top = modalStack.length ? modalStack[modalStack.length - 1].id : null;
+    return { phase: G.phase, loc: save.loc, lvl: lvl().level, fish: save.net.length, tanks: save.netTier + 1, menu: top, gl: !!sceneMode(), tank: Tank.state ? Tank.state() : null, signed: !!Sync.uid };
+  });
   // each menu's header height, for the tabs pinned beneath it on a phone (index.html, "Phones")
   if (window.ResizeObserver) {
     const headRO = new ResizeObserver(es => { for (const e of es) { const c = e.target.closest('.card'); if (c) c.style.setProperty('--head-h', e.target.offsetHeight + 'px'); } });
@@ -3863,6 +3868,10 @@
         ${row('sound', 'Sound', 'Music and the sounds of the water', sw('sound', save.sound))}
       </div></section>
       ${appRowHTML(row)}
+      <section class="set-group"><h3>Help</h3><div class="set-list">
+        ${row('reports', 'Send problem reports', 'If something goes wrong, the game sends a short, anonymous note of what happened and on what kind of device (never your name or save), so it can be fixed.', sw('reports', !Report.off))}
+        ${row('replog', 'Problems on this device', `${Report.log().length ? `${Report.log().length} noted. Copy them to send by hand.` : 'None noted.'}`, `<button type="button" class="secondary-btn set-app" data-set="replog"${Report.log().length ? '' : ' disabled'}>Copy</button>`)}
+      </div></section>
       ${Sync.enabled ? '<section class="set-group"><h3>Account</h3><div class="set-list set-acct"><div class="sync-pane"></div></div></section>' : ''}
       <div class="set-foot"><button type="button" class="text-btn" data-set="reset">Back to the defaults</button></div>`;
   }
@@ -3886,7 +3895,7 @@
   // the switches and choices follow the settings in place (so each slides rather than redraws)
   function syncSettingsUI() {
     if ($('#m-settings').hidden) return;
-    const val = { gl: canGPU() && settings.gl, lite: settings.lite, motion: settings.motion === 'reduce', shake: settings.shake, sound: save.sound };
+    const val = { gl: canGPU() && settings.gl, lite: settings.lite, motion: settings.motion === 'reduce', shake: settings.shake, sound: save.sound, reports: !Report.off };
     setBody.querySelectorAll('.switch').forEach(b => b.setAttribute('aria-checked', String(!!val[b.dataset.set])));
     setBody.querySelectorAll('.seg').forEach(g => {
       const opts = [...g.querySelectorAll('button')], cur = g.dataset.seg === 'haptics' && !Haptics.supported ? 'off' : String(settings[g.dataset.seg]);
@@ -3899,6 +3908,13 @@
     const k = b.dataset.set;
     if (k === 'sound') { toggleSound(); return; }
     if (k === 'app') { Sound.play('click'); App.install(b); return; }
+    if (k === 'reports') { Report.off = !Report.off; Sound.play('click'); syncSettingsUI(); return; }
+    if (k === 'replog') {
+      Sound.play('click');
+      const txt = Report.text();
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it wherever you send it.', '#9fe3b0', 3000), () => toast('Couldn\'t copy here.', '#ff9a8a', 3000));
+      return;
+    }
     if (k === 'reset') Object.assign(settings, SET_DEFAULT);
     else if (b.dataset.v !== undefined) settings[k] = k === 'fps' ? Number(b.dataset.v) : b.dataset.v;
     else if (k === 'motion') settings.motion = settings.motion === 'reduce' ? 'device' : 'reduce';

@@ -1208,6 +1208,7 @@ const Tank = (() => {
     else flee(f, f.x - f.face * f.len, f.y, 1.2);
   }
   function flee(f, x, y, dur = 1, boost = 2.6) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) { x = f.x - f.face * U; y = f.y; }
     const dx = f.x - x, dy = f.y - y, d = Math.hypot(dx, dy) || 1, L = Math.max(f.len * 3, U * 18);
     go(f, 'flee', dur, f.x + dx / d * L, f.y + dy / d * L * 0.6, boost);
     if (f.int) endInt(f.int);
@@ -1751,6 +1752,7 @@ const Tank = (() => {
     if (f.tr.S && ['dart', 'flash'].includes(f.tr.react)) for (const o of fish) if (o !== f && o.id === f.id && Math.hypot(o.x - f.x, o.y - f.y) < f.len * 5 && isFree(o)) startReact(o, f.tr.react, x, y);
   }
   function startReact(f, kind, x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) { x = f.x; y = f.y; }
     f.react = { kind, t: 0, dur: RDUR[kind] || 1.4, x, y };
     switch (kind) {
       case 'dart': flee(f, x, y, 0.9, 2.8); f.react.dur = 1; break;
@@ -2035,6 +2037,7 @@ const Tank = (() => {
       if (!L || L.ph !== 'shimmy' || f.alpha < 0.5) continue;
       const k = Math.min(1, L.t / 0.95), e = k * k * (3 - 2 * k), x = f.x - f.flip * f.len * 0.04, y = f.y + f.hh * 0.62 + Math.sin(T * 9) * U * 0.08;
       const col = (RARITIES[f.sp.rarity] || RARITIES.rare).color, r = U * (0.35 + 0.55 * e);
+      if (!Number.isFinite(x + y + r) || r <= 0) continue;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4.5);
       g.addColorStop(0, `rgba(255,250,240,${0.55 * e})`); g.addColorStop(0.4, `rgba(240,230,255,${0.22 * e})`); g.addColorStop(1, 'rgba(240,230,255,0)');
@@ -2352,6 +2355,7 @@ const Tank = (() => {
       const c = col || '#fff2c8', zs = 1 - f.z * 0.2;
       let x = f.x, y = f.y, r = f.len * 0.9 * zs;
       if (f.id === 'anglerfish') { x = f.x + f.flip * f.dw * 0.48 * zs; y = f.y - f.dh * 0.42 * zs; r = f.len * 0.45; }
+      if (!Number.isFinite(x + y + r + f.glow + f.alpha) || r <= 0) continue;
       const pulse = 0.85 + 0.15 * Math.sin(T * 2.2 + f.uid);
       const gr = ctx.createRadialGradient(x, y, 0, x, y, r * (1 + f.glow * 0.6));
       gr.addColorStop(0, TankEnv.rgba(c, 0.34 * g * pulse * f.alpha)); gr.addColorStop(1, TankEnv.rgba(c, 0));
@@ -2642,7 +2646,6 @@ const Tank = (() => {
     T += dt;
     TankEnv.step(sc, dt, T, envApi);
     Deco.step(sc, dt, T, envApi);
-    accrue(dt / 3600, true);
     stepHold(dt);
     stepLilies(dt);
     stepLilyLink(dt);
@@ -4029,7 +4032,9 @@ const Tank = (() => {
       },
     };
   }
-  function visit(snap, hooks) {
+  // (named apart from visit(f, p) above, a fish visiting a place in its tank: two functions of one name
+  // in the same scope, and the later silently replaces the earlier)
+  function visitFriend(snap, hooks) {
     if (!api || isOpen || GV) return false;
     const real = api, gs = guestSave(snap), g = Object.create(real);
     Object.defineProperty(g, 'save', { get: () => gs });
@@ -4229,21 +4234,63 @@ const Tank = (() => {
   }
   /* If anything in the aquarium goes wrong, say so once in the console, put every fish back somewhere
      sensible in its tank, and carry on: a bug here must never stop the game. */
-  let failedOnce = false, lilyT = 0;
+  let failedOnce = false, lilyT = 0, errRun = 0, rebuilt = 0;
   function frame(dt) {
-    try { frameInner(dt); } catch (e) {
+    try { frameInner(dt); errRun = 0; } catch (e) {
+      errRun++;
       if (!failedOnce) { failedOnce = true; console.error('Aquarium recovered from an error:', e); }
+      // every problem is reported (once a session each: js/report.js), with what the aquarium was doing
+      if (typeof Report !== 'undefined') Report.tank(e, { run: errRun, tank: state() });
       rescueFish();
+      // the same failure frame after frame would freeze the tank: build the scene afresh from the save
+      if (errRun >= 12) {
+        if (typeof Report !== 'undefined') Report.freeze('aquarium', e, { tank: state(), rebuilt });
+        errRun = 0; rebuilt++;
+        try { rebuild(); } catch (e2) { console.error('Aquarium could not rebuild:', e2); }
+      }
     }
   }
-  function rescueFish() {
+  function rebuild() {
+    for (const I of ints.slice()) { try { endInt(I); } catch (e) { /* gone */ } }
+    ints.length = 0;
+    sel = null; down = null; drag = null; hold = null; moving = null; placing = null; decorMoving = null; hatch = null; lilyLink = null;
+    swapClean();
+    layout(); renderUI();
+  }
+  // what the aquarium is doing, in a few words (for problem reports)
+  function state() {
+    return { open: isOpen, here, view, tanks: S ? tanks().length : 0, fish: fish.length, recs: api && api.save ? api.save.net.length : 0, sel: sel ? sel.id : null, moving: !!moving, decor: decorOpen, gift: giftOpen, placing: !!placing, visiting: !!GV, ints: ints.length, sc: !!sc, gl: !!(sc && sc.gl), drops: drops ? drops.length : 0 };
+  }
+  // back to an open aquarium after time away (the phone asleep): settle it, and show what came of it
+  function catchUp(now) {
+    settle(now);
+    materialize(here, true);
+    if (sc) { for (const d of drops) if (d.row === undefined) place(d); popBorn(); }
+    if (sc) syncFish(null);
+    renderUI();
+  }
+  const lost = f => !Number.isFinite(f.x + f.y + f.vx + f.vy + f.tx + f.ty + f.z);
+  function rescueFish(only) {
     if (!sc) return;
     for (const f of fish) {
+      if (only && !lost(f)) continue;
       if (!Number.isFinite(f.x) || !Number.isFinite(f.y)) { f.x = (sc.swim.x0 + sc.swim.x1) / 2; f.y = (sc.swim.y0 + floorAt(f.x)) / 2; }
       f.vx = Number.isFinite(f.vx) ? f.vx : 0; f.vy = Number.isFinite(f.vy) ? f.vy : 0;
+      if (!Number.isFinite(f.z)) f.z = 0.3;
+      if (!Number.isFinite(f.tz)) f.tz = f.z;
+      if (!Number.isFinite(f.tx) || !Number.isFinite(f.ty)) { f.tx = f.x; f.ty = f.y; f.state = 'idle'; f.st = 0; f.dur = 1; }
       if (f.free) { f.free = false; f.above = false; f.hopY = undefined; }
+      if (only) { f.react = null; if (f.int) { try { endInt(f.int); } catch (e) { /* already ending */ } } }
       clampPos(f);
     }
+  }
+  // a fish that lost its place (a number that is not one) is put back before it is drawn, and before it
+  // can pass it on to its neighbours; and it is reported, with what it was doing, so the cause is found
+  function checkFish() {
+    const bad = fish.find(lost);
+    if (!bad) return;
+    if (typeof Report !== 'undefined') Report.tank(new Error('A fish lost its place'), { st: bad.state, react: bad.react && bad.react.kind, int: bad.int && bad.int.kind, free: !!bad.free, lay: bad.lay && bad.lay.ph, poi: !!bad.poi, tank: state() });
+    rescueFish(true);
   }
   function frameInner(dt) {
     if (!api) return;
@@ -4257,9 +4304,23 @@ const Tank = (() => {
       return;
     }
     dt = Math.min(dt, 0.05);
+    // (an open aquarium always has its scene: one cleared to be built afresh is built before the fish move)
+    if (!sc) { layout(); if (!sc) return; }
     if (!document.hidden) govern(dt);
+    /* The fish make pearls by the clock, not by the frame: however slowly the page draws, and however long
+       it was stopped (a phone put to sleep with the aquarium open, a tab in the background), the time
+       counts. A gap of more than a few seconds is time away, settled as if you had come back to the
+       aquarium: what the fish made, and the friendships, and on the sand when it is a batch. */
+    {
+      const now = Date.now(), gap = now - (S.last || now);
+      if (!GV && gap > 4000) catchUp(now);
+      else if (gap > 0) accrue(gap / 3600e3, true);
+      S.last = now;
+    }
     bake(6);
     update(dt);
+    checkFish();
+    if (!sc) return;
     if (view === 'tank') {
       render();
       if (sc.gl) {
@@ -4268,7 +4329,6 @@ const Tank = (() => {
         if (!TankGL.render(cv, T, ptr)) { glOn = false; sc = null; layout(); }
       }
     }
-    S.last = Date.now();
     if ((lilyT -= dt) <= 0) { lilyT = 20; tickLilies(); tickRubs(); if (ruffNew) { ruffNew = false; renderUI(); if (!S.ruffleIntro && fish.some(f => moodOf(f.rec).rivals.length)) ruffleIntro(1500); } }
     if ((cardT -= dt) <= 0) {
       cardT = 0.5;
@@ -4448,8 +4508,9 @@ const Tank = (() => {
     pending: () => (GV ? Object.assign({}, GV.P, { gifts: (GV.real.save.tank.gifts || []).length }) : pending()),
     receiveGift,
     takeNews: () => (GV ? null : takeNews()),
-    visit, shareSnap, friendFed,
+    visit: visitFriend, shareSnap, friendFed,
     get visiting() { return !!GV; },
+    state,
     // breeding: the young waiting for a decision, and what becomes of them
     nursery: () => (GV ? GV.young : S ? nursery() : []), keepKid, dropKid, lilyIcon: LILY_SVG, lilyCount: () => (GV ? GV.real.save.moonlilies || 0 : api ? lilyCount() : 0), refreshHead: () => { if (isOpen) { renderHead(); cardSig = ''; renderCard(true); } },
     lilyPreview,
@@ -4481,6 +4542,6 @@ const Tank = (() => {
     decosIn: t => decosIn(t),
     get isOpen() { return isOpen; },
     /* for tests and the console */
-    _debug: { get S() { return S; }, moments: { playDate, parade, keepAway, zoomies, playScenery, mope, beg, passing, byUid }, events: evlog, sim(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) update(step); }, lay: uid => { const f = byUid(uid); if (f) { S.acc[uid] = Math.max(S.acc[uid] || 0, 3.2); return startLay(f); } }, get layQueue() { return [...layQueue].map(([u, q]) => [u, +q.t.toFixed(2)]); }, bond: (u1, u2, v) => { const a = byUid(u1), b = byUid(u2); if (a && b) addBond(a, b, v, true); }, get fish() { return fish; }, get sel() { return sel; }, get zone() { return cardZone; }, get sc() { return sc; }, get parts() { return parts; }, reactTo, startInteraction, select, feed, tapAt, collect, settle, pearlPos, sweep, accrue, bedValue, bedCap, tankRate, pending, baseYield, pearlSprite, moveFish, swapFish, switchTank, fishIn, placeDecor, decoJoy, get decor() { return sc && sc.decos; }, get here() { return here; }, get falling() { return falling.size; }, get lifted() { return lifted.size; } },
+    _debug: { get S() { return S; }, get T() { return T; }, moments: { playDate, parade, keepAway, zoomies, playScenery, mope, beg, passing, byUid }, events: evlog, sim(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) { accrue(step / 3600, true); update(step); } }, lay: uid => { const f = byUid(uid); if (f) { S.acc[uid] = Math.max(S.acc[uid] || 0, 3.2); return startLay(f); } }, get layQueue() { return [...layQueue].map(([u, q]) => [u, +q.t.toFixed(2)]); }, bond: (u1, u2, v) => { const a = byUid(u1), b = byUid(u2); if (a && b) addBond(a, b, v, true); }, get fish() { return fish; }, get sel() { return sel; }, get zone() { return cardZone; }, get sc() { return sc; }, get parts() { return parts; }, reactTo, startInteraction, select, feed, tapAt, collect, settle, pearlPos, sweep, accrue, bedValue, bedCap, tankRate, pending, baseYield, pearlSprite, moveFish, swapFish, switchTank, fishIn, placeDecor, decoJoy, get decor() { return sc && sc.decos; }, get here() { return here; }, get falling() { return falling.size; }, get lifted() { return lifted.size; } },
   };
 })();

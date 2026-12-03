@@ -46,6 +46,7 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - [Project structure](#project-structure)
 - [Tuning the game](#tuning-the-game)
 - [Installing it as an app](#installing-it-as-an-app)
+- [Problem reports](#problem-reports)
 - [Testing shortcuts](#testing-shortcuts)
 - [Browser support](#browser-support)
 
@@ -93,6 +94,8 @@ the helm, and nudges it.
 | Screen shake | The jolt of the view when a big fish breaks the water |
 | Vibration | Off, Soft (the default) or Strong: the buzz in your hand at the game's moments (below). Choosing a strength plays a sample. Greyed out where the device or browser can't vibrate |
 | Sound | Music and the sounds of the water |
+| Send problem reports | On (the default): if something goes wrong, a short note goes to the cloud so it can be fixed (see [Problem reports](#problem-reports)). Off: nothing is sent |
+| Problems on this device | How many problems this device has noted, and **Copy** to put them on the clipboard, to send by hand |
 
 The settings also hold the account panel (signing in and out, and copying a save), as described in
 [Playing on every device](#playing-on-every-device).
@@ -763,6 +766,12 @@ The game explains almost none of what follows; players find it by watching and t
     seconds apart. So every pearl in a tank you have just looked over arrives in front of you, and
     flicking between tanks never scatters stray pearls about them. If you leave before they lay,
     nothing is lost. None of this changes how many pearls fish make.
+  - **By the clock, even with the aquarium left open.** Fish make pearls for the time that passes, not
+    for the frames the screen draws, so a slow phone makes as many as a fast one. Left open while the
+    phone sleeps (or the tab is in the background), the hours still count: on waking, the aquarium
+    settles them just as it would if you had closed it and come back, so the batch is on the sand and
+    every other tank's dot is lit. (It used to count only a twentieth of a second for any gap, so a
+    night asleep on the aquarium made almost nothing.)
 
   Pearls rest on the strip of sand nearest the glass, in front of every rock, plant and wreck, so
   none is ever hidden. Bigger pearls are worth more.
@@ -1581,6 +1590,7 @@ Sound can be muted from the top bar.
 ```text
 index.html          Page markup and all styling (HUD, reel slider and ring, panels)
 js/
+  report.js         Problem reports: errors caught, kept on the device, sent to the cloud; the owner's viewer
   data.js           Rarities, species, the six waters and their odds, reel tuning, XP curve
   audio.js          Synthesised sound: instruments, water, creatures, spaces, ambience and the fight
   voices.js         The gear's own voices: each line's cast, each bobber's landing, each rod's reel
@@ -1635,8 +1645,8 @@ opening the link is sent straight on to the game with `?visit=K7QM2P`, which ope
 
 ### Scripts and saves
 
-Scripts load in the order above as plain `<script>` tags, and each file exposes one global
-(`FishArt`, `WaterGL`, `Gear` and so on). Saves are stored in `localStorage` under
+Scripts load in the order above as plain `<script>` tags (`report.js` first, so it hears of problems
+while the rest start), and each file exposes one global (`FishArt`, `WaterGL`, `Gear` and so on). Saves are stored in `localStorage` under
 `tidesong.save.v1`.
 
 ## Tuning the game
@@ -1787,6 +1797,50 @@ to show it on the welcome card. The game runs in
 the browser with no server, so a gift is once per player's save rather than once in the world: someone
 could claim it again in another browser or after clearing their save.
 
+## Problem reports
+
+When something goes wrong in a player's game, it is noted on the device and sent to the cloud, so it
+can be found and fixed without the player having to describe it (`js/report.js`).
+
+- **What is caught:** any error the game doesn't handle, any promise that fails with nobody to hear
+  it, and the aquarium's own troubles: a frame that throws (`tank`), a fish whose position stops
+  being a number (`tank`, "A fish lost its place", with what the fish was doing), and an aquarium
+  that throws a dozen frames in a row, which would look frozen (`freeze`). The browser's own noise
+  (a `ResizeObserver` loop, other people's scripts such as extensions) is left out.
+- **What a report says:** the kind of problem, where, the message and the top of the stack (this
+  game's files only), how many times it happened, which copy of the game it was (when the site was
+  last published), the device's browser and screen, whether it is the installed app, whether it is
+  online, and a few words about what the game was doing: its phase, the water, the level, how many fish
+  and tanks, which menu was open, and the aquarium's state (which tank, which view, whether a fish was
+  being moved or decor placed, whether it was a friend's aquarium). An install id, random and kept on
+  the device, groups reports from one phone. **Never** the player's name, account, save or fish.
+- **How often:** each problem once a session (repeats are counted in it, sent a moment later so a
+  burst arrives with its count), and at most eight a session. Reports that couldn't be sent
+  (offline, or the game closed too soon) go the next time it opens, if under a week old.
+- **The player's say:** Settings › Help › **Send problem reports** turns sending off; **Problems on
+  this device** copies the device's log (the latest 30) to send by hand.
+- **The aquarium mends itself:** a frame that throws puts every fish back in the water, and a dozen in
+  a row rebuild the aquarium's view from the save, so a problem shows as a blink, not a frozen tank.
+
+**Reading them.** Open the game with `#reports` at the end of the address
+(`https://vuvrtroopers.github.io/Tidesong-Fishing/#reports`) and sign in. The reports come grouped by
+problem, the most frequent first, each with how many times, on how many devices, from which copies of
+the game and when; open one for its stack, its context and the browser. **Copy all as text** puts the
+lot on the clipboard, ready to paste into a conversation or an issue. Only the game's owner can read
+them; setting that up, once:
+
+1. Publish the latest `firestore.rules` (Firebase console › Firestore › Rules, paste, **Publish**).
+   It lets anyone add a report of the right shape and size (nothing else), and only an owner read
+   or delete them.
+2. Open the game with `#reports` and sign in. The viewer says the cloud said no and shows your
+   account's id (`admins/<your id>`).
+3. In Firebase console › Firestore › Data, start a collection `admins` and add a document whose id is
+   that id (it needs no fields; add any one if the console insists). Then **Try again**.
+
+Reports go to Firestore rather than GitHub because sending to GitHub from a player's browser would
+mean putting a GitHub token inside the game, where anyone could take it. With Firestore the rules
+decide what may be written, and nothing secret is in the page.
+
 ## Testing shortcuts
 
 Add `#dev` to the URL to unlock every water, jump to level 26 (so Heirloom gear can be bought) and
@@ -1813,6 +1867,8 @@ In the browser console:
 | `Tidesong.lilies(3)` | Grants Moonlilies |
 | `Tidesong.bloom()` | Every blooming Moonlily closes now; `Tidesong.bloom('ok')`, `'fail'`, `'twins'` or `'shiny'` decides how |
 | `Tidesong.tideDay()` | The daily tides as if a day had passed since the last; `Tidesong.tideDay(true)` as if a day were missed |
+| `Report.text()` | This device's problem log, as text (`#reports` in the address opens the owner's viewer) |
+| `Tank.state()` | What the aquarium is doing: open, which tank and view, fish, menus (sent with every problem report) |
 | `Tidesong.reset()` | Wipes the save |
 
 ## Browser support

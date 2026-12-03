@@ -78,6 +78,16 @@ const Sync = (() => {
            aquaria/{code} (a short code of their own, written only by them), and under it an inbox of notes,
            aquaria/{code}/notes, that signed-in visitors leave (fed your fish, added you as a friend) and
            only the owner reads and clears (firestore.rules). */
+        /* Problem reports (js/report.js): anyone may add one of the right shape; only the game's owner
+           (an admins/{uid} document) reads or clears them (firestore.rules). */
+        reports: {
+          add: d => F.addDoc(F.collection(db, 'reports'), Object.assign({}, d, { at: F.serverTimestamp() })),
+          list: async (n = 200) => {
+            const snap = await F.getDocs(F.query(F.collection(db, 'reports'), F.orderBy('at', 'desc'), F.limit(n)));
+            return snap.docs.map(x => { const d = x.data(); return Object.assign({ id: x.id }, d, { at: d.at && d.at.toMillis ? d.at.toMillis() : Date.now() }); });
+          },
+          drop: id => F.deleteDoc(F.doc(db, 'reports', id)),
+        },
         social: (() => {
           const shelf = code => F.doc(db, 'aquaria', code), note = (code, id) => F.doc(db, 'aquaria', code, 'notes', id);
           const when = v => (v && v.toMillis ? v.toMillis() : Date.now());
@@ -469,6 +479,9 @@ const Sync = (() => {
     board: () => (enabled() ? ready().then(b => b.board || null) : Promise.resolve(null)),
     // friends' aquariums and their inboxes (js/social.js), the same way
     social: () => (enabled() ? ready().then(b => b.social || null) : Promise.resolve(null)),
+    // a problem report (js/report.js), and the owner's way to read them
+    report: d => (enabled() ? ready().then(b => (b.reports ? b.reports.add(d) : Promise.reject(new Error('no reports')))) : Promise.reject(new Error('no cloud'))),
+    reports: () => (enabled() ? ready().then(b => b.reports) : Promise.resolve(null)),
     // the account signed in on this device right now (its uid), once Firebase has confirmed it
     get uid() { return user ? user.uid : null; },
     // a sign-in button of the house style, for elsewhere in the game (the reminder)

@@ -80,6 +80,29 @@ service cloud.firestore {
         && (d.kind != 'friend' || id == 'friend-' + request.auth.uid)
         && (d.kind != 'gift' || id.matches('^gift-' + request.auth.uid + '-[a-z0-9]{6,12}$'));
     }
+    // problem reports (js/report.js): anyone may add one of the right shape, never change one; only the
+    // game's owner (a document admins/{their uid}, made by hand in the console) reads or clears them
+    function report(d) {
+      return d.keys().hasOnly(['v', 'at', 'kind', 'where', 'msg', 'stack', 'n', 'ver', 'dev', 'ua', 'ctx'])
+        && d.v == 1 && d.at == request.time
+        && d.kind in ['error', 'rejection', 'tank', 'freeze']
+        && d.where is string && d.where.size() <= 60
+        && d.msg is string && d.msg.size() <= 400
+        && d.stack is string && d.stack.size() <= 3000
+        && d.n is int && d.n >= 1 && d.n <= 1000
+        && d.ver is string && d.ver.size() <= 40
+        && d.dev is string && d.dev.size() <= 16
+        && d.ua is string && d.ua.size() <= 300
+        && d.ctx is string && d.ctx.size() <= 2000;
+    }
+    function owner() { return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    match /reports/{id} {
+      allow create: if report(request.resource.data);
+      allow read, delete: if owner();
+    }
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+    }
     match /aquaria/{code} {
       allow read: if true;
       allow create: if request.auth != null && code6(code) && shelf(request.resource.data);

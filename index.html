@@ -2447,6 +2447,18 @@
   .jtabs .tab i { width: 7px; height: 7px; border-radius: 50%; background: var(--rc); box-shadow: 0 0 6px var(--rc); }
   @media (max-width: 600px) { .jgroup { scroll-margin-top: calc(var(--head-h, 62px) + 50px); } }
   .jtabs .tab small { font-size: 11px; font-weight: 700; opacity: 0.75; font-variant-numeric: tabular-nums; }
+
+  /* the owner's view of problem reports (js/report.js, #reports) */
+  .rep-view { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(3, 8, 14, 0.7); }
+  .rep-box { width: min(900px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box; padding: 18px 20px; border-radius: 18px; background: var(--grain), var(--slab-deep); background-color: rgb(14, 24, 34); box-shadow: var(--slab-edge); color: var(--ink); }
+  .rep-head { display: flex; align-items: center; justify-content: space-between; }
+  .rep-head h2 { margin: 0; font-family: var(--display); font-weight: 600; }
+  .rep-body { font-size: 14px; line-height: 1.5; color: var(--ink-soft); }
+  .rep-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .rep-g { margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: var(--well-fill); box-shadow: var(--well-edge); }
+  .rep-g summary { cursor: pointer; color: var(--ink); }
+  .rep-g small { color: var(--ink-faint); margin-left: 6px; }
+  .rep-g pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; color: var(--ink-soft); margin: 8px 0 2px; }
 </style>
 
 <div id="app">
@@ -2823,6 +2835,7 @@
   </div>
 </div>
 
+<script src="js/report.js"></script>
 <script src="js/data.js"></script>
 <script src="js/deco.js"></script>
 <script src="js/stickers.js"></script>
