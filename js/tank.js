@@ -2088,7 +2088,10 @@ const Tank = (() => {
     clearRun = clearTank === here ? clearRun + 1 : 1; clearTank = here;
     const p = pearlPos(d), s = api.save;
     falling.delete(d.k); lifted.delete(d.k); pops.delete(d.k);
+    // (a friend's aquarium, seen from their snapshot, has no pearls to gather, and nothing of yours to count them in)
+    if (GV) { dirty = true; renderTabs(); return; }
     s.pearls += d.v;
+    s.stats = s.stats || {};
     s.stats.found = (s.stats.found || 0) + d.v;
     if (T - run.t > 0.75) { run.n = 0; run.sum = 0; run.label = null; }
     run.n++; run.t = T; run.sum += d.v;
@@ -2699,7 +2702,7 @@ const Tank = (() => {
     },
     look(x, y, secs) { for (const f of fish) if (!f.leaving && !f.free && f.state !== 'social') { go(f, 'look', secs * rand(0.8, 1.3), f.x, f.y, 0.3); f.face = Math.sign(x - f.x) || f.face; f.faceLock = secs; } },
     pearl(x, y, v, r) {
-      if (!isOpen) return;
+      if (!isOpen || GV) return;
       const d = addDrop(clamp((x - sc.ix0) / sc.iw, 0.04, 0.96), v, r);
       if (!d) return;
       falling.set(d.k, { x0: x, y0: y, y, vy: -U * 6, bounce: 0 });
@@ -2710,8 +2713,11 @@ const Tank = (() => {
     twirl(x, y, r) { for (const f of fish) if (isFree(f) && !f.tr.W && Math.hypot(f.x - x, f.y - y) < r) { startReact(f, 'spin', f.x, f.y); if (Math.random() < 0.3) heart(f.x, f.y - f.dh * 0.6, 0.6); } },
     party() { for (const f of fish) if (!f.leaving && !f.free) { if (f.int) endInt(f.int); startReact(f, 'spin', f.x, f.y); f.glow = 1; if (Math.random() < 0.5) heart(f.x, f.y - f.dh * 0.6, 0.7); } },
     event(kind) { if (kind === 'anemone') { const p = sc.pois.find(q => q.kind === 'anemone'); for (const f of fish) if (p && f.id === 'clownfish' && !f.leaving && !f.free) { if (f.int) endInt(f.int); visit(f, p); f.boost = 2.3; } } },
-    ready: key => Date.now() >= ((S.decor || {})[key] || 0),
-    use(key, ms) { S.decor = S.decor || {}; S.decor[key] = Date.now() + ms; dirty = true; badge('treasure', { key }); },
+    /* The scenery's treasures (the reef's clam and chest, the wreck's chest, the palace's moon gate) give
+       pearls now and then. In a friend's aquarium they are the friend's: they open, bubble and glow for a
+       visitor as ever, but never have a pearl to give (and a visit never sets their clocks). */
+    ready: key => !GV && Date.now() >= ((S.decor || {})[key] || 0),
+    use(key, ms) { if (GV) return; S.decor = S.decor || {}; S.decor[key] = Date.now() + ms; dirty = true; badge('treasure', { key }); },
   };
 
   /* ================= Pointer ================= */
@@ -4020,7 +4026,7 @@ const Tank = (() => {
     const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
     const fedAt = {}; for (const k in obj(snap.fedAt)) fedAt[k] = Math.min(num(snap.fedAt[k]), now);
     return {
-      net, netTier: tier, pearls: 0, moonlilies: 0, caught: {}, uid: 1,
+      net, netTier: tier, pearls: 0, moonlilies: 0, caught: {}, uid: 1, stats: {},
       tank: {
         hinted: true, swept: true, breedIntro: true, ruffleIntro: true, at: 0, last: now, rubAt: now,
         bonds: obj(snap.bonds), mates: obj(snap.mates), rubs: obj(snap.rubs), acc: {}, sands: {}, fedAt, feedAt: 0,

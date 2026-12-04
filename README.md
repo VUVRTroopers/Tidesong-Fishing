@@ -1283,8 +1283,9 @@ there is something new in the visitors' book, and otherwise on the page you were
   middle of something, until no fish is on the line and no menu is open), in the tank with the most
   fish. A band above the tank shows whose aquarium it is. Look round every tank, watch the fish go about
   their day, tap them and the glass, and open any fish's card to read about it. Visitors can't sell,
-  move, breed or decorate, and there are no Moonpearls to gather: those are for the owner. Closing the
-  aquarium brings you home, to your own tanks just as you left them.
+  move, breed or decorate, and there are no Moonpearls to gather: those are for the owner (the reef's
+  clam and chest, the wreck's chest and the palace's moon gate open, bubble and glow for a visitor, but
+  keep their pearls). Closing the aquarium brings you home, to your own tanks just as you left them.
 - **Feeding a friend's fish.** **Feed** works in a friend's tank just as in your own: food drifts down,
   the fish rise for it, and a little note thanks you with hearts. It needs you signed in, so your friend
   knows who it was, and you can feed each of a friend's tanks once every three hours (the button reads
