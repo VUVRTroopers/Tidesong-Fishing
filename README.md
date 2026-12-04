@@ -87,7 +87,7 @@ the helm, and nudges it.
 
 | Setting | What it does |
 | --- | --- |
-| Rich graphics | On: the WebGL water, light, bloom and lit fish, in the lake, the map and the aquariums. Off: the simpler 2D renderer of the original game, lighter on a phone and its battery. Greyed out on a device without WebGL. |
+| Rich graphics | On: the WebGL water, light, bloom and lit fish, in the lake, the map and the aquariums, and the sea fog over Sirensong Cove. Off: the simpler 2D renderer of the original game, lighter on a phone and its battery. Greyed out on a device without WebGL. |
 | Frame rate | 60 or 30 a second (30 skips every other screen refresh, to save battery) |
 | Sharpness | Full, or Lower (the picture drawn at one pixel per screen point, the GPU scene at 0.8, and Frostveil's aurora from a small texture): smoother on older phones |
 | Lighter scenery | The thinner snow, the every-other-frame sky and the small aurora texture that the frame-rate governor otherwise uses only when it has to |
@@ -129,8 +129,8 @@ to the hand differs by phone, and the game evens it out:
    With a mouse, a faint ring on the water shows where a click would land; once cast, the float falls
    into a ring at that spot. Space casts wherever the cast happens to go: somewhere a little different
    each time. A longer cast flies longer and higher. If the float comes down on something in the water
-   (a lily pad, an ice floe, a lantern post, a floating lantern), it strikes it with a thud in that
-   thing's own voice. The thing dips and rocks, and the float bounces, slides or drops off into the
+   (a lily pad, an ice floe, a lantern post, a floating lantern, a glass float), it strikes it with a
+   thud in that thing's own voice. The thing dips and rocks, and the float bounces, slides or drops off into the
    water beside it.
 2. **Wait.** Shadows of fish drift under the surface: a few at a time, rising into view, cruising and
    sinking away again. Each is the size of a real fish, so a big shadow is a big fish. When the float
@@ -300,7 +300,22 @@ under the aurora, a mermaid's tail far out in the moonlight.
   broken colonnade of white marble is sunk to its knees in the middle distance, and a lighthouse on
   the headland turns its beam, flaring as it swings toward you. The tide glows: sparks of blue-green
   light in the water brighten as each swell rolls in, and motes of sea-glow drift over it. Old glass
-  fishing floats bob in their nets (a cast that lands on one knocks it with a clear glass ring).
+  fishing floats ride the swell in their nets, each moored where it is: they heave as the swell passes
+  under them, roll and pitch with its slope, sway a little on the mooring and turn slowly, and shed a
+  ring on the water when they bob hard. Each is a glass sphere drawn pixel by pixel, lit by the cove:
+  the sky and the moon reflected in its curve (most strongly at its edge), the water seen through it in
+  its own tint, a moon catchlight on its rim, the knotted net wrapped round it (the far side of the
+  net faint through the glass), the part under the water wobbling and darker, and a lip of water where
+  it meets the surface. Each has a broken reflection on the water and a soft glow of its colour beneath.
+  A cast that lands on a float, or on the ball itself above the water, strikes it with a clear glass
+  ring: the float ducks under, rolls away from the side it was struck on, sends out rings, and bobs
+  back up and settles, while the bobber drops into the water beside it. A fish hooked nearby, a splash
+  or the bobber landing close sets them rocking too. Over the water lies a bank of sea fog (with **Rich
+  graphics** on): thin near the dock, thickening toward the horizon, so the sea stacks and the
+  headland stand with their feet in it and the mermaid's tail, when she rises, is seen through it. It
+  drifts on a light air in broad banks with gaps between them and wisps churning through them, glows
+  silver toward the moon and lavender in the horizon's rose light, and the lighthouse beam brightens
+  the fog it sweeps over.
   Its sounds are the sea breathing in and out of a cove that echoes off the rocks, shells chiming in
   the breeze, a bell buoy far off and, now and then, singing from somewhere past the rocks. Its rare
   moments are a wave of living light rolling across the water, shooting stars, leaping fish and,
@@ -1410,6 +1425,19 @@ The sky and water render in WebGL behind a 2D canvas:
   and casts a faint green light on the ice and the haze.
 - **Fish:** each painted fish is lit as a three-dimensional material, with volume, specular
   highlights, rim light, iridescence, scale relief, caustics and a swimming wave.
+- **Sea fog** over Sirensong Cove (`js/fog-gl.js`) is a volume, not a painted layer: for each pixel,
+  a ray from the dock is marched through a bank of fog lying on the water, thickest low down and
+  thinning with height, its top ragged and standing higher where the bank is thick. Its density comes
+  from a tiling noise sampled in slices as a volume, in broad banks and finer wisps that drift and
+  churn, so the fog has depth and parallax. It is lit by the sky's colour and by the moon, scattering
+  forward (brighter looking toward the moon), and by the lighthouse's beam where it sweeps over the
+  bank. It starts a little way out, so the near water stays clear. It is drawn into its own small
+  WebGL canvas and laid over the water and what floats on it (the floats, the mermaid's tail), under
+  the line, the dock and the rod. It is drawn only with Rich graphics on, and its cost follows the
+  settings: at Full sharpness with Lighter scenery off, half the screen's resolution and 28 steps
+  along each ray; otherwise a third and 16 steps; and once the governor has stepped down four times,
+  a quarter and 10 steps. It is never more than about 300,000 pixels, and the sky well above the
+  horizon, where there is no fog, is skipped.
 
 Each water has its own light (direction, key and ambient colour, rim colour), and the gear and the
 leaping fish are lit by it:
@@ -1651,6 +1679,7 @@ js/
   docks.js          The dock you fish from, dressed and lit for each water
   scenes.js         The six painted, animated waters and each water's light
   water-gl.js       WebGL sky and water, underwater fish shadow, bloom, god rays, haze
+  fog-gl.js         WebGL volumetric sea fog (Sirensong Cove, Rich graphics only)
   gear.js           Rod, bobber and line catalogue, and the code that draws and lights bobbers and lines
   rods.js           Rod modelling: materials, baked surfaces, lighting, guides, reels, ornaments, effects
   ui.js             Interface motion: cards glide to new sizes, new sections slide in, panels come and go, places are visited

@@ -2947,7 +2947,7 @@ window.Splash = (() => {
   if (!el) { api.done = true; return api; }
   const MIN = 900;
   // the game's scripts and their sizes (KB, roughly): the first 70% of the bar fills by these
-  const W = { 'report.js': 11, 'data.js': 58, 'deco.js': 82, 'stickers.js': 12, 'audio.js': 106, 'voices.js': 45, 'fish-art.js': 187, 'fish-art2.js': 215, 'fish-gl.js': 31, 'flourish.js': 54, 'docks.js': 52, 'scenes.js': 67, 'water-gl.js': 25, 'gear.js': 96, 'rods.js': 95, 'ui.js': 5, 'badges.js': 66, 'tides.js': 46, 'shop.js': 27, 'tank-env.js': 150, 'tank-gl.js': 17, 'tank.js': 286, 'haptics.js': 6, 'sync.js': 33, 'board.js': 31, 'social.js': 30, 'app.js': 11, 'game.js': 247 };
+  const W = { 'report.js': 11, 'data.js': 58, 'deco.js': 82, 'stickers.js': 12, 'audio.js': 106, 'voices.js': 45, 'fish-art.js': 187, 'fish-art2.js': 215, 'fish-gl.js': 31, 'flourish.js': 54, 'docks.js': 52, 'scenes.js': 85, 'water-gl.js': 25, 'fog-gl.js': 9, 'gear.js': 96, 'rods.js': 95, 'ui.js': 5, 'badges.js': 66, 'tides.js': 46, 'shop.js': 27, 'tank-env.js': 150, 'tank-gl.js': 17, 'tank.js': 286, 'haptics.js': 6, 'sync.js': 33, 'board.js': 31, 'social.js': 30, 'app.js': 11, 'game.js': 256 };
   let total = 0;
   for (const k in W) total += W[k];
   const got = new Set(), file = u => String(u).split(/[?#]/)[0].split('/').pop();
@@ -3078,6 +3078,7 @@ window.Splash = (() => {
 <script src="js/docks.js"></script>
 <script src="js/scenes.js"></script>
 <script src="js/water-gl.js"></script>
+<script src="js/fog-gl.js"></script>
 <script src="js/gear.js"></script>
 <script src="js/rods.js"></script>
 <script src="js/ui.js"></script>

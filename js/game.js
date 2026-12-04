@@ -358,6 +358,8 @@
 
   /* ================= Effects ================= */
   function ripple(x, y, n = 1, size = 1) {
+    // (what floats nearby rocks as it passes)
+    Scenes.disturb(x, y, Math.min(1.5, size));
     for (let i = 0; i < n; i++) G.ripples.push({ x, y, t: -i * 0.22, life: 1.6 + size * 0.4, max: L.m * 0.06 * size });
   }
   function splash(p, size = 1) {
@@ -400,7 +402,8 @@
     // a longer cast flies a little longer and higher
     const reach = clamp(Math.hypot(to.x - L.rodTip.x, to.y - L.rodTip.y) / (W * 0.45), 0.5, 1.6);
     // if it would come down on something floating or standing in the water, it strikes that first
-    const obj = Scenes.obstacles(L, G.t + 0.3 + 0.5 * reach).find(o => ((to.x - o.x) / o.rx) ** 2 + ((to.y - o.y) / o.ry) ** 2 < 1);
+    // (where it stands up out of the water, like a float, a cast at what you can see of it strikes it too)
+    const obj = Scenes.obstacles(L, G.t + 0.3 + 0.5 * reach).find(o => ((to.x - o.x) / o.rx) ** 2 + ((to.y - o.y) / o.ry) ** 2 < 1 || (o.body && Math.hypot(to.x - o.body.x, to.y - o.body.y) < o.body.r));
     G.cast = { to, obj, launched: false, lt: 0, k: 0, from: null, dur: 0.46 + 0.17 * reach, arc: H * (0.11 + 0.05 * reach), hit: null, mark: { ...to } };
     if (obj) G.cast.to = { x: to.x, y: obj.post ? lerp(obj.top, obj.y, 0.35) : obj.top + (to.y - obj.y) * 0.3 };
     Sound.play('cast', save.equip.line);
@@ -451,7 +454,7 @@
     C.hit = { o, f: o.f, t: 0, hold: I.hold, dur: I.dur, arc: L.m * I.arc, at: { ...C.to }, ox: o.x, otop: o.top, from: null, to };
     Sound.play('thud', o.kind, (C.to.x / W - 0.5) * 0.8);
     Badges.note('bonk');
-    Scenes.knock(o.f, G.t, o.kind === 'wood' ? 0.8 : 1);
+    Scenes.knock(o.f, G.t, o.kind === 'wood' ? 0.8 : 1, C.to.x);
     ripple(o.x, o.y, 2, Math.min(1.4, o.rx / (L.m * 0.05)) * 0.8);
     // what flies off it: chips of ice, beads of water off a leaf, a splinter or two of wood
     const bits = { ice: ['rgba(230,245,255,0.95)', 9, 1.2], leaf: ['rgba(225,245,255,0.85)', 6, 0.9], wood: ['rgba(150,110,70,0.9)', 4, 0.9], paper: ['rgba(255,220,170,0.7)', 3, 0.6], glass: ['rgba(200,245,255,0.9)', 6, 1] }[o.kind];
@@ -1536,6 +1539,7 @@
       drawRipples();
     }
     Flourish.draw(ctx, 'water', L, G.t);
+    if (gpu) drawFog();
     drawAim();
     const landing = G.phase === 'landing';
     if (landing && !G.land.calm) { G.land.pose = hoistPose(); G.land.bmp = hoistBitmap(); }
@@ -1550,6 +1554,35 @@
     Scenes.drawAir(ctx, L, G.t);
     Flourish.draw(ctx, 'front', L, G.t);
     if (G.biteFx) drawBiteMark();
+  }
+
+  /* Sea fog lying on the water (rich graphics only, and only at the waters that have it): drawn over the
+     water and what floats on it, the mermaid's tail far out among them, and under the line, the dock and
+     the rod. How fine it is follows the settings: at Full sharpness with the scenery not lightened, half
+     the screen's resolution and 28 steps through it; otherwise a third and 16; and once the game has had
+     to lower its quality a few times, a quarter and 10. */
+  const FOG = {
+    // moonlit mist over the cove: lavender in the horizon's rose light, silver toward the moon
+    sirensong: { dens: 0.26, hs: 0.42, haze: 0.0016, near: 1.4, amb: [0.6, 0.47, 0.6], moonCol: [0.4, 0.39, 0.37], beam: [1, 0.92, 0.76] },
+  };
+  let fogGL = null;
+  function drawFog() {
+    const F = FOG[save.loc];
+    if (!F || typeof FogGL === 'undefined') return;
+    fogGL = fogGL || FogGL.create();
+    const full = settings.sharp !== 'low' && !Scenes.lite, low = perf.lowered >= 4;
+    const P = Scenes.palette(save.loc), hor = L.horizon / H;
+    // the lighthouse's lamp (as Scenes places it) and its turning
+    const s = Math.max(26, Math.min(H * 0.085, W * 0.1)), lx = (L.portrait ? 0.9 : 0.885), ly = (L.horizon - H * 0.115 - s) / H;
+    const turn = G.t * 0.75;
+    const c = fogGL.render({
+      // (and never more than about 300,000 pixels of it, on the largest screens)
+      w: W, h: H, scale: Math.min(low ? 0.25 : full ? 0.5 : 1 / 3, Math.sqrt(3e5 / Math.max(1, W * H))), steps: low ? 10 : full ? 28 : 16, t: G.t,
+      hor, K: 1.2, dens: F.dens, hs: F.hs, haze: F.haze, near: F.near,
+      moon: [P.light.x, hor * (1 - P.light.y)], moonCol: F.moonCol, amb: F.amb,
+      beam: F.beam && { at: [lx, ly], dist: 55, turn, col: F.beam, k: 0.8 },
+    });
+    if (c) ctx.drawImage(c, 0, 0, W, H);
   }
 
   /* Ripples and the bobber, in the GPU water's units. */

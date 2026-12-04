@@ -25,6 +25,7 @@ const Scenes = (() => {
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
   }
   const clamp01 = v => Math.max(0, Math.min(1, v));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const smooth = v => v * v * (3 - 2 * v);
   function mixHex(a, b, k) {
     const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16), m = (s) => Math.round(((A >> s) & 255) + (((B >> s) & 255) - ((A >> s) & 255)) * k);
@@ -539,6 +540,7 @@ const Scenes = (() => {
       for (let i = 0; i < n(14); i++) P.list.push({ k: 'seaglow', x: rnd() * L.w, y: L.horizon + rnd() * (L.h - L.horizon) * 0.7, ph: rnd() * TAU, r: 1 + rnd() * 1.6 });
       const hues = ['120,220,190', '110,190,240', '230,200,120', '150,230,160'];
       for (let i = 0; i < 5; i++) P.fixed.push({ k: 'glassfloat', fx: 0.12 + rnd() * 0.8, fy: 0.05 + rnd() * 0.55, s: 0.7 + rnd() * 0.5, ph: rnd() * TAU, hue: hues[i % hues.length] });
+      P.fixed.sort((a, b) => a.fy - b.fy);
     }
     return P;
   }
@@ -606,6 +608,12 @@ const Scenes = (() => {
       }
     }
     for (const f of P.fixed) if (f.k === 'floe') { f.fx += f.vx * dt; if (f.fx < -0.15) f.fx = 1.15; if (f.fx > 1.15) f.fx = -0.15; }
+    if (cur.id === 'sirensong') {
+      lastT = t; lastL = L;
+      const h = Math.min(dt, 0.05);
+      for (const f of P.fixed) if (f.k === 'glassfloat') gfStep(f, L, t, h);
+      gfWaves(P, L, t);
+    }
   }
 
   /* ---------- live drawing ---------- */
@@ -881,6 +889,287 @@ const Scenes = (() => {
     return P.lit;
   }
 
+  /* ================= Sirensong's glass floats =================
+     Old glass fishing floats in knotted nets, each moored by a short rope, riding the swell.
+     - They move as real floats do: each heaves on a spring toward the water's height under it (the same
+       swell that rolls in and brightens the glowing tide, with a little chop on top), so it lags and
+       overshoots the swell a touch and the water climbs and falls around it; it rocks and tips with the
+       water's slope, sways a little on its mooring and turns slowly about. A bobber that strikes one
+       dunks it, rolls it away from the blow and pushes it back against its rope; a splash nearby (a
+       cast, a bite, a fish breaking the surface) rocks it as the ripple passes.
+     - Each is drawn pixel by pixel as a lit glass sphere: the sky mirrored in it (more at the rim), the
+       water behind seen through the glass, which tints it deeper toward the rim where the light passes
+       through more of it, the moon's light gathered into a glowing core on the near side, a moonlit
+       catchlight, and the diamond net seen around it, its far side faint through the glass. The net is
+       fixed to the float, so it turns as the float rolls. Below the waterline it is seen tinted and
+       wavering through the water, a bright lip of water rings it, and its reflection (made from the
+       same picture) hangs broken beneath it, with the glass's colour glowing on the water. */
+  const GF = { R: 13.5, rest: 0.3 };
+  const gfLut = {};
+  function gfLuts(id) {
+    if (gfLut[id]) return gfLut[id];
+    const P = PAL[id], hexv = h => { const n = parseInt(h.slice(1), 16); return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
+    const lut = (stops, n = 48) => {
+      const out = new Float32Array(n * 3), S = stops.map(([o, c]) => [o, hexv(c)]);
+      for (let i = 0; i < n; i++) {
+        const u = i / (n - 1);
+        let j = 0; while (j < S.length - 2 && u > S[j + 1][0]) j++;
+        const a = S[j], b = S[j + 1], k = clamp01((u - a[0]) / Math.max(1e-6, b[0] - a[0]));
+        for (let c = 0; c < 3; c++) out[i * 3 + c] = a[1][c] + (b[1][c] - a[1][c]) * k;
+      }
+      return out;
+    };
+    return (gfLut[id] = { sky: lut(P.sky), water: lut(P.water), moon: P.light.rgb.split(',').map(v => v / 255), key: (P.lit && P.lit.key) || [1, 1, 1] });
+  }
+  // the sea under a float, in float radii: the swell (height, and its slope toward you) and the chop
+  function gfSea(f, x, y0, t) {
+    const ph = 0.9 * t - 0.035 * y0 - 0.004 * x, c1 = 2.1 * t + 0.05 * x + f.ph * 3, c2 = 3.3 * t - 0.03 * x + f.ph * 7;
+    return {
+      h: 0.2 * Math.sin(ph) + 0.07 * Math.sin(c1) + 0.05 * Math.sin(c2),
+      roll: 0.13 * Math.cos(c1) + 0.08 * Math.cos(c2 + 1.1),
+      pitch: 0.17 * Math.cos(ph),
+    };
+  }
+  function gfState(f) { return f.b || (f.b = { h: 0, vh: 0, ro: 0, vro: 0, pi: 0, vpi: 0, dx: 0, vdx: 0, yaw: f.ph * 2, vyaw: 0, rings: [], ringT: 0, img: null }); }
+  // where a float is: its rest point on the water, scale, radius, the water's line at it, and its middle
+  function gfGeo(f, L, t) {
+    const wh = L.h - L.horizon, y0 = L.horizon + Math.pow(f.fy, 1.25) * wh, persp = 0.35 + (y0 - L.horizon) / wh;
+    const s = f.s * persp * (L.m / 600), R = GF.R * s, B = gfState(f), x = f.fx * L.w + B.dx * R;
+    const sea = gfSea(f, f.fx * L.w, y0, t), yw = y0 - sea.h * R * 0.35;
+    const hc = clamp(GF.rest + (B.h - sea.h), -0.85, 0.95);
+    return { x, y0, s, R, yw, cy: yw - hc * R, hc, sea, B };
+  }
+  function gfStep(f, L, t, dt) {
+    const g = gfGeo(f, L, t), B = g.B, sea = g.sea;
+    const sway = 0.08 * Math.sin(0.5 * t + f.ph) + 0.04 * Math.sin(0.23 * t + f.ph * 3);
+    // (stiff springs: a couple of small steps keep them steady at any frame rate)
+    const n = dt > 0.02 ? 2 : 1, h = dt / n;
+    for (let i = 0; i < n; i++) {
+      B.vh += (26 * (sea.h - B.h) - 3.2 * B.vh) * h; B.h += B.vh * h;
+      B.vro += (14 * (sea.roll - B.ro) - 1.9 * B.vro) * h; B.ro += B.vro * h;
+      B.vpi += (14 * (sea.pitch - B.pi) - 1.9 * B.vpi) * h; B.pi += B.vpi * h;
+      B.vdx += (2.2 * (sway - B.dx) - 1.6 * B.vdx) * h; B.dx += B.vdx * h;
+    }
+    B.vyaw += ((0.14 * Math.sin(0.17 * t + f.ph) + B.vdx * 0.6) - B.vyaw) * Math.min(1, dt * 0.8);
+    B.yaw += B.vyaw * dt;
+    // a float bobbing hard sheds little rings
+    B.ringT -= dt;
+    const rel = Math.abs(B.vh);
+    if (rel > 0.9 && B.ringT <= 0) { B.rings.push({ t: 0, a: Math.min(1, rel / 3) }); B.ringT = 0.45; }
+    for (const r of B.rings) r.t += dt;
+    if (B.rings.length && B.rings[0].t > 1.8) B.rings.shift();
+    return g;
+  }
+  /* Something struck it (at screen x ax): it dunks, rolls away from the blow and is pushed against its rope. */
+  function gfKnock(f, a, ax, L, t) {
+    const g = gfGeo(f, L, t), B = g.B, side = ax === undefined ? (Math.random() < 0.5 ? -1 : 1) : clamp((g.x - ax) / Math.max(1, g.R * 0.8), -1, 1);
+    B.vh -= 3.4 * a; B.vro -= side * 3.2 * a; B.vpi += 1.9 * a; B.vdx += side * 1.2 * a; B.vyaw += (Math.random() - 0.5) * 2.4 * a;
+    B.rings.push({ t: 0, a: Math.min(1, a) }, { t: -0.28, a: Math.min(1, a) * 0.6 });
+  }
+  /* A ripple spreading from (x, y): it rocks each float as it passes. */
+  function disturb(x, y, a = 1) {
+    const P = cur.parts;
+    if (!P || cur.id !== 'sirensong') return;
+    (P.waves || (P.waves = [])).push({ x, y, a, t0: lastT, r: 0 });
+  }
+  let lastT = 0, lastL = null;
+  function gfWaves(P, L, t) {
+    if (!P.waves || !P.waves.length) return;
+    const sp = L.m * 0.11;
+    for (const w of P.waves) {
+      const r0 = w.r, r1 = (w.r = Math.max(0, t - w.t0) * sp), reach = L.m * (0.12 + 0.12 * w.a);
+      for (const f of P.fixed) {
+        if (f.k !== 'glassfloat') continue;
+        const g = gfGeo(f, L, t), d = Math.hypot(g.x - w.x, (g.yw - w.y) / 0.32);
+        if (d <= r0 || d > r1 || d > reach) continue;
+        const k = w.a * Math.pow(1 - d / reach, 2), B = g.B;
+        B.vh += 2.2 * k; B.vro -= Math.sign(g.x - w.x) * 1.5 * k; B.vpi += Math.sign(g.yw - w.y) * 1.1 * k;
+        B.rings.push({ t: 0, a: Math.min(1, k) * 0.7 });
+      }
+    }
+    P.waves = P.waves.filter(w => w.r < L.m * 0.3);
+  }
+
+  // 3×3 rotations as flat arrays (row-major)
+  const m3 = (A, B) => { const o = new Array(9); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[r * 3 + c] = A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c]; return o; };
+  const rx3 = a => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, -s, 0, s, c]; };
+  const ry3 = a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
+  const rz3 = a => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
+  // the diamond net on a float, in its own frame: how much of a knotted line covers this point (0..1)
+  function gfNet(bx, by, bz, aa) {
+    const lat = Math.asin(by < -1 ? -1 : by > 1 ? 1 : by), alat = Math.abs(lat);
+    // the collar where the net gathers to its knot, top and bottom
+    if (alat > 1.18) return 0.9;
+    const u = Math.atan2(bz, bx) * (7 / TAU), v = lat * 1.3;
+    const f1 = u + v, f2 = u - v;
+    const d = Math.min(Math.abs(f1 - Math.round(f1)), Math.abs(f2 - Math.round(f2))) * (0.55 + 0.45 * Math.cos(lat));
+    const ring = Math.abs(alat - 1.04) * 1.2;
+    const w = 0.055, dm = Math.min(d, ring);
+    const c = (w - dm) / aa + 0.5;
+    return c <= 0 ? 0 : c >= 1 ? 1 : c;
+  }
+  const pow8 = x => { x *= x; x *= x; return x * x; };
+  /* Paint one float into its sprites: the float itself (above and below the water), and what of it is
+     above the water, for its reflection. k: device pixels per CSS pixel. */
+  function gfPaint(f, g, L, t, k) {
+    const B = g.B, R = g.R, Rd = Math.max(3, R * k), S = Math.ceil(Rd * 2 + 4), c = S / 2;
+    let I = B.img;
+    if (!I || I.S !== S) {
+      const mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = S; return cv; };
+      I = B.img = { S, body: mk(), refl: mk() };
+      I.bx = I.body.getContext('2d'); I.rx = I.refl.getContext('2d');
+      I.bd = I.bx.createImageData(S, S); I.rd = I.rx.createImageData(S, S);
+    }
+    const Lu = gfLuts(cur.id), sky = Lu.sky, wat = Lu.water, moon = Lu.moon;
+    const hue = f.hue.split(',').map(v => 0.18 + 0.82 * (v / 255));
+    // the view from the shore down to this float, and the moon's direction from it
+    const F = L.h * 1.1, a = Math.atan((g.y0 - L.horizon) / F), ca = Math.cos(a), sa = Math.sin(a);
+    const Pl = PAL[cur.id].light, mx = Pl.x * L.w, my = L.horizon - Pl.y * L.horizon;
+    const az = Math.atan((mx - g.x) / F), el = Math.atan((L.horizon - my) / F) + a;
+    const mvx = Math.cos(el) * Math.sin(az), mvy = Math.sin(el), mvz = -Math.cos(el) * Math.cos(az);
+    const mwx = mvx, mwy = ca * mvy + sa * mvz, mwz = -sa * mvy + ca * mvz;
+    // the glow inside: the moon's light gathered on the side away from it
+    let gx = -mvx * 0.6, gy = -mvy - 0.25, gz = 0.9; const gl = Math.hypot(gx, gy, gz); gx /= gl; gy /= gl; gz /= gl;
+    const kx = -0.45, ky = 0.75, kz = 0.5, kl = Math.hypot(kx, ky, kz);
+    // view → world (tipped by the look down at it); world → the float's own frame (its roll, tip and turn)
+    const C = [1, 0, 0, 0, ca, sa, 0, -sa, ca];
+    const M = m3(m3(m3(rz3(-B.ro), rx3(-B.pi)), ry3(-B.yaw)), C);
+    const env = (dx, dy, dz, out) => {
+      if (dy >= 0) {
+        const u = dy / 0.42, i = Math.max(0, Math.min(47, Math.round((1 - (u > 1 ? 1 : u)) * 47))) * 3;
+        out[0] = sky[i]; out[1] = sky[i + 1]; out[2] = sky[i + 2];
+        // the moon's halo, and the moon itself
+        const md = dx * mwx + dy * mwy + dz * mwz;
+        if (md > 0.9) { const q = (md - 0.9) * 10, h = q * q * 0.5 + (md > 0.995 ? 1.6 : 0); out[0] += moon[0] * h; out[1] += moon[1] * h; out[2] += moon[2] * h; }
+      } else {
+        const u = -dy / 0.3, uc = u > 1 ? 1 : u, i = Math.round(uc * 47) * 3, j = Math.round((1 - Math.min(1, -dy / 0.42)) * 47) * 3, m = 0.25 + 0.5 * (1 - uc);
+        out[0] = wat[i] + (sky[j] - wat[i]) * m; out[1] = wat[i + 1] + (sky[j + 1] - wat[i + 1]) * m; out[2] = wat[i + 2] + (sky[j + 2] - wat[i + 2]) * m;
+      }
+    };
+    const e1 = [0, 0, 0], e2 = [0, 0, 0];
+    const bd = I.bd.data, rd = I.rd.data, hc = g.hc, wob = t * 3 + f.ph, aa = 1.3 / Rd;
+    const rope = [0.3, 0.22, 0.15], ki = Lu.key;
+    for (let j = 0; j < S; j++) {
+      const py0 = -(j + 0.5 - c) / Rd;
+      for (let i = 0; i < S; i++) {
+        const o = (j * S + i) * 4;
+        let px = (i + 0.5 - c) / Rd;
+        const r2 = px * px + py0 * py0, cov = Math.min(1, Math.max(0, (1 - Math.sqrt(r2)) * Rd + 0.5));
+        if (cov <= 0) { bd[o + 3] = 0; rd[o + 3] = 0; continue; }
+        let py = py0, nz = Math.sqrt(Math.max(0, 1 - r2));
+        const hp = hc + py * ca + nz * sa, under = hp < 0;
+        if (under) {
+          // seen through the water: wavering, as the surface moves over it
+          px += 0.06 * Math.sin(py * 9 + wob);
+          const q = px * px + py * py; if (q > 1) { px /= Math.sqrt(q); py /= Math.sqrt(q); }
+          nz = Math.sqrt(Math.max(0, 1 - px * px - py * py));
+        }
+        // the normal in the world, and in the float's own frame
+        const wy = C[4] * py + C[5] * nz, wz = C[7] * py + C[8] * nz;
+        const bx = M[0] * px + M[1] * py + M[2] * nz, by = M[3] * px + M[4] * py + M[5] * nz, bz = M[6] * px + M[7] * py + M[8] * nz;
+        const bbx = M[0] * px + M[1] * py - M[2] * nz, bby = M[3] * px + M[4] * py - M[5] * nz, bbz = M[6] * px + M[7] * py - M[8] * nz;
+        const fr = 1 - nz, fres = 0.05 + 0.95 * fr * fr * fr * fr * fr;
+        // the sky mirrored in it
+        const rvx = 2 * nz * px, rvy = 2 * nz * py, rvz = 2 * nz * nz - 1;
+        env(rvx, C[4] * rvy + C[5] * rvz, C[7] * rvy + C[8] * rvz, e1);
+        // what is behind it, seen through the hollow glass (bent a little)
+        const dvx = -0.25 * px, dvy = -0.25 * py, dvz = -1;
+        env(dvx, C[4] * dvy + C[5] * dvz, C[7] * dvy + C[8] * dvz, e2);
+        const p = 0.55 + 0.75 / Math.max(0.18, nz);
+        const cq = Math.max(0, px * gx + py * gy + nz * gz), cs = cq * cq * cq * cq;
+        let cr = 0, cg = 0, cb = 0;
+        for (let ch = 0; ch < 3; ch++) {
+          const tr = Math.pow(hue[ch], p);
+          const body = e2[ch] * tr * 1.35 + hue[ch] * (0.1 + 0.08 * fr) + (hue[ch] * 0.65 + 0.35) * cs * 1.05 * moon[ch];
+          const v = body * (1 - fres) + e1[ch] * fres;
+          if (ch === 0) cr = v; else if (ch === 1) cg = v; else cb = v;
+        }
+        // catchlights: the moon at the rim, and a soft one from the bright sky above
+        const sm = Math.max(0, rvx * mvx + rvy * mvy + rvz * mvz), smk = sm > 0.96 ? Math.pow(sm, 160) * 2.2 : 0;
+        const sk = Math.max(0, (rvx * kx + rvy * ky + rvz * kz) / kl), skk = pow8(pow8(sk)) * 0.9 + pow8(sk) * 0.1;
+        cr += moon[0] * smk + skk * ki[0]; cg += moon[1] * smk + skk * ki[1]; cb += moon[2] * smk + skk * ki[2];
+        // the net: its far side faint through the glass, its near side over it, lit from above
+        const nb = gfNet(bbx, bby, bbz, aa * 1.4) * 0.3;
+        if (nb > 0) { cr += (rope[0] * 0.5 * hue[0] - cr) * nb; cg += (rope[1] * 0.5 * hue[1] - cg) * nb; cb += (rope[2] * 0.5 * hue[2] - cb) * nb; }
+        const nf = gfNet(bx, by, bz, aa / Math.max(0.3, nz)) * 0.92;
+        if (nf > 0) {
+          const lit = 0.32 + 0.55 * Math.max(0, wy) + 0.25 * fr;
+          cr += (rope[0] * lit * ki[0] * 1.6 - cr) * nf; cg += (rope[1] * lit * ki[1] * 1.6 - cg) * nf; cb += (rope[2] * lit * ki[2] * 1.6 - cb) * nf;
+        }
+        let al = cov;
+        if (under) {
+          const dpt = Math.min(1, -hp / 0.8), m = 0.45 + 0.35 * dpt;
+          const w0 = wat[42], w1 = wat[43], w2 = wat[44];
+          cr += (w0 - cr) * m; cg += (w1 - cg) * m; cb += (w2 - cb) * m;
+          al *= 0.8 - 0.4 * dpt;
+        } else {
+          // the reflection's picture: what is above the water, a little darker
+          rd[o] = Math.min(255, cr * 200); rd[o + 1] = Math.min(255, cg * 200); rd[o + 2] = Math.min(255, cb * 215); rd[o + 3] = cov * 255;
+        }
+        if (under) rd[o + 3] = 0;
+        // a bright lip of water where it meets the surface
+        const lip = 1 - Math.abs(hp) / (0.07 + 1.5 / Rd);
+        if (lip > 0) { const q = lip * 0.6 * (0.6 + 0.4 * wz); cr += (ki[0] * 0.95 - cr) * q; cg += (ki[1] * 0.95 - cg) * q; cb += (ki[2] - cb) * q; }
+        bd[o] = Math.min(255, cr * 255); bd[o + 1] = Math.min(255, cg * 255); bd[o + 2] = Math.min(255, cb * 255); bd[o + 3] = al * 255;
+      }
+    }
+    I.bx.putImageData(I.bd, 0, 0);
+    I.rx.putImageData(I.rd, 0, 0);
+    return I;
+  }
+  function drawGlassFloat(ctx, f, L, t) {
+    const B = gfState(f), g = gfGeo(f, L, t), R = g.R, x = g.x, yw = g.yw;
+    const k = Math.max(1, Math.min(2, ctx.getTransform().a || 1));
+    // (slow devices: each float is repainted every other frame)
+    if (!B.img || !lite || (B.flip = !B.flip)) gfPaint(f, g, L, t, k);
+    const I = B.img, S = I.S, sz = S / k, left = x - sz / 2, top = g.cy - sz / 2;
+    const rho = R * Math.sqrt(Math.max(0.05, 1 - g.hc * g.hc)), sq = 0.2 + 0.25 * Math.min(1, (g.y0 - L.horizon) / (L.h - L.horizon));
+    // the glass's colour, carried onto the water around it
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    glow(ctx, f.hue, x, yw + R * 0.35, R * 2.6, 0.14);
+    ctx.restore();
+    // its reflection, mirrored about the water's line and broken by the waves
+    const n = 6, wl = (yw - top) * k;
+    ctx.save();
+    ctx.translate(0, 2 * yw); ctx.scale(1, -1);
+    for (let i = 0; i < n; i++) {
+      const s0 = Math.max(0, wl - (S / n) * (i + 1)), s1 = Math.max(0, wl - (S / n) * i);
+      if (s1 - s0 < 0.5) continue;
+      const off = Math.sin(t * 2.3 + i * 1.3 + x * 0.05) * R * 0.14 * (i + 1) / n;
+      ctx.globalAlpha = 0.5 * (1 - i / (n + 1));
+      ctx.drawImage(I.refl, 0, s0, S, s1 - s0, left + off, top + s0 / k, sz, (s1 - s0) / k);
+    }
+    ctx.restore();
+    // the shade of it just under the surface, and its mooring rope going down into the dark
+    ctx.save();
+    ctx.translate(x, yw + R * 0.12); ctx.scale(1, sq * 1.1);
+    ctx.fillStyle = rg(ctx, 0, 0, 0, R * 1.35, [[0, 'rgba(4,6,20,0.3)'], [0.65, 'rgba(4,6,20,0.12)'], [1, 'rgba(4,6,20,0)']]);
+    ctx.beginPath(); ctx.arc(0, 0, R * 1.35, 0, TAU); ctx.fill();
+    ctx.restore();
+    const sw = Math.sin(t * 0.8 + f.ph) * R * 0.25;
+    ctx.strokeStyle = 'rgba(60,70,110,0.35)'; ctx.lineWidth = Math.max(0.7, R * 0.08);
+    ctx.beginPath(); ctx.moveTo(x, g.cy + R * 0.9); ctx.quadraticCurveTo(x + sw, g.cy + R * 1.8, x + sw * 0.4, g.cy + R * 2.8); ctx.stroke();
+    // the float
+    ctx.drawImage(I.body, 0, 0, S, S, left, top, sz, sz);
+    // rings of water around it: the meniscus, and little rings it sheds as it bobs
+    const key = gfLuts(cur.id).key, kc = `${Math.round(key[0] * 255)},${Math.round(key[1] * 255)},${Math.round(key[2] * 255)}`;
+    ctx.lineWidth = Math.max(0.7, R * 0.07);
+    ctx.strokeStyle = `rgba(${kc},0.42)`;
+    ctx.beginPath(); ctx.ellipse(x, yw, rho * 1.06, rho * sq + 0.5, 0, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+    ctx.strokeStyle = `rgba(${kc},0.14)`;
+    ctx.beginPath(); ctx.ellipse(x, yw, rho * 1.06, rho * sq + 0.5, 0, 1.08 * Math.PI, 1.92 * Math.PI); ctx.stroke();
+    for (const r of B.rings) {
+      if (r.t <= 0) continue;
+      const q = r.t / 1.8, rr = rho * 1.1 + R * 3.2 * (1 - Math.pow(1 - q, 2));
+      ctx.strokeStyle = `rgba(${kc},${0.38 * r.a * Math.pow(1 - q, 1.5)})`;
+      ctx.lineWidth = Math.max(0.6, R * 0.06 * (1 - q * 0.5));
+      ctx.beginPath(); ctx.ellipse(x, yw, rr, rr * sq, 0, 0, TAU); ctx.stroke();
+    }
+    // a twinkle when the moon catches it
+    const tw = Math.max(0, Math.sin(t * 1.3 + f.ph * 4));
+    if (tw > 0.7) glow(ctx, '240,240,255', x - R * 0.38, g.cy - R * 0.45, R * 0.9, (tw - 0.7) * 1.2);
+  }
+
   /* What floats or stands on the water where a cast could strike it: its footprint on the water (an ellipse
      around x, y), the height it stands to, and what it is made of. Positions include any bob from a knock. */
   const knockDip = (f, t) => { const e = t - (f.hitT ?? -99); return e > 0 && e < 3 ? Math.sin(e * 13) * Math.exp(-e * 3) * (f.hitA || 1) : 0; };
@@ -893,12 +1182,15 @@ const Scenes = (() => {
       else if (f.k === 'floe') out.push({ f, kind: 'ice', x: x + s, y: y + 2 * s, rx: 45 * s, ry: 8 * s, top: y - 5 * s + d * 2 * s, s });
       else if (f.k === 'float') out.push({ f, kind: 'paper', x, y, rx: 11 * s, ry: 5 * s, top: y - 16 * s + d * 3 * s, s });
       else if (f.k === 'post') { const ph = L.m / 600 * f.s; out.push({ f, kind: 'wood', x, y, rx: 8 * ph, ry: 5 * ph, top: y - 50 * ph, post: true, s: ph }); }
-      else if (f.k === 'glassfloat') out.push({ f, kind: 'glass', x, y, rx: 13 * s, ry: 5 * s, top: y - 22 * s + d * 2 * s, s });
+      else if (f.k === 'glassfloat') {
+        const g = gfGeo(f, L, t);
+        out.push({ f, kind: 'glass', x: g.x, y: g.yw, rx: g.R * 1.1, ry: Math.max(g.R * 0.45, 4), top: g.cy - g.R, s: g.s, body: { x: g.x, y: g.cy, r: Math.max(g.R * 1.3, 12) } });
+      }
     }
     return out;
   }
   /* Something struck it: it dips, rocks and settles. */
-  function knock(f, t, a = 1) { f.hitT = t; f.hitA = a; }
+  function knock(f, t, a = 1, at) { f.hitT = t; f.hitA = a; if (f.k === 'glassfloat' && lastL) gfKnock(f, a, at, lastL, t); }
 
   /* Lily pad positions (for the frog). */
   function pads(L) {
@@ -1050,20 +1342,7 @@ const Scenes = (() => {
         ctx.fillStyle = '#9fc3df'; ctx.beginPath(); ctx.moveTo(-44 * s, 2 * s); ctx.lineTo(46 * s, 3 * s); ctx.lineTo(30 * s, 8 * s); ctx.lineTo(-30 * s, 7 * s); ctx.closePath(); ctx.fill();
         ctx.restore();
       } else if (f.k === 'glassfloat') {
-        // an old glass fishing float in its knotted net, catching the moonlight
-        const bob = Math.sin(t * 1.0 + f.ph) * 1.6, R = 11 * s, cy = y - R * 0.55 + bob;
-        ctx.fillStyle = `rgba(${f.hue},0.16)`; ctx.beginPath(); ctx.ellipse(x, y + 2 * s, R * 1.4, R * 0.32, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = `rgba(${f.hue},0.18)`;
-        for (let i = 0; i < 3; i++) ctx.fillRect(x - (R - i * 3 * s), y + (4 + i * 5) * s, (R - i * 3 * s) * 2, 1.2);
-        ctx.save(); ctx.translate(x, cy); ctx.rotate(Math.sin(t * 0.8 + f.ph) * 0.06 + kn * 0.3);
-        ctx.fillStyle = rg(ctx, -R * 0.35, -R * 0.35, 0, R * 1.1, [[0, 'rgba(255,255,255,0.75)'], [0.25, `rgba(${f.hue},0.75)`], [0.8, `rgba(${f.hue},0.55)`], [1, 'rgba(20,30,60,0.6)']]);
-        ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
-        ctx.strokeStyle = 'rgba(70,52,40,0.7)'; ctx.lineWidth = Math.max(0.8, s * 1.1);
-        for (const a of [-0.6, 0, 0.6]) { ctx.beginPath(); ctx.ellipse(0, 0, R * Math.abs(Math.cos(a + 0.8)) + 0.5, R, 0, 0, TAU); ctx.stroke(); }
-        ctx.beginPath(); ctx.ellipse(0, R * 0.2, R, R * 0.28, 0, 0, TAU); ctx.stroke();
-        ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(-R * 0.4, -R * 0.42, R * 0.2, R * 0.12, -0.6, 0, TAU); ctx.fill();
-        ctx.restore();
-        glow(ctx, '240,240,255', x - R * 0.4, cy - R * 0.4, R * 0.8, 0.35);
+        drawGlassFloat(ctx, f, L, t);
       } else if (f.k === 'float') {
         const bob = Math.sin(t * 1.1 + f.ph) * 1.5;
         glow(ctx, '255,170,90', x, y + 6 * s, 50 * s, 0.35);
@@ -1175,7 +1454,7 @@ const Scenes = (() => {
   }
 
   return {
-    layout, ensure, update, vista, renderDyn, glMeta, lighting, pads, obstacles, knock, drawSurface,
+    layout, ensure, update, vista, renderDyn, glMeta, lighting, pads, obstacles, knock, disturb, drawSurface,
     set lite(v) { lite = !!v; }, get lite() { return lite; },
     _cloudSprite: (seed, w) => cloudSprite(seed, w),
     drawBack(ctx, L, t) { ctx.drawImage(cur.bg, 0, 0, L.w, L.h); drawSky(ctx, L, t); drawWater(ctx, L, t); drawSurface(ctx, L, t); },
