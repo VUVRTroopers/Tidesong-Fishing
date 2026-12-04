@@ -2785,7 +2785,10 @@
     ui.pearlBtn.classList.add('flash');
   }
 
+  // the splash is still up (see index.html): wait for it, so the toast is seen
+  const splashing = () => !!(window.Splash && !Splash.done);
   function toast(text, color, ms = 3400) {
+    if (splashing()) { Splash.after(() => toast(text, color, ms)); return; }
     const el = document.createElement('div');
     el.className = 'toast';
     if (color) el.style.setProperty('--tc', color);
@@ -3945,7 +3948,7 @@
     openModal,
     canUse: canUseMenus,
     // badges wait while a fish is on the line, and until the welcome card is closed
-    busy: () => ['bite', 'reeling'].includes(G.phase) || !$('#m-intro').hidden,
+    busy: () => splashing() || ['bite', 'reeling'].includes(G.phase) || !$('#m-intro').hidden,
   });
 
   Sync.init({
@@ -4148,7 +4151,7 @@
     walletEl: () => (Tank.isOpen ? $('#tank-pearls') : Shop.isOpen() ? $('#shop-pearls') : shownBtn(ui.pearlBtn)),
     // the tide's card waits for a calm moment: the line in (not mid-cast, not waiting on a bite), no menu
     // open, and no tap in the last moment (so it never appears under a finger on its way to the water)
-    busy: () => modalOpen() || wheel.open || G.phase !== 'idle' || Tank.isOpen || mapView.open || (lastPress && Date.now() - lastPress.at < 1500),
+    busy: () => splashing() || modalOpen() || wheel.open || G.phase !== 'idle' || Tank.isOpen || mapView.open || (lastPress && Date.now() - lastPress.at < 1500),
     // a note under the scrapbook's button (or the wheel's, while it is folded away)
     remind: (text, sub) => { const b = shownBtn($('#btn-book')); if (b && !modalOpen()) callout(b, text, sub, 5600); },
   });
@@ -4302,6 +4305,7 @@
 
   /* ================= Dev helpers (console or #dev) ================= */
   window.Tidesong = {
+    phase: () => G.phase,
     flourish(name) { return Flourish.trigger(name, L, G.t); },
     hook(id) { if (SPECIES[id]) { G.forced = id; return `Next bite: ${SPECIES[id].name}`; } return 'Unknown species'; },
     /* aim the next cast: at a point on the water (fx across, fy from the horizon down), or at the first thing floating on it */
@@ -4381,6 +4385,8 @@
     save.gifts.push(id);
     save.pearls += gift.pearls;
     persist();
+    // (a claim is this device's own change, even before the cloud has been asked: see Sync.changed)
+    Sync.changed(true);
     updateHUD();
     if (gift.welcome) { giftWelcome = gift; return; }
     setTimeout(() => { toast(`🎁 ${gift.note}`, '#e8c46c', 6500); flashWallet(); }, 900);
@@ -4481,9 +4487,13 @@
   Flourish.setLocation(save.loc, 0);
   updateHUD();
   toIdle();
-  if (!save.intro) { openModal('#m-intro'); Sync.warm(); }
-  else if (!save.s2 || giftWelcome) openNews();
-  else Tides.offer(1600);
+  // what greets you (the welcome, what is new, the daily tides) comes as the splash lifts
+  const greet = () => {
+    if (!save.intro) { openModal('#m-intro'); Sync.warm(); }
+    else if (!save.s2 || giftWelcome) openNews();
+    else Tides.offer(1600);
+  };
+  if (window.Splash) Splash.after(greet); else greet();
   if (save.marketGift) {
     const gift = save.marketGift;
     delete save.marketGift;
@@ -4491,4 +4501,6 @@
     setTimeout(() => toast(`The Driftwood Market has opened. Your earlier catches sold for ${fmt(gift)} Moonpearls.`, '#e8c46c', 6000), 1200);
   }
   requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
+  // started: the splash waits for a few smooth frames (and the fonts, and the cloud) and lifts
+  if (window.Splash) Splash.booted();
 })();

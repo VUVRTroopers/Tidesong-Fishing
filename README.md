@@ -43,6 +43,7 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - [The Anglers' Lodge: friends and leaderboards](#the-anglers-lodge-friends-and-leaderboards)
 - [Graphics](#graphics)
 - [Sound](#sound)
+- [Starting up](#starting-up)
 - [Project structure](#project-structure)
 - [Tuning the game](#tuning-the-game)
 - [Installing it as an app](#installing-it-as-an-app)
@@ -1585,10 +1586,57 @@ they never stutter), coasting down when you let go and clicking faster as drag w
 A master chain softens the top end and glues everything with a gentle compressor and limiter.
 Sound can be muted from the top bar.
 
+## Starting up
+
+![The splash on a computer and a phone: the title over a moonlit lake, the bar part filled and "Gathering the tackle…"](docs/screenshots/splash.jpg)
+
+The game takes a few seconds to get ready (its scripts arrive, it builds the water, bakes the rod and
+paints the first frames, its fonts arrive, and a player who is signed in looks at the cloud). So nobody
+sees it half-built or taps it before it can answer, a splash covers it from the first paint until it can
+be played: the title over a night lake, the moon and its reflection, a small bar and a line saying what
+it is doing. Then it fades up and away. It is all in `index.html` (its styles at the top, its markup
+before `#app`, and its script, `window.Splash`, just before the game's scripts).
+
+- **The bar follows what is really happening.** The game's scripts fill the first 70%, each by its size
+  as it arrives (from the browser's resource timings, so it moves on a slow connection); the game
+  starting fills 8% more (`Splash.booted()`, the last line of `game.js`'s start); its first frames 10%
+  (three smooth ones in a row, or 1.6 seconds at most, since the first frames are the heaviest); the
+  fonts 6% (at most 2.5 seconds after the start); and the first look at the cloud the last 6% (at once
+  for a player who isn't signed in, at most 6 seconds otherwise). It edges on a little while it waits,
+  never past the next step, and never goes back. It stays up at least 0.9 seconds, so a quick load
+  doesn't flash it. The line under it says **Gathering the tackle…**, then **Painting the water…**,
+  **Bringing your catch from the cloud…** while the cloud is slow, and **Still on its way: the
+  connection is slow…** after nine seconds without the game.
+- **Nothing gets through.** Taps, clicks, wheel and keys are stopped before anything in the game hears
+  them (listeners added before any game script runs), and the page behind is `inert`, so nothing can be
+  focused. The browser's own keys (reload and the like) still work.
+- **What waits for it.** Whatever the game shows on arriving (the welcome card for a new player, the
+  news, the daily tides' card, toasts, badges) waits until it has lifted: `Splash.after(fn)` runs `fn`
+  then (at once if it already has).
+- **A newer save from another device** is taken behind it: the page reloads with the cloud's progress
+  while the splash is still up, and the splash comes back where it was (no entrance, the bar from where
+  it had got to) rather than showing the game and then reloading it. Until the splash lifts, the saves
+  the game makes by itself as it starts (the tanks catching up on the time away) don't count as this
+  device's own changes, so a device that is simply behind takes the newer progress instead of asking
+  which to keep (see [Playing on every device](#playing-on-every-device); `Sync.settled` is the
+  promise the splash waits for).
+- **If the game doesn't start** (a script failed to arrive, or one threw before the game could start),
+  the splash says **Tidesong couldn't finish starting.** with **Try again** (reloads) and **Carry on**
+  (lifts it anyway), and sends a `boot` [problem report](#problem-reports) with which scripts never
+  came.
+- **The fonts no longer hold up the first paint.** Their stylesheet loads alongside the page
+  (`media="print"`, switched on when it arrives, with a `<noscript>` copy), and the splash waits for the
+  faces the game uses most instead.
+- **Reduced motion:** the stars, the reflection's shimmer and the bar's glint keep still, and the title
+  fades in and out without rising.
+
+**Adding a script:** add its file name and its size in KB to `W` in the splash's script, so the bar
+counts it (one missing from the table still loads, it just doesn't move the bar).
+
 ## Project structure
 
 ```text
-index.html          Page markup and all styling (HUD, reel slider and ring, panels)
+index.html          Page markup and all styling (HUD, reel slider and ring, panels), and the splash (its script runs first)
 js/
   report.js         Problem reports: errors caught, kept on the device, sent to the cloud; the owner's viewer
   data.js           Rarities, species, the six waters and their odds, reel tuning, XP curve
@@ -1645,8 +1693,8 @@ opening the link is sent straight on to the game with `?visit=K7QM2P`, which ope
 
 ### Scripts and saves
 
-Scripts load in the order above as plain `<script>` tags (`report.js` first, so it hears of problems
-while the rest start), and each file exposes one global (`FishArt`, `WaterGL`, `Gear` and so on). Saves are stored in `localStorage` under
+Scripts load in the order above as plain `<script>` tags (after the splash's own script, then
+`report.js`, so it hears of problems while the rest start), and each file exposes one global (`FishArt`, `WaterGL`, `Gear` and so on). Saves are stored in `localStorage` under
 `tidesong.save.v1`.
 
 ## Tuning the game
@@ -1738,7 +1786,7 @@ sign-in window) is picked up when the page comes back.
   the version it last saw and whether it has changed the save since. On opening the game, on coming
   back to it, and a few seconds after any change, a device sends its changes if the cloud still holds
   what it last saw, takes the cloud's progress if only the cloud has moved on (the page reloads with
-  it and says so), and otherwise asks the player which to keep, with two cards (level, pearls, fish
+  it, behind the splash when the game is opening, and says so), and otherwise asks the player which to keep, with two cards (level, pearls, fish
   kept, kinds found, when). A device that has hardly been played simply takes the cloud's progress.
   Writes are transactions that only replace the version the device last saw, so a device never
   overwrites newer progress from another without asking, and the question never interrupts a catch.
@@ -1805,7 +1853,8 @@ can be found and fixed without the player having to describe it (`js/report.js`)
 - **What is caught:** any error the game doesn't handle, any promise that fails with nobody to hear
   it, and the aquarium's own troubles: a frame that throws (`tank`), a fish whose position stops
   being a number (`tank`, "A fish lost its place", with what the fish was doing), and an aquarium
-  that throws a dozen frames in a row, which would look frozen (`freeze`). The browser's own noise
+  that throws a dozen frames in a row, which would look frozen (`freeze`), and a game that never
+  started (`boot`, from the [splash](#starting-up), with which scripts never came). The browser's own noise
   (a `ResizeObserver` loop, other people's scripts such as extensions) is left out.
 - **What a report says:** the kind of problem, where, the message and the top of the stack (this
   game's files only), how many times it happened, which copy of the game it was (when the site was
@@ -1869,6 +1918,8 @@ In the browser console:
 | `Tidesong.tideDay()` | The daily tides as if a day had passed since the last; `Tidesong.tideDay(true)` as if a day were missed |
 | `Report.text()` | This device's problem log, as text (`#reports` in the address opens the owner's viewer) |
 | `Tank.state()` | What the aquarium is doing: open, which tank and view, fish, menus (sent with every problem report) |
+| `Splash.state()` | Where the splash is: how full the bar is, scripts arrived, and whether the game has started, its frames are smooth, the fonts are in and the cloud has answered |
+| `Tidesong.phase()` | What the game is doing: `idle`, `casting`, `waiting`, `bite`, `reeling`, `landing` or `escaped` |
 | `Tidesong.reset()` | Wipes the save |
 
 ## Browser support

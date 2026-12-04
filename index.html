@@ -32,7 +32,70 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%2312303a'/%3E%3Cpath d='M14 32c6-9 16-13 26-10 4 1 7 4 9 6l6-6v20l-6-6c-2 2-5 5-9 6-10 3-20-1-26-10z' fill='%23e8c46c'/%3E%3Ccircle cx='22' cy='30' r='2.4' fill='%2312303a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,500..600,0..100;1,9..144,400..500,0..100&family=Livvic:ital,wght@0,500;0,600;0,700;1,500&display=swap">
+<!-- (the fonts' stylesheet doesn't hold up the first paint: the splash is up until they are here) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,500..600,0..100;1,9..144,400..500,0..100&family=Livvic:ital,wght@0,500;0,600;0,700;1,500&display=swap" media="print" onload="this.media='all';document.documentElement.dataset.fonts='1'" onerror="document.documentElement.dataset.fonts='0'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,500..600,0..100;1,9..144,400..500,0..100&family=Livvic:ital,wght@0,500;0,600;0,700;1,500&display=swap"></noscript>
+<style id="splash-style">
+/* The splash (see the markup first in the body, and its controller before the game's scripts) */
+  #splash {
+    position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); box-sizing: border-box; overflow: hidden; cursor: progress;
+    background: radial-gradient(90% 55% at 50% 42%, #1a3850 0%, rgba(18, 41, 61, 0) 70%), linear-gradient(180deg, #0a1726 0%, #11263a 55%, #16304a 100%), #08111c;
+    color: #f4efe3; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    transition: opacity 0.75s ease 0.05s, visibility 0s linear 0.8s;
+  }
+  #splash.sp-out { opacity: 0; visibility: hidden; pointer-events: none; }
+  .sp-sky {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(1.2px 1.2px at 12% 18%, #fff8e4 60%, transparent 100%), radial-gradient(1px 1px at 27% 9%, #fff8e4 60%, transparent 100%),
+      radial-gradient(1.4px 1.4px at 71% 14%, #fff8e4 60%, transparent 100%), radial-gradient(1px 1px at 86% 27%, #fff8e4 60%, transparent 100%),
+      radial-gradient(1px 1px at 58% 6%, #fff8e4 60%, transparent 100%), radial-gradient(1.1px 1.1px at 92% 7%, #fff8e4 60%, transparent 100%),
+      radial-gradient(1px 1px at 5% 33%, #fff8e4 60%, transparent 100%), radial-gradient(1.2px 1.2px at 40% 24%, #fff8e4 60%, transparent 100%),
+      radial-gradient(1px 1px at 20% 40%, #fff8e4 60%, transparent 100%), radial-gradient(1px 1px at 78% 38%, #fff8e4 60%, transparent 100%);
+    animation: spTwinkle 5.5s ease-in-out infinite alternate;
+  }
+  .sp-in { position: relative; display: flex; flex-direction: column; align-items: center; width: min(86vw, 560px); margin-top: -10vh; transition: transform 0.85s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.55s ease; }
+  #splash.sp-out .sp-in { transform: translateY(-16px) scale(1.015); opacity: 0; }
+  .sp-in > * { animation: spRise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .sp-in > .sp-title { animation-delay: 0.08s; }
+  .sp-in > .sp-tag { animation-delay: 0.18s; }
+  .sp-in > .sp-bar, .sp-in > .sp-status, .sp-in > .sp-fail { animation-delay: 0.26s; }
+  .sp-in > .sp-lake { animation-name: spFade; }
+  #splash.sp-again .sp-in > * { animation: none; }
+  .sp-moon {
+    width: 34px; height: 34px; border-radius: 50%; margin-bottom: 30px; background: radial-gradient(circle at 42% 40%, #fffdf3 0%, #f6ecd2 55%, #e3d2a8 100%);
+    box-shadow: 0 0 18px 5px rgba(255, 240, 200, 0.26), 0 0 64px 22px rgba(255, 236, 190, 0.1);
+  }
+  .sp-title { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.4)); }
+  .sp-tag { margin-top: 12px; padding-left: 0.34em; font: 600 10.5px/1 'Avenir Next', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.34em; text-transform: uppercase; color: rgba(244, 239, 227, 0.46); text-align: center; }
+  .sp-bar { position: relative; width: min(220px, 56vw); height: 3px; margin-top: 44px; border-radius: 3px; overflow: hidden; background: rgba(244, 239, 227, 0.13); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
+  .sp-fill { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0); border-radius: 3px; background: linear-gradient(90deg, #b98a2e, #e8c46c 70%, #fff0c2); box-shadow: 0 0 8px rgba(232, 196, 108, 0.7); }
+  .sp-fill::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent); animation: spGlint 1.8s ease-in-out infinite; }
+  .sp-status { margin-top: 14px; min-height: 1.3em; font: 500 12.5px/1.3 'Avenir Next', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.03em; color: rgba(244, 239, 227, 0.52); text-align: center; transition: opacity 0.2s ease; }
+  .sp-status.sp-hush { opacity: 0; }
+  .sp-fail { margin-top: 16px; text-align: center; font: 500 14px/1.4 'Avenir Next', 'Segoe UI', system-ui, sans-serif; color: rgba(244, 239, 227, 0.8); }
+  .sp-fail p { margin: 0 0 12px; }
+  .sp-fail span { display: inline-flex; gap: 10px; }
+  .sp-btn { font: 600 14px/1 'Avenir Next', 'Segoe UI', system-ui, sans-serif; padding: 11px 18px; border-radius: 999px; border: 1px solid rgba(244, 239, 227, 0.25); background: rgba(244, 239, 227, 0.06); color: #f4efe3; cursor: pointer; }
+  .sp-btn.sp-main { border-color: transparent; background: linear-gradient(180deg, #f3d488, #d9aa4c); color: #20180a; }
+  /* the lake: from a little below the words to the bottom of the screen, the moon broken on its water */
+  .sp-lake { position: absolute; left: 50%; top: calc(100% + 34px); width: 300vw; height: 100vh; transform: translateX(-50%); pointer-events: none; background: linear-gradient(180deg, #0f2236 0%, #0b192a 30%, #08111c 75%); box-shadow: 0 -1px 0 rgba(255, 240, 205, 0.07); }
+  .sp-lake::before { content: ''; position: absolute; left: 50%; top: -150px; width: min(90vw, 460px); height: 300px; transform: translateX(-50%); background: radial-gradient(50% 40% at 50% 50%, rgba(255, 236, 196, 0.1), rgba(255, 236, 196, 0)); }
+  .sp-refl { position: absolute; left: 50%; top: 6px; width: min(64vw, 300px); transform: translateX(-50%); overflow: visible; }
+  .sp-refl g { animation: spShimmer 2.6s ease-in-out infinite alternate; }
+  .sp-refl .sp-r2 { animation-direction: alternate-reverse; }
+  @keyframes spTwinkle { from { opacity: 0.4; } to { opacity: 0.85; } }
+  @keyframes spRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes spFade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes spGlint { from { transform: translateX(-120%); } to { transform: translateX(320%); } }
+  @keyframes spShimmer { from { opacity: 1; } to { opacity: 0.15; } }
+  @media (prefers-reduced-motion: reduce) {
+    .sp-in > * { animation-name: spFade; }
+    .sp-sky, .sp-refl g, .sp-fill::after { animation: none; }
+    #splash.sp-out .sp-in { transform: none; }
+  }
+</style>
 <style>
   /* Layout: a full-bleed painted lake fills the screen; the HUD sits on the top edge, the reel docks
      bottom-centre, and panels rise over the water.
@@ -2461,6 +2524,26 @@
   .rep-g pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; color: var(--ink-soft); margin: 8px 0 2px; }
 </style>
 
+<!-- The splash: the title over a moonlit lake and a bar that fills as the game gets ready (its controller is
+     the script just before the game's own; its styles are in the head). The title is the display face drawn
+     as outlines, so it is there at once, before any font has arrived. -->
+<div id="splash" aria-busy="true">
+  <div class="sp-sky" aria-hidden="true"></div>
+  <div class="sp-in">
+    <div class="sp-moon" aria-hidden="true"></div>
+    <svg class="sp-title" viewBox="0 -1560 13413 2200" role="img" aria-label="Tidesong Fishing"><defs><linearGradient id="sp-g1" x1="0" y1="-1560" x2="0" y2="500" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fffaf0"/><stop offset=".62" stop-color="#f4ead2"/><stop offset="1" stop-color="#d9c79f"/></linearGradient><linearGradient id="sp-g2" x1="0" y1="-1560" x2="0" y2="500" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe9b0"/><stop offset=".55" stop-color="#e8c46c"/><stop offset="1" stop-color="#b98a2e"/></linearGradient></defs><path fill="url(#sp-g1)" d="M338 -1400H925Q958 -1400 981 -1410Q1004 -1419 1024 -1429Q1045 -1438 1068 -1438Q1110 -1438 1131 -1415Q1152 -1392 1164 -1343L1224 -1084Q1234 -1046 1220 -1021Q1206 -995 1177 -989Q1149 -984 1127 -996Q1106 -1008 1091 -1043Q1060 -1132 1034 -1179Q1009 -1226 978 -1243Q948 -1260 903 -1260H769V-229Q769 -199 781 -182Q792 -164 819 -154L884 -140Q935 -119 935 -67Q935 0 860 0H399Q363 0 343 -17Q324 -35 324 -67Q324 -119 375 -140L440 -154Q466 -164 477 -182Q487 -199 487 -229V-1260H347Q303 -1260 275 -1243Q246 -1226 222 -1180Q197 -1133 166 -1043Q152 -1008 131 -996Q110 -984 81 -989Q51 -995 37 -1021Q23 -1046 33 -1084L92 -1343Q104 -1393 126 -1416Q147 -1439 188 -1439Q213 -1439 233 -1429Q254 -1420 278 -1410Q302 -1400 338 -1400ZM1589 -828V-201Q1589 -163 1597 -147Q1605 -132 1623 -124L1650 -115Q1668 -105 1678 -91Q1687 -77 1687 -56Q1687 -29 1671 -15Q1655 0 1626 0H1303Q1274 0 1258 -15Q1242 -29 1242 -56Q1242 -77 1251 -91Q1261 -105 1279 -115L1306 -124Q1325 -132 1333 -147Q1340 -163 1340 -201V-627Q1340 -660 1332 -673Q1324 -687 1306 -693L1266 -697Q1246 -707 1237 -719Q1228 -731 1228 -749Q1228 -769 1241 -784Q1254 -799 1286 -812L1431 -867Q1470 -882 1492 -887Q1513 -892 1532 -892Q1560 -892 1574 -875Q1589 -857 1589 -828ZM1454 -1025Q1382 -1025 1338 -1066Q1295 -1107 1295 -1175Q1295 -1243 1338 -1284Q1382 -1325 1454 -1325Q1527 -1325 1570 -1284Q1613 -1243 1613 -1175Q1613 -1107 1570 -1066Q1527 -1025 1454 -1025ZM2387 -177 2376 -184V-1219Q2376 -1252 2368 -1265Q2360 -1279 2341 -1285L2302 -1289Q2281 -1299 2273 -1311Q2264 -1323 2264 -1341Q2264 -1361 2277 -1376Q2289 -1391 2321 -1404L2467 -1459Q2506 -1474 2527 -1479Q2549 -1484 2567 -1484Q2595 -1484 2610 -1467Q2625 -1449 2625 -1420V-201Q2625 -163 2633 -147Q2642 -131 2659 -124L2686 -115Q2704 -104 2713 -90Q2723 -77 2723 -56Q2723 -29 2707 -15Q2691 0 2662 0H2506Q2456 0 2421 -33Q2387 -66 2387 -117ZM1748 -417Q1748 -572 1802 -679Q1856 -787 1950 -842Q2044 -898 2164 -898Q2270 -898 2351 -846Q2432 -794 2485 -700L2418 -606Q2378 -686 2324 -721Q2271 -757 2208 -757Q2150 -757 2104 -721Q2058 -684 2032 -615Q2005 -545 2005 -445Q2005 -345 2032 -276Q2059 -207 2106 -172Q2153 -137 2212 -137Q2280 -137 2334 -178Q2389 -218 2428 -296L2471 -230Q2402 -112 2309 -46Q2215 20 2099 20Q1996 20 1916 -33Q1837 -86 1792 -184Q1748 -283 1748 -417ZM3598 -563Q3598 -497 3563 -463Q3529 -428 3465 -428H2948V-525H3286Q3342 -525 3342 -581Q3342 -669 3301 -718Q3259 -768 3194 -768Q3140 -768 3099 -737Q3057 -706 3033 -648Q3009 -590 3009 -506Q3009 -338 3085 -251Q3162 -164 3286 -164Q3364 -164 3423 -199Q3482 -235 3515 -286Q3531 -303 3543 -309Q3555 -316 3566 -316Q3581 -316 3590 -304Q3599 -293 3599 -269Q3594 -194 3547 -128Q3499 -62 3415 -21Q3332 20 3218 20Q3085 20 2986 -37Q2888 -93 2835 -195Q2781 -297 2781 -431Q2781 -565 2833 -670Q2885 -776 2985 -837Q3086 -898 3228 -898Q3340 -898 3423 -854Q3506 -810 3552 -734Q3598 -658 3598 -563ZM4044 -86Q4103 -86 4134 -114Q4165 -142 4165 -184Q4165 -212 4153 -233Q4141 -255 4109 -274Q4076 -293 4016 -309Q3883 -347 3808 -390Q3733 -433 3702 -490Q3672 -546 3672 -624Q3672 -743 3756 -820Q3840 -898 4009 -898Q4067 -898 4105 -887Q4143 -876 4168 -865Q4194 -854 4212 -854Q4226 -854 4235 -865Q4243 -876 4254 -887Q4265 -898 4285 -898Q4305 -898 4320 -885Q4335 -872 4346 -834L4385 -713Q4399 -666 4393 -635Q4388 -604 4362 -593Q4334 -582 4307 -593Q4279 -604 4258 -636Q4224 -693 4188 -726Q4151 -759 4110 -774Q4070 -789 4025 -789Q3955 -789 3922 -758Q3890 -728 3890 -685Q3890 -655 3906 -630Q3922 -604 3961 -583Q4001 -562 4072 -543Q4176 -517 4245 -478Q4314 -439 4348 -383Q4383 -327 4383 -248Q4383 -167 4342 -106Q4301 -45 4228 -11Q4154 24 4055 24Q3990 24 3952 11Q3915 -2 3896 -14Q3877 -27 3865 -27Q3851 -27 3842 -14Q3834 -2 3824 11Q3814 24 3795 24Q3776 24 3763 11Q3751 -2 3745 -33L3714 -169Q3704 -222 3709 -250Q3713 -277 3743 -285Q3769 -292 3794 -279Q3819 -266 3843 -229Q3886 -151 3933 -118Q3980 -86 4044 -86ZM4932 -897Q5067 -897 5169 -838Q5270 -780 5327 -676Q5384 -573 5384 -437Q5384 -309 5325 -206Q5267 -102 5163 -42Q5060 18 4923 18Q4788 18 4686 -41Q4585 -99 4528 -203Q4471 -307 4471 -442Q4471 -571 4529 -674Q4588 -777 4691 -837Q4795 -897 4932 -897ZM5000 -115Q5054 -126 5088 -174Q5122 -222 5130 -299Q5139 -377 5117 -478Q5095 -587 5055 -654Q5015 -721 4963 -748Q4912 -776 4854 -764Q4800 -753 4767 -705Q4733 -657 4725 -580Q4717 -502 4738 -401Q4760 -293 4800 -225Q4840 -158 4892 -131Q4944 -104 5000 -115ZM5817 -828V-201Q5817 -161 5824 -144Q5831 -126 5850 -118L5878 -108Q5909 -89 5909 -56Q5909 0 5853 0H5531Q5502 0 5486 -15Q5470 -29 5470 -56Q5470 -77 5479 -90Q5489 -104 5507 -115L5534 -124Q5553 -131 5561 -147Q5568 -163 5568 -201V-627Q5568 -660 5560 -673Q5552 -687 5534 -693L5494 -697Q5474 -707 5465 -719Q5456 -731 5456 -749Q5456 -769 5469 -784Q5482 -799 5514 -812L5659 -867Q5698 -882 5720 -887Q5741 -892 5760 -892Q5788 -892 5802 -875Q5817 -857 5817 -828ZM5791 -602 5740 -663 5780 -703Q5882 -807 5962 -852Q6042 -898 6121 -898Q6225 -898 6276 -835Q6328 -773 6341 -665L6399 -201Q6404 -163 6409 -147Q6415 -132 6433 -124L6460 -115Q6478 -104 6488 -90Q6498 -77 6498 -56Q6498 -29 6482 -15Q6466 0 6437 0H6113Q6057 0 6057 -56Q6057 -90 6088 -108L6117 -118Q6136 -126 6145 -142Q6154 -158 6150 -195L6098 -571Q6089 -642 6061 -678Q6034 -713 5980 -713Q5943 -713 5905 -694Q5866 -675 5822 -632ZM7090 -83Q6991 -100 6941 -113Q6892 -127 6877 -141Q6861 -155 6861 -172Q6861 -186 6871 -199Q6881 -211 6904 -222L6891 -243Q6800 -240 6743 -215Q6687 -190 6661 -151Q6636 -113 6636 -69Q6636 -26 6662 11Q6687 49 6756 78Q6824 108 6953 128Q7063 145 7121 164Q7180 183 7202 207Q7224 230 7224 263Q7224 293 7200 317Q7175 341 7122 354Q7069 367 6983 367Q6832 367 6776 328Q6720 289 6720 234Q6720 193 6746 160Q6772 126 6839 97L6805 68Q6656 89 6588 147Q6520 206 6520 284Q6520 346 6563 393Q6605 440 6699 466Q6792 492 6943 492Q7197 492 7320 411Q7443 330 7443 191Q7443 112 7408 59Q7374 6 7296 -28Q7219 -63 7090 -83ZM7102 -816 7174 -797Q7203 -853 7223 -874Q7244 -895 7265 -895Q7285 -895 7299 -884Q7313 -874 7327 -860Q7340 -846 7357 -835Q7374 -824 7400 -824Q7441 -824 7466 -855Q7491 -887 7491 -941Q7491 -999 7457 -1030Q7423 -1062 7364 -1062Q7294 -1062 7234 -1018Q7175 -974 7132 -879ZM7369 -556Q7369 -651 7322 -728Q7275 -806 7185 -851Q7096 -897 6969 -897Q6840 -897 6744 -852Q6648 -807 6596 -727Q6544 -646 6544 -538Q6544 -441 6594 -365Q6644 -290 6738 -247Q6832 -204 6964 -204Q7083 -204 7174 -249Q7266 -293 7317 -372Q7369 -451 7369 -556ZM6924 -793Q6992 -798 7046 -739Q7099 -681 7116 -563Q7132 -446 7094 -380Q7057 -313 6990 -308Q6944 -305 6904 -330Q6865 -355 6837 -408Q6809 -461 6798 -539Q6787 -617 6801 -672Q6815 -728 6847 -759Q6879 -790 6924 -793Z"/><path fill="url(#sp-g2)" transform="translate(7872 0)" d="M322 -1341Q323 -1368 340 -1384Q358 -1400 391 -1400L985 -1400Q1028 -1400 1057 -1416Q1087 -1432 1117 -1432Q1169 -1432 1178 -1370L1213 -1135Q1219 -1099 1208 -1079Q1196 -1060 1170 -1056Q1144 -1054 1125 -1069Q1106 -1085 1094 -1124L1079 -1181Q1070 -1219 1052 -1243Q1035 -1267 1008 -1279Q981 -1291 941 -1291H682Q675 -1265 657 -1199Q639 -1132 614 -1040Q589 -948 560 -843Q532 -739 503 -635Q475 -532 451 -442Q426 -352 410 -289Q393 -226 388 -205Q378 -167 387 -148Q396 -129 428 -122L490 -113Q514 -108 524 -95Q533 -82 533 -63Q533 -36 515 -18Q498 0 460 0H61Q28 0 16 -15Q3 -30 3 -53Q4 -77 17 -92Q30 -107 52 -114L101 -127Q129 -135 146 -150Q162 -165 172 -197Q179 -225 196 -286Q213 -348 236 -432Q259 -517 284 -612Q310 -708 335 -802Q361 -897 383 -981Q405 -1064 421 -1124Q438 -1184 444 -1209Q450 -1236 442 -1251Q434 -1267 414 -1274L363 -1288Q342 -1297 331 -1309Q321 -1321 322 -1341ZM409 -703H762Q791 -703 807 -723Q824 -743 829 -806Q836 -828 847 -838Q858 -848 875 -848Q898 -848 912 -834Q925 -819 928 -794L965 -530Q969 -495 955 -478Q941 -461 918 -461Q898 -461 885 -474Q871 -487 862 -511Q852 -545 839 -562Q827 -580 809 -587Q792 -594 764 -594H383ZM1355 -267Q1335 -211 1337 -181Q1339 -151 1368 -151Q1384 -151 1404 -161Q1423 -171 1447 -197Q1456 -207 1464 -210Q1473 -213 1480 -211Q1497 -209 1503 -185Q1508 -162 1488 -124Q1450 -58 1390 -20Q1330 17 1259 17Q1198 17 1167 -13Q1135 -44 1132 -98Q1130 -151 1156 -221L1293 -604Q1314 -659 1311 -689Q1308 -720 1279 -720Q1260 -720 1242 -709Q1224 -699 1199 -671Q1190 -663 1182 -660Q1174 -657 1166 -659Q1149 -662 1144 -685Q1139 -708 1158 -745Q1194 -810 1255 -849Q1316 -888 1388 -888Q1449 -888 1479 -857Q1510 -826 1513 -773Q1516 -720 1491 -652ZM1466 -1041Q1416 -1041 1388 -1074Q1359 -1106 1359 -1157Q1359 -1195 1376 -1230Q1394 -1266 1426 -1289Q1458 -1311 1504 -1311Q1557 -1311 1586 -1279Q1615 -1247 1616 -1196Q1616 -1158 1598 -1123Q1581 -1087 1547 -1064Q1514 -1041 1466 -1041ZM1869 -82Q1926 -82 1956 -113Q1986 -145 1986 -188Q1986 -212 1976 -236Q1965 -260 1936 -290Q1906 -321 1849 -363Q1781 -415 1742 -457Q1703 -499 1688 -542Q1672 -586 1675 -639Q1679 -712 1721 -769Q1764 -826 1840 -859Q1916 -892 2020 -892Q2108 -892 2168 -869Q2229 -846 2260 -807Q2291 -768 2291 -720Q2291 -675 2274 -654Q2258 -633 2229 -633Q2204 -633 2184 -649Q2164 -664 2140 -704Q2113 -749 2079 -772Q2045 -795 1997 -795Q1937 -795 1901 -761Q1865 -726 1865 -677Q1865 -652 1876 -625Q1887 -597 1916 -565Q1945 -532 1999 -490Q2079 -432 2118 -384Q2156 -336 2167 -293Q2177 -250 2171 -204Q2165 -140 2124 -90Q2083 -39 2013 -11Q1943 17 1848 17Q1755 17 1689 -10Q1624 -38 1590 -82Q1556 -127 1556 -178Q1556 -217 1574 -239Q1592 -262 1623 -262Q1649 -262 1670 -244Q1690 -225 1710 -189Q1737 -130 1777 -106Q1817 -82 1869 -82ZM2547 -356Q2573 -444 2612 -513Q2651 -581 2695 -629Q2740 -676 2783 -701Q2827 -725 2864 -725Q2910 -725 2920 -688Q2931 -651 2904 -570L2788 -215Q2767 -147 2768 -94Q2770 -42 2800 -12Q2830 17 2891 17Q2964 17 3024 -21Q3083 -59 3122 -125Q3143 -164 3138 -186Q3132 -209 3115 -212Q3107 -216 3099 -212Q3090 -208 3080 -199Q3056 -171 3036 -161Q3016 -151 3000 -151Q2971 -151 2969 -181Q2968 -211 2989 -273L3099 -598Q3130 -685 3132 -750Q3133 -815 3101 -851Q3069 -888 2997 -888Q2926 -888 2846 -850Q2766 -811 2687 -724Q2608 -637 2539 -490L2565 -475L2730 -1064Q2757 -1158 2793 -1215Q2828 -1272 2872 -1297Q2915 -1322 2964 -1322Q2992 -1322 3018 -1308Q3044 -1294 3071 -1276Q3097 -1258 3124 -1244Q3152 -1230 3183 -1230Q3231 -1230 3258 -1258Q3284 -1286 3284 -1328Q3284 -1382 3234 -1417Q3184 -1452 3080 -1452Q2941 -1452 2832 -1405Q2724 -1357 2648 -1261Q2572 -1165 2531 -1019L2303 -189Q2283 -116 2280 -70Q2277 -25 2298 -4Q2319 17 2369 17Q2441 17 2479 -8Q2518 -34 2518 -80Q2518 -110 2511 -133Q2504 -156 2504 -185Q2504 -201 2508 -220Q2512 -240 2521 -272Q2530 -304 2547 -356ZM3492 -267Q3472 -211 3474 -181Q3476 -151 3505 -151Q3521 -151 3541 -161Q3560 -171 3584 -197Q3593 -207 3601 -210Q3610 -213 3617 -211Q3634 -209 3640 -185Q3645 -162 3625 -124Q3587 -58 3527 -20Q3467 17 3396 17Q3335 17 3304 -13Q3272 -44 3269 -98Q3267 -151 3293 -221L3430 -604Q3451 -659 3448 -689Q3445 -720 3416 -720Q3397 -720 3379 -709Q3361 -699 3336 -671Q3327 -663 3319 -660Q3311 -657 3303 -659Q3286 -662 3281 -685Q3276 -708 3295 -745Q3331 -810 3392 -849Q3453 -888 3525 -888Q3586 -888 3616 -857Q3647 -826 3650 -773Q3653 -720 3628 -652ZM3603 -1041Q3553 -1041 3525 -1074Q3496 -1106 3496 -1157Q3496 -1195 3513 -1230Q3531 -1266 3563 -1289Q3595 -1311 3641 -1311Q3694 -1311 3723 -1279Q3752 -1247 3753 -1196Q3753 -1158 3735 -1123Q3718 -1087 3684 -1064Q3651 -1041 3603 -1041ZM3802 -665Q3779 -668 3776 -694Q3773 -719 3792 -749Q3833 -813 3899 -851Q3966 -888 4037 -888Q4092 -888 4121 -863Q4151 -839 4151 -790Q4151 -764 4139 -730Q4128 -697 4109 -650Q4089 -603 4063 -534Q4036 -465 4006 -368L3973 -374Q4026 -518 4090 -616Q4155 -715 4223 -775Q4292 -835 4359 -861Q4426 -888 4484 -888Q4555 -888 4586 -851Q4617 -815 4614 -750Q4612 -685 4581 -598L4471 -273Q4449 -211 4451 -181Q4452 -151 4481 -151Q4497 -151 4514 -161Q4531 -171 4557 -200Q4566 -209 4574 -212Q4582 -215 4588 -212Q4605 -209 4611 -187Q4617 -165 4598 -128Q4555 -57 4499 -20Q4443 17 4372 17Q4311 17 4281 -12Q4252 -42 4250 -94Q4248 -147 4270 -215L4386 -570Q4413 -651 4402 -688Q4391 -725 4346 -725Q4309 -725 4266 -700Q4224 -675 4181 -628Q4137 -580 4098 -511Q4059 -443 4029 -356Q4011 -303 4001 -271Q3991 -239 3987 -220Q3983 -201 3983 -185Q3983 -156 3990 -133Q3997 -110 3997 -80Q3997 -34 3958 -8Q3920 17 3848 17Q3772 17 3756 -33Q3740 -83 3782 -189L3934 -598Q3961 -668 3959 -698Q3956 -728 3927 -728Q3905 -728 3885 -716Q3864 -704 3841 -680Q3830 -669 3820 -666Q3810 -663 3802 -665ZM5327 25Q5287 179 5213 282Q5139 386 5031 438Q4922 490 4778 490Q4668 490 4607 453Q4546 417 4546 360Q4546 320 4572 292Q4599 264 4643 264Q4675 264 4703 279Q4731 295 4757 315Q4783 335 4809 350Q4836 365 4867 365Q4926 365 4976 335Q5027 304 5066 244Q5105 184 5130 94L5271 -409L5295 -381Q5229 -244 5161 -156Q5093 -68 5024 -25Q4954 17 4882 17Q4817 17 4773 -16Q4728 -50 4710 -116Q4692 -182 4704 -279Q4714 -364 4747 -451Q4780 -538 4834 -616Q4888 -694 4962 -756Q5037 -817 5130 -852Q5224 -888 5335 -888Q5415 -888 5467 -875Q5518 -862 5542 -838Q5566 -814 5563 -781Q5560 -757 5550 -741Q5539 -724 5528 -707Q5516 -689 5508 -661ZM4900 -298Q4891 -243 4897 -203Q4903 -163 4922 -142Q4941 -120 4969 -120Q5015 -120 5064 -162Q5113 -203 5160 -271Q5207 -338 5245 -417Q5283 -497 5306 -574Q5330 -651 5332 -710Q5333 -742 5315 -758Q5297 -773 5263 -773Q5219 -773 5173 -747Q5127 -721 5083 -675Q5039 -629 5002 -569Q4964 -508 4938 -439Q4911 -370 4900 -298Z"/></svg>
+    <div class="sp-tag">A relaxing fishing game</div>
+    <div class="sp-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="sp-fill"></div></div>
+    <div class="sp-status" aria-live="polite">Gathering the tackle…</div>
+    <div class="sp-fail" hidden><p>Tidesong couldn’t finish starting.</p><span><button type="button" class="sp-btn sp-main" data-sp="retry" data-sp-ok>Try again</button><button type="button" class="sp-btn" data-sp="go" data-sp-ok>Carry on</button></span></div>
+    <div class="sp-lake" aria-hidden="true"><svg class="sp-refl" viewBox="0 0 240 300" preserveAspectRatio="xMidYMin meet" aria-hidden="true"><g fill="#ffecc4"><rect x="88" y="3" width="65" height="1.6" rx="0.8" opacity="0.19"/><rect x="63" y="8" width="116" height="1.7" rx="0.8" opacity="0.16"/><rect x="89" y="14" width="67" height="1.7" rx="0.9" opacity="0.17"/><rect x="92" y="20" width="63" height="1.8" rx="0.9" opacity="0.19"/><rect x="55" y="26" width="130" height="1.8" rx="0.9" opacity="0.20"/><rect x="84" y="33" width="75" height="1.9" rx="0.9" opacity="0.22"/><rect x="84" y="40" width="77" height="1.9" rx="1.0" opacity="0.19"/><rect x="89" y="48" width="66" height="2.0" rx="1.0" opacity="0.18"/><rect x="74" y="56" width="83" height="2.1" rx="1.0" opacity="0.20"/><rect x="87" y="65" width="70" height="2.1" rx="1.1" opacity="0.19"/><rect x="70" y="75" width="109" height="2.2" rx="1.1" opacity="0.14"/><rect x="63" y="85" width="112" height="2.3" rx="1.1" opacity="0.18"/><rect x="72" y="96" width="86" height="2.4" rx="1.2" opacity="0.11"/><rect x="92" y="108" width="68" height="2.5" rx="1.2" opacity="0.13"/><rect x="71" y="120" width="92" height="2.6" rx="1.3" opacity="0.13"/><rect x="90" y="134" width="56" height="2.7" rx="1.3" opacity="0.12"/><rect x="85" y="148" width="84" height="2.8" rx="1.4" opacity="0.12"/><rect x="76" y="164" width="100" height="2.9" rx="1.5" opacity="0.12"/><rect x="83" y="180" width="61" height="3.0" rx="1.5" opacity="0.10"/><rect x="81" y="198" width="93" height="3.2" rx="1.6" opacity="0.08"/><rect x="76" y="217" width="75" height="3.3" rx="1.7" opacity="0.08"/><rect x="91" y="237" width="48" height="3.5" rx="1.7" opacity="0.04"/><rect x="96" y="258" width="71" height="3.7" rx="1.8" opacity="0.03"/><rect x="86" y="281" width="63" height="3.9" rx="1.9" opacity="0.02"/></g><g fill="#ffecc4" class="sp-r2"><rect x="81" y="3" width="78" height="1.6" rx="0.8" opacity="0.24"/><rect x="68" y="8" width="104" height="1.7" rx="0.8" opacity="0.20"/><rect x="80" y="14" width="81" height="1.7" rx="0.9" opacity="0.20"/><rect x="69" y="20" width="96" height="1.8" rx="0.9" opacity="0.17"/><rect x="87" y="26" width="71" height="1.8" rx="0.9" opacity="0.20"/><rect x="91" y="33" width="67" height="1.9" rx="0.9" opacity="0.22"/><rect x="79" y="40" width="84" height="1.9" rx="1.0" opacity="0.14"/><rect x="89" y="48" width="63" height="2.0" rx="1.0" opacity="0.13"/><rect x="80" y="56" width="74" height="2.1" rx="1.0" opacity="0.13"/><rect x="85" y="65" width="70" height="2.1" rx="1.1" opacity="0.19"/><rect x="74" y="75" width="95" height="2.2" rx="1.1" opacity="0.16"/><rect x="68" y="85" width="103" height="2.3" rx="1.1" opacity="0.13"/><rect x="80" y="96" width="92" height="2.4" rx="1.2" opacity="0.16"/><rect x="67" y="108" width="101" height="2.5" rx="1.2" opacity="0.11"/><rect x="79" y="120" width="71" height="2.6" rx="1.3" opacity="0.14"/><rect x="97" y="134" width="57" height="2.7" rx="1.3" opacity="0.11"/><rect x="73" y="148" width="106" height="2.8" rx="1.4" opacity="0.08"/><rect x="97" y="164" width="59" height="2.9" rx="1.5" opacity="0.10"/><rect x="81" y="180" width="74" height="3.0" rx="1.5" opacity="0.07"/><rect x="88" y="198" width="75" height="3.2" rx="1.6" opacity="0.07"/><rect x="94" y="217" width="44" height="3.3" rx="1.7" opacity="0.08"/><rect x="84" y="237" width="54" height="3.5" rx="1.7" opacity="0.05"/><rect x="90" y="258" width="39" height="3.7" rx="1.8" opacity="0.04"/><rect x="102" y="281" width="39" height="3.9" rx="1.9" opacity="0.02"/></g></svg></div>
+  </div>
+</div>
+<script>
+  // (back from taking the cloud's save, js/sync.js adopt: the splash carries on where it was, without rising in again)
+  try { if (sessionStorage.getItem('tidesong.sync.note') === 'loaded') { const s = document.getElementById('splash'); s.classList.add('sp-again'); s.querySelector('.sp-status').textContent = 'Bringing your catch from the cloud…'; } } catch (e) { /* storage unavailable */ }
+</script>
+
 <div id="app">
   <canvas id="water" aria-hidden="true"></canvas>
   <canvas id="scene" aria-label="Fishing scene. Tap or click the water to cast there; hold to reel."></canvas>
@@ -2835,6 +2918,153 @@
   </div>
 </div>
 
+<script>
+/* The splash (#splash, the first thing on the page): the title over a moonlit lake and a small bar
+   that fills as the game gets ready, so nobody sees it half-built or taps it before it can answer.
+   The bar follows what is really happening:
+   - the game's scripts arriving (most of the wait, on a slow connection), each by its size;
+   - the game starting (game.js calls Splash.booted() at the end of its boot);
+   - its first frames running smoothly (the first frames paint the water, bake the rod and so on);
+   - the fonts (the stylesheet no longer holds up the first paint, so this waits for its faces);
+   - for an angler who is signed in, the first look at the cloud: a newer save from another device
+     reloads the page, and that now happens behind the splash instead of after the game appears.
+   While it is up, taps, clicks and keys go nowhere and the page behind it is inert. It lifts (a
+   fade) once all are done and at least MIN has passed, so a quick load still shows it for a moment
+   rather than flashing it. Whatever the game wants to show on arriving (the welcome, the daily tides,
+   a toast) waits for it: Splash.after(fn). If the game fails to start, it says so and offers to try
+   again (or to carry on). */
+window.Splash = (() => {
+  const el = document.getElementById('splash'), now = () => performance.now(), t0 = now();
+  const queue = [];
+  const api = {
+    done: false,
+    // run fn once the splash has lifted (at once if it has)
+    after(fn) { if (api.done) run(fn); else queue.push(fn); },
+    booted() { if (!booted) booted = now(); },
+    state: () => ({ done: api.done, ms: Math.round(now() - t0), shown: +shown.toFixed(3), got: got.size, booted: !!booted, warm, fonts, cloud, failed }),
+  };
+  const run = fn => { try { fn(); } catch (e) { setTimeout(() => { throw e; }); } };
+  if (!el) { api.done = true; return api; }
+  const MIN = 900;
+  // the game's scripts and their sizes (KB, roughly): the first 70% of the bar fills by these
+  const W = { 'report.js': 11, 'data.js': 58, 'deco.js': 82, 'stickers.js': 12, 'audio.js': 106, 'voices.js': 45, 'fish-art.js': 187, 'fish-art2.js': 215, 'fish-gl.js': 31, 'flourish.js': 54, 'docks.js': 52, 'scenes.js': 67, 'water-gl.js': 25, 'gear.js': 96, 'rods.js': 95, 'ui.js': 5, 'badges.js': 66, 'tides.js': 46, 'shop.js': 27, 'tank-env.js': 150, 'tank-gl.js': 17, 'tank.js': 286, 'haptics.js': 6, 'sync.js': 33, 'board.js': 31, 'social.js': 30, 'app.js': 11, 'game.js': 247 };
+  let total = 0;
+  for (const k in W) total += W[k];
+  const got = new Set(), file = u => String(u).split(/[?#]/)[0].split('/').pop();
+  const arrived = u => { const f = file(u); if (W[f]) got.add(f); };
+  let booted = 0, warm = false, fonts = false, cloud = false, failed = false;
+  let gameRan = 0, lostAt = 0, fontsP = null, cloudP = null;
+  // a script is here once it has downloaded (in any order), or run
+  try { new PerformanceObserver(l => { for (const e of l.getEntries()) arrived(e.name); }).observe({ type: 'resource', buffered: true }); } catch (e) { /* counted as each runs */ }
+  document.addEventListener('load', e => { const s = e.target; if (s && s.tagName === 'SCRIPT' && s.src) { arrived(s.src); if (file(s.src) === 'game.js') gameRan = now(); } }, true);
+  document.addEventListener('error', e => { const s = e.target; if (s && s.tagName === 'SCRIPT' && !lostAt) lostAt = now(); }, true);
+
+  /* ---------- nothing gets through ---------- */
+  const EV = ['pointerdown', 'pointerup', 'pointermove', 'pointercancel', 'mousedown', 'mouseup', 'mousemove', 'click', 'dblclick', 'auxclick', 'contextmenu', 'wheel', 'touchstart', 'touchmove', 'touchend', 'touchcancel', 'keydown', 'keyup', 'keypress'];
+  const KEYS = /^(Tab|Enter| |Spacebar|Escape|Arrow\w+|PageUp|PageDown|Home|End)$/;
+  function shield(e) {
+    if (e.target && e.target.closest && e.target.closest('[data-sp-ok]')) return;
+    e.stopImmediatePropagation();
+    // (the browser's own keys, reload and the like, still work)
+    if (e.type.startsWith('key')) { if (KEYS.test(e.key) && e.cancelable) e.preventDefault(); return; }
+    if (e.cancelable && !/move$/.test(e.type)) e.preventDefault();
+  }
+  for (const t of EV) window.addEventListener(t, shield, { capture: true, passive: false });
+  const inerted = [];
+  for (const c of document.body.children) if (c !== el && c.tagName !== 'SCRIPT' && !c.hasAttribute('inert')) { c.setAttribute('inert', ''); inerted.push(c); }
+
+  /* ---------- the bar ---------- */
+  const fill = el.querySelector('.sp-fill'), bar = el.querySelector('.sp-bar'), status = el.querySelector('.sp-status');
+  let shown = el.classList.contains('sp-again') ? 0.6 : 0, lastGoal = -1, changed = t0, prev = t0, said = status.textContent, pct = -1;
+  function goal() {
+    let w = 0;
+    got.forEach(f => { w += W[f]; });
+    return 0.7 * (booted ? 1 : Math.min(1, w / total)) + (booted ? 0.08 : 0) + (warm ? 0.1 : 0) + (fonts ? 0.06 : 0) + (cloud ? 0.06 : 0);
+  }
+  function say(s) {
+    if (s === said) return;
+    said = s;
+    status.classList.add('sp-hush');
+    clearTimeout(say.t);
+    say.t = setTimeout(() => { status.textContent = s; status.classList.remove('sp-hush'); }, 200);
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  let frames = 0, lastF = 0, smooth = 0;
+  function tick() {
+    if (api.done) return;
+    const T = now();
+    // the first frames after the game starts are its heaviest: wait for a few smooth ones
+    if (booted && !warm) {
+      frames++;
+      const dt = lastF ? T - lastF : 1e3;
+      lastF = T;
+      smooth = dt < 50 ? smooth + 1 : 0;
+      if ((frames >= 4 && smooth >= 3) || T - booted > 1600) warm = true;
+    }
+    // the fonts: once their stylesheet is in (see its onload), the faces the game uses most
+    if (!fonts) {
+      const d = document.documentElement.dataset.fonts;
+      if (d && !fontsP) {
+        fontsP = d === '1' && document.fonts
+          ? Promise.all(['600 1em Fraunces', 'italic 500 1em Fraunces', '500 1em Livvic', '700 1em Livvic'].map(f => document.fonts.load(f).catch(() => null))).then(() => document.fonts.ready)
+          : Promise.resolve();
+        fontsP.then(() => { fonts = true; }, () => { fonts = true; });
+      }
+      if (booted && T - booted > 2500) fonts = true;
+    }
+    // the cloud, for an angler who is signed in (at most a few seconds)
+    if (booted && !cloudP) {
+      cloudP = typeof Sync !== 'undefined' && Sync.settled ? Promise.race([Sync.settled, wait(6000)]) : Promise.resolve();
+      cloudP.then(() => { cloud = true; });
+    }
+    const g = goal(), ready = booted && warm && fonts && cloud && T - t0 >= MIN;
+    if (g !== lastGoal) { lastGoal = g; changed = T; }
+    // while it waits, the bar still edges on a little, never past what is next
+    const want = ready ? 1 : Math.min(0.985, g + Math.min(0.07, (T - changed) / 1000 * 0.012));
+    shown = Math.max(shown, shown + (want - shown) * Math.min(1, (T - prev) / 1000 * (ready ? 10 : 4.5)));
+    prev = T;
+    fill.style.transform = `scaleX(${shown.toFixed(4)})`;
+    const p = Math.round(shown * 100);
+    if (p !== pct) { pct = p; bar.setAttribute('aria-valuenow', p); }
+    if (!failed) {
+      if (!booted) say(T - t0 > 9000 ? 'Still on its way: the connection is slow…' : said.startsWith('Bringing') ? said : 'Gathering the tackle…');
+      else if (!cloud && warm && T - booted > 700) say('Bringing your catch from the cloud…');
+      else say('Painting the water…');
+      // it never started: say so, with a way out
+      if (!booted && ((gameRan && T - gameRan > 2500) || (lostAt && T - lostAt > 8000) || T - t0 > 60000)) fail();
+    }
+    if (ready && shown > 0.995) { lift(); return; }
+    requestAnimationFrame(tick);
+  }
+  function fail() {
+    failed = true;
+    el.querySelector('.sp-fail').hidden = false;
+    status.hidden = true;
+    el.querySelector('[data-sp="retry"]').focus();
+    if (typeof Report !== 'undefined') Report.freeze('boot', new Error('The game did not start'), { splash: api.state(), missing: Object.keys(W).filter(f => !got.has(f)).slice(0, 8) });
+  }
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-sp]');
+    if (b && b.dataset.sp === 'retry') location.reload();
+    else if (b && b.dataset.sp === 'go') lift();
+  });
+
+  /* ---------- lifting ---------- */
+  function lift() {
+    if (api.done) return;
+    api.done = true;
+    for (const t of EV) window.removeEventListener(t, shield, { capture: true });
+    for (const c of inerted) c.removeAttribute('inert');
+    el.setAttribute('aria-busy', 'false');
+    el.classList.add('sp-out');
+    setTimeout(() => el.remove(), 1000);
+    for (const fn of queue.splice(0)) run(fn);
+  }
+  // (a page loaded out of sight starts its frames when it is looked at; the timers above keep counting)
+  requestAnimationFrame(tick);
+  return api;
+})();
+</script>
 <script src="js/report.js"></script>
 <script src="js/data.js"></script>
 <script src="js/deco.js"></script>

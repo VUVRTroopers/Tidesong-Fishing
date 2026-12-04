@@ -36,6 +36,25 @@ const Sync = (() => {
   let api = null, be = null, beP = null, listening = false, user = null;
   let pushT = 0, busy = false, lastPull = 0, failed = false, popOpen = false;
   const sub = new Set();
+  /* Settled: this device knows where it stands with the cloud, so the splash can lift (see index.html).
+     At once for an angler who isn't signed in; otherwise once the first look at the cloud is done
+     (or failed, or they turned out to be signed out). Taking a newer save from the cloud reloads the
+     page instead, still behind the splash. */
+  let settleP = null, booting = true, missed = false;
+  const settled = new Promise(r => { settleP = r; });
+  /* Until then (the splash is up, so nobody has played yet), the saves the game makes by itself as it
+     starts (the tanks catching up on the time away and the like) don't count as this device's own
+     changes: if another device saved since, its save is simply taken, rather than asking which to keep
+     over changes the cloud's save makes for itself once it is loaded. A deliberate change (a gift
+     claimed from a link) counts (changed(true)). Once settled, anything skipped counts after all. */
+  function settle() {
+    if (!booting) return;
+    booting = false;
+    settleP();
+    if (missed) { missed = false; changed(); }
+  }
+  // (if the cloud never answers, the splash lifts anyway after a few seconds, and from then on it all counts)
+  if (window.Splash) Splash.after(settle); else setTimeout(settle, 8000);
 
   /* ---------- what this device remembers ---------- */
   const readMeta = () => { try { return JSON.parse(localStorage.getItem(META_KEY)) || {}; } catch (e) { return {}; } };
@@ -161,7 +180,7 @@ const Sync = (() => {
     if (!u) {
       // signed out (here or elsewhere): this device keeps its save, and stops syncing
       if (meta.uid || meta.pending) { meta = { dev: meta.dev }; writeMeta(); }
-      user = null; render(); return;
+      user = null; render(); settle(); return;
     }
     user = u;
     delete meta.pending;
@@ -191,7 +210,7 @@ const Sync = (() => {
       if (meta.base ? !meta.dirty : slight(local)) { adopt(doc); return; }
       choose(doc);
     } catch (e) { failed = true; render(); }
-    finally { busy = false; }
+    finally { busy = false; if (!Sync.frozen) settle(); }
   }
   // send this device's save, replacing only the version it last saw (unless the player chose this one)
   async function push(overwrite) {
@@ -224,8 +243,9 @@ const Sync = (() => {
     location.reload();
   }
   // the game saved: mark it, and send it a few seconds later (sooner if the game is put away)
-  function changed() {
+  function changed(real) {
     if (Sync.frozen || !meta.uid) return;
+    if (booting && !real) { missed = true; return; }
     if (!meta.dirty) { meta.dirty = true; writeMeta(); }
     clearTimeout(pushT);
     pushT = setTimeout(() => { if (!busy) push().catch(() => { failed = true; render(); }); }, 4000);
@@ -466,7 +486,8 @@ const Sync = (() => {
     document.getElementById('save-io')?.addEventListener('input', onIOInput);
     render();
     // a player who signed in before: follow their account from the start
-    if ((meta.uid || meta.pending) && enabled()) ready().catch(() => { failed = true; render(); });
+    if ((meta.uid || meta.pending) && enabled()) ready().catch(() => { failed = true; render(); settle(); });
+    else settle();
     let note = null;
     try { note = sessionStorage.getItem(NOTE_KEY); sessionStorage.removeItem(NOTE_KEY); } catch (e) { /* storage unavailable */ }
     if (note === 'loaded') setTimeout(() => api.toast('Your progress from your other device is here.', '#9fe3b0', 4200), 900);
@@ -474,7 +495,7 @@ const Sync = (() => {
   }
 
   return {
-    init, changed, warm, render, encode, decode, inApp, signIn, outHref,
+    init, changed, warm, render, encode, decode, inApp, signIn, outHref, settled,
     // the leaderboards' way in: the backend's board (loading Firebase if need be), or null without one
     board: () => (enabled() ? ready().then(b => b.board || null) : Promise.resolve(null)),
     // friends' aquariums and their inboxes (js/social.js), the same way
