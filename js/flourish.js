@@ -412,6 +412,458 @@ const Flourish = (() => {
     ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(ex + s * 0.03, ey, s * 0.06, s * 0.035 * blink, 0, 0, TAU); ctx.fill();
   }
 
+  /* ---------- the mermaid ----------
+     Far out in Sirensong Cove something passes just under the surface: a long sea-green glow with a dark
+     shape in it and a drift of copper hair, the water lifting in a faint wake above her. Her song comes up
+     out of the water, and the lights along her tail swell with each note. Then she arches and dives: her
+     tail rolls up out of the sea with water pouring from it, the broad fluke drooping as it rises, hanging
+     a moment against the moon with a glint along its edge, and curling as it slips back under with barely
+     a sound. Rings of light spread where she went down, a few bubbles break the surface, and motes of
+     sea-light drift up into the fog. Everything is drawn in her own frame (x the way she swims, y down
+     from the waterline); her tail goes into a small canvas of its own so the water can mirror it, and
+     the shape under the water into a smaller one, so it is soft, and drawn in bands the water bends. */
+  const MER = { song: 1.0, notes: [0, 0.32, 0.62, 1.1, 1.45], glide: 2.7, breach: 2.55, top: 3.6, hang: 4.45, under: 5.5, dur: 9.6 };
+  const merCv = {};
+  function merCanvas(k, w, h) {
+    const c = merCv[k] || (merCv[k] = document.createElement('canvas'));
+    w = Math.max(2, Math.ceil(w)); h = Math.max(2, Math.ceil(h));
+    if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
+    const x = c.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+    x.clearRect(0, 0, c.width, c.height);
+    return c;
+  }
+  const bez = (p0, p1, p2, p3, u) => {
+    const v = 1 - u, A = v * v * v, B = 3 * v * v * u, C = 3 * v * u * u, D = u * u * u;
+    return [A * p0[0] + B * p1[0] + C * p2[0] + D * p3[0], A * p0[1] + B * p1[1] + C * p2[1] + D * p3[1]];
+  };
+  // how loud her song is at a moment: a swell at each note, dying away
+  function merPulse(a) {
+    let p = 0;
+    for (const n of MER.notes) { const d = a - MER.song - n; if (d >= 0) p += Math.exp(-d * 3.2); }
+    return Math.min(1, p);
+  }
+  // gliding in under the water: her head (x), her length as it shortens when she tips down, her depth, how clearly she shows
+  function merGlide(a, z) {
+    const e = 1 - Math.pow(1 - clamp(a / MER.glide, 0, 1), 1.7), dive = smooth((a - 1.95) / 0.85);
+    return { hx: lerp(-3.3, 1.25, e) * z, Lb: z * 3.3 * (1 - 0.3 * dive), dy: z * (0.3 + 0.12 * dive), vis: smooth(a / 1.0) * (1 - smooth((a - 2.35) / 0.55)), dive };
+  }
+  // the tail out of the water: o, how high the root of the fluke stands above the water (below it, negative);
+  // its lean (towards the way she swims, positive); and how far along it has drifted
+  function merRise(a, z) {
+    if (a < MER.breach || a > MER.under + 0.05) return null;
+    const H = z * 1.85, F = z * 0.95;
+    let o;
+    if (a < MER.top) o = lerp(-F, H, 1 - Math.pow(1 - (a - MER.breach) / (MER.top - MER.breach), 2.2));
+    else if (a < MER.hang) o = H + Math.sin((a - MER.top) / (MER.hang - MER.top) * Math.PI) * z * 0.05;
+    else o = lerp(H, -F * 1.1, Math.pow(Math.min(1, (a - MER.hang) / (MER.under - MER.hang)), 1.7));
+    const lean = a < MER.top ? lerp(-0.62, -0.04, ease((a - MER.breach) / (MER.top - MER.breach)))
+      : a < MER.hang ? lerp(-0.04, 0.1, (a - MER.top) / (MER.hang - MER.top))
+      : lerp(0.1, 0.6, ease(Math.min(1, (a - MER.hang) / (MER.under - MER.hang))));
+    return { o, lean, drift: z * 0.55 * clamp((a - MER.breach) / (MER.under - MER.breach), 0, 1), H, F };
+  }
+  // her tail's spine from the root of the fluke down into the water, curving forward to where the rest of her is
+  function merSpine(R, z) {
+    const N = 16, Lt = R.H + R.F + z * 0.6, kap = 0.9 / Lt, step = Lt / N, pts = [];
+    let x = R.drift + Math.sin(R.lean) * Math.max(0, R.o), y = -R.o;
+    for (let i = 0; i <= N; i++) {
+      const d = i * step, ph = R.lean - kap * d;
+      // slim at the fluke, filling out towards her hips
+      const w = z * (0.07 + 0.17 * Math.pow(Math.min(1, d / (R.H * 1.05)), 0.75));
+      pts.push({ x, y, d, w, tx: -Math.sin(ph), ty: Math.cos(ph), nx: Math.cos(ph), ny: Math.sin(ph), ph });
+      const ph2 = R.lean - kap * (d + step * 0.5);
+      x -= Math.sin(ph2) * step; y += Math.cos(ph2) * step;
+    }
+    return pts;
+  }
+  /* The fluke, root at the origin, pointing up (-y): two broad lobes, their leading edges sweeping out to the
+     tips, their trailing edges coming back to the notch in soft scallops that ripple. f bends it: -1 drooping
+     (pulled down by the water as it rises), 1 curled up (as it sinks); sx narrows it as it turns. */
+  function merFluke(z, f, a, sx) {
+    const span = z * 1.05, lift = z * (0.42 + 0.22 * f), notch = z * (0.3 + 0.06 * f), out = [];
+    for (const sd of [-1, 1]) {
+      const B = [sd * z * 0.06, z * 0.1], T = [sd * span * sx, -lift], lead = [], trail = [];
+      for (let i = 0; i <= 10; i++) lead.push(bez(B, [sd * span * 0.35 * sx, z * 0.12], [sd * span * 0.86 * sx, -lift * 0.25 + z * 0.06], T, i / 10));
+      for (let i = 1; i <= 18; i++) {
+        const u = i / 18, p = bez(T, [sd * span * 0.72 * sx, -lift - z * 0.1], [sd * span * 0.28 * sx, -notch - z * 0.22], [0, -notch], u);
+        const sc = Math.abs(Math.sin(u * Math.PI * 4)) * z * 0.035 * (1 - u * 0.5) + Math.sin(u * 7 - a * 8 + sd) * z * 0.02 * (1 - u);
+        const dx = p[0], dy = p[1] + z * 0.25, l = Math.hypot(dx, dy) || 1;
+        trail.push([p[0] + dx / l * sc, p[1] + dy / l * sc]);
+      }
+      out.push({ sd, lead, trail, tip: T });
+    }
+    return out;
+  }
+  // the whole tail at a moment, in her frame
+  function merPose(s, a) {
+    const z = s.z, R = merRise(a, z);
+    if (!R) return null;
+    const R2 = merRise(Math.min(a + 0.01, MER.under + 0.05), z), v = R2 ? (R2.o - R.o) / 0.01 : 0;
+    const pts = merSpine(R, z), p0 = pts[0], c = Math.cos(p0.ph), sn = Math.sin(p0.ph);
+    const sx = 0.86 + 0.14 * Math.cos((a - MER.breach) * 1.4);
+    const toL = ([fx, fy]) => [p0.x + fx * c - fy * sn, p0.y + fx * sn + fy * c];
+    const lobes = merFluke(z, s.f, a, sx).map(l => ({ sd: l.sd, lead: l.lead.map(toL), trail: l.trail.map(toL), tip: toL(l.tip) }));
+    return { R, v, pts, p0, lobes };
+  }
+
+  function merTick(s) {
+    const a = s.age, z = s.z;
+    let dt = clamp(a - (s.last ?? a), 0, 0.1);
+    s.last = a;
+    if (a > MER.song && !s.sung) { s.sung = 1; api.play('siren', { far: true, gain: 0.8 }); }
+    if (a > MER.breach + 0.05 && !s.br) { s.br = 1; api.ripple(s.x, s.wy, 2, 0.6 * s.kk); }
+    if (a > MER.under - 0.08 && !s.dn) {
+      s.dn = 1;
+      api.ripple(s.x + s.dir * z * 0.55, s.wy, 3, 0.9 * s.kk); api.play('plop', 0.45);
+      s.lr.push({ at: a }, { at: a + 0.55 });
+    }
+    // the fluke's give: a spring, pulled down by the water while it rises and up while it sinks
+    const v0 = s.P ? s.P.v : 0;
+    while (dt > 0) {
+      const h = Math.min(dt, 1 / 60), tgt = clamp(-v0 / (z * 3.2), -1, 1);
+      s.fv += ((tgt - s.f) * 70 - s.fv * 7) * h; s.f = clamp(s.f + s.fv * h, -1.3, 1.3);
+      dt -= h;
+    }
+    dt = clamp(a - (s.prev ?? a), 0, 0.1); s.prev = a;
+    const P = s.P = merPose(s, a);
+    // water dripping from the fluke's edge and tips
+    if (P && a > MER.breach + 0.15 && Math.random() < dt * 30) {
+      const l = P.lobes[Math.random() < 0.5 ? 0 : 1], q = Math.random() < 0.3 ? l.tip : l.trail[Math.floor(Math.random() * 12)];
+      if (q[1] < -z * 0.03) s.drops.push({ x: q[0], y: q[1], vx: z * rand(-0.12, 0.12), vy: z * rand(0, 0.4), r: rand(0.7, 1.2) });
+    }
+    for (const d of s.drops) {
+      d.vy += z * 14 * dt; d.x += d.vx * dt; d.y += d.vy * dt;
+      if (d.y >= 0) { d.gone = 1; if (s.rings.length < 16) s.rings.push({ x: d.x, at: a }); }
+    }
+    s.drops = s.drops.filter(d => !d.gone);
+    s.rings = s.rings.filter(r => a - r.at < 0.7);
+    // motes of sea-light: around her as she passes, then rising out of the water where she went down
+    const G = merGlide(a, z);
+    if (a > 0.5 && a < 2.6 && Math.random() < dt * 8 * G.vis) s.motes.push({ x: G.hx - rand(0.1, 1) * G.Lb, y: z * rand(0.08, 0.3), vx: -z * 0.25, vy: -z * 0.03, age: 0, life: rand(1, 1.8), r: rand(0.6, 1.1), ph: rand(0, TAU) });
+    if (a > MER.under - 0.1 && a < MER.under + 2.4 && Math.random() < dt * 9) s.motes.push({ x: z * (0.55 + rand(-0.5, 0.5)), y: z * rand(-0.02, 0.05), vx: z * rand(-0.08, 0.08), vy: -z * rand(0.4, 0.75), age: 0, life: rand(2.4, 3.6), r: rand(0.7, 1.2), ph: rand(0, TAU), up: 1 });
+    for (const m of s.motes) { m.age += dt; m.x += (m.vx + Math.sin(m.age * 2 + m.ph) * z * 0.06) * dt; m.y += m.vy * dt; }
+    s.motes = s.motes.filter(m => m.age < m.life);
+  }
+
+  // where a set of outlines cross the waterline: the span of white water
+  function merCut(polys) {
+    let lo = Infinity, hi = -Infinity;
+    for (const P of polys) for (let i = 1; i < P.length; i++) {
+      const [xa, ya] = P[i - 1], [xb, yb] = P[i];
+      if ((ya < 0) !== (yb < 0)) { const x = xa + (xb - xa) * (-ya) / (yb - ya); lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    }
+    return lo <= hi ? [lo, hi] : null;
+  }
+
+  // the shape under the water: a dark body, her hair streaming back in copper, the fluke beating
+  const MBODY = [[0, 0.04], [0.035, 0.15], [0.075, 0.155], [0.11, 0.1], [0.15, 0.25], [0.2, 0.27], [0.3, 0.17], [0.4, 0.21], [0.52, 0.18], [0.66, 0.125], [0.8, 0.075], [0.86, 0.06], [1, 0.06]];
+  const MSY = 0.8;  // how flat she looks, seen from the shore at a low angle
+  function merAt(G, a, z, u) { return [G.hx - u * G.Lb, G.dy + Math.sin(u * 4.4 - a * 3.4) * z * 0.075 * u * u * MSY]; }
+  function merShape(c, G, a, z) {
+    const N = 28, fl = Math.sin(a * 3.4 - 3.8) * 0.15;
+    c.beginPath();
+    for (let i = 0; i <= N; i++) { const u = i / N * 0.86, [x, y] = merAt(G, a, z, u); c.lineTo(x, y - wInterp(MBODY, u) * z * MSY); }
+    const [fx, fy] = merAt(G, a, z, 0.86), Lb = G.Lb;
+    c.quadraticCurveTo(fx - Lb * 0.05, fy - z * 0.2 * MSY, fx - Lb * 0.16, fy - z * (0.4 + fl) * MSY);
+    c.quadraticCurveTo(fx - Lb * 0.11, fy, fx - Lb * 0.16, fy + z * (0.4 - fl) * MSY);
+    c.quadraticCurveTo(fx - Lb * 0.05, fy + z * 0.2 * MSY, fx, fy + z * 0.045 * MSY);
+    for (let i = N; i >= 0; i--) { const u = i / N * 0.86, [x, y] = merAt(G, a, z, u); c.lineTo(x, y + wInterp(MBODY, u) * z * MSY); }
+    c.closePath();
+    c.fillStyle = 'rgb(5,20,28)'; c.fill();
+    c.lineCap = 'round'; c.lineWidth = z * 0.06;
+    for (let k = 0; k < 6; k++) {
+      c.strokeStyle = k % 2 ? 'rgba(170,74,36,0.75)' : 'rgba(120,48,24,0.75)';
+      const len = z * (0.75 + 0.16 * (k % 3));
+      c.beginPath();
+      for (let i = 0; i <= 10; i++) {
+        const u = i / 10, x = G.hx - z * 0.05 - u * len, v = (k - 2.5) * z * 0.04 * (0.45 + u) + Math.sin(u * 5.2 - a * 4.6 + k * 1.3) * z * 0.08 * u;
+        i ? c.lineTo(x, G.dy + v * MSY) : c.moveTo(x, G.dy + v * MSY);
+      }
+      c.stroke();
+    }
+    // the front of her fading first as she tips down into the deep
+    if (G.dive > 0.01) {
+      c.globalCompositeOperation = 'destination-out';
+      const g = c.createLinearGradient(G.hx + z * 0.2, 0, G.hx - Lb * 0.7, 0);
+      g.addColorStop(0, `rgba(0,0,0,${G.dive})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(G.hx - Lb * 1.2, G.dy - z, Lb * 1.5, z * 2);
+      c.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  function merUnder(ctx, s, a, z, sc, P) {
+    const G = merGlide(a, z), pulse = merPulse(a);
+    // the glow she carries, swelling with her song; after she has dived, a light sinking where she went
+    const after = a > MER.under ? a - MER.under : 0;
+    const gx = G.vis > 0.01 ? lerp(G.hx - G.Lb * 0.45, P ? P.R.drift : 0, G.dive) : (P ? P.R.drift : z * 0.55);
+    const ga = smooth(a / 0.9) * (1 - smooth((after - 0.4) / 2.6)) * (0.11 + 0.12 * pulse + (after > 0 ? 0.16 * Math.exp(-after * 2) : 0));
+    if (ga > 0.003) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(gx, z * (0.22 + after * 0.09)); ctx.scale(1, 0.32);
+      const r = lerp(G.Lb * 0.62, z * 0.9, smooth((a - 2.2) / 1.2)) * (1 - 0.25 * smooth(after / 3));
+      glowDot(ctx, 0, 0, r, '80,230,200', ga);
+      ctx.restore();
+    }
+    if (G.vis > 0.01) {
+      // her light, soft along the length of her, swelling with each note
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 6; i++) {
+        const u = 0.05 + i * 0.17, [x, y] = merAt(G, a, z, u), al = G.vis * (1 - G.dive * (1 - u)) * (0.05 + 0.08 * pulse);
+        ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.45); glowDot(ctx, 0, 0, z * (0.75 - u * 0.2), '90,235,205', al); ctx.restore();
+      }
+      ctx.restore();
+      // the shape: drawn small, then halved and halved again, so it comes out as soft as something deep in the water
+      const x0 = G.hx - G.Lb * 1.08 - z * 1.2, x1 = G.hx + z * 1.2, y0 = G.dy - z, y1 = G.dy + z;
+      const q = sc * 0.5, sizes = [1, 2, 4].map(k => [Math.ceil((x1 - x0) * q / k), Math.ceil((y1 - y0) * q / k)]);
+      const cvs = ['silA', 'silB', 'silC'].map((k, i) => merCanvas(k, sizes[i][0], sizes[i][1]));
+      const c = cvs[0].getContext('2d');
+      c.setTransform(q, 0, 0, q, -x0 * q, -y0 * q);
+      merShape(c, G, a, z);
+      for (let i = 1; i < 3; i++) cvs[i].getContext('2d').drawImage(cvs[i - 1], 0, 0, sizes[i - 1][0], sizes[i - 1][1], 0, 0, sizes[i][0], sizes[i][1]);
+      // (fading out towards the surface rather than cut off by it)
+      const sx = cvs[2].getContext('2d'), k4 = q / 4, fg = sx.createLinearGradient(0, -y0 * k4, 0, (z * 0.28 - y0) * k4);
+      fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(0,0,0,1)');
+      sx.globalCompositeOperation = 'destination-in'; sx.fillStyle = fg; sx.fillRect(0, 0, sizes[2][0], sizes[2][1]);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x0 - z, 0, x1 - x0 + z * 2, z * 3); ctx.clip();
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.globalAlpha = 0.42 * G.vis * (0.92 + 0.08 * Math.sin(a * 2.3));
+      ctx.drawImage(cvs[2], 0, 0, sizes[2][0], sizes[2][1], x0, y0, sizes[2][0] * 4 / q, sizes[2][1] * 4 / q);
+      ctx.restore();
+      // the lights along her tail, brightening with each note
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 5; i++) {
+        const u = 0.4 + i * 0.09, [x, y] = merAt(G, a, z, u);
+        // (a wave of light running down her with each note)
+        const al = G.vis * (1 - G.dive * 0.6) * (0.06 + 0.3 * pulse) * (0.5 + 0.5 * Math.sin(a * 5 - i * 1.1));
+        glowDot(ctx, x, y, z * 0.2, '140,255,220', al);
+      }
+      ctx.restore();
+    }
+    // the water lifting in a faint wake over her head as she passes just under it
+    const wk = smooth((a - 0.4) / 0.8) * (1 - smooth((a - 2.0) / 0.6));
+    if (wk > 0.01) {
+      ctx.save(); ctx.lineCap = 'round';
+      const wg = ctx.createLinearGradient(G.hx + z * 0.05, 0, G.hx - z * 1.9, 0);
+      wg.addColorStop(0, `rgba(232,240,255,${(0.26 * wk).toFixed(3)})`); wg.addColorStop(1, 'rgba(232,240,255,0)');
+      ctx.strokeStyle = wg; ctx.lineWidth = Math.max(0.6, z * 0.018);
+      for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(G.hx + z * 0.05, z * 0.01); ctx.quadraticCurveTo(G.hx - z * 0.8, sd * z * 0.07, G.hx - z * 1.9, sd * z * 0.2); ctx.stroke(); }
+      ctx.translate(G.hx - z * 0.2, 0); ctx.scale(1, 0.14);
+      glowDot(ctx, 0, 0, z * 0.5, '235,240,255', 0.2 * wk);
+      ctx.restore();
+    }
+    // and swelling, glassy, where she arches to dive
+    const sw = smooth((a - 2.05) / 0.45) * (1 - smooth((a - MER.breach - 0.1) / 0.5));
+    if (sw > 0.01) { ctx.save(); ctx.translate(0, 0); ctx.scale(1, 0.13); glowDot(ctx, 0, 0, z * 0.7, '225,236,255', 0.22 * sw); ctx.restore(); }
+  }
+
+  // the tail, painted into its own canvas in her frame: whole device pixels, its bottom edge the waterline
+  function merTail(s, P, a, z, sc) {
+    const x0 = -3 * z, w = 6 * z, h = P.R.H + 1.5 * z, Wd = Math.ceil(w * sc), Hd = Math.ceil(h * sc);
+    const cv = merCanvas('tail', Wd, Hd), c = cv.getContext('2d');
+    c.setTransform(sc, 0, 0, sc, -x0 * sc, Hd);
+    const pts = P.pts, rim = s.rim, lw = v => Math.max(0.5 / sc, v);
+    const side = o => pts.map(p => [p.x + p.nx * p.w * o * rim, p.y + p.ny * p.w * o * rim]);
+    const Lf = side(-1), Rt = side(1);
+    const outline = [...P.lobes[0].lead, ...P.lobes[0].trail];
+    const r = P.lobes[1];
+    outline.push(...[...r.trail].reverse(), r.tip, ...[...r.lead].reverse());
+    P.cut = merCut([Lf, Rt, outline]);
+    const poly = (Q, close) => { c.beginPath(); c.moveTo(Q[0][0], Q[0][1]); for (const q of Q) c.lineTo(q[0], q[1]); if (close) c.closePath(); };
+    // a band along the tail between two offsets from its spine (-1 the side away from the moon, 1 the side towards it)
+    const band = (o1, o2, col) => { poly([...side(o1), ...side(o2).reverse()], true); c.fillStyle = col; c.fill(); };
+    const wet = 1 - smooth((a - MER.hang) / 0.8) * 0.5;
+    if (pts[0].y < 0) {
+      // the tail, shaded round: deep sea-green, darkest away from the moon, a band of light and a sheen of
+      // the sky's rose along the side towards it, its edge lit
+      band(-1, 1, '#0d4a4c');
+      band(-1, -0.3, 'rgba(3,20,28,0.55)');
+      band(-0.25, 1, 'rgba(26,122,112,0.55)');
+      band(0.12, 1, 'rgba(44,164,144,0.5)');
+      band(0.42, 1, 'rgba(84,206,176,0.45)');
+      band(0.3, 0.62, 'rgba(255,176,220,0.12)');
+      band(0.7, 0.94, 'rgba(206,248,232,0.45)');
+      poly([...Lf, ...[...Rt].reverse()], true);
+      c.save(); c.clip();
+      // rows of scales, a shimmer running through them
+      c.lineWidth = lw(z * 0.011);
+      for (let d = z * 0.12, j = 0; d < P.R.H + P.R.F; d += z * 0.085, j++) {
+        const i = Math.min(pts.length - 2, Math.floor(d / pts[1].d)), k = d / pts[1].d - i, A = pts[i], B = pts[i + 1];
+        const px = lerp(A.x, B.x, k), py = lerp(A.y, B.y, k), pw = lerp(A.w, B.w, k);
+        if (py > pw) break;
+        const ang = Math.atan2(-A.ty, -A.tx), al = 0.08 + 0.2 * Math.max(0, Math.sin(d / z * 7 - a * 5));
+        for (const cc of (j % 2 ? [-0.5, 0.5] : [-1, 0, 1])) {
+          // (brighter towards the moon)
+          c.strokeStyle = `rgba(180,255,230,${(al * (0.7 + 0.5 * cc * rim)).toFixed(3)})`;
+          const cx = px + A.nx * pw * cc * 0.6, cy = py + A.ny * pw * cc * 0.6;
+          c.beginPath(); c.arc(cx, cy, Math.max(0.6 / sc, pw * 0.42), ang - 1.1, ang + 1.1); c.stroke();
+        }
+      }
+      // water running down it
+      const run = (off, dash, gap, speed, al, wd) => {
+        c.setLineDash([z * dash, z * gap]); c.lineDashOffset = -a * z * speed;
+        c.strokeStyle = `rgba(235,255,250,${(al * wet).toFixed(3)})`; c.lineWidth = lw(z * wd);
+        poly(side(off)); c.stroke();
+      };
+      run(0.55, 0.18, 0.12, 1.6, 0.4, 0.022); run(0.15, 0.1, 0.22, 2.3, 0.22, 0.016);
+      c.setLineDash([]);
+      c.restore();
+      c.strokeStyle = 'rgba(3,24,30,0.55)'; c.lineWidth = lw(z * 0.016); poly(Lf); c.stroke();
+      c.strokeStyle = 'rgba(214,255,240,0.8)'; c.lineWidth = lw(z * 0.022); poly(Rt); c.stroke();
+    }
+    // the fluke: translucent, deep sea-green at the root, paling towards its edge, where the moon shines
+    // through it gold
+    poly(outline, true);
+    const p0 = P.p0, gf = c.createRadialGradient(p0.x, p0.y, 0, p0.x, p0.y, z * 1.1);
+    gf.addColorStop(0, 'rgba(12,86,84,0.97)'); gf.addColorStop(0.35, 'rgba(24,132,120,0.9)'); gf.addColorStop(0.66, 'rgba(58,184,160,0.72)');
+    gf.addColorStop(0.88, 'rgba(140,224,200,0.52)'); gf.addColorStop(1, 'rgba(255,214,150,0.5)');
+    c.fillStyle = gf; c.fill();
+    c.save(); c.clip();
+    // shaded across, like the tail
+    const L0 = P.lobes[0].tip, L1 = P.lobes[1].tip, gs = c.createLinearGradient(rim > 0 ? L0[0] : L1[0], 0, rim > 0 ? L1[0] : L0[0], 0);
+    gs.addColorStop(0, 'rgba(3,20,28,0.3)'); gs.addColorStop(0.5, 'rgba(3,20,28,0)'); gs.addColorStop(1, 'rgba(210,255,240,0.14)');
+    c.fillStyle = gs; c.fillRect(x0, -h, w, h);
+    // its rays fanning out from the root
+    c.lineWidth = lw(z * 0.01);
+    for (const l of P.lobes) for (let i = 1; i < 18; i += 2) {
+      const q = l.trail[i], mx = lerp(p0.x, q[0], 0.5) + (l.tip[0] - p0.x) * 0.12, my = lerp(p0.y, q[1], 0.5) + (l.tip[1] - p0.y) * 0.12;
+      c.strokeStyle = `rgba(200,255,235,${(0.14 + 0.1 * Math.sin(i * 1.7 + a * 2)).toFixed(3)})`;
+      c.beginPath(); c.moveTo(p0.x, p0.y); c.quadraticCurveTo(mx, my, q[0], q[1]); c.stroke();
+    }
+    c.restore();
+    // the trailing edge glowing gold against the moon, the leading edges darker
+    for (const l of P.lobes) {
+      c.strokeStyle = 'rgba(6,60,60,0.55)'; c.lineWidth = lw(z * 0.02); poly(l.lead); c.stroke();
+      const tr = [l.tip, ...l.trail];
+      c.strokeStyle = 'rgba(255,214,130,0.16)'; c.lineWidth = lw(z * 0.07); poly(tr); c.stroke();
+      c.strokeStyle = 'rgba(255,224,150,0.8)'; c.lineWidth = lw(z * 0.016); poly(tr); c.stroke();
+    }
+    // water sheeting off it as it first comes up
+    const pour = clamp(1 - (a - MER.breach) / 1.2, 0, 1);
+    if (pour > 0.01) {
+      c.lineCap = 'round';
+      for (const l of P.lobes) for (let i = 3; i <= 10; i++) {
+        const q = l.lead[i];
+        if (q[1] >= 0) continue;
+        c.strokeStyle = `rgba(230,250,255,${(0.3 * pour * (0.6 + 0.4 * Math.sin(i * 2.3 + a * 20))).toFixed(3)})`;
+        c.lineWidth = lw(z * (0.012 + 0.008 * (i % 3)));
+        c.beginPath(); c.moveTo(q[0], q[1]); c.lineTo(q[0] + Math.sin(i + a * 9) * z * 0.015, 0); c.stroke();
+      }
+    }
+    // and clinging to her, bright, where she leaves the water
+    c.globalCompositeOperation = 'source-atop';
+    const gw = c.createLinearGradient(0, -z * 0.4, 0, 0);
+    gw.addColorStop(0, 'rgba(225,250,255,0)'); gw.addColorStop(1, `rgba(225,250,255,${(0.42 * wet).toFixed(3)})`);
+    c.fillStyle = gw; c.fillRect(x0, -z * 0.4, w, z * 0.4);
+    c.globalCompositeOperation = 'source-over';
+    return { cv, x0, Wd, Hd };
+  }
+
+  /* Her reflection: the tail canvas mirrored about the waterline a row at a time, each row nudged sideways
+     by the swell, fading with depth (built in a canvas of its own, then laid on the water faintly). */
+  function merMirror(T, a, z, sc, depth) {
+    const Rd = Math.min(T.Hd, Math.ceil(depth * sc)), cv = merCanvas('mirror', T.Wd, Rd), c = cv.getContext('2d');
+    for (let y = 0; y < Rd; y += 2) {
+      const ya = y / sc, off = Math.round(Math.sin(ya / z * 5.5 - a * 3.2) * z * 0.045 * Math.min(1, ya / z + 0.25) * sc);
+      const hh = Math.min(2, Rd - y);
+      c.drawImage(T.cv, 0, T.Hd - y - hh, T.Wd, hh, off, y, T.Wd, hh);
+    }
+    c.globalCompositeOperation = 'destination-in';
+    const g = c.createLinearGradient(0, 0, 0, Rd);
+    g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, T.Wd, Rd);
+    c.globalCompositeOperation = 'source-over';
+    return { cv, Rd };
+  }
+
+  function merDraw(ctx, s) {
+    const a = s.age, z = s.z, m = ctx.getTransform(), sc = Math.max(1, Math.hypot(m.a, m.b));
+    const P = s.P;
+    ctx.save();
+    ctx.translate(s.x, s.wy); ctx.scale(s.dir, 1);
+    merUnder(ctx, s, a, z, sc, P);
+    // rings of light spreading where she went down, and bubbles breaking the surface
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const r of s.lr) {
+      const k = (a - r.at) / 2.4;
+      if (k <= 0 || k >= 1) continue;
+      const rx = z * (0.3 + 2.6 * Math.sqrt(k)), al = 0.26 * Math.pow(1 - k, 1.6) * (r === s.lr[0] ? 1 : 0.6);
+      // (a little uneven, as light on moving water is)
+      ctx.beginPath();
+      for (let i = 0; i <= 48; i++) { const th = i / 48 * TAU, rr = rx * (1 + 0.035 * Math.sin(th * 3 + a * 1.5) + 0.02 * Math.sin(th * 7 - a)); ctx.lineTo(z * 0.55 + Math.cos(th) * rr, Math.sin(th) * rr * 0.2); }
+      ctx.strokeStyle = `rgba(110,250,215,${(al * 0.3).toFixed(3)})`; ctx.lineWidth = Math.max(1.5, z * 0.16 * (1 - k * 0.5)); ctx.stroke();
+      ctx.strokeStyle = `rgba(170,255,230,${(al * 0.8).toFixed(3)})`; ctx.lineWidth = Math.max(0.7, z * 0.025); ctx.stroke();
+    }
+    ctx.restore();
+    for (const b of s.bub) {
+      const k = (a - b.at) / 0.5;
+      if (k > -0.8 && k < 0) glowDot(ctx, b.x, b.y + z * 0.3 * -k, z * 0.06, '200,255,240', 0.3 * (1 + k / 0.8));
+      if (k >= 0 && k < 1) {
+        const rx = z * (0.03 + 0.12 * k);
+        ctx.strokeStyle = `rgba(230,250,255,${(0.55 * (1 - k)).toFixed(3)})`; ctx.lineWidth = Math.max(0.6, z * 0.014);
+        ctx.beginPath(); ctx.ellipse(b.x, b.y, rx, rx * 0.32, 0, 0, TAU); ctx.stroke();
+        if (k < 0.25) glowDot(ctx, b.x, b.y - z * 0.02, z * 0.08, '240,255,250', 0.6 * (1 - k * 4));
+      }
+    }
+    if (P) {
+      const T = merTail(s, P, a, z, sc);
+      // a soft light behind the fluke, and the sea glowing round her where she leaves it
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      glowDot(ctx, P.p0.x, P.p0.y - z * 0.25, z * 1.3, '160,255,225', 0.1);
+      ctx.restore();
+      // her reflection in the water below, then the tail itself
+      const M = merMirror(T, a, z, sc, P.R.H + z * 1.2);
+      ctx.save(); ctx.globalAlpha = 0.36;
+      ctx.drawImage(M.cv, 0, 0, T.Wd, M.Rd, T.x0, 0, T.Wd / sc, M.Rd / sc * 0.9);
+      ctx.restore();
+      ctx.drawImage(T.cv, 0, 0, T.Wd, T.Hd, T.x0, -T.Hd / sc, T.Wd / sc, T.Hd / sc);
+      // white water where she cuts the surface
+      if (P.cut) {
+        const [xa, xb] = P.cut, fa = 0.3 + 0.45 * Math.min(1, Math.abs(P.v) / (z * 2));
+        for (let j = 0; j < 7; j++) {
+          const u = j / 6, x = lerp(xa - z * 0.07, xb + z * 0.07, u) + Math.sin(a * 7 + j * 2.1) * z * 0.012, r = z * (0.035 + 0.014 * Math.sin(a * 6 + j * 1.3));
+          ctx.fillStyle = `rgba(236,250,255,${(fa * (0.6 + 0.4 * Math.sin(a * 9 + j))).toFixed(3)})`;
+          ctx.beginPath(); ctx.ellipse(x, -r * 0.1, r, r * 0.32, 0, 0, TAU); ctx.fill();
+        }
+      }
+      // the moon catching the tip of the fluke as it hangs
+      const gk = (a - MER.top - 0.3) / 0.6;
+      if (gk > 0 && gk < 1) {
+        const l = P.lobes[s.rim > 0 ? 1 : 0], al = Math.sin(gk * Math.PI);
+        sparkle(ctx, l.tip[0], l.tip[1], z * 0.32 * al, al);
+      }
+    }
+    // drips, and the rings they leave
+    ctx.fillStyle = 'rgba(225,248,255,0.85)';
+    for (const d of s.drops) { const r = Math.max(0.7, z * 0.02 * d.r); ctx.beginPath(); ctx.ellipse(d.x, d.y, r, r * (1 + d.vy / (z * 6)), 0, 0, TAU); ctx.fill(); }
+    for (const r of s.rings) {
+      const k = (a - r.at) / 0.7, rx = z * (0.02 + 0.1 * k);
+      ctx.strokeStyle = `rgba(225,245,255,${(0.4 * (1 - k)).toFixed(3)})`; ctx.lineWidth = Math.max(0.5, z * 0.01);
+      ctx.beginPath(); ctx.ellipse(r.x, 0, rx, rx * 0.3, 0, 0, TAU); ctx.stroke();
+    }
+    // motes of sea-light
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const mo of s.motes) {
+      const k = mo.age / mo.life, al = Math.sin(k * Math.PI) * (0.55 + 0.45 * Math.sin(mo.age * 7 + mo.ph)) * (mo.up ? 0.85 : 0.5);
+      glowDot(ctx, mo.x, mo.y, z * (mo.up ? 0.15 : 0.11) * mo.r, '140,255,220', al * 0.6);
+      ctx.fillStyle = `rgba(225,255,245,${(al * 0.9).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(mo.x, mo.y, Math.max(0.5, z * 0.013 * mo.r), 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+  // a four-pointed glint
+  function sparkle(ctx, x, y, r, a) {
+    if (r <= 0.2) return;
+    glowDot(ctx, x, y, r * 1.4, '255,236,190', 0.45 * a);
+    const w = r * 0.09;
+    ctx.fillStyle = `rgba(255,248,225,${a.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w, y + w); ctx.lineTo(x, y + r * 0.75); ctx.lineTo(x - w, y + w);
+    ctx.lineTo(x - r, y); ctx.lineTo(x - w, y - w); ctx.lineTo(x, y - r * 0.75); ctx.lineTo(x + w, y - w);
+    ctx.closePath(); ctx.fill();
+  }
+
   /* ---------- event definitions ---------- */
   const DEF = {
     fishjump: {
@@ -702,88 +1154,21 @@ const Flourish = (() => {
       draw(ctx, L, s) { drawWhale(ctx, s); },
     },
 
-    /* Far out in Sirensong Cove, a mermaid's tail: a swirl on the water, then a sea-green tail rising out of
-       it, its fluke spread against the moonlight, rolling over and slipping back under with barely a splash;
-       a moment later, from where she went down, a few notes of her song rise and fade. */
+    /* The mermaid of Sirensong Cove (see the mermaid, above): a glow passing under the water, her song,
+       and her tail rising out of the sea and slipping back under. */
     siren: {
       layer: 'water',
       start(L) {
-        const p = waterSpot(L, 0.05, 0.2), kk = persp(L, p.y);
-        return { x: p.x, wy: p.y, kk, z: L.m * 0.075 * kk, dir: Math.random() < 0.5 ? -1 : 1, dur: 6.4, drops: [] };
+        const p = waterSpot(L, 0.07, 0.24), kk = persp(L, p.y), z = L.m * 0.095 * kk, reach = z * 4.6;
+        // she comes in from whichever side leaves her whole way in view
+        let dir = Math.random() < 0.5 ? -1 : 1;
+        if (p.x - reach < L.w * 0.04) dir = -1; else if (p.x + reach > L.w * 0.96) dir = 1;
+        const lt = api.light(L);
+        const bub = Array.from({ length: 9 }, () => ({ at: MER.under + rand(0.3, 2.5), x: z * (0.55 + rand(-0.38, 0.38)), y: z * rand(-0.03, 0.05) }));
+        return { x: p.x, wy: p.y, kk, z, dir, rim: (lt.x - p.x) * dir >= 0 ? 1 : -1, dur: MER.dur, f: 0, fv: 0, drops: [], rings: [], motes: [], bub, lr: [] };
       },
-      tick(s) {
-        const dt = Math.max(0, s.age - (s.last ?? s.age));
-        s.last = s.age;
-        if (s.age > 0.15 && !s.a) { s.a = 1; api.ripple(s.x, s.wy, 2, 0.7 * s.kk); }
-        if (s.age > 0.9 && !s.b) { s.b = 1; api.play('siren', { far: true, gain: 0.8 }); }
-        if (s.age > 3.15 && !s.c) { s.c = 1; api.ripple(s.x + s.dir * s.z * 0.6, s.wy, 3, 1 * s.kk); api.splash({ x: s.x + s.dir * s.z * 0.6, y: s.wy }, 0.35 * s.kk); }
-        // water running off the fluke while it is up
-        if (s.tip && s.age > 1.2 && s.age < 3 && Math.random() < dt * 24) s.drops.push({ x: s.tip.x + rand(-1, 1) * s.z * 0.5, y: s.tip.y, vy: 0 });
-        for (const d of s.drops) { d.vy += s.z * 9 * dt; d.y += d.vy * dt; }
-        s.drops = s.drops.filter(d => d.y < s.wy);
-      },
-      draw(ctx, L, s) {
-        const a = s.age, z = s.z;
-        let up = 0;
-        if (a > 0.6 && a < 3.25) up = a < 1.6 ? ease((a - 0.6) / 1.0) : a < 2.5 ? 1 : 1 - ease((a - 2.5) / 0.75);
-        const lean = s.dir * (a < 2.5 ? 0.12 + Math.sin(a * 2) * 0.04 : 0.16 + ((a - 2.5) / 0.75) * 0.95);
-        // a dark shape under the water, and moonlight glancing off the swirl
-        if (a < 3.6) {
-          const k = Math.min(1, a / 0.6) * (a > 3 ? 1 - (a - 3) / 0.6 : 1);
-          ctx.save(); ctx.translate(s.x, s.wy + z * 0.1); ctx.scale(1, 0.25);
-          ctx.fillStyle = `rgba(10,30,40,${0.35 * k})`; ctx.beginPath(); ctx.ellipse(0, 0, z * 1.1, z * 0.7, 0, 0, TAU); ctx.fill();
-          ctx.restore();
-          glowDot(ctx, s.x, s.wy, z * 1.2, '120,240,230', 0.18 * k);
-        }
-        if (up > 0.01) {
-          const H = z * 2.1 * up, bx = s.x + Math.sin(lean) * H, by = s.wy - Math.cos(lean) * H;
-          s.tip = { x: bx, y: by };
-          ctx.save();
-          ctx.beginPath(); ctx.rect(0, 0, L.w, s.wy); ctx.clip();
-          // the tail: sea-green scales catching the moon along one side
-          const w0 = z * 0.3, w1 = z * 0.11, nx = Math.cos(lean), ny = Math.sin(lean);
-          ctx.beginPath();
-          ctx.moveTo(s.x - w0, s.wy + 2);
-          ctx.quadraticCurveTo(s.x - w0 * 0.6 + (bx - s.x) * 0.5, s.wy - H * 0.45, bx - nx * w1, by - ny * w1);
-          ctx.lineTo(bx + nx * w1, by + ny * w1);
-          ctx.quadraticCurveTo(s.x + w0 * 0.6 + (bx - s.x) * 0.5, s.wy - H * 0.45, s.x + w0, s.wy + 2);
-          ctx.closePath();
-          const g = ctx.createLinearGradient(s.x - w0, 0, s.x + w0, 0);
-          g.addColorStop(0, '#0f3e44'); g.addColorStop(0.55, '#1c7a72'); g.addColorStop(1, '#6ee0c4');
-          ctx.fillStyle = g; ctx.fill();
-          ctx.strokeStyle = 'rgba(255,220,140,0.5)'; ctx.lineWidth = Math.max(0.8, z * 0.02); ctx.stroke();
-          ctx.strokeStyle = 'rgba(255,225,150,0.35)'; ctx.lineWidth = Math.max(0.6, z * 0.012);
-          for (let i = 1; i < 6; i++) { const k = i / 6, cx = lerp(s.x, bx, k), cy = lerp(s.wy, by, k), w = lerp(w0, w1, k); ctx.beginPath(); ctx.arc(cx, cy, w * 0.8, Math.PI * 0.15 + lean, Math.PI * 0.85 + lean); ctx.stroke(); }
-          // the fluke, two flowing lobes, translucent and edged in gold
-          ctx.save(); ctx.translate(bx, by); ctx.rotate(lean);
-          const fl = Math.sin(a * 3) * 0.08;
-          for (const sd of [-1, 1]) {
-            ctx.beginPath(); ctx.moveTo(0, 0);
-            ctx.bezierCurveTo(sd * z * 0.3, -z * 0.15, sd * z * 0.9, -z * (0.55 + fl), sd * z * 1.15, -z * (0.35 + fl));
-            ctx.bezierCurveTo(sd * z * 0.8, -z * 0.2, sd * z * 0.4, -z * 0.02, 0, z * 0.08);
-            ctx.closePath();
-            const fg = ctx.createLinearGradient(0, 0, sd * z * 1.1, -z * 0.4);
-            fg.addColorStop(0, 'rgba(30,150,138,0.95)'); fg.addColorStop(0.6, 'rgba(80,210,180,0.8)'); fg.addColorStop(1, 'rgba(255,214,120,0.85)');
-            ctx.fillStyle = fg; ctx.fill();
-            ctx.strokeStyle = 'rgba(255,214,120,0.85)'; ctx.lineWidth = Math.max(0.8, z * 0.02); ctx.stroke();
-          }
-          ctx.restore();
-          ctx.restore();
-          glowDot(ctx, bx, by, z * 1.2, '200,255,240', 0.25 * up);
-        }
-        ctx.fillStyle = 'rgba(220,250,255,0.85)';
-        for (const d of s.drops) { ctx.beginPath(); ctx.arc(d.x, d.y, Math.max(0.8, z * 0.025), 0, TAU); ctx.fill(); }
-        // the notes of her song, rising from where she went down
-        for (let i = 0; i < 4; i++) {
-          const k = (a - 3.3 - i * 0.4) / 2;
-          if (k <= 0 || k >= 1) continue;
-          const nx2 = s.x + s.dir * z * 0.6 + Math.sin(k * 5 + i) * z * 0.35, ny2 = s.wy - z * 0.4 - k * z * 2.6, al = Math.sin(k * Math.PI), r = Math.max(1.2, z * 0.08);
-          ctx.fillStyle = `rgba(255,230,160,${al})`; ctx.strokeStyle = `rgba(255,230,160,${al})`; ctx.lineWidth = Math.max(0.8, r * 0.35);
-          ctx.beginPath(); ctx.ellipse(nx2, ny2, r, r * 0.72, -0.4, 0, TAU); ctx.fill();
-          ctx.beginPath(); ctx.moveTo(nx2 + r * 0.9, ny2 - r * 0.2); ctx.lineTo(nx2 + r * 0.9, ny2 - r * 3.2); ctx.quadraticCurveTo(nx2 + r * 2.4, ny2 - r * 2.4, nx2 + r * 2, ny2 - r * 1.2); ctx.stroke();
-          glowDot(ctx, nx2, ny2, r * 4, '255,220,150', 0.3 * al);
-        }
-      },
+      tick(s) { merTick(s); },
+      draw(ctx, L, s) { merDraw(ctx, s); },
     },
 
     /* A swell of living light rolling across the cove: crest after crest of blue-green fire, brightest

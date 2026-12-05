@@ -384,8 +384,16 @@ under the aurora, a mermaid's tail far out in the moonlight.
   Its sounds are the sea breathing in and out of a cove that echoes off the rocks, shells chiming in
   the breeze, a bell buoy far off and, now and then, singing from somewhere past the rocks. Its rare
   moments are a wave of living light rolling across the water, shooting stars, leaping fish and,
-  rarest, a mermaid's sea-green tail rising out of the swell, rolling over and slipping back under,
-  with a few notes of her song rising where she went down.
+  rarest, the mermaid herself, never quite seen. Something long passes just under the surface far
+  out: a soft dark shape in a sea-green glow, a drift of copper hair at its head, the water lifting in
+  a faint wake above it. Her song comes up out of the sea and her light swells with each note. Then
+  she arches and dives, and her tail rolls up out of the water: deep sea-green scales shaded round,
+  lit along one edge by the moon, water running down them and pouring off the fluke as it clears the
+  surface. The broad, translucent fluke droops as it rises (the water's weight on it), springs open at
+  the top and hangs a moment, gold where the moon shines through its edge and catching a glint at its
+  tip, then curls as the tail slides back under with barely a sound. Her reflection follows her in the
+  water, rippled and fading with depth. Where she went down, rings of light spread across the surface,
+  a few bubbles break it, and motes of sea-light drift up out of the water into the fog.
 
 - **Leaping fish and dolphins** follow a single arc that begins and ends below the water, the body
   always pointing along its flight, so they nose out and dive back in head first. Under the surface
