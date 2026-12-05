@@ -598,6 +598,24 @@ const Sound = (() => {
 
     splash(size = 1) { splashFx(size); },
 
+    /* The line reeled back in before a bite: the reel's quick ratchet and the line whirring in. */
+    reelIn() {
+      for (let i = 0; i < 7; i++) wood(midi(91 - (i % 2) * 2), { t: i * 0.038, gain: 0.01 - i * 0.0008, dur: 0.035, wet: 0.04 });
+      noise({ type: 'bandpass', f: 700, f1: 1500, fTime: 0.28, q: 2.2, a: 0.02, d: 0.3, gain: 0.018, pan: -0.25, wet: 0.06 });
+    },
+
+    /* The perfect catch, a fish snatched out the instant it bites: the line cracking taut like a whip,
+       a flick of air, and a bright glassy strike of the water's chord, a step higher for each in a row. */
+    snap(run = 1) {
+      noise({ type: 'bandpass', f: 1400, f1: 7000, fTime: 0.06, q: 3.2, a: 0.0015, d: 0.08, gain: 0.08, pan: -0.1, wet: 0.06 });
+      noise({ type: 'highpass', f: 5200, q: 0.7, a: 0.001, d: 0.03, gain: 0.07, wet: 0.04 });
+      osc(240, { a: 0.002, d: 0.07, glide: 640, glideTime: 0.05, gain: 0.028, lp: 2400, wet: 0.04 });
+      const hi = harmony().voicing(tr(76), 9), n = hi[Math.min(hi.length - 1, Math.max(0, run - 1))];
+      bell(midi(n), { t: 0.015, a: 0.003, gain: 0.042, dur: 1.5, partials: GLASS, wet: 0.36 });
+      bell(midi(n + 12), { t: 0.045, a: 0.003, gain: 0.017, dur: 1.1, partials: GLASS, pan: 0.2, wet: 0.42 });
+      pluck(midi(n - 12), { t: 0.02, gain: 0.04, dur: 1.2, bright: 0.32, wet: 0.24 });
+    },
+
     /* The bite cue is the same for every fish: rarity is only revealed by how it fights. */
     bite() {
       splashFx(1);

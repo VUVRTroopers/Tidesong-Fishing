@@ -3,6 +3,7 @@
    Strong), and each is shaped to its moment:
 
      bite      a fish takes the bait: a sharp tug, then a smaller one
+     snap      a perfect catch, the fish snatched out at the bite: a crisp double click
      kick      a hard kick from the fish on the line (at most every 0.35 s): a tick
      beat      the ring nearly empty, the fish about to slip away: a heartbeat, lub-dub
      heave     the fight won, the rod hauling back: a short pull
@@ -39,6 +40,7 @@ const Haptics = (() => {
   // the first), how soon it may come again (s), and whether Soft on an iPhone leaves it out
   const FX = {
     bite: { v: [30, 45, 18], taps: [0, 75], gap: 0.4 },
+    snap: { v: [14, 28, 34], taps: [0, 42], gap: 0 },
     kick: { v: [9], taps: [0], gap: 0.35, softTaps: false },
     beat: { v: [14, 110, 22], taps: [0, 125], gap: 0.6 },
     heave: { v: [14], taps: [0], gap: 0.2 },

@@ -12,7 +12,8 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - **WebGL water and lighting** with reflections, ripples, bloom and god rays, plus a 2D fallback for
   devices without WebGL.
 - **A market of 88 pieces of gear** in seven themes on one tier ladder. Every tier offers several
-  styles at the same price and boost, up to Heirloom pieces that take a whole career to save for.
+  styles at the same price and boost, up to Heirloom pieces that take a whole career to save for,
+  and with them the perfect catch: tap the instant a fish bites and it is yanked straight out.
 - **A living aquarium** for the fish you keep: six tanks from a glass bowl to a moonlit palace, all
   kept as you buy them, where fish explore, meet, make friends and sometimes mates, and every one of
   them slowly makes pearls, about twice as many when they are well fed and among friends.
@@ -24,8 +25,8 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - **Friends' aquariums.** Share a link to your aquarium (on a phone, straight from the share sheet),
   look round your friends' tanks, feed their fish while you're there, and find in your visitors' book
   who came by and fed yours.
-- **172 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
-  to moon, with secrets to find.
+- **180 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
+  to moon, with secrets to find (eight of them stay out of sight until you own Heirloom gear).
 - **Progress saves automatically** in the browser.
 
 ## Contents
@@ -66,8 +67,10 @@ Then visit `http://localhost:8000`.
 | Action | Desktop | Phone |
 | --- | --- | --- |
 | Cast | Click the water where you'd like the bobber to land, or press Space for a cast wherever it goes | Tap the water where you'd like it to land |
+| Reel the line back in (before a bite) | Click or press Space | Tap |
 | Push the green band right | Hold the mouse button or Space | Hold anywhere |
 | Let the band drift left | Release | Lift your finger |
+| Perfect catch (with Heirloom gear) | Click or press Space the instant a fish bites | Tap the instant a fish bites |
 
 ## The wheel and the settings
 
@@ -104,7 +107,7 @@ The settings also hold the account panel (signing in and out, and copying a save
 **Vibration** (`js/haptics.js`) is the only way the game vibrates the phone, so Off means off. Each
 moment has its own feel: a sharp tug and a smaller one at a **bite**; a tick at each hard **kick** of
 the fish on the line (at most one every 0.35 s); a lub-dub **heartbeat** while the ring is nearly
-empty; a short pull at the **heave**; a thump as the fish **bursts** out (doubled for Epic, tripled
+empty; a crisp double click at a **perfect catch**; a short pull at the **heave**; a thump as the fish **bursts** out (doubled for Epic, tripled
 for Legendary and Extreme); a tap at the **TA-DA** that grows with rarity into a flourish for
 Extreme; a let-down when a fish **escapes**; and a splash for the reduced-motion leap. How it gets
 to the hand differs by phone, and the game evens it out:
@@ -141,7 +144,8 @@ to the hand differs by phone, and the game evens it out:
    over the float with a burst of light. The meter sweeps into place beneath it: the ring spins up,
    the track opens out from the middle, the band grows in and the gold line drops into place. Then the
    medallion flies down into the ring, so the meter has settled by the time you take control. The
-   timing of the fight is unchanged.
+   timing of the fight is unchanged. Changed your mind? Tap, click or press Space again while you
+   wait and the line is reeled back in (with a run of the reel's ratchet), ready for another cast.
 3. **Fight.** A slider appears with a gold line (the fish) and a green band (your control). Hold to
    push the band right and release to let it drift left. While the gold line is inside the band, the
    ring fills. When it is outside, the ring drains. Fill the ring to land the fish. If it drops
@@ -216,6 +220,67 @@ more often, dart across the slider and thrash in place.
 | Extreme | 1,200 | 5,000 | Relentless |
 
 The first catch of each species earns a discovery bonus.
+
+### The perfect catch
+
+Late in a career, a common fish is a fight you have won a thousand times. With any Heirloom piece on
+(a rod, bobber or line from the top three tiers of the market) there is a second way to land a fish:
+tap, click or press Space the instant it bites, and you yank it straight out of the water. There is no
+fight; the fish comes out in the usual hoist and catch card, with the same weight, price and XP as
+ever. Until your first Heirloom piece the game never mentions it: nothing in the market, the scrapbook
+or anywhere else hints at it.
+
+![The perfect catch: the gold ring closing on the float at the bite, the ring bursting under a "Perfect" stamp, and the wordless introduction card with its looping picture and the angler's Heirloom pieces](docs/screenshots/perfect-catch.jpg)
+
+- **The moment.** At the bite a gold ring opens wide around the float and closes on it over exactly
+  the time there is to tap, four ticks turning on it as it tightens, while the meter waits. Tap in
+  time and the ring bursts. The world holds still for a beat (0.09 s) as the line cracks taut, a flash
+  and a ring of sparks go off, the line whip-cracks under a bright chord, the phone gives a crisp
+  double click, "Perfect" is stamped over the water and the fish is yanked out with no boil under the
+  water first. Its catch card carries a **Perfect catch** pill.
+- **A miss changes nothing.** Too slow, and the ring sinks into the float and fades, the meter sweeps
+  in and the fight goes on exactly as it always has. A tap after the moment only flickers a grey
+  ring. A tap before the bite is the ordinary reel-in, so guessing early costs you the cast.
+- **A run.** Perfect catches in a row make a run: the stamp counts it ("Perfect ×4"), the card's pill
+  too, and the chord climbs the water's scale with it. A miss ends it.
+- **Armed.** Each time the float settles with Heirloom gear on, a ring of gold spreads from it for
+  each Heirloom piece, so you know the moment is there to be taken.
+
+How long the moment lasts depends on the fish's rarity and on how much Heirloom gear is on. Each piece
+adds its rank (Heirloom I adds 1, II adds 2, III adds 3), so the three slots stack from 1 to 9: an
+Heirloom I rod with an Heirloom II bobber (3) gives more time than an Heirloom I bobber and line (2).
+In milliseconds from the bite:
+
+| Rarity | Heirloom 1 | 3 | 6 | 9 (all Heirloom III) |
+| --- | --- | --- | --- | --- |
+| Common | 226 | 242 | 266 | 290 |
+| Rare | 201 | 213 | 231 | 249 |
+| Epic | 181 | 190 | 204 | 217 |
+| Legendary | 152 | 158 | 168 | 177 |
+| Extreme | 138 | 144 | 152 | 160 |
+
+These come from human reaction times to a sudden cue: about 235 ms (give or take 35) for a keen
+player, about 205 for a very sharp one. Modelled that way, a keen player with one Heirloom I piece
+snatches about 4 commons in 10, and with a full Heirloom III kit about 9 in 10; Rares go from about 1
+in 7 to 2 in 3, and Epics from 1 in 25 to 1 in 3. Legendary and Extreme fish sit at the very edge of
+what hands can do: even fully kitted, a keen player takes a Legendary this way about 1 time in 30 and
+an Extreme hardly ever (about 1 in 200), and a very sharp, very focused one about 1 Legendary in 7 and
+1 Extreme in 30. The rarest fish are nearly always still a fight.
+
+The time is measured fairly: from the moment the bite is shown to the moment of the tap itself (the
+input's own timestamp, not when the game gets round to reading it). A touch screen reports a tap about
+30 ms after the finger lands, so a touch counts from 30 ms earlier; at 30 frames a second the bite
+reaches the screen a frame late, worth another 16 ms.
+
+**Learning it, without a word.** The first time you are on the water with an Heirloom piece on (just
+after buying one, or the next time you open the game if you already have one), a card opens with no
+text at all: a gold medallion with a lightning bolt; a looping picture of a quiet evening, where a
+shadow circles the float, the fish takes it, a gold ring closes on it, a finger taps and the fish is
+yanked out under a "Perfect" stamp; and below it your rod, bobber and line, each lit with its Heirloom
+rank (one to three gold diamonds), so you can see which pieces give you the moment. A gold tick closes
+it. Then, at the first bites with Heirloom gear, the lake itself teaches: time slows to a crawl as the
+ring opens (it stays open 1.5 seconds), the edges darken and a hand taps beside the float. Land one
+and the lesson is learned; miss three and it stops, leaving the real thing.
 
 ### A glimpse of the fish
 
@@ -546,6 +611,9 @@ already have on.
 | Heirloom I | 15% | 36,000, from level 18 | Enchanted Rose, Grand Gâteau, Summit Rope |
 | Heirloom II | 17.5% | 55,000, from level 22 | Trident of the Tides, Diamond Tiara, Diamond Leash |
 | Heirloom III | 20% | 80,000, from level 26 | Event Horizon, Galaxy Orb, Constellation Thread |
+
+Heirloom pieces also bring [the perfect catch](#the-perfect-catch), and each Heirloom rank on gives a
+little more time for it.
 
 The ladder and the Legendary and Extreme fights were tuned together in a simulation of whole
 careers, with three models of human play (casual, steady and focused):
@@ -994,9 +1062,10 @@ tide waits, the scrapbook's button glows sea-blue. A day is your own calendar da
 
 ![The scrapbook's On the Line page, with earned medals and pencilled-in ones still to earn, and the Master Angler badge up close](docs/screenshots/scrapbook.jpg)
 
-The ribbon medal on the wheel (top right) opens the scrapbook: 172 badges on ten pages (Daily Tides,
+The ribbon medal on the wheel (top right) opens the scrapbook: 180 badges on ten pages (Daily Tides,
 First Casts, On the Line, Field Journal, Driftwood Market, Tackle Box, The Aquarium, Friends & Mates,
-Seasons and Secrets). Earned badges are stuck onto the page as medals. The rest are pencilled in, with progress for
+Seasons and Secrets). The eight for perfect catches stay out of the book until you own an Heirloom
+piece. Earned badges are stuck onto the page as medals. The rest are pencilled in, with progress for
 the counting ones ("37 / 50"). Tap a badge to admire it up close. It sways gently, tilts toward your
 finger or pointer with light sliding across it, and spins when tapped. The page also shows when it was
 earned, how far there is to go, and the rest of its ladder.
@@ -1007,9 +1076,9 @@ Every badge has a grade, shown by its rim, that says roughly when it comes:
 | --- | --- | --- | --- |
 | Bronze | A plain bronze coin | The first day | 35 |
 | Silver | A beaded silver rim | The first week | 45 |
-| Gold | A scalloped gold rosette with ribbons | A few weeks in | 43 |
-| Pearl | A rosette studded with pearls | A season of fishing | 32 |
-| Moon | A moon medal on a star of light | Mastery | 17 |
+| Gold | A scalloped gold rosette with ribbons | A few weeks in | 46 |
+| Pearl | A rosette studded with pearls | A season of fishing | 35 |
+| Moon | A moon medal on a star of light | Mastery | 19 |
 
 **Pacing.** The thresholds come from the economy simulation: 60 days of play for a casual (30 minutes
 a day), steady (an hour) and focused (two hours) player, with the simulated fishing pace halved to
@@ -1089,6 +1158,19 @@ recorded (fish lost, meals served, streaks, trophy sizes, days played) start cou
 | Steady as a Rock | Gold | Land 50 fish in a row without one getting away. |
 | Unbreakable | Pearl | Land 200 fish in a row without one getting away. |
 | Untouchable | Pearl | Land a Legendary or Extreme fish without it ever slipping out of your band. |
+
+Under **Perfect catches** on the same page (8), shown once you own an Heirloom piece:
+
+| Badge | Grade | To earn it |
+| --- | --- | --- |
+| Quick Draw | Gold | Snatch a fish out of the water the instant it bites. |
+| Lightning Hands | Gold | Make 25 perfect catches. |
+| Faster Than the Fish | Pearl | Make 100 perfect catches. |
+| The Snap | Moon | Make 500 perfect catches. |
+| In the Zone | Gold | Make 5 perfect catches in a row. |
+| Unflinching | Pearl | Make 15 perfect catches in a row. |
+| Blink and You Miss It | Pearl | Make a perfect catch of an Epic fish. |
+| Faster Than Legend | Moon | Make a perfect catch of a Legendary or Extreme fish. |
 
 **Field Journal** (24)
 
@@ -1591,6 +1673,9 @@ they never stutter), coasting down when you let go and clicking faster as drag w
   bell and a rumble of water. A fish that gets away lets the drone sigh down a step instead.
 - **Bells that shimmer slowly:** each bell has a faint twin a fraction of a hertz away, like the
   slow shimmer of a real bell, rather than a fast warble on high notes.
+- **The perfect catch:** the line whip-cracks with a quick rising chirp and a glassy bell, over a
+  chord note that climbs the water's scale with each perfect catch in a row. Reeling in before a bite
+  has its own short run of the ratchet and a whirr of line.
 - **Gear with a voice of its own:** almost every rod, bobber and line sounds different, and the
   market never says how. A line sings as it flies out on the cast, a bobber announces itself as it
   lands, and a rod's reel turns with its own ratchet. Equip something new and listen. The starter
@@ -1680,6 +1765,7 @@ js/
   scenes.js         The six painted, animated waters and each water's light
   water-gl.js       WebGL sky and water, underwater fish shadow, bloom, god rays, haze
   fog-gl.js         WebGL volumetric sea fog (Sirensong Cove, Rich graphics only)
+  snapart.js        The perfect catch's pictures: the tapping hand, and the wordless introduction's loop
   gear.js           Rod, bobber and line catalogue, and the code that draws and lights bobbers and lines
   rods.js           Rod modelling: materials, baked surfaces, lighting, guides, reels, ornaments, effects
   ui.js             Interface motion: cards glide to new sizes, new sections slide in, panels come and go, places are visited
@@ -1742,6 +1828,10 @@ Most balance lives in `js/data.js`:
 | Bait | `BAITS`: pack size, price, odds boost per rarity, bite speed-up |
 | Aquarium sizes and prices | `TANKS` |
 | Tiring line in stalled fights | `REEL_STRAIN`: grace before it can start, seconds without a new high, seconds per extra 100% drain |
+
+The perfect catch's timing is `SNAP` in `js/game.js`: for each rarity, the window with one Heirloom
+rank and how much each further rank adds; the touch and 30-frame allowances; and the lesson's window,
+slow motion and number of tries.
 
 The gear tier ladder (boost, price and level for each tier) is `TIERS` at the top of `js/gear.js`.
 Each piece in the catalogue below it names its theme and tier and takes everything else from the
@@ -1932,6 +2022,8 @@ In the browser console:
 | `Tidesong.hook('dolphin')` | The next bite is that species (any id from `SPECIES`) |
 | `Tidesong.hookRarity('epic')` | The next bite is a random species of that rarity |
 | `Tidesong.land()` | Wins the fight on the line now, to see a landing |
+| `Tidesong.__bite()` | While waiting, the fish bites now (with Heirloom gear, the perfect catch's moment opens); `Tidesong.__bite(3000)` holds the moment open 3 seconds |
+| `Tidesong.__snap()` | The perfect catch: Heirloom ranks on, the moment's state, the run and lesson, and the window for each rarity |
 | `Tidesong.glimpse()` | The fish on the line (or the next one) shows itself as soon as it can, whatever its rarity |
 | `Tidesong.aim()` | The next cast comes down on something floating in this water; `Tidesong.aim(0.6, 0.3)` aims it at a point (across, and down from the horizon) |
 | `Tidesong.addXp(500)` | Grants XP |

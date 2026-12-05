@@ -75,7 +75,7 @@ const Board = (() => {
     { k: 'xp', cat: 'angler', name: 'Level', ico: 'star', show: 'lvl', note: () => 'by experience earned' },
     { k: 'caught', cat: 'angler', name: 'Fish landed', ico: 'fish' },
     { k: 'kinds', cat: 'angler', name: 'Species discovered', ico: 'book', note: () => `of ${IDS.length} kinds of fish` },
-    { k: 'badges', cat: 'angler', name: 'Badges earned', ico: 'medal', note: () => `of ${Badges.list.length} in the scrapbook` },
+    { k: 'badges', cat: 'angler', name: 'Badges earned', ico: 'medal', note: () => `of ${Badges.count} in the scrapbook` },
     { k: 'days', cat: 'angler', name: 'Days on the water', ico: 'sun', note: () => 'days with a catch' },
     { k: 'heavy', cat: 'records', name: 'Heaviest catch', ico: 'weight', show: 'kg', id: 'heavyId' },
     { k: 'long', cat: 'records', name: 'Longest catch', ico: 'ruler', show: 'cm', id: 'longId' },

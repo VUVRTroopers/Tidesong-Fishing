@@ -64,6 +64,7 @@
     fullWarned: 0, // the aquarium room the "full" reminder was last shown at (0: not full since)
     mapSeen: null, // the waters you have seen open on the map (a newly opened one opens before your eyes)
     ach: null, // badges and the scrapbook (js/badges.js fills this in)
+    snap: null, // the perfect catch, with Heirloom gear (see SNAP): made, in a row, best run, the lesson
     // the aquariums: when they were last looked after, the pearls on each tank's sand, bonds between fish,
     // mates, each fish's unfinished pearl, when each tank was fed, and which tank was last looked at
     tank: { last: 0, sands: {}, bonds: {}, mates: {}, acc: {}, fedAt: {}, at: 0, decos: [] },
@@ -87,6 +88,7 @@
     if (!Array.isArray(s.net)) s.net = [];
     if (!Array.isArray(s.gifts)) s.gifts = [];
     if (!s.ach || typeof s.ach !== 'object') s.ach = null;
+    if (!s.snap || typeof s.snap !== 'object') s.snap = null;
     s.tank = Object.assign(fresh().tank, d.tank || {});
     if (!s.tank.sands || typeof s.tank.sands !== 'object') s.tank.sands = {};
     if (!s.tank.fedAt || typeof s.tank.fedAt !== 'object') s.tank.fedAt = {};
@@ -194,7 +196,7 @@
 
   /* ================= Interface refs ================= */
   const ui = {
-    prompt: $('#prompt'), reelIn: $('#btn-reelin'), reel: $('#reel'), band: $('#band'), marker: $('#marker'),
+    prompt: $('#prompt'), reel: $('#reel'), band: $('#band'), marker: $('#marker'),
     ringFill: $('#ring-fill'), ringNotch: $('#ring-notch'), ring: $('#reel .ring'), ringHead: $('#ring-head'), reelHint: $('#reel-hint'),
     track: $('#track'), mkTrail: $('#mk-trail'), mkAura: $('#mk-aura'),
     placeName: $('#place-name'), placeTime: $('#place-time'), lvl: $('#lvl-num'), xpFill: $('#xp-fill'), xpText: $('#xp-text'),
@@ -207,6 +209,8 @@
   ui.ringNotch.setAttribute('transform', `rotate(${REEL_ESCAPE * 360} 60 60)`);
   const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   const CAST_TEXT = coarse ? 'Tap the water where you’d like to cast' : 'Click where you’d like to cast, or press Space';
+  // (a tap with the line out, before a bite, reels it back in)
+  const WAIT_TEXT = coarse ? 'Waiting for a bite… tap to reel in' : 'Waiting for a bite… click or press Space to reel in';
   ui.reelHint.textContent = coarse
     ? 'Hold anywhere to push the green band right. Let go and it drifts left. Keep the gold line inside it.'
     : 'Hold the mouse button or Space to push the green band right. Let go and it drifts left. Keep the gold line inside it.';
@@ -243,7 +247,7 @@
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     pointers.add(e.pointerId);
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-    press({ x: e.clientX, y: e.clientY });
+    press({ x: e.clientX, y: e.clientY }, e);
     e.preventDefault();
   });
   // with a mouse, a faint ring on the water shows where a click would cast
@@ -278,15 +282,20 @@
     if (onButton && G.phase === 'idle' && e.key === ' ') return; // let a focused button use Space
     e.preventDefault();
     unlockAudio();
-    if (!e.repeat) press();
+    if (!e.repeat) press(null, e);
     keyHold = true;
   });
   window.addEventListener('keyup', e => { if (HOLD_KEYS.has(e.key)) keyHold = false; });
 
-  function press(at) {
+  /* A tap, a click or Space on the water: it casts; with the line out, before a bite, it reels the line
+     back in; at the bite itself, with Heirloom gear, it may snatch the fish straight out (see "The perfect
+     catch"); and while a catch comes up, it speeds it along (see fastForward). ev: the input event, for
+     when it happened and what made it. */
+  function press(at, ev) {
     if (modalOpen()) return;
     if (G.phase === 'idle') cast(at);
-    // taps while a catch comes up speed it along (see fastForward)
+    else if (G.phase === 'waiting') { Sound.play('reelIn', save.equip.rod); startRetrieve(); }
+    else if (G.phase === 'bite') snapTap(ev);
     else if (G.phase === 'landing' && G.land) fastForward(G.land);
   }
 
@@ -431,10 +440,11 @@
     ripple(to.x, to.y, 3, 1.2 * s * soft);
     for (let i = 0; i < Math.round(6 * soft); i++) G.drops.push({ x: to.x, y: to.y, vx: rand(-60, 60) * s, vy: -rand(80, 170) * s * soft, t: 0, floor: to.y + 2, r: rand(1, 2) * s });
     setPhase('waiting');
+    // (with Heirloom gear: a glint of gold spreading from the bobber, the perfect catch ready)
+    G.armFx = heirRungs() ? { at: G.t, n: heirGear().length } : null;
     G.wait = { tick: 0, min: rand(1.0, 1.8), nibCool: rand(1, 2), taker: null, next: null, comeAt: 0, eager: false, spooked: 0 };
     stirShoal(to);
-    setPrompt('Waiting for a bite…');
-    ui.reelIn.hidden = false;
+    setPrompt(WAIT_TEXT);
   }
 
   /* The bobber comes down on something in the water: a thud, the thing dips and rocks, and the bobber
@@ -504,7 +514,7 @@
     G.biteFx = { t0: G.t, home: null, fly: null, trail: [] };
     G.staged = false;
     setPhase('bite');
-    ui.reelIn.hidden = true;
+    openSnap(next.rarity);
     splash(bobPos(), 1);
     // The same cue for every fish: rarity shows only in how hard it fights.
     Sound.play('bite');
@@ -566,6 +576,101 @@
     G.reel.fx = { s: 1, v: 0, step: -1, flash: 0, d: 0, beat: 0, t: 0 };
     updateReelUI(0);
     Sound.startReel(save.equip.rod);
+  }
+
+  /* ================= The perfect catch =================
+     With Heirloom gear on, a fish can be snatched out of the water the instant it bites: a tap, a click
+     or Space within a moment of the bite yanks it straight out, with no fight. The moment is short, and
+     shorter the rarer the fish (which the bite itself never tells you). Each rung of Heirloom on each
+     piece widens it a little (Heirloom I is one rung, III three), and the rod, bobber and line add up, to
+     nine rungs at most. A gold ring closes on the bobber over exactly that moment. A tap before the bite
+     reels the line in, as always, so it can't be guessed; a tap too late does nothing, and the fight
+     begins just as it always does.
+     The windows (SNAP.win) were set against reaction times from the bite to the input event's own
+     timestamp: about 235 ms for a keen player at a keyboard or mouse (a quick one nearer 205), and
+     30 ms more for a finger on glass, which reaches the game later and is allowed that much more
+     (SNAP.touch). For a keen player that gives about 40% of Commons with one Heirloom rung and over 90%
+     with nine; Rares 15% to 65%; Epics 4% to 30%; Legendaries under 3% even fully kitted (a quick player
+     perhaps one in seven), and Extremes hardly ever.
+     The first Heirloom bites are a lesson: time all but stops while the ring closes slowly, a hand
+     tapping beside the bobber, until a perfect catch is made (or three lessons have passed). */
+  const SNAP = {
+    // ms with one rung, and how much each further rung adds
+    win: { common: [226, 8], rare: [201, 6], epic: [181, 4.5], legendary: [152, 3.1], extreme: [138, 2.75] },
+    touch: 30, // a finger on glass reaches the game later than a key or a click
+    slow: 16, // at 30 frames a second the bite reaches the screen a frame later
+    lesson: { win: 1500, scale: 0.16, max: 3 },
+  };
+  const SNAP_SQ = 0.5; // the ring lies on the water, seen from the shore
+  const heirGear = () => [Gear.ROD[save.equip.rod], Gear.BOB[save.equip.bobber], Gear.LINE[save.equip.line]].filter(g => g && g.heir);
+  // how many Heirloom rungs the equipped gear adds up to (0: none, and no perfect catch)
+  function heirRungs() {
+    let n = 0;
+    for (const g of [Gear.ROD[save.equip.rod], Gear.BOB[save.equip.bobber], Gear.LINE[save.equip.line]]) if (g && g.heir) n += g.tier - 5;
+    return n;
+  }
+  // n: perfect catches made; run: in a row now; best: the longest run; learned: the lesson done;
+  // lessons: lessons missed; shown: the Heirloom's introduction seen
+  const snapState = () => (save.snap = save.snap || { n: 0, run: 0, best: 0, learned: 0, lessons: 0, shown: 0 });
+  const snapWindow = (rarity, rungs) => { const [w, step] = SNAP.win[rarity] || SNAP.win.common; return w + step * (rungs - 1); };
+  // the bite: the moment opens (with Heirloom gear on)
+  function openSnap(rarity) {
+    const h = heirRungs();
+    G.snap = null;
+    if (!h) return;
+    const st = snapState(), lesson = !st.learned && st.lessons < SNAP.lesson.max;
+    G.snap = { at: performance.now(), win: lesson ? SNAP.lesson.win : snapWindow(rarity, h), h, lesson, state: 'open', sparks: [] };
+    if (lesson) G.timeScale = SNAP.lesson.scale;
+  }
+  // a tap during the bite: in time, the fish is snatched out; too late, nothing (the fight begins as ever)
+  function snapTap(ev) {
+    const S = G.snap;
+    if (!S) return;
+    if (S.state !== 'open') { if (S.state === 'missed' && !S.late) S.late = performance.now(); return; }
+    const when = ev && ev.timeStamp > 0 ? ev.timeStamp : performance.now();
+    const allow = (ev && (ev.pointerType === 'touch' || ev.pointerType === 'pen') ? SNAP.touch : 0) + (settings.fps === 30 ? SNAP.slow : 0);
+    const dt = when - S.at - allow;
+    if (when >= S.at && dt <= S.win) perfectCatch(S, Math.max(0, dt));
+    else closeSnap(S, true);
+  }
+  function closeSnap(S, late) {
+    const st = snapState();
+    S.state = 'missed'; S.endAt = performance.now();
+    if (late) S.late = S.endAt;
+    if (S.lesson) st.lessons += 1;
+    else st.run = 0;
+    G.timeScale = 1;
+  }
+  function perfectCatch(S, dt) {
+    const st = snapState();
+    S.state = 'hit'; S.endAt = performance.now(); S.dt = dt;
+    st.n += 1; st.run += 1; st.best = Math.max(st.best, st.run);
+    if (S.lesson) st.learned = 1;
+    S.run = st.run;
+    G.timeScale = 1;
+    // a beat of stillness as the line cracks taut, then the haul
+    G.hitStop = 0.09;
+    G.biteFx = null;
+    G.entry = bobPos();
+    setPrompt('');
+    ui.prompt.classList.remove('alert');
+    Sound.play('snap', st.run);
+    buzz('snap');
+    shake(3);
+    // sparks thrown off the ring as it bursts
+    const b = bobPos(), s = persp(b.y), R = snapRadius(S, b).r;
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * TAU + rand(-0.12, 0.12), v = rand(0.6, 1.3) * L.m * 0.32 * (0.6 + 0.4 * s);
+      S.sparks.push({ x: b.x + Math.cos(a) * R, y: b.y + Math.sin(a) * R * SNAP_SQ, vx: Math.cos(a) * v, vy: Math.sin(a) * v * SNAP_SQ - L.m * 0.12, t: 0, life: rand(0.35, 0.7), r: rand(1.2, 2.6) * (0.7 + 0.3 * s) });
+    }
+    Badges.note('perfect', { rarity: G.hooked.rarity, run: st.run });
+    landFish(st.run);
+  }
+  // the ring around the bobber: from wide to the bobber's own size as the moment runs out
+  function snapRadius(S, b) {
+    const s = persp(b.y), r0 = Math.max(42, L.m * (S.lesson ? 0.15 : 0.12)) * (0.65 + 0.35 * s), rt = Math.max(9, bobR() * s * 1.5);
+    const k = clamp((Math.min(performance.now(), S.endAt || Infinity) - S.at) / S.win, 0, 1);
+    return { k, r: lerp(r0, rt, k), r0, rt };
   }
 
   function chooseMove(f, D) {
@@ -643,7 +748,8 @@
     if (!r.rarest || tier > RARITIES[SPECIES[r.rarest.id].rarity].tier) r.rarest = { id: fish.id };
   }
 
-  function landFish() {
+  // snap: a perfect catch (how many in a row), snatched out at the bite with no fight
+  function landFish(snap = 0) {
     G.breach = null;
     Sound.stopReel('land');
     const { id, rarity } = G.hooked;
@@ -681,8 +787,9 @@
       ft: G.t, calm: UIFX.reduced(), // its own clock (it thrashes faster on the line); reduced motion: the leap
       rt0: G.rt || 0, // when it was caught, in real time (see fastForward)
       dir: from.x > W * 0.5 ? -1 : 1, // (the leap: toward the middle)
+      snap,
     };
-    hideReel('won');
+    if (!snap || G.staged) hideReel('won');
     setPhase('landing');
     if (G.land.calm) {
       // with reduced motion, the classic leap (see LEAP): out of the water in a splash, its shadow gone with it
@@ -692,7 +799,9 @@
     } else {
       // the heave (see "The catch" below): the rod hauls back and the line snaps taut
       Sound.play('heave', fish.size);
-      G.flexV += L.m * 2.2;
+      G.flexV += L.m * (snap ? 3.2 : 2.2);
+      // (snatched at the bite: no boil under the water first, it is yanked straight out)
+      if (snap) G.pt = HOIST.burst * 0.65;
     }
     buzz(G.land.calm ? 'splash' : 'heave');
   }
@@ -870,7 +979,6 @@
     if (G.phase === 'waiting') for (const S of SHOAL) if (LOOKING.has(S.mode) || S.taker) leave(S);
     G.retrieve = { from: bobPos() };
     setPhase('retrieving');
-    ui.reelIn.hidden = true;
     setPrompt('');
   }
 
@@ -880,10 +988,9 @@
     G.timeScale = 1;
     if (FS) { FS.mode = 'sink'; FS.gone = true; FS = null; }
     G.hooked = null; G.reel = null; G.land = null; G.cast = null; G.wait = null; G.breach = null;
-    G.biteFx = null; G.staged = false; G.enterAt = null;
+    G.biteFx = null; G.staged = false; G.enterAt = null; G.snap = null;
     ui.prompt.classList.remove('alert');
     ui.reel.hidden = true;
-    ui.reelIn.hidden = true;
     setPrompt(CAST_TEXT);
     ui.prompt.classList.add('breathe');
     if (G.baitRanOut) {
@@ -1423,11 +1530,16 @@
         }
         break;
       }
-      case 'bite':
-        if (G.pt >= 0.3) stageReel();
+      case 'bite': {
+        // (with Heirloom gear, the meter waits while the moment for a perfect catch is open; see SNAP)
+        const S = G.snap;
+        if (S && S.state === 'open' && performance.now() - S.at > S.win + SNAP.touch + SNAP.slow) closeSnap(S, false);
+        const open = !!S && S.state === 'open';
+        if (G.pt >= 0.3 && !open) stageReel();
         if (G.staged) setRingFill(REEL_START * enterFill());
-        if (G.pt >= 0.7) startReel();
+        if (G.pt >= 0.7 && !open) startReel();
         break;
+      }
       case 'reeling': {
         const R = G.reel;
         G.acc += dt;
@@ -1554,6 +1666,8 @@
     Scenes.drawAir(ctx, L, G.t);
     Flourish.draw(ctx, 'front', L, G.t);
     if (G.biteFx) drawBiteMark();
+    if (G.snap) drawSnap();
+    if (G.armFx) drawArm();
   }
 
   /* Sea fog lying on the water (rich graphics only, and only at the waters that have it): drawn over the
@@ -2438,6 +2552,179 @@
     if (flyCv && !flyCv.hidden) { const x = flyCv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, flyCv.width, flyCv.height); flyCv.hidden = true; }
   }
 
+  /* The perfect catch, drawn (Heirloom gear only). At the bite a gold ring closes on the bobber over
+     exactly the moment there is to snatch the fish; in time, it bursts in a flash of sparks under a
+     stamp; too late, it fades (and a tap after it only flickers grey). The first few times, the world
+     slows and a hand shows the tap. All of it runs on the real clock, not the game's. */
+  const SNAP_FX = { hit: 1.35, miss: 0.32, flicker: 0.28 };
+  function drawSnap() {
+    const S = G.snap, now = performance.now();
+    if (S.state === 'open' || !S.pos) S.pos = bobPos();
+    const since = S.endAt ? (now - S.endAt) / 1000 : 0;
+    if (S.state === 'hit' && since > SNAP_FX.hit) { G.snap = null; return; }
+    if (S.state === 'missed' && since > SNAP_FX.miss && (!S.late || (now - S.late) / 1000 > SNAP_FX.flicker)) { G.snap = null; return; }
+    const b = S.pos, s = persp(b.y), R = snapRadius(S, b);
+    const fdt = clamp((now - (S.drawn || now)) / 1000, 0, 0.05);
+    S.drawn = now;
+    const ring = (r, col, a, lw) => {
+      if (a <= 0.004 || r <= 0.5) return;
+      ctx.strokeStyle = `rgba(${col},${a.toFixed(3)})`; ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.ellipse(b.x, b.y, r, r * SNAP_SQ, 0, 0, TAU); ctx.stroke();
+    };
+    ctx.save();
+    if (S.state === 'open') {
+      const k = R.k, age = (now - S.at) / 1000;
+      if (S.lesson) snapLesson(S, b, R, age);
+      // where it closes to: a faint ring at the bobber
+      ring(R.rt, '255,240,200', 0.28 + 0.3 * k, 1);
+      ctx.globalCompositeOperation = 'lighter';
+      const a = Math.min(1, age / 0.05) * (0.45 + 0.55 * k * k), lw = (1.4 + 2.4 * k) * (0.8 + 0.2 * s);
+      ring(R.r, '255,196,92', a * 0.35, lw * 3.2); // its glow
+      ring(R.r, '255,226,150', a, lw);
+      // four ticks on it, aimed in at the bobber, turning a little as it closes
+      ctx.strokeStyle = `rgba(255,236,190,${a.toFixed(3)})`; ctx.lineWidth = lw * 0.9; ctx.lineCap = 'round';
+      const len = Math.max(5, R.r * 0.2);
+      for (let i = 0; i < 4; i++) {
+        const t = (i / 4) * TAU + Math.PI / 4 + k * 0.7, cx = Math.cos(t), sy = Math.sin(t) * SNAP_SQ;
+        ctx.beginPath(); ctx.moveTo(b.x + cx * (R.r + len * 0.35), b.y + sy * (R.r + len * 0.35)); ctx.lineTo(b.x + cx * (R.r - len), b.y + sy * (R.r - len)); ctx.stroke();
+      }
+    } else if (S.state === 'hit') {
+      ctx.globalCompositeOperation = 'lighter';
+      // the flash, and the ring bursting outward
+      if (since < 0.24) {
+        const fr = L.m * 0.16 * (0.65 + 0.35 * s) * (0.7 + since * 2.4), fa = 0.8 * Math.pow(1 - since / 0.24, 1.5);
+        const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, fr);
+        g.addColorStop(0, `rgba(255,250,228,${fa.toFixed(3)})`); g.addColorStop(0.35, `rgba(255,214,130,${(fa * 0.5).toFixed(3)})`); g.addColorStop(1, 'rgba(255,200,110,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, fr, 0, TAU); ctx.fill();
+      }
+      for (const [d, sc] of [[0, 1], [0.07, 0.7]]) {
+        const t = since - d;
+        if (t < 0 || t > 0.5) continue;
+        const k = t / 0.5;
+        ring(lerp(R.r, R.r0 * 1.5 * sc + R.rt, easeOut(k)), '255,226,150', Math.pow(1 - k, 1.6) * 0.9, (3.4 * (1 - k) + 0.6) * (0.8 + 0.2 * s));
+      }
+      // the sparks thrown off it
+      ctx.lineCap = 'round';
+      for (const p of S.sparks) {
+        p.t += fdt;
+        if (p.t >= p.life) continue;
+        p.vy += L.m * 0.9 * fdt; p.vx *= 1 - 2.2 * fdt; p.vy *= 1 - 1.2 * fdt;
+        p.x += p.vx * fdt; p.y += p.vy * fdt;
+        const a = 1 - p.t / p.life;
+        ctx.strokeStyle = `rgba(255,${Math.round(205 + 40 * a)},${Math.round(120 + 90 * a)},${a.toFixed(3)})`; ctx.lineWidth = p.r * (0.5 + 0.5 * a);
+        ctx.beginPath(); ctx.moveTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); ctx.lineTo(p.x, p.y); ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      snapStamp(S, b, since);
+    } else {
+      // missed: the ring sinks into the bobber and goes
+      const k = clamp(since / SNAP_FX.miss, 0, 1);
+      ring(R.r * (1 - 0.25 * k), '215,222,232', 0.55 * Math.pow(1 - k, 1.4), 1.6);
+      if (S.late) {
+        const t = (now - S.late) / 1000;
+        if (t < SNAP_FX.flicker) ring(R.rt * 1.25, '200,206,216', 0.45 * (1 - t / SNAP_FX.flicker) * (Math.sin(t * 70) > -0.3 ? 1 : 0.25), 1.2);
+      }
+    }
+    ctx.restore();
+  }
+  // "Perfect", stamped over the water as the fish comes out (with how many in a row, from the second)
+  function snapStamp(S, b, t) {
+    if (t > SNAP_FX.hit) return;
+    const size = Math.round(clamp(L.m * 0.056, 26, 42));
+    const pop = easeOutBack(clamp(t / 0.22, 0, 1)), a = t < 1 ? 1 : 1 - (t - 1) / (SNAP_FX.hit - 1);
+    const dir = b.x >= rodTip().x ? 1 : -1; // (off to the side, away from the rod the fish flies to)
+    const x = clamp(b.x + dir * L.m * 0.1, size * 3, W - size * 3), y = b.y - L.m * 0.11 - L.m * 0.035 * t;
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(-0.07); ctx.scale(0.55 + 0.45 * pop, 0.55 + 0.45 * pop);
+    ctx.globalAlpha = clamp(a, 0, 1) * Math.min(1, t / 0.06);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `italic 500 ${size}px Fraunces, 'Iowan Old Style', Georgia, serif`;
+    const word = 'Perfect', w = ctx.measureText(word).width;
+    const run = S.run >= 2 ? `×${S.run}` : '', small = Math.round(size * 0.62);
+    const ox = run ? -small * 0.9 : 0;
+    const g = ctx.createLinearGradient(0, -size * 0.55, 0, size * 0.5);
+    g.addColorStop(0, '#fff6d6'); g.addColorStop(0.5, '#ffd27a'); g.addColorStop(1, '#e09a3c');
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(255,190,90,0.75)'; ctx.shadowBlur = size * 0.5;
+    ctx.strokeStyle = 'rgba(70,34,8,0.6)'; ctx.lineWidth = Math.max(2.5, size * 0.11);
+    ctx.strokeText(word, ox, 0);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = g; ctx.fillText(word, ox, 0);
+    if (run) {
+      ctx.font = `600 ${small}px Fraunces, 'Iowan Old Style', Georgia, serif`;
+      ctx.textAlign = 'left';
+      const rx = ox + w / 2 + small * 0.25, ry = size * 0.08;
+      ctx.strokeText(run, rx, ry);
+      ctx.fillStyle = '#fff1cc'; ctx.fillText(run, rx, ry);
+    }
+    ctx.restore();
+  }
+  // the lesson, the first times: the world slowed and dimmed around the bobber, and a hand tapping
+  function snapLesson(S, b, R, age) {
+    const fade = Math.min(1, age / 0.18);
+    const g = ctx.createRadialGradient(b.x, b.y, R.r0 * 1.2, b.x, b.y, Math.max(W, H) * 0.8);
+    g.addColorStop(0, 'rgba(4,8,22,0)'); g.addColorStop(0.4, `rgba(4,8,22,${(0.34 * fade).toFixed(3)})`); g.addColorStop(1, `rgba(4,8,22,${(0.5 * fade).toFixed(3)})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const u = clamp(L.m * 0.055, 26, 44), cyc = (age % 0.75) / 0.75;
+    const press = cyc > 0.35 && cyc < 0.55 ? Math.sin(((cyc - 0.35) / 0.2) * Math.PI) : 0;
+    const tip = { x: b.x + R.r0 * 0.72, y: b.y + R.r0 * 0.5 };
+    // the tap it makes, rippling out from the fingertip
+    if (cyc > 0.45) {
+      const k = (cyc - 0.45) / 0.55;
+      ctx.strokeStyle = `rgba(255,240,210,${(0.7 * (1 - k) * fade).toFixed(3)})`; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(tip.x, tip.y, u * (0.15 + 0.5 * k), u * (0.15 + 0.5 * k) * 0.7, 0, 0, TAU); ctx.stroke();
+    }
+    drawHand(tip.x + u * 0.12 * (1 - press), tip.y + u * 0.18 * (1 - press), u * (1 - 0.06 * press), -0.45, fade);
+  }
+  // a hand pointing up, its fingertip at (x, y), size u (see js/snapart.js)
+  const drawHand = (x, y, u, rot, a) => SnapArt.hand(ctx, x, y, u, rot, a, DPR);
+  /* Heirloom gear's introduction, without a word: the first time you are on the water with an Heirloom
+     piece on, a card shows the perfect catch on a loop (js/snapart.js) over your three pieces, each lit
+     with its Heirloom rank (more lit, more time to snatch the fish). Then, the first bites, the lesson. */
+  const SLOT_ICON = {
+    rod: '<svg viewBox="0 0 24 24"><path d="M4 20.5L19.5 5"/><circle cx="7.6" cy="16.9" r="2.3"/><path d="M19.5 5v7.5"/><path d="M18.3 13.5h2.4"/></svg>',
+    bobber: '<svg viewBox="0 0 24 24"><circle cx="12" cy="14.5" r="5"/><path d="M7 14.5h10"/><path d="M12 9.5V4"/><path d="M5 20.5c2 .9 4.3 1.2 7 1.2s5-.3 7-1.2"/></svg>',
+    line: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="13" height="3" rx="1.2"/><rect x="4" y="18" width="13" height="3" rx="1.2"/><path d="M6.2 6v12M14.8 6v12M6.2 9.2l8.6 1.6M6.2 12.4l8.6 1.6M6.2 15.6l8.6-1"/><path d="M14.8 10.8c3 .4 5 2.2 5.4 5.4"/></svg>',
+  };
+  let heirDemo = null;
+  function openHeirIntro() {
+    const st = snapState();
+    st.shown = 1; persist();
+    const pieces = { rod: Gear.ROD[save.equip.rod], bobber: Gear.BOB[save.equip.bobber], line: Gear.LINE[save.equip.line] };
+    $('#hc-slots').innerHTML = ['rod', 'bobber', 'line'].map(k => {
+      const g = pieces[k], n = g && g.heir ? g.tier - 5 : 0;
+      return `<span class="hc-slot${n ? ' on' : ''}"><i>${SLOT_ICON[k]}</i><span class="hc-pips">${[1, 2, 3].map(i => `<b${i <= n ? ' class="f"' : ''}></b>`).join('')}</span></span>`;
+    }).join('');
+    openModal('#m-heir');
+    Sound.play('open');
+    const cv = $('#m-heir .hc-demo');
+    if (heirDemo) heirDemo.stop();
+    requestAnimationFrame(() => { heirDemo = SnapArt.demo(cv, { onSnap: first => { if (first && !$('#m-heir').hidden) Sound.play('snap', 1); } }); });
+  }
+  $('#heir-go').addEventListener('click', () => closeModal('#m-heir'));
+  // (waits for a quiet moment on the water: no menu open, a little after the last one closed, never mid-cast)
+  function heirIntroDue(rdt) {
+    if ((save.snap && save.snap.shown) || G.phase !== 'idle' || G.rt < 3 || !heirRungs() || Tank.isOpen || mapView.open || modalOpen() || (window.Splash && !Splash.done)) { G.heirWait = 0; return; }
+    G.heirWait = (G.heirWait || 0) + rdt;
+    if (G.heirWait > 0.8) { G.heirWait = 0; openHeirIntro(); }
+  }
+  // the bobber settles with Heirloom gear on: a ring of gold spreads from it for each piece (ready to snatch)
+  function drawArm() {
+    const A = G.armFx, age = G.t - A.at;
+    if (age > 1.2 || G.phase !== 'waiting') { G.armFx = null; return; }
+    const b = bobPos(), s = persp(b.y);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < A.n; i++) {
+      const t = age - 0.1 - i * 0.14;
+      if (t < 0) continue;
+      const k = clamp(t / 0.85, 0, 1), r = lerp(bobR() * s * 1.3, L.m * 0.1 * (0.65 + 0.35 * s), easeOut(k));
+      ctx.strokeStyle = `rgba(255,214,130,${(0.5 * Math.pow(1 - k, 1.5)).toFixed(3)})`; ctx.lineWidth = 0.6 + 1.6 * (1 - k);
+      ctx.beginPath(); ctx.ellipse(b.x, b.y, r, r * SNAP_SQ, 0, 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   /* The bite mark: a brass medallion with an engraved "!". It springs up over the float with a shock ring
      and a burst of light, swings and settles, catches the light once, then flies in an arc down into the
      meter's ring as the meter arrives, where the ring's fish takes its place. */
@@ -2930,6 +3217,7 @@
     if (m.id === 'm-intro') { save.intro = true; persist(); unlockAudio(); if (giftWelcome) setTimeout(openNews, 450); else Tides.offer(1100); }
     if (m.id === 'm-new') { save.s2 = true; persist(); unlockAudio(); newsArt.stop(); Tides.offer(1100); }
     if (m.id === 'm-tide') Tides.onClosed();
+    if (m.id === 'm-heir' && heirDemo) { const d = heirDemo; heirDemo = null; setTimeout(() => d.stop(), 320); }
     if (m.id === 'm-shop') { updateHUD(); if (revealOpen()) renderRevealActions(); }
     if (m.id === 'm-tank') { Tank.onClosed(); updateHUD(); if (revealOpen()) renderRevealActions(); }
     if (m.id === 'm-book') Badges.onClosed();
@@ -2972,6 +3260,9 @@
     const forms = $('#rv-forms');
     forms.hidden = true;
     let born = null;
+    const perfect = mode === 'catch' && data.snap ? data.snap : 0;
+    $('#rv-perfect').hidden = !perfect;
+    $('#rv-perfect span').textContent = perfect ? (perfect >= 2 ? `Perfect catch ×${perfect}` : 'Perfect catch') : '';
     if (birth) born = birthCard(data, sp, R, rec, cell, measure, form);
     else if (mode === 'catch') {
       $('#rv-new').hidden = !data.first;
@@ -3961,7 +4252,6 @@
     // (choosing a strength lets you feel it at once)
     if (k === 'haptics' || k === 'reset') buzz('sample');
   });
-  ui.reelIn.addEventListener('click', () => { if (G.phase === 'waiting') { Sound.play('click'); startRetrieve(); } });
   $('#intro-go').addEventListener('click', () => closeModal('#m-intro'));
 
   Flourish.init({
@@ -4315,12 +4605,16 @@
     if (settings.fps === 30 && now - last < 1000 / 34) return;
     const raw = Math.max(0, (now - last) / 1000);
     // (G.timeScale slows the lake, the fish and everything in it for the TA-DA; G.rdt is real time)
-    const rdt = Math.min(0.05, raw), dt = rdt * (G.timeScale || 1);
+    const rdt = Math.min(0.05, raw);
+    let dt = rdt * (G.timeScale || 1);
+    // (a perfect catch: a beat of stillness as the line cracks taut)
+    if (G.hitStop > 0) { G.hitStop -= rdt; dt *= 0.06; }
     G.rdt = rdt; G.rt = (G.rt || 0) + rdt;
     governQuality(raw);
     last = now;
     G.t += dt; G.pt += dt;
     update(dt);
+    heirIntroDue(rdt);
     // the aquarium fills the screen while it is open, and the map shows each water itself, so the lake
     // behind them can rest
     if (!Tank.isOpen && !mapView.open) {
@@ -4348,6 +4642,9 @@
     },
     // win the fight on the line now (to see a landing)
     land() { if (G.phase === 'reeling' && G.reel) { G.reel.progress = 2; return 'Landing'; } return 'No fish on the line'; },
+    // the perfect catch: the fish bites now (while waiting), and how the moment went
+    __bite(ms) { if (G.phase !== 'waiting') return 'Not waiting for a bite'; bite(); if (ms && G.snap) G.snap.win = ms; return G.snap ? `Bite: ${Math.round(G.snap.win)} ms${G.snap.lesson ? ' (the lesson)' : ''}` : 'Bite (no Heirloom gear)'; },
+    __snap() { const S = G.snap; return { rungs: heirRungs(), state: S && S.state, win: S && Math.round(S.win), lesson: S && S.lesson, run: S && S.run, save: save.snap && { ...save.snap }, windows: Object.fromEntries(Object.keys(SNAP.win).map(r => [r, Math.round(snapWindow(r, Math.max(1, heirRungs())))])) }; },
     __lose() { if (G.reel) { G.reel.progress = REEL_ESCAPE - 0.01; G.reel.el = Math.max(G.reel.el, REEL_GRACE + 0.1); } },
     __glimpse() { const R = G.reel; return R && R.glimpse && { want: R.glimpse.want, done: R.glimpse.done, why: R.glimpse.armed && R.glimpse.armed.why, at: R.glimpse.armed && +R.glimpse.armed.at.toFixed(1) }; },
     __breach() { return G.breach && { t: +G.breach.t.toFixed(3), k: +breachAt(G.breach).k.toFixed(3), len: Math.round(G.breach.len), hgt: Math.round(G.breach.hgt) }; },

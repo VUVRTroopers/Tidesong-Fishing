@@ -14,7 +14,7 @@ const CORE = `tidesong-core-${VERSION}`, FONTS = `tidesong-fonts-${VERSION}`;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'js/report.js', 'js/data.js', 'js/deco.js', 'js/stickers.js', 'js/audio.js', 'js/voices.js', 'js/fish-art.js', 'js/fish-art2.js', 'js/fish-gl.js',
-  'js/flourish.js', 'js/docks.js', 'js/scenes.js', 'js/water-gl.js', 'js/fog-gl.js', 'js/gear.js', 'js/rods.js', 'js/ui.js',
+  'js/flourish.js', 'js/docks.js', 'js/scenes.js', 'js/water-gl.js', 'js/fog-gl.js', 'js/snapart.js', 'js/gear.js', 'js/rods.js', 'js/ui.js',
   'js/badges.js', 'js/tides.js', 'js/shop.js', 'js/tank-env.js', 'js/tank-gl.js', 'js/tank.js', 'js/haptics.js',
   'js/sync.js', 'js/board.js', 'js/social.js', 'js/app.js', 'js/game.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',

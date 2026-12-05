@@ -63,6 +63,7 @@ const Badges = (() => {
     mapx: P('M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z') + P('M14.5 9.5l3 3M17.5 9.5l-3 3') + P('M6 16c1.6-.6 2.8-1.8 3.6-3.4M10.8 11.2c.8-.6 1.6-.9 2.4-1'),
     star: P('M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8L3.6 9.6l5.8-.8z'),
     target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.1"/>',
+    bolt: P('M13.6 2.5L5 13.4h6.1l-1.6 8.1 8.6-11.1H12z'),
     hourglass: P('M6.5 4h11M6.5 20h11') + P('M8 4c0 4 4 5 4 8s-4 4-4 8M16 4c0 4-4 5-4 8s4 4 4 8') + P('M10 17.5h4'),
     trophy: P('M8 4.5h8v5a4 4 0 0 1-8 0z') + P('M8 6.5H5.5a2.6 2.6 0 0 0 2.9 3.4M16 6.5h2.5a2.6 2.6 0 0 1-2.9 3.4') + P('M12 13.5v3M9.5 16.5h5v3h-5z'),
     flame: P('M12 20.5c-3.6 0-6-2.4-6-5.6 0-3.6 3-5.3 3.4-9.4 2.4 1.6 3.4 3.6 3.2 5.6 1-.6 1.6-1.8 1.8-3 1.8 1.6 3.6 4 3.6 6.8 0 3.2-2.4 5.6-6 5.6z') + P('M12 20.5c-1.5 0-2.5-1-2.5-2.3 0-1.6 1.4-2.5 2.5-4.2 1.1 1.7 2.5 2.6 2.5 4.2 0 1.3-1 2.3-2.5 2.3z'),
@@ -168,6 +169,15 @@ const Badges = (() => {
   ladder('line', 'Feats', 'streak', 'flame', 'best', [[10, 2, 'On a Roll'], [50, 3, 'Steady as a Rock'], [200, 4, 'Unbreakable']],
     n => `Land ${n} fish in a row without one getting away.`);
   add('line', 'Feats', 4, 'target', 'flawless-legend', 'Untouchable', 'Land a Legendary or Extreme fish without it ever slipping out of your band.', 'flawlessLegend', 1, { face: 'legendary' });
+  // the perfect catch, with Heirloom gear (heir: kept out of the scrapbook until an Heirloom is owned,
+  // so the game never mentions it before then)
+  add('line', 'Perfect catches', 3, 'bolt', 'perfect-1', 'Quick Draw', 'Snatch a fish out of the water the instant it bites.', 'perfect', 1, { ser: 'perfect', heir: true });
+  ladder('line', 'Perfect catches', 'perfect', 'bolt', 'perfect', [[25, 3, 'Lightning Hands'], [100, 4, 'Faster Than the Fish'], [500, 5, 'The Snap']],
+    n => `Make ${n} perfect catches.`, { heir: true });
+  ladder('line', 'Perfect catches', 'snaprun', 'flame', 'perfectRun', [[5, 3, 'In the Zone'], [15, 4, 'Unflinching']],
+    n => `Make ${n} perfect catches in a row.`, { heir: true });
+  add('line', 'Perfect catches', 4, 'bolt', 'perfect-epic', 'Blink and You Miss It', 'Make a perfect catch of an Epic fish.', 'perfectEpic', 1, { face: 'epic', heir: true });
+  add('line', 'Perfect catches', 5, 'bolt', 'perfect-legend', 'Faster Than Legend', 'Make a perfect catch of a Legendary or Extreme fish.', 'perfectLegend', 1, { face: 'legendary', heir: true });
 
   // ---- Field Journal ----
   add('journal', 'Rarities', 2, 'gem', 'first-epic', 'Purple Patch', 'Catch your first Epic fish.', 'epic', 1, { face: 'epic', ser: 'epic' });
@@ -442,6 +452,14 @@ const Badges = (() => {
         break;
       }
       case 'escape': inc('escaped'); c.streak = 0; break;
+      case 'perfect': {
+        inc('perfect');
+        const tier = RARITIES[v.rarity] ? RARITIES[v.rarity].tier : 0;
+        if (tier >= 2) inc('perfectEpic');
+        if (tier >= 3) inc('perfectLegend');
+        c.perfectRun = Math.max(c.perfectRun || 0, v.run || 0);
+        break;
+      }
       case 'keep': inc('kept'); break;
       case 'bait': inc('baitBought'); if (v.id) k[`bait.${v.id}`] = 1; break;
       case 'meal': inc('meals'); break;
@@ -631,7 +649,14 @@ const Badges = (() => {
   let page = 'first', detail = null, seenOnPage = new Set();
   const isOpen = () => { const m = $('#m-book'); return !!m && !m.hidden && !m.classList.contains('closing'); };
   const pageOf = id => (BY[id] ? BY[id].p : 'first');
-  const counts = p => { const list = LIST.filter(b => b.p === p); return { got: list.filter(earned).length, n: list.length }; };
+  /* The badges the scrapbook shows: all of them, except the perfect catch's (heir), which stay out of
+     sight until an Heirloom piece has been owned, or one of them has been earned. */
+  function shown() {
+    const s = api.save, A = state();
+    const open = ['rods', 'bobbers', 'lines'].some(k => (s.owned[k] || []).some(id => GEAR[k][id] && GEAR[k][id].heir)) || LIST.some(b => b.heir && A.got[b.id]);
+    return open ? LIST : LIST.filter(b => !b.heir);
+  }
+  const counts = p => { const list = shown().filter(b => b.p === p); return { got: list.filter(earned).length, n: list.length }; };
   const whenText = v => (v === 1 ? 'From your adventures before the scrapbook' : `Earned ${new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`);
   const whenShort = v => (v === 1 ? 'Earlier' : new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }));
   function dot() {
@@ -674,11 +699,11 @@ const Badges = (() => {
   function onClosed() { settleSeen(); detail = null; }
 
   function render() {
-    const A = state(), total = LIST.length, got = LIST.filter(earned).length;
+    const A = state(), ALL = shown(), total = ALL.length, got = ALL.filter(earned).length;
     $('#book-sub').textContent = `${got} of ${total} badges earned${A.fresh.length ? ` · ${A.fresh.length} new` : ''}`;
     let tally = `<div class="book-bar" role="img" aria-label="${got} of ${total} badges"><i style="width:${((got / total) * 100).toFixed(1)}%"></i></div>`;
     for (let g = 1; g <= 5; g++) {
-      const list = LIST.filter(b => b.g === g);
+      const list = ALL.filter(b => b.g === g);
       tally += `<span class="gm" style="--gc:${GRADES[g].color}" title="${GRADES[g].name} badges"><i></i>${GRADES[g].name} ${list.filter(earned).length}/${list.length}</span>`;
     }
     $('#book-tally').innerHTML = tally;
@@ -737,7 +762,7 @@ const Badges = (() => {
       <span class="bk-name">${esc(name)}</span>${meta}${fresh ? '<span class="bk-new">New</span>' : ''}</button>`;
   }
   function pageHTML(pid) {
-    const P = PAGE[pid], M = measure(), list = LIST.filter(b => b.p === pid), c = counts(pid);
+    const P = PAGE[pid], M = measure(), list = shown().filter(b => b.p === pid), c = counts(pid);
     let h = `<div class="bk-paper"><header class="bk-head"><h3>${esc(P.name)}</h3><span class="bk-count">${c.got} / ${c.n}</span><p>${esc(P.sub)}</p></header>`;
     // the daily tides' own page: the round of seven, today's tide and the runs so far, above its badges
     if (pid === 'tides') h += Tides.pageHTML();
@@ -767,7 +792,7 @@ const Badges = (() => {
     } else if (!secretShut) h += '<p class="bk-when">Not yet earned</p>';
     else h += '<p class="bk-when">Not yet found</p>';
     if (b.ser) {
-      const sib = LIST.filter(x => x.ser === b.ser);
+      const sib = shown().filter(x => x.ser === b.ser);
       if (sib.length > 1) {
         h += `<div class="bk-series" role="list">${sib.map(x => {
           const xg = A.got[x.id];
@@ -869,5 +894,5 @@ const Badges = (() => {
     if (isOpen()) render();
   }
 
-  return { init, note, check, poke, open, onClosed, isOpen, medal, grant, dot, refresh: () => { if (isOpen() && !detail) render(); }, get list() { return LIST; }, GRADES, PAGES, _measure: () => measure() };
+  return { init, note, check, poke, open, onClosed, isOpen, medal, grant, dot, refresh: () => { if (isOpen() && !detail) render(); }, get list() { return LIST; }, get count() { return api ? shown().length : LIST.length; }, GRADES, PAGES, _measure: () => measure() };
 })();
