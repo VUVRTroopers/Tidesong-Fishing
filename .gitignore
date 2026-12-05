@@ -1,0 +1,2 @@
+# the notifier's packages (notifier/package-lock.json pins them)
+notifier/node_modules/

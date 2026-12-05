@@ -127,6 +127,26 @@ const Sync = (() => {
             drop: (code, id) => F.deleteDoc(note(code, id)),
           };
         })(),
+        /* Notifications (js/notify.js): push/{uid}, this angler's devices' push addresses, what is coming
+           up in their aquarium and their choices, read by the sender (notifier/). Every write of theirs
+           carries the cloud's time and this device's (wrote, cw), so the sender can put right a clock that
+           runs fast or slow. A visitor who has just left a note nudges it (poke), so it is looked at soon. */
+        push: (() => {
+          const ref = uid => F.doc(db, 'push', uid);
+          const stamp = () => ({ wrote: F.serverTimestamp(), cw: Date.now() });
+          return {
+            put: (uid, d) => {
+              const o = Object.assign({}, d, stamp());
+              if ('next' in o) o.next = o.next == null ? F.deleteField() : F.Timestamp.fromMillis(o.next);
+              return F.setDoc(ref(uid), o, { merge: true });
+            },
+            // one device's push address, added (sub) or taken away (null)
+            device: (uid, dev, sub) => F.setDoc(ref(uid), Object.assign({ v: 1, subs: { [dev]: sub || F.deleteField() } }, stamp()), { merge: true }),
+            poke: uid => F.updateDoc(ref(uid), { next: F.serverTimestamp(), poke: F.serverTimestamp() }),
+            // the public half of the key notifications are signed with (null until the sender has run)
+            key: async () => { const d = await F.getDoc(F.doc(db, 'meta', 'push')); return d.exists() ? d.data().publicKey || null : null; },
+          };
+        })(),
         board: (() => {
           const col = F.collection(db, 'board'), fp = path => new F.FieldPath(...path.split('.'));
           return {
@@ -168,9 +188,12 @@ const Sync = (() => {
     // straight from the tap when Firebase is already here, so the sign-in window is allowed to open
     if (be) go(be); else ready().then(go, () => { failed = true; render(); });
   }
-  function signOut() {
+  // (a moment for this device's other ties to the account to be undone first: its notifications)
+  const outHooks = [];
+  async function signOut() {
     if (!be) return;
     api.play('click');
+    await Promise.race([Promise.all(outHooks.map(f => Promise.resolve().then(f).catch(() => {}))), new Promise(r => setTimeout(r, 1500))]);
     be.signOut().catch(() => {});
     meta = { dev: meta.dev }; writeMeta();
     user = null; render();
@@ -500,6 +523,11 @@ const Sync = (() => {
     board: () => (enabled() ? ready().then(b => b.board || null) : Promise.resolve(null)),
     // friends' aquariums and their inboxes (js/social.js), the same way
     social: () => (enabled() ? ready().then(b => b.social || null) : Promise.resolve(null)),
+    // notifications (js/notify.js), the same way
+    push: () => (enabled() ? ready().then(b => b.push || null) : Promise.resolve(null)),
+    beforeSignOut: f => outHooks.push(f),
+    // the project, for a public read without Firebase loaded (the key notifications are signed with)
+    project: { id: CONFIG.projectId, key: CONFIG.apiKey },
     // a problem report (js/report.js), and the owner's way to read them
     report: d => (enabled() ? ready().then(b => (b.reports ? b.reports.add(d) : Promise.reject(new Error('no reports')))) : Promise.reject(new Error('no cloud'))),
     reports: () => (enabled() ? ready().then(b => b.reports) : Promise.resolve(null)),

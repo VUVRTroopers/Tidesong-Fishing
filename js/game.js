@@ -154,6 +154,7 @@
     Sync.changed();
     Board.changed();
     Social.changed();
+    Notify.changed();
   }
   // every change to the save is a chance to have earned a badge
   function persist() { persistRaw(); Badges.poke(); }
@@ -4403,10 +4404,10 @@
      the sound. Account: signing in and out, as in the account sheet. Every change applies at
      once, and is kept on this device. */
   const canGPU = () => GLON && WaterGL.ok;
+  const sw = (key, on, dis) => `<button type="button" class="switch" role="switch" aria-checked="${!!on}" data-set="${key}" aria-labelledby="set-${key}"${dis ? ' disabled' : ''}></button>`;
+  const row = (key, title, note, ctrl, cls = '') => `<div class="set-row ${cls}"><span class="set-text"><b id="set-${key}">${title}</b><small>${note}</small></span>${ctrl}</div>`;
   function settingsHTML() {
-    const sw = (key, on, dis) => `<button type="button" class="switch" role="switch" aria-checked="${!!on}" data-set="${key}" aria-labelledby="set-${key}"${dis ? ' disabled' : ''}></button>`;
     const seg = (key, opts, val, dis) => `<div class="seg" role="radiogroup" aria-labelledby="set-${key}" data-seg="${key}" style="--n:${opts.length};--at:${Math.max(0, opts.findIndex(o => o[0] === val))}">${opts.map(([v, label]) => `<button type="button" role="radio" aria-checked="${v === val}" data-set="${key}" data-v="${v}"${dis ? ' disabled' : ''}>${label}</button>`).join('')}</div>`;
-    const row = (key, title, note, ctrl, cls = '') => `<div class="set-row ${cls}"><span class="set-text"><b id="set-${key}">${title}</b><small>${note}</small></span>${ctrl}</div>`;
     const gpu = canGPU();
     return `<section class="set-group"><h3>Graphics</h3><div class="set-list">
         ${row('gl', 'Rich graphics', gpu ? 'Shimmering water, glowing light and glassy fish. Turn off for the simpler 2D look: lighter on your phone and its battery.' : 'This device can’t show them, so the simpler 2D look is used.', sw('gl', gpu && settings.gl, !gpu), gpu ? '' : 'off')}
@@ -4420,6 +4421,7 @@
         ${row('haptics', 'Vibration', !Haptics.supported ? 'This device or browser can\'t vibrate.' : Haptics.way === 'switch' ? 'A tap in your hand at a bite, a kick and a catch. On iPhone, Safari taps lightly (iOS 18 and later).' : 'A buzz in your hand at a bite, a kick and a catch. Soft is gentle; Strong is the full feel.', seg('haptics', [['off', 'Off'], ['soft', 'Soft'], ['strong', 'Strong']], Haptics.supported ? settings.haptics : 'off', !Haptics.supported), 'stack' + (Haptics.supported ? '' : ' off'))}
         ${row('sound', 'Sound', 'Music and the sounds of the water', sw('sound', save.sound))}
       </div></section>
+      ${Notify.sectionHTML(row, sw)}
       ${appRowHTML(row)}
       <section class="set-group"><h3>Help</h3><div class="set-list">
         ${row('reports', 'Send problem reports', 'If something goes wrong, the game sends a short, anonymous note of what happened and on what kind of device (never your name or save), so it can be fixed.', sw('reports', !Report.off))}
@@ -4449,16 +4451,32 @@
   function syncSettingsUI() {
     if ($('#m-settings').hidden) return;
     const val = { gl: canGPU() && settings.gl, lite: settings.lite, motion: settings.motion === 'reduce', shake: settings.shake, sound: save.sound, reports: !Report.off };
-    setBody.querySelectorAll('.switch').forEach(b => b.setAttribute('aria-checked', String(!!val[b.dataset.set])));
+    setBody.querySelectorAll('.switch').forEach(b => { if (b.dataset.set in val) b.setAttribute('aria-checked', String(!!val[b.dataset.set])); });
     setBody.querySelectorAll('.seg').forEach(g => {
       const opts = [...g.querySelectorAll('button')], cur = g.dataset.seg === 'haptics' && !Haptics.supported ? 'off' : String(settings[g.dataset.seg]);
       opts.forEach((b, i) => { b.setAttribute('aria-checked', String(b.dataset.v === cur)); if (b.dataset.v === cur) g.style.setProperty('--at', i); });
     });
   }
+  // the Notifications section, as it is now: its switches slide in place when only they have changed
+  function refreshNotify() {
+    if ($('#m-settings').hidden) return;
+    const cur = setBody.querySelector('.set-notify'), html = Notify.sectionHTML(row, sw);
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html.trim();
+    const nu = tpl.content.firstElementChild;
+    const keys = el => [...el.querySelectorAll('[data-set]')].map(b => b.dataset.set + (b.disabled ? '-' : '')).join();
+    if (cur && nu && keys(cur) === keys(nu)) {
+      nu.querySelectorAll('.switch').forEach(b => { const o = cur.querySelector(`.switch[data-set="${b.dataset.set}"]`); if (o) o.setAttribute('aria-checked', b.getAttribute('aria-checked')); });
+      cur.querySelectorAll('.set-row small').forEach((x, i) => { const y = nu.querySelectorAll('.set-row small')[i]; if (y && x.textContent !== y.textContent) x.textContent = y.textContent; });
+    } else if (cur && nu) cur.replaceWith(nu);
+    else if (cur) cur.remove();
+    else if (nu) { const before = setBody.querySelectorAll('.set-group')[2]; if (before) before.before(nu); else setBody.prepend(nu); }
+  }
   setBody.addEventListener('click', e => {
     const b = e.target.closest('[data-set]');
     if (!b || b.disabled) return;
     const k = b.dataset.set;
+    if (Notify.onSetting(k, b)) return;
     if (k === 'sound') { toggleSound(); return; }
     if (k === 'app') { Sound.play('click'); App.install(b); return; }
     if (k === 'reports') { Report.off = !Report.off; Sound.play('click'); syncSettingsUI(); return; }
@@ -4675,7 +4693,7 @@
     fmt, toast, openModal, closeModal,
     play: (name, ...a) => Sound.play(name, ...a),
     canUse: canUseMenus,
-    note: (kind, v) => Badges.note(kind, v),
+    note: (kind, v) => { Badges.note(kind, v); Notify.moment(kind); },
     openTank: (o = {}) => Tank.open({ check: true, ...o }),
     // (the bowl floats up by the Aquarium button at the next calm moment)
     friendFed: n => { friendFedN += n; updateHUD(); },
@@ -4724,7 +4742,7 @@
 
   Tank.init({
     get save() { return save; },
-    note: (kind, v) => Badges.note(kind, v),
+    note: (kind, v) => { Badges.note(kind, v); Notify.moment(kind); },
     persist,
     refresh() { updateHUD(); if (revealOpen()) renderRevealActions(); },
     toast,
@@ -4747,6 +4765,42 @@
   }
   setInterval(lilyWatch, 15000);
   setTimeout(lilyWatch, 5000);
+
+  /* ================= Notifications (js/notify.js) =================
+     Word on your phone, while the game is closed, that your fish are hungry, your Moonpearls are ready,
+     a Moonlily has closed, or friends have stopped by; asked for only at a moment it makes sense. A
+     notification tapped opens the game where it points. */
+  // somewhere a notification points: once the game is up and nothing is on the line
+  function notifyGo(w, tries = 0) {
+    if (!['bite', 'reeling', 'landing'].includes(G.phase) || tries > 60) {
+      const m = /^tank:(\d{1,2})$/.exec(w), o = m ? { tank: +m[1] } : w === 'gifts' ? { gifts: true } : null;
+      if (o && Tank.isOpen && Tank.goTo(o)) return;
+      if (wheel.open) closeWheel();
+      const open = [...openModals()];
+      open.forEach(el => closeModal('#' + el.id, true));
+      setTimeout(() => {
+        if (o) Tank.open(o);
+        else if (w === 'lodge') Social.open(null, 'friends');
+      }, open.length ? 340 : 0);
+      return;
+    }
+    setTimeout(() => notifyGo(w, tries + 1), 1000);
+  }
+  // a calm moment for the invitation: nothing on the line, no other card, no catch or birth in front
+  const notifyCalm = () => !splashing() && save.intro && !['bite', 'reeling', 'landing'].includes(G.phase)
+    && nagEl.hidden && anEl.hidden && !document.querySelector('.badge-pop') && !wheel.open
+    && [...openModals()].every(el => el.id === 'm-tank' || el.id === 'm-board')
+    && !(lastPress && Date.now() - lastPress.at < 1200);
+  Notify.init({
+    toast,
+    play: (name, ...a) => Sound.play(name, ...a),
+    reduced: () => UIFX.reduced(),
+    code: () => Social.code || '',
+    calm: notifyCalm,
+    when: f => { const tick = () => (splashing() || !save.intro ? setTimeout(tick, 400) : f()); tick(); },
+    go: notifyGo,
+    refreshSettings: refreshNotify,
+  });
   Tank.setGL(settings.gl);
   Scenes.lite = settings.lite;
 

@@ -131,7 +131,12 @@ const Social = (() => {
     try { live = B.listen(S.code, inbox, () => { stop(); setTimeout(listen, 60000); }); } catch (e) { live = null; liveCode = null; }
   }
   function stop() { if (live) { try { live(); } catch (e) { /* gone */ } } live = null; liveCode = null; }
+  // (while the game is out of sight, you're away: notes stay in the cloud, where your notifications find
+  // them and sum them up; they're taken as soon as you're back)
+  let held = null;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && held) { const l = held; held = null; firstBatch = true; inbox(l); } });
   function inbox(list) {
+    if (document.hidden) { held = list; return; }
     const S = st(), fresh = [];
     for (const n of list || []) {
       if (!n || !['fed', 'friend', 'gift'].includes(n.kind)) continue;
@@ -223,6 +228,15 @@ const Social = (() => {
   const aAn = s => (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
   const giftName = (what, id) => what === 'sticker' ? `${aAn((Stickers.DEF[id] || {}).name || 'sticker')} sticker` : aAn((Deco.DEF[id] || {}).name || 'decoration');
   const nonce = () => Array.from({ length: 10 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('');
+  // a note just left for them: their notifications look soon (if they have them on), rather than whenever
+  // their aquarium next needs them. Nothing is said about who, or what: it only wakes the sender.
+  async function poke(code, shelf) {
+    try {
+      const uid = (shelf && shelf.uid) || ((await (await Sync.social()).get(code)) || {}).uid;
+      const P = uid && uid !== Sync.uid ? await Sync.push() : null;
+      if (P) await P.poke(uid);
+    } catch (e) { /* no notifications there, or nudged a moment ago */ }
+  }
   function hooks(code, name, shelf) {
     const S = st();
     return {
@@ -248,6 +262,7 @@ const Social = (() => {
           const B = await Sync.social(), mine = S.code;
           if (!B) return false;
           await B.note(code, `fed-${t}-${Sync.uid}`, { v: 1, kind: 'fed', by: Sync.uid, name: myName(), tank: t, ...(mine ? { code: mine } : {}) });
+          poke(code, shelf);
           return true;
         } catch (e) { return false; }
       },
@@ -259,6 +274,7 @@ const Social = (() => {
           const B = await Sync.social(), mine = S.code;
           if (!B) return false;
           await B.note(code, `gift-${Sync.uid}-${nonce()}`, { v: 1, kind: 'gift', by: Sync.uid, name: myName(), what, item: id, ...(mine ? { code: mine } : {}) });
+          poke(code, shelf);
           api.note('giftsent');
           return true;
         } catch (e) { return false; }
@@ -280,7 +296,7 @@ const Social = (() => {
     if (!signedIn()) return;
     try {
       const mine = await ensureShelf(), B = await Sync.social();
-      if (B) await B.note(code, `friend-${Sync.uid}`, { v: 1, kind: 'friend', by: Sync.uid, name: myName(), ...(mine ? { code: mine } : {}) });
+      if (B) { await B.note(code, `friend-${Sync.uid}`, { v: 1, kind: 'friend', by: Sync.uid, name: myName(), ...(mine ? { code: mine } : {}) }); poke(code, shelf); }
     } catch (e) { /* they'll not hear this time */ }
   }
 

@@ -653,6 +653,50 @@
   .set-installed { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 13.5px; font-weight: 800; color: #9fe3b0; }
   .app-nag .an-icon { flex: none; width: 46px; height: 46px; border-radius: 12px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4); }
 
+  /* ---------- notifications (js/notify.js): the invitation, and their place in the Settings ----------
+     The invitation slides down from the top, like a notification itself, above whatever is open, with
+     an example of the very notification it offers. */
+  .notify-nag {
+    z-index: 32; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 0; right: 0; margin: 0 auto;
+    width: min(384px, calc(100vw - 32px)); gap: 12px; padding: 16px 16px 12px; transform-origin: 50% -24px;
+    -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+  }
+  .notify-nag::before { display: none; }
+  .notify-nag.in { animation-name: ntIn; }
+  .notify-nag.out { animation-name: ntOut; }
+  @keyframes ntIn { from { opacity: 0; transform: translateY(-26px) scale(0.96); } to { opacity: 1; transform: none; } }
+  @keyframes ntOut { to { opacity: 0; transform: translateY(-20px) scale(0.97); } }
+  .notify-nag.asking .sn-timer { animation-play-state: paused; }
+  .notify-nag.done { padding-bottom: 16px; }
+  .notify-nag.done .sn-head { animation: fadeOnly 0.3s ease both; }
+  .notify-nag .sn-head p.nt-msg { display: block; margin-top: 3px; font-size: 13.5px; font-weight: 600; line-height: 1.45; color: var(--ink-soft); }
+  .nt-why { margin-top: -2px; }
+  @media (max-width: 520px) { .nt-why { display: none; } }
+  .nt-bell { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, rgba(232, 196, 108, 0.26), rgba(232, 196, 108, 0) 70%); }
+  .nt-bell svg { width: 25px; height: 25px; fill: none; stroke: var(--brass); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transform-origin: 50% 14%; animation: ntRing 4s ease-in-out 0.7s infinite; }
+  .nt-bell.ok { background: radial-gradient(circle, rgba(159, 227, 176, 0.28), rgba(159, 227, 176, 0) 70%); }
+  .nt-bell.ok svg { stroke: #9fe3b0; stroke-width: 2.3; animation: none; }
+  @keyframes ntRing { 0%, 74%, 100% { transform: none; } 78% { transform: rotate(14deg); } 82% { transform: rotate(-12deg); } 86% { transform: rotate(8deg); } 90% { transform: rotate(-4deg); } 94% { transform: rotate(1.5deg); } }
+  /* the example: a notification as a phone shows one */
+  .nt-eg { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px 11px; border-radius: 15px; background: rgba(232, 238, 255, 0.075); box-shadow: inset 0 0 0 1px rgba(232, 238, 255, 0.08), 0 6px 18px rgba(0, 0, 0, 0.22); }
+  .nt-eg img { flex: none; width: 34px; height: 34px; border-radius: 8px; margin-top: 1px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+  .nt-eg > span { display: grid; gap: 1px; min-width: 0; flex: 1; }
+  .nt-eg-top { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-faint); }
+  .nt-eg-top small:last-child { text-transform: none; letter-spacing: 0; font-weight: 700; }
+  .nt-eg b { font-size: 14px; font-weight: 800; color: var(--ink); line-height: 1.3; }
+  .nt-eg-body { font-size: 13px; line-height: 1.4; color: var(--ink-soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .nt-note { font-size: 13px; }
+  .nt-on { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px 10px 16px; font-size: 14.5px; }
+  .nt-on svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .nt-on:disabled { opacity: 0.7; }
+  @media (prefers-reduced-motion: reduce) { .notify-nag.in, .notify-nag.out { animation-name: fadeOnly; } .notify-nag.out { animation-direction: reverse; } .nt-bell svg { animation: none; } }
+  .set-row.sub { padding-left: 14px; }
+  .set-row.sub b { font-size: 14px; }
+  .set-row small .nt-good { color: #9fe3b0; }
+  .set-row small .nt-bad { color: #ff9a8a; }
+  .nt-signin { flex: none; }
+  .nt-signin .sync-prov { padding: 8px 14px 8px 10px; font-size: 13.5px; }
+
   /* Settings › Reduce motion: like a device set to reduce motion, the menus (every sheet and card, the
      wheel, the sign-in card) settle in place rather than moving. Nothing else changes: the lake, the
      fight's meter and the buttons' glows move as ever. (A catch's leap is the script's.) */
@@ -2654,6 +2698,8 @@
   <div class="sync-nag" id="sync-nag" role="dialog" aria-labelledby="sn-title" hidden></div>
   <!-- the invitation to install the game as an app (js/game.js, js/app.js) -->
   <div class="sync-nag app-nag" id="app-nag" role="dialog" aria-labelledby="an-title" hidden></div>
+  <!-- the invitation to notifications (js/notify.js) -->
+  <div class="sync-nag notify-nag" id="notify-nag" role="dialog" aria-labelledby="nt-title" hidden></div>
 
   <div class="dock">
     <div class="reel" id="reel" hidden>
@@ -2983,7 +3029,7 @@ window.Splash = (() => {
   if (!el) { api.done = true; return api; }
   const MIN = 900;
   // the game's scripts and their sizes (KB, roughly): the first 70% of the bar fills by these
-  const W = { 'report.js': 11, 'data.js': 58, 'deco.js': 82, 'stickers.js': 12, 'audio.js': 106, 'voices.js': 45, 'fish-art.js': 187, 'fish-art2.js': 215, 'fish-gl.js': 31, 'flourish.js': 76, 'docks.js': 52, 'scenes.js': 85, 'water-gl.js': 25, 'fog-gl.js': 9, 'snapart.js': 2, 'gear.js': 96, 'rods.js': 95, 'ui.js': 5, 'badges.js': 66, 'tides.js': 46, 'shop.js': 27, 'tank-env.js': 150, 'tank-gl.js': 17, 'tank.js': 286, 'haptics.js': 6, 'sync.js': 33, 'board.js': 31, 'social.js': 30, 'app.js': 11, 'game.js': 280 };
+  const W = { 'report.js': 11, 'data.js': 58, 'deco.js': 82, 'stickers.js': 12, 'audio.js': 106, 'voices.js': 45, 'fish-art.js': 187, 'fish-art2.js': 215, 'fish-gl.js': 31, 'flourish.js': 76, 'docks.js': 52, 'scenes.js': 85, 'water-gl.js': 25, 'fog-gl.js': 9, 'snapart.js': 2, 'gear.js': 96, 'rods.js': 95, 'ui.js': 5, 'badges.js': 66, 'tides.js': 46, 'shop.js': 27, 'tank-env.js': 150, 'tank-gl.js': 17, 'tank.js': 286, 'haptics.js': 6, 'sync.js': 33, 'board.js': 31, 'social.js': 30, 'notify.js': 16, 'app.js': 11, 'game.js': 280 };
   let total = 0;
   for (const k in W) total += W[k];
   const got = new Set(), file = u => String(u).split(/[?#]/)[0].split('/').pop();
@@ -3129,5 +3175,6 @@ window.Splash = (() => {
 <script src="js/sync.js"></script>
 <script src="js/board.js"></script>
 <script src="js/social.js"></script>
+<script src="js/notify.js"></script>
 <script src="js/app.js"></script>
 <script src="js/game.js"></script>

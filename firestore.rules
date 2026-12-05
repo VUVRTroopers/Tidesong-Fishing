@@ -2,7 +2,8 @@ rules_version = '2';
 // Tidesong's cloud: each player's save, saves/{uid}, that only that player can read or write; and the
 // leaderboards, board/{uid}, one public entry per angler (an angler name and fishing stats, nothing
 // else) that anyone can read and only its owner can write, in a checked shape, within sensible bounds,
-// and no more than once every 20 seconds; and friends' aquariums, aquaria/{code}, with their notes (below).
+// and no more than once every 20 seconds; friends' aquariums, aquaria/{code}, with their notes; and
+// notifications, push/{uid} (below).
 service cloud.firestore {
   match /databases/{database}/documents {
     match /saves/{uid} {
@@ -117,6 +118,38 @@ service cloud.firestore {
         allow update: if request.auth != null && resource.data.by == request.auth.uid && resource.data.kind != 'gift'
           && request.time > resource.data.at + duration.value(10, 'm') && note(request.resource.data, id);
       }
+    }
+
+    // Notifications (js/notify.js; sent by notifier/ with the service account, which these rules don't
+    // govern). push/{uid}: an angler's devices' push addresses, what is coming up in their aquarium and
+    // their choices, read and written only by them, every write stamped with the time (wrote). A
+    // signed-in visitor who has just left them a note may nudge it, setting next and poke to now and
+    // nothing else, at most every 20 seconds, so the sender looks soon.
+    function pushDoc(d) {
+      return d.keys().hasOnly(['v', 'subs', 'plan', 'planAt', 'next', 'tz', 'quiet', 'kinds', 'code', 'live', 'seen', 'wrote', 'cw',
+          'sent', 'nn', 'log', 'socialAt', 'poke'])
+        && d.wrote == request.time
+        && d.get('subs', {}) is map && d.get('subs', {}).size() <= 10
+        && d.get('plan', []) is list && d.get('plan', []).size() <= 12
+        && d.get('kinds', {}) is map && d.get('kinds', {}).size() <= 8
+        && d.get('tz', 'UTC') is string && d.get('tz', 'UTC').size() <= 64
+        && d.get('code', '') is string && d.get('code', '').size() <= 6
+        && d.get('next', request.time) is timestamp;
+    }
+    match /push/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid && pushDoc(request.resource.data);
+      allow update: if request.auth != null && (
+        (request.auth.uid == uid && pushDoc(request.resource.data))
+        || (request.auth.uid != uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['next', 'poke'])
+          && request.resource.data.next == request.time && request.resource.data.poke == request.time
+          && request.time > resource.data.get('poke', timestamp.value(0)) + duration.value(20, 's')));
+    }
+    // the public half of the key notifications are signed with, for the game to subscribe with (the
+    // private half, meta/pushKey, is read by the sender alone)
+    match /meta/{id} {
+      allow read: if id == 'push';
     }
 
     match /{document=**} {

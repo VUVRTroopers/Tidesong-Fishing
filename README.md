@@ -48,6 +48,7 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - [Project structure](#project-structure)
 - [Tuning the game](#tuning-the-game)
 - [Installing it as an app](#installing-it-as-an-app)
+- [Notifications](#notifications)
 - [Problem reports](#problem-reports)
 - [Testing shortcuts](#testing-shortcuts)
 - [Browser support](#browser-support)
@@ -98,6 +99,7 @@ the helm, and nudges it.
 | Screen shake | The jolt of the view when a big fish breaks the water |
 | Vibration | Off, Soft (the default) or Strong: the buzz in your hand at the game's moments (below). Choosing a strength plays a sample. Greyed out where the device or browser can't vibrate |
 | Sound | Music and the sounds of the water |
+| Notifications | On or off for this device, and then each kind on its own (hungry fish, Moonpearls ready, new life, friends and gifts) and **Quiet at night** (see [Notifications](#notifications)). Shown once the sender is set up |
 | Send problem reports | On (the default): if something goes wrong, a short note goes to the cloud so it can be fixed (see [Problem reports](#problem-reports)). Off: nothing is sent |
 | Problems on this device | How many problems this device has noted, and **Copy** to put them on the clipboard, to send by hand |
 
@@ -1787,6 +1789,7 @@ js/
   sync.js           Your progress on every device: signing in, the cloud save, copying a save by hand
   board.js          The leaderboards: your entry from the save, sending it up, the boards and their page
   social.js         The Anglers' Lodge: your showcase and link, visiting friends, the visitors' book, friends
+  notify.js         Notifications: the invitation, the Settings, this device's push address and the aquarium's plan
   stickers.js       Tank stickers, given between friends: the catalogue and their die-cut art
   shop.js           The Driftwood Market: bait, gear, aquariums and decorations
   tank-env.js       The six aquariums: glass, water, sand, plants and decor that can be touched
@@ -1796,8 +1799,11 @@ js/
   app.js            Tidesong as an app: the offline worker's registration, the install offer, the install sheet
   game.js           Game loop, cast, bite, reel and catch logic, input, saving, map and journal
 manifest.webmanifest  The app's name, colours, icons and store-style screenshots
-sw.js               The service worker: the game's files kept for offline play, fonts kept, the cloud left alone
-icons/              The app icon (any, maskable, Apple), the favicon and the install screenshots
+sw.js               The service worker: the game's files kept for offline play, fonts kept, the cloud left alone;
+                    notifications shown, and a tap opening the game where it points
+icons/              The app icon (any, maskable, Apple), the notification badge, the favicon and the install screenshots
+notifier/           The notification sender, run by GitHub Actions (.github/workflows/notify.yml): what is due,
+                    what to say (logic.mjs, tested in test.mjs) and sending it by Web Push (run.mjs, send.mjs)
 visit/
   index.html        The page a friend's aquarium link points to: its own preview, then on to the game
 docs/
@@ -1977,6 +1983,87 @@ Gifts are listed in `GIFTS` in `js/game.js`; give one an `until` date to close i
 to show it on the welcome card. The game runs in
 the browser with no server, so a gift is once per player's save rather than once in the world: someone
 could claim it again in another browser or after clearing their save.
+
+## Notifications
+
+While the game is closed, Tidesong can tell a player, as any phone app would, when their aquarium
+needs them: one quiet notification at a time, a few a day at most, never at night.
+
+![Asked at a moment it makes sense, with the very notification it offers; and their place in the Settings](docs/screenshots/notifications.jpg)
+
+**What they say**
+
+| When | Notification | A tap opens |
+| --- | --- | --- |
+| A tank's fish grow hungry | **Your fish are hungry** · The fish in your Reed Tank could use a meal. | That tank |
+| A tank's sand fills with Moonpearls (its fish pause until gathered) | **Your Moonpearls are ready** · About 1,240 Moonpearls are waiting to be gathered. | That tank |
+| A Moonlily closes and leaves a young one | **New life in your aquarium** · Your Koi pair's Moonlily has closed, and a young one is waiting to meet you. | That tank |
+| Friends feed your fish, send gifts or add you | **Your friends stopped by** · Zoe fed your fish, and Mira, Jun and 10 others sent you 12 gifts. | The Lodge (or the gift box, for gifts alone) |
+
+- **One, not twelve.** Friends' visits are summed up in a single notification that says it all
+  ("12 gifts are waiting for you · From Mira, Jun and 10 others"), sent a few minutes after the first
+  so the rest come along, and at most every three hours; a later one replaces the earlier in the tray.
+  Care news due within an hour and a half of each other goes as one ("Your fish in the Glass Bowl and
+  Reed Tank are hungry, and about 1,240 Moonpearls are ready to gather"). A Moonlily that faded is
+  never announced.
+- **Never in the way.** Nothing between 10 pm and 8 am in the player's own time zone (it waits for
+  the morning; **Quiet at night** can be turned off), no more than four a day, and nothing while they
+  are playing (the game says it itself). What was so as they left (a tank already hungry, a full
+  sand) they saw in the game: it is mentioned only if it is still so two hours later. News that would
+  arrive over a day late is dropped rather than sent out of date, and a tank a friend has fed since
+  is not hungry after all.
+- **Polished:** the game's icon, a monochrome koi-and-moon badge for Android's status bar
+  (`icons/badge-96.png`), a number on the app's icon where the system shows one, and every
+  notification cleared from the tray the moment the game is opened. One that arrives while the game
+  is open becomes a word in the game instead.
+
+**Asking.** Never cold, and never the browser's own question out of the blue. A small card slides
+down from the top, like a notification itself, at a moment the offer makes sense: just after feeding
+the fish ("Know when they're hungry"), planting a Moonlily ("Be there when it closes"), gathering a
+sweep of pearls, sending a gift, sharing the aquarium or making a friend. It shows the very
+notification it offers, drawn from the player's own aquarium, with **Turn on** and **Not now**, and
+leaves by itself. Turned on, it says so in place and goes. Not in a player's first sitting, each
+moment once, three days apart, three times at most, and never again after two "Not now"s.
+Notifications come with an account, so a player who isn't signed in is offered **Sign in to turn on**
+(and asked straight after); on iPhone and iPad, where they come from the Home Screen app (iOS 16.4
+and later), **Show me how** opens the guide to adding it. Settings › **Notifications** turns them on
+or off for the device, and each kind (hungry fish, Moonpearls, new life, friends and gifts) and the
+quiet night on its own; blocked in the browser, it says how to allow them.
+
+**How it works**
+
+- The game works out ahead what will happen in the aquarium while the player is away
+  (`Tank.forecast`: when each tank grows hungry, when its sand fills and how much it holds then, how
+  each Moonlily will end, as each lily's outcome is drawn when it is planted) and keeps it in the
+  cloud, `push/{uid}`, with each device's push address, the player's choices and time zone, and when
+  they were last playing. It rewrites it whenever it changes (`js/notify.js`).
+- A friend who leaves a note (a meal, a gift, a friendship) nudges `push/{their uid}`, so it is looked
+  at within minutes; the nudge carries nothing but the time. While the game is out of sight, friends'
+  notes stay in the cloud for the sender to sum up, and are taken into the game when it is back.
+- **The sender** (`notifier/`) is a small Node program that GitHub Actions runs every quarter of an
+  hour (`.github/workflows/notify.yml`). It reads what is due, decides what to say (`logic.mjs`, every
+  rule above, tested in `test.mjs`), and sends it by Web Push (encrypted for the device, signed with
+  the game's own key), only to the browsers' push services, forgetting a device whose address has
+  gone. Its log says how many, never who.
+- The signing key is made the first time the sender runs and kept in Firestore (`meta/pushKey`, which
+  only the sender can read; its public half, `meta/push`, is what the game subscribes with). Until
+  then the game doesn't offer notifications at all.
+
+**Setting it up, once**
+
+1. Firebase console › Project settings › **Service accounts** › **Generate new private key**: a JSON
+   file downloads. Keep it private.
+2. GitHub › this repository › Settings › Secrets and variables › Actions › **New repository secret**:
+   name `FIREBASE_SERVICE_ACCOUNT`, and paste the whole JSON file as the value.
+3. Publish the latest `firestore.rules` (Firebase console › Firestore › Rules, paste, **Publish**).
+4. Actions › **Notifications** › **Run workflow**, once: it makes the key. A few minutes later the
+   game offers notifications. From then on it runs by itself every 15 minutes.
+
+GitHub may start a scheduled run a few minutes late at busy times, which only means a notification
+comes a little later; and it pauses scheduled runs in a repository with no activity for 60 days (a
+commit, or **Run workflow**, starts them again). The sender works on Firebase's free plan.
+`node --test test.mjs test-run.mjs` in `notifier/` runs its tests; `DRY=1 node send.mjs` decides
+without sending or writing.
 
 ## Problem reports
 

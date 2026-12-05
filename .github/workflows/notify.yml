@@ -1,0 +1,51 @@
+# Tidesong's notifications: every quarter of an hour, send what is due (notifier/send.mjs).
+# Needs the FIREBASE_SERVICE_ACCOUNT secret (README, Notifications); until it is added, each run just
+# says so and stops. GitHub may run a scheduled job a little late at busy times, which is fine here.
+name: Notifications
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# (one run at a time: a slow run is never overtaken by the next)
+concurrency:
+  group: notifications
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    # (until the secret is added, each run just says so: nothing is installed)
+    env:
+      READY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    defaults:
+      run:
+        working-directory: notifier
+    steps:
+      - if: env.READY != 'true'
+        run: |
+          echo "::notice::Notifications are not set up yet. Add the FIREBASE_SERVICE_ACCOUNT secret (README, Notifications)."
+        working-directory: .
+      - if: env.READY == 'true'
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: notifier
+      - if: env.READY == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: notifier/package-lock.json
+      - if: env.READY == 'true'
+        run: npm ci --no-audit --no-fund
+      - if: env.READY == 'true'
+        run: node --test test.mjs test-run.mjs
+      - if: env.READY == 'true'
+        run: node send.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

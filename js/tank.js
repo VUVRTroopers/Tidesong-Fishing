@@ -705,9 +705,9 @@ const Tank = (() => {
     L.res = { ok: false, n: 0, p, h, shown: false };
     dirty = true;
     if (!a || !b) { L.res.why = 'parted'; return; }
-    if (F ? F !== 'fail' : Math.random() < p) {
+    if (F ? F !== 'fail' : (Number.isFinite(L.roll) ? L.roll : Math.random()) < p) {
       L.res.ok = true;
-      const twins = F === 'twins' || (!F && h >= LILY.twinsFrom && Math.random() < LILY.twins);
+      const twins = F === 'twins' || (!F && h >= LILY.twinsFrom && (Number.isFinite(L.roll2) ? L.roll2 : Math.random()) < LILY.twins);
       if (F === 'shiny') { const k = 1 + Math.floor(Math.random() * formsOf(a.id)); L.forceV = k; }
       nursery().push(makeKid(a, b, L, twins));
       if (twins) nursery().push(makeKid(a, b, L, true));
@@ -744,7 +744,9 @@ const Tank = (() => {
     const now = Date.now(), m = c.m, t = tankOf(rec), fa = byUid(rec.uid), fb = byUid(m.uid);
     // on the sand just beneath the pair
     const x = sc && here === t && fa && fb ? clamp(((fa.x + fb.x) / 2 - sc.ix0) / sc.iw, 0.14, 0.86) : rand(0.25, 0.75);
-    const L = { id: (S.lilyN = (S.lilyN || 0) + 1), a: rec.uid, b: m.uid, t, x, at: now, end: now + LILY.hours * HOUR, last: now, hs: 0, ht: 0, lead: pairH(rec, m), res: null };
+    // (the luck of the night is drawn now, the odds it is weighed against only as the night goes:
+    // the same chances as drawing it at the end, and the game can tell, ahead, how it will end)
+    const L = { id: (S.lilyN = (S.lilyN || 0) + 1), a: rec.uid, b: m.uid, t, x, at: now, end: now + LILY.hours * HOUR, last: now, hs: 0, ht: 0, lead: pairH(rec, m), res: null, roll: Math.random(), roll2: Math.random() };
     lilies().push(L);
     api.save.moonlilies = lilyCount() - 1;
     dirty = true; api.persist();
@@ -4381,6 +4383,53 @@ const Tank = (() => {
     return out;
   }
 
+  /* What will happen in the tanks while you are away, as things stand now (js/notify.js turns it into
+     notifications): when each tank's fish grow hungry; when its sand fills with pearls (its fish making
+     them as fed as they will be, a meal wearing off) and so what will be waiting by any moment; and how
+     each Moonlily will end ('young', 'twins', 'none', or 'unknown' when it is too close to call, or was
+     planted before its luck was drawn at planting). Nothing while visiting a friend. */
+  function forecast(now = Date.now()) {
+    if (!S || !api || GV) return null;
+    S.sands = S.sands || {}; S.acc = S.acc || {}; S.fedAt = S.fedAt || {};
+    const STEP = 10 * 60e3, AHEAD = 48 * HOUR;
+    const out = { at: now, tanks: [], lilies: [] };
+    for (const t of tanks()) {
+      const n = fishIn(t).length, cap = bedCap(t), v0 = bedValue(t), fedAt = S.fedAt[t] || 0;
+      // the rate is a straight line in how fed they are
+      const R0 = n ? tankRate(t, 0) : 0, R1 = n ? tankRate(t, 1) : 0;
+      const pts = [[now, v0]];
+      let v = v0, x = now, fullAt = cap > 0 && v0 >= cap - 0.01 ? now : null;
+      while (cap > 0 && fullAt == null && x < now + AHEAD && R1 > 0) {
+        const add = (R0 + (R1 - R0) * satietyAvg(t, x, x + STEP)) * STEP / HOUR;
+        if (v + add >= cap) { fullAt = x + STEP * (cap - v) / Math.max(add, 1e-9); pts.push([fullAt, cap]); v = cap; break; }
+        v += add; x += STEP; pts.push([x, v]);
+      }
+      const at = ms => {
+        if (ms <= now) return v0;
+        for (let i = 1; i < pts.length; i++) if (pts[i][0] >= ms) { const [a, va] = pts[i - 1], [b, vb] = pts[i]; return va + (vb - va) * (ms - a) / Math.max(1, b - a); }
+        return v;
+      };
+      out.tanks.push({ t, name: TANKS[t].name, fish: n, fedAt, hungryAt: n ? fedAt + (1 - 0.3) * FULL_MS : null, cap, value: at, fullAt });
+    }
+    out.valueAt = ms => out.tanks.reduce((a, T) => a + T.value(ms), 0);
+    for (const L of lilies()) {
+      if (L.res) continue;
+      const a = fishRec(L.a), b = fishRec(L.b);
+      if (!a || !b || tankOf(a) !== tankOf(b)) continue;
+      // the night so far, and the rest of it as the pair will be (fed as they are now)
+      const span = Math.max(0, L.end - L.last);
+      const hs = L.hs + (span > 1000 ? pairH(a, b, L.last, L.end) * span : 0), ht = L.ht + span;
+      const during = ht > 0 ? hs / ht : L.lead, h = LILY.lead * L.lead + (1 - LILY.lead) * during, p = LILY.base + LILY.span * h;
+      let res = 'unknown';
+      if (Number.isFinite(L.roll) && Math.abs(L.roll - p) > 0.03) {
+        if (L.roll > p) res = 'none';
+        else res = Number.isFinite(L.roll2) && L.roll2 < LILY.twins && h > LILY.twinsFrom + 0.03 ? 'twins' : 'young';
+      }
+      out.lilies.push({ id: L.id, t: L.t, end: L.end, pair: (SPECIES[a.id] || {}).name || 'fish', out: res });
+    }
+    return out;
+  }
+
   /* ================= Market previews ================= */
   const previews = new Map();
   let pvBuilt = -1;
@@ -4512,6 +4561,14 @@ const Tank = (() => {
     init, open, onClosed, frame, settle, preview, homeFor, addDecor, decoCap, tipsOn, hideTip, dropTip, setGL,
     // (while visiting a friend, the game still hears about your own aquarium, as it was)
     pending: () => (GV ? Object.assign({}, GV.P, { gifts: (GV.real.save.tank.gifts || []).length }) : pending()),
+    forecast,
+    // a notification tapped while the aquarium is open (your own): to the tank it means, or the gift box
+    goTo(o = {}) {
+      if (!isOpen || GV) return false;
+      if (Number.isInteger(o.tank)) switchTank(o.tank);
+      if (o.gifts && !decorOpen) openDecor();
+      return true;
+    },
     receiveGift,
     takeNews: () => (GV ? null : takeNews()),
     visit: visitFriend, shareSnap, friendFed,
