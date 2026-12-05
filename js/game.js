@@ -658,11 +658,8 @@
     buzz('snap');
     shake(3);
     // sparks thrown off the ring as it bursts
-    const b = bobPos(), s = persp(b.y), R = snapRadius(S, b).r;
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * TAU + rand(-0.12, 0.12), v = rand(0.6, 1.3) * L.m * 0.32 * (0.6 + 0.4 * s);
-      S.sparks.push({ x: b.x + Math.cos(a) * R, y: b.y + Math.sin(a) * R * SNAP_SQ, vx: Math.cos(a) * v, vy: Math.sin(a) * v * SNAP_SQ - L.m * 0.12, t: 0, life: rand(0.35, 0.7), r: rand(1.2, 2.6) * (0.7 + 0.3 * s) });
-    }
+    const b = bobPos();
+    S.sparks.push(...snapSparks(b, snapRadius(S, b).r, persp(b.y), L.m));
     Badges.note('perfect', { rarity: G.hooked.rarity, run: st.run });
     landFish(st.run);
   }
@@ -1734,16 +1731,19 @@
   /* A fish below, in the 2D fallback (the GPU water draws them itself, under the surface). */
   function drawShadow(F) {
     if (F.alpha < 0.01) return;
-    const len = shadowLen(F);
-    ctx.save();
-    ctx.translate(F.x, F.y); ctx.scale(1, FSQ); ctx.rotate(F.a);
-    const wag = Math.sin(F.phase) * F.swing * len * 0.08;
+    paintShadow(ctx, F.x, F.y, F.a, shadowLen(F), F.alpha, F.phase, F.swing);
+  }
+  // (the 2D painter's fish shadow, on any canvas: at x, y heading a on the water, len long)
+  function paintShadow(c, x, y, a, len, alpha, phase, swing) {
+    c.save();
+    c.translate(x, y); c.scale(1, FSQ); c.rotate(a);
+    const wag = Math.sin(phase) * swing * len * 0.08;
     for (const [k, am] of [[1.2, 0.3], [1, 0.6]]) {
-      ctx.fillStyle = `rgba(3,12,22,${F.alpha * am * 0.75})`;
-      ctx.beginPath(); ctx.ellipse(len * 0.04, 0, len * 0.37 * k, len * 0.13 * k, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(-len * 0.28, 0); ctx.lineTo(-len * 0.52, -len * 0.14 * k + wag); ctx.lineTo(-len * 0.46, wag * 0.5); ctx.lineTo(-len * 0.52, len * 0.14 * k + wag); ctx.closePath(); ctx.fill();
+      c.fillStyle = `rgba(3,12,22,${alpha * am * 0.75})`;
+      c.beginPath(); c.ellipse(len * 0.04, 0, len * 0.37 * k, len * 0.13 * k, 0, 0, TAU); c.fill();
+      c.beginPath(); c.moveTo(-len * 0.28, 0); c.lineTo(-len * 0.52, -len * 0.14 * k + wag); c.lineTo(-len * 0.46, wag * 0.5); c.lineTo(-len * 0.52, len * 0.14 * k + wag); c.closePath(); c.fill();
     }
-    ctx.restore();
+    c.restore();
   }
 
   /* Where a cast will land: with a mouse, a faint ring on the water under the pointer while you choose;
@@ -2566,98 +2566,124 @@
     const b = S.pos, s = persp(b.y), R = snapRadius(S, b);
     const fdt = clamp((now - (S.drawn || now)) / 1000, 0, 0.05);
     S.drawn = now;
-    const ring = (r, col, a, lw) => {
-      if (a <= 0.004 || r <= 0.5) return;
-      ctx.strokeStyle = `rgba(${col},${a.toFixed(3)})`; ctx.lineWidth = lw;
-      ctx.beginPath(); ctx.ellipse(b.x, b.y, r, r * SNAP_SQ, 0, 0, TAU); ctx.stroke();
-    };
     ctx.save();
     if (S.state === 'open') {
-      const k = R.k, age = (now - S.at) / 1000;
+      const age = (now - S.at) / 1000;
       if (S.lesson) snapLesson(S, b, R, age);
-      // where it closes to: a faint ring at the bobber
-      ring(R.rt, '255,240,200', 0.28 + 0.3 * k, 1);
-      ctx.globalCompositeOperation = 'lighter';
-      const a = Math.min(1, age / 0.05) * (0.45 + 0.55 * k * k), lw = (1.4 + 2.4 * k) * (0.8 + 0.2 * s);
-      ring(R.r, '255,196,92', a * 0.35, lw * 3.2); // its glow
-      ring(R.r, '255,226,150', a, lw);
-      // four ticks on it, aimed in at the bobber, turning a little as it closes
-      ctx.strokeStyle = `rgba(255,236,190,${a.toFixed(3)})`; ctx.lineWidth = lw * 0.9; ctx.lineCap = 'round';
-      const len = Math.max(5, R.r * 0.2);
-      for (let i = 0; i < 4; i++) {
-        const t = (i / 4) * TAU + Math.PI / 4 + k * 0.7, cx = Math.cos(t), sy = Math.sin(t) * SNAP_SQ;
-        ctx.beginPath(); ctx.moveTo(b.x + cx * (R.r + len * 0.35), b.y + sy * (R.r + len * 0.35)); ctx.lineTo(b.x + cx * (R.r - len), b.y + sy * (R.r - len)); ctx.stroke();
-      }
+      paintSnapOpen(ctx, b, R, age, s);
     } else if (S.state === 'hit') {
-      ctx.globalCompositeOperation = 'lighter';
-      // the flash, and the ring bursting outward
-      if (since < 0.24) {
-        const fr = L.m * 0.16 * (0.65 + 0.35 * s) * (0.7 + since * 2.4), fa = 0.8 * Math.pow(1 - since / 0.24, 1.5);
-        const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, fr);
-        g.addColorStop(0, `rgba(255,250,228,${fa.toFixed(3)})`); g.addColorStop(0.35, `rgba(255,214,130,${(fa * 0.5).toFixed(3)})`); g.addColorStop(1, 'rgba(255,200,110,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, fr, 0, TAU); ctx.fill();
-      }
-      for (const [d, sc] of [[0, 1], [0.07, 0.7]]) {
-        const t = since - d;
-        if (t < 0 || t > 0.5) continue;
-        const k = t / 0.5;
-        ring(lerp(R.r, R.r0 * 1.5 * sc + R.rt, easeOut(k)), '255,226,150', Math.pow(1 - k, 1.6) * 0.9, (3.4 * (1 - k) + 0.6) * (0.8 + 0.2 * s));
-      }
-      // the sparks thrown off it
-      ctx.lineCap = 'round';
-      for (const p of S.sparks) {
-        p.t += fdt;
-        if (p.t >= p.life) continue;
-        p.vy += L.m * 0.9 * fdt; p.vx *= 1 - 2.2 * fdt; p.vy *= 1 - 1.2 * fdt;
-        p.x += p.vx * fdt; p.y += p.vy * fdt;
-        const a = 1 - p.t / p.life;
-        ctx.strokeStyle = `rgba(255,${Math.round(205 + 40 * a)},${Math.round(120 + 90 * a)},${a.toFixed(3)})`; ctx.lineWidth = p.r * (0.5 + 0.5 * a);
-        ctx.beginPath(); ctx.moveTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); ctx.lineTo(p.x, p.y); ctx.stroke();
-      }
-      ctx.globalCompositeOperation = 'source-over';
+      paintSnapHit(ctx, b, R, since, s, S.sparks, fdt, L.m);
       snapStamp(S, b, since);
     } else {
       // missed: the ring sinks into the bobber and goes
       const k = clamp(since / SNAP_FX.miss, 0, 1);
-      ring(R.r * (1 - 0.25 * k), '215,222,232', 0.55 * Math.pow(1 - k, 1.4), 1.6);
+      snapRing(ctx, b, R.r * (1 - 0.25 * k), '215,222,232', 0.55 * Math.pow(1 - k, 1.4), 1.6);
       if (S.late) {
         const t = (now - S.late) / 1000;
-        if (t < SNAP_FX.flicker) ring(R.rt * 1.25, '200,206,216', 0.45 * (1 - t / SNAP_FX.flicker) * (Math.sin(t * 70) > -0.3 ? 1 : 0.25), 1.2);
+        if (t < SNAP_FX.flicker) snapRing(ctx, b, R.rt * 1.25, '200,206,216', 0.45 * (1 - t / SNAP_FX.flicker) * (Math.sin(t * 70) > -0.3 ? 1 : 0.25), 1.2);
       }
     }
     ctx.restore();
+  }
+  /* The painters, on any canvas (the lake's, and the introduction's): the ring at b, flattened as the water
+     is; R: { k (how far it has closed), r (its size now), r0 (wide), rt (the bobber's) }; s: how near (1
+     at the shore). */
+  function snapRing(c, b, r, col, a, lw) {
+    if (a <= 0.004 || r <= 0.5) return;
+    c.strokeStyle = `rgba(${col},${a.toFixed(3)})`; c.lineWidth = lw;
+    c.beginPath(); c.ellipse(b.x, b.y, r, r * SNAP_SQ, 0, 0, TAU); c.stroke();
+  }
+  // open: closing on the bobber, gold, with four ticks aimed in at it
+  function paintSnapOpen(c, b, R, age, s) {
+    const k = R.k;
+    // where it closes to: a faint ring at the bobber
+    snapRing(c, b, R.rt, '255,240,200', 0.28 + 0.3 * k, 1);
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    const a = Math.min(1, age / 0.05) * (0.45 + 0.55 * k * k), lw = (1.4 + 2.4 * k) * (0.8 + 0.2 * s);
+    snapRing(c, b, R.r, '255,196,92', a * 0.35, lw * 3.2); // its glow
+    snapRing(c, b, R.r, '255,226,150', a, lw);
+    // (turning a little as it closes)
+    c.strokeStyle = `rgba(255,236,190,${a.toFixed(3)})`; c.lineWidth = lw * 0.9; c.lineCap = 'round';
+    const len = Math.max(5, R.r * 0.2);
+    for (let i = 0; i < 4; i++) {
+      const t = (i / 4) * TAU + Math.PI / 4 + k * 0.7, cx = Math.cos(t), sy = Math.sin(t) * SNAP_SQ;
+      c.beginPath(); c.moveTo(b.x + cx * (R.r + len * 0.35), b.y + sy * (R.r + len * 0.35)); c.lineTo(b.x + cx * (R.r - len), b.y + sy * (R.r - len)); c.stroke();
+    }
+    c.restore();
+  }
+  // in time: a flash, the ring bursting outward, and the sparks thrown off it (moved on by fdt; m: the scene's size)
+  function paintSnapHit(c, b, R, since, s, sparks, fdt, m) {
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    if (since < 0.24) {
+      const fr = m * 0.16 * (0.65 + 0.35 * s) * (0.7 + since * 2.4), fa = 0.8 * Math.pow(1 - since / 0.24, 1.5);
+      const g = c.createRadialGradient(b.x, b.y, 0, b.x, b.y, fr);
+      g.addColorStop(0, `rgba(255,250,228,${fa.toFixed(3)})`); g.addColorStop(0.35, `rgba(255,214,130,${(fa * 0.5).toFixed(3)})`); g.addColorStop(1, 'rgba(255,200,110,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(b.x, b.y, fr, 0, TAU); c.fill();
+    }
+    for (const [d, sc] of [[0, 1], [0.07, 0.7]]) {
+      const t = since - d;
+      if (t < 0 || t > 0.5) continue;
+      const k = t / 0.5;
+      snapRing(c, b, lerp(R.r, R.r0 * 1.5 * sc + R.rt, easeOut(k)), '255,226,150', Math.pow(1 - k, 1.6) * 0.9, (3.4 * (1 - k) + 0.6) * (0.8 + 0.2 * s));
+    }
+    c.lineCap = 'round';
+    for (const p of sparks) {
+      p.t += fdt;
+      if (p.t >= p.life) continue;
+      p.vy += m * 0.9 * fdt; p.vx *= 1 - 2.2 * fdt; p.vy *= 1 - 1.2 * fdt;
+      p.x += p.vx * fdt; p.y += p.vy * fdt;
+      const a = 1 - p.t / p.life;
+      c.strokeStyle = `rgba(255,${Math.round(205 + 40 * a)},${Math.round(120 + 90 * a)},${a.toFixed(3)})`; c.lineWidth = p.r * (0.5 + 0.5 * a);
+      c.beginPath(); c.moveTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); c.lineTo(p.x, p.y); c.stroke();
+    }
+    c.restore();
+  }
+  // the sparks for a burst at b, ring size r (s: how near; m: the scene's size)
+  function snapSparks(b, r, s, m) {
+    const out = [];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * TAU + rand(-0.12, 0.12), v = rand(0.6, 1.3) * m * 0.32 * (0.6 + 0.4 * s);
+      out.push({ x: b.x + Math.cos(a) * r, y: b.y + Math.sin(a) * r * SNAP_SQ, vx: Math.cos(a) * v, vy: Math.sin(a) * v * SNAP_SQ - m * 0.12, t: 0, life: rand(0.35, 0.7), r: rand(1.2, 2.6) * (0.7 + 0.3 * s) });
+    }
+    return out;
   }
   // "Perfect", stamped over the water as the fish comes out (with how many in a row, from the second)
   function snapStamp(S, b, t) {
     if (t > SNAP_FX.hit) return;
     const size = Math.round(clamp(L.m * 0.056, 26, 42));
-    const pop = easeOutBack(clamp(t / 0.22, 0, 1)), a = t < 1 ? 1 : 1 - (t - 1) / (SNAP_FX.hit - 1);
     const dir = b.x >= rodTip().x ? 1 : -1; // (off to the side, away from the rod the fish flies to)
     const x = clamp(b.x + dir * L.m * 0.1, size * 3, W - size * 3), y = b.y - L.m * 0.11 - L.m * 0.035 * t;
-    ctx.save();
-    ctx.translate(x, y); ctx.rotate(-0.07); ctx.scale(0.55 + 0.45 * pop, 0.55 + 0.45 * pop);
-    ctx.globalAlpha = clamp(a, 0, 1) * Math.min(1, t / 0.06);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `italic 500 ${size}px Fraunces, 'Iowan Old Style', Georgia, serif`;
-    const word = 'Perfect', w = ctx.measureText(word).width;
-    const run = S.run >= 2 ? `×${S.run}` : '', small = Math.round(size * 0.62);
+    paintStamp(ctx, x, y, size, t, S.run);
+  }
+  function paintStamp(c, x, y, size, t, runN) {
+    if (t > SNAP_FX.hit) return;
+    const pop = easeOutBack(clamp(t / 0.22, 0, 1)), a = t < 1 ? 1 : 1 - (t - 1) / (SNAP_FX.hit - 1);
+    c.save();
+    c.translate(x, y); c.rotate(-0.07); c.scale(0.55 + 0.45 * pop, 0.55 + 0.45 * pop);
+    c.globalAlpha = clamp(a, 0, 1) * Math.min(1, t / 0.06);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = `italic 500 ${size}px Fraunces, 'Iowan Old Style', Georgia, serif`;
+    const word = 'Perfect', w = c.measureText(word).width;
+    const run = runN >= 2 ? `×${runN}` : '', small = Math.round(size * 0.62);
     const ox = run ? -small * 0.9 : 0;
-    const g = ctx.createLinearGradient(0, -size * 0.55, 0, size * 0.5);
+    const g = c.createLinearGradient(0, -size * 0.55, 0, size * 0.5);
     g.addColorStop(0, '#fff6d6'); g.addColorStop(0.5, '#ffd27a'); g.addColorStop(1, '#e09a3c');
-    ctx.lineJoin = 'round';
-    ctx.shadowColor = 'rgba(255,190,90,0.75)'; ctx.shadowBlur = size * 0.5;
-    ctx.strokeStyle = 'rgba(70,34,8,0.6)'; ctx.lineWidth = Math.max(2.5, size * 0.11);
-    ctx.strokeText(word, ox, 0);
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = g; ctx.fillText(word, ox, 0);
+    c.lineJoin = 'round';
+    c.shadowColor = 'rgba(255,190,90,0.75)'; c.shadowBlur = size * 0.5;
+    c.strokeStyle = 'rgba(70,34,8,0.6)'; c.lineWidth = Math.max(2.5, size * 0.11);
+    c.strokeText(word, ox, 0);
+    c.shadowBlur = 0;
+    c.fillStyle = g; c.fillText(word, ox, 0);
     if (run) {
-      ctx.font = `600 ${small}px Fraunces, 'Iowan Old Style', Georgia, serif`;
-      ctx.textAlign = 'left';
+      c.font = `600 ${small}px Fraunces, 'Iowan Old Style', Georgia, serif`;
+      c.textAlign = 'left';
       const rx = ox + w / 2 + small * 0.25, ry = size * 0.08;
-      ctx.strokeText(run, rx, ry);
-      ctx.fillStyle = '#fff1cc'; ctx.fillText(run, rx, ry);
+      c.strokeText(run, rx, ry);
+      c.fillStyle = '#fff1cc'; c.fillText(run, rx, ry);
     }
-    ctx.restore();
+    c.restore();
   }
   // the lesson, the first times: the world slowed and dimmed around the bobber, and a hand tapping
   function snapLesson(S, b, R, age) {
@@ -2679,14 +2705,214 @@
   // a hand pointing up, its fingertip at (x, y), size u (see js/snapart.js)
   const drawHand = (x, y, u, rot, a) => SnapArt.hand(ctx, x, y, u, rot, a, DPR);
   /* Heirloom gear's introduction, without a word: the first time you are on the water with an Heirloom
-     piece on, a card shows the perfect catch on a loop (js/snapart.js) over your three pieces, each lit
+     piece on, a card shows the perfect catch on a loop (painted below) over your three pieces, each lit
      with its Heirloom rank (more lit, more time to snatch the fish). Then, the first bites, the lesson. */
   const SLOT_ICON = {
     rod: '<svg viewBox="0 0 24 24"><path d="M4 20.5L19.5 5"/><circle cx="7.6" cy="16.9" r="2.3"/><path d="M19.5 5v7.5"/><path d="M18.3 13.5h2.4"/></svg>',
     bobber: '<svg viewBox="0 0 24 24"><circle cx="12" cy="14.5" r="5"/><path d="M7 14.5h10"/><path d="M12 9.5V4"/><path d="M5 20.5c2 .9 4.3 1.2 7 1.2s5-.3 7-1.2"/></svg>',
     line: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="13" height="3" rx="1.2"/><rect x="4" y="18" width="13" height="3" rx="1.2"/><path d="M6.2 6v12M14.8 6v12M6.2 9.2l8.6 1.6M6.2 12.4l8.6 1.6M6.2 15.6l8.6-1"/><path d="M14.8 10.8c3 .4 5 2.2 5.4 5.4"/></svg>',
   };
+  /* The loop on the card, painted with the lake's own pictures, close up: the water you are fishing (the
+     map's living picture of it, and on the GPU water its ripples, the float's dent and the fish's shadow),
+     your own rod, line and float in the water's light, the brass medallion at the bite, the gold ring, its
+     burst and the "Perfect" stamp, and a fish of this water hauled out of it on the line, wriggling, to
+     swing from the rod. A hand shows the tap. The ring closes slower here than on the lake, so it can be
+     read. Times are in seconds; places in the picture's own units (VISTA). */
+  const HD = { len: 4.9, nib: [0.95, 1.25], bite: 1.6, close: 1.0, tap: 2.22, still: 0.09, fade: 4.2, zoom: 1.7 };
+  const HDP = { bob: { x: 566, y: 404 }, base: { x: 196, y: 574 }, tip: { x: 400, y: 268 }, view: { x: 232, y: 178 }, m: 600, mr: 500, hang: 125, rb: 12, fish: 104 };
+  const easeInOut = k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
   let heirDemo = null;
+  function heirDemoMake(cv) {
+    // a fish of this water, the commonest kind there is
+    const loc = locById(save.loc);
+    let pool = [];
+    for (const r of RARITY_ORDER) { pool = Object.keys(loc.fish[r] || {}).filter(id => FishArt.BOX[id]); if (pool.length) break; }
+    return { cv, t0: performance.now(), last: performance.now(), loops: -1, v: null, fish: pool.length ? pool[Math.floor(Math.random() * pool.length)] : null, sparks: [], drops: [] };
+  }
+  // where everything is at a moment of the loop (t), by the clock (T)
+  function heirPose(D, t, T) {
+    const B = HDP.bob, rb = HDP.rb, hit = t >= HD.tap, ht = t - HD.tap, yank = Math.max(0, ht - HD.still);
+    const P = { B, rb, hit, ht, yank, ripples: [] };
+    // rings on the water: the nibbles, the plunge at the bite, the fish torn out of it
+    for (const [at, max, life] of [[HD.nib[0], 44, 1.1], [HD.nib[1], 50, 1.1], [HD.bite, 86, 1.3], [HD.tap + HD.still, 118, 1.5]]) {
+      for (const d of [0, 0.18]) { const k = (t - at - d) / life; if (k > 0 && k < 1) P.ripples.push({ x: B.x, y: B.y, k, max: max * (1 - d * 1.5) }); }
+    }
+    if (!hit) {
+      // the float riding the swell, nodding at the nibbles, plunging at the bite
+      let dip = 0;
+      for (const at of HD.nib) { const k = (t - at) / 0.25; if (k > 0 && k < 1) dip += Math.sin(k * Math.PI) * rb * 0.7; }
+      if (t > HD.bite) dip = Math.min(1, (t - HD.bite) / 0.12) * rb * 2.6 + Math.sin(T * 30) * rb * 0.2;
+      P.bob = { x: B.x, y: B.y + Math.sin(T * 2.2) * rb * 0.08 }; P.dip = dip;
+      // the fish's shadow circling in to nose at it, then under it, the bait taken
+      const ang = 1.2 + Math.min(t, HD.bite) * 1.5, a = ang + Math.PI / 2, len = 74;
+      if (t < HD.bite) {
+        const rad = lerp(130, 30, easeInOut(clamp(t / HD.bite, 0, 1)));
+        P.shadow = { x: B.x + Math.cos(ang) * rad, y: B.y + 8 + Math.sin(ang) * rad * FSQ, a, len };
+      } else P.shadow = { x: B.x - Math.cos(a) * len * 0.32, y: B.y + 8 - Math.sin(a) * len * 0.32 * FSQ, a, len };
+      P.shadow.alpha = 0.62 * clamp(t / 0.5, 0, 1);
+    }
+    // the rod: easy while waiting, bowed at the bite, hauled back and bent hard at the yank, then
+    // holding the fish's weight as it swings
+    let bend = 0.1 + Math.sin(T * 0.9) * 0.01, swing = 0, spin = 0;
+    if (t > HD.bite && !hit) bend = 0.42 + Math.sin(T * 40) * 0.05;
+    if (hit) {
+      const k = clamp(yank / 0.8, 0, 1);
+      bend = ht < HD.still ? 0.5 : lerp(0.66, 0.3, easeOut(k)) + Math.sin(yank * 13) * 0.05 * Math.exp(-yank * 2.5);
+      swing = -0.14 * (1 - easeOut(k)); spin = yank * 16 * Math.exp(-yank * 1.2);
+    }
+    const b = HDP.base, t0 = HDP.tip, dx = t0.x - b.x, dy = t0.y - b.y, len = Math.hypot(dx, dy), ca = Math.cos(swing), sa = Math.sin(swing);
+    P.rod = { bend, spin, tip: { x: b.x + dx * ca - dy * sa, y: b.y + dx * sa + dy * ca + bend * len * 0.13 } };
+    // the fish: out of the water nose first toward the rod, then swinging below it on the line
+    if (hit && ht >= HD.still) {
+      const tip = P.rod.tip, k = clamp(yank / 0.8, 0, 1), Lr = HDP.hang, th0 = 0.45;
+      let th = th0;
+      if (k >= 1) { const s = yank - 0.8; th = th0 * Math.cos(s * 4.2) * Math.exp(-s * 1.3); }
+      const hang = { x: tip.x + Math.sin(th) * Lr, y: tip.y + Math.cos(th) * Lr };
+      const c = k < 1 ? { x: lerp(B.x, hang.x, easeOut(k)), y: lerp(B.y + 12, hang.y, easeOut(k)) - Math.sin(k * Math.PI) * 100 } : hang;
+      // (nose toward the rod: the line pulls it there)
+      const ang = Math.atan2(tip.y - c.y, tip.x - c.x), fl = HDP.fish, ux = Math.cos(ang), uy = Math.sin(ang);
+      const mouth = { x: c.x + ux * fl * 0.47, y: c.y + uy * fl * 0.47 };
+      P.fish = { c, ang, k, mouth, float: { x: mouth.x + ux * 34, y: mouth.y + uy * 34 } };
+    }
+    return P;
+  }
+  function heirFrame() {
+    const D = heirDemo;
+    if (!D) return;
+    const cv = D.cv, rc = cv.getBoundingClientRect();
+    if (rc.width < 4) return;
+    const now = performance.now(), fdt = clamp((now - D.last) / 1000, 0, 0.1);
+    D.last = now;
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1), pw = Math.round(rc.width * dpr), ph = Math.round(rc.height * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    // the whole picture at this zoom (only the part around the float is shown)
+    const vw = Math.round(pw * HD.zoom), vh = Math.round(ph * HD.zoom), k = vw / VISTA.w, U = VISTA;
+    const gi = mapGL(), key = `heir|${save.loc}|${vw}x${vh}|${gi ? 'gl' : '2d'}`;
+    if (!D.v || D.v.key !== key) { D.v = Scenes.vista(save.loc, VISTA.w, VISTA.h, k, !!gi); D.v.key = key; }
+    const v = D.v, T = (now - D.t0) / 1000, n = Math.floor(T / HD.len), t = T - n * HD.len;
+    if (n !== D.loops) { D.loops = n; D.sparks = []; D.drops = []; D.hit = false; }
+    v.step(fdt, T);
+    const P = heirPose(D, t, T), V = HDP.view, x = cv.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    if (gi) {
+      gi.resize(vw, vh);
+      if (!gi.use(key)) gi.setScene(v.bg, v.mask, v.meta(), key);
+      const S = P.shadow;
+      gi.render({
+        t: T, dyn: v.dyn(T),
+        ripples: P.ripples.map(r => [r.x / U.w, r.y / U.h, r.k, r.max / U.h]),
+        bob: P.bob ? [P.bob.x / U.w, (P.bob.y + P.rb * 0.3) / U.h, 1, (P.rb * 1.5) / U.h] : [0, 0, 0, 0],
+        fish: S ? [[S.x / U.w, S.y / U.h, S.len / U.h, S.a]] : [], fishB: S ? [[S.alpha, T * 9, 0.4, 0.5]] : [],
+      });
+      x.drawImage(gi.canvas, Math.round(V.x * k), Math.round(V.y * k), pw, ph, 0, 0, pw, ph);
+    }
+    x.setTransform(k, 0, 0, k, -V.x * k, -V.y * k);
+    if (!gi) {
+      v.back(x, T);
+      // (the 2D water: its rings and the shadow drawn on it)
+      x.lineWidth = 1.3;
+      for (const r of P.ripples) {
+        const rad = r.max * easeOut(r.k);
+        x.strokeStyle = `rgba(255,255,255,${(0.45 * (1 - r.k)).toFixed(3)})`;
+        x.beginPath(); x.ellipse(r.x, r.y, rad, rad * 0.3, 0, 0, TAU); x.stroke();
+      }
+      if (P.shadow) paintShadow(x, P.shadow.x, P.shadow.y, P.shadow.a, P.shadow.len, P.shadow.alpha, T * 9, 0.5);
+    }
+    v.front(x, T);
+    heirPaint(x, D, P, t, T, k, fdt);
+  }
+  function heirPaint(x, D, P, t, T, k, fdt) {
+    const B = P.B, rb = P.rb, m = HDP.m, bobId = save.equip.bobber, lineId = save.equip.line, tip = P.rod.tip;
+    const top = ((Gear.BOB[bobId] || {}).top || 2) * rb, refl = (Scenes.palette(save.loc) || {}).refl ?? 0.5;
+    const line = (a, b, sag) => Gear.paintLine(x, lineId, a, b, sag, m, T, { light: lit, sway: Math.sin(T * 0.7) * m * 0.006 });
+    const float = (fx, fy, inWater, dip) => Gear.bobberFX(x, bobId, fx, fy, rb, T, { inWater, dip, light: lit, dpr: k, refl });
+    if (!P.hit) {
+      // the line down to the float, slack while it waits and drawn down with it at the bite
+      line(tip, { x: P.bob.x, y: P.bob.y - (t > HD.bite ? -P.dip * 0.4 : top - P.dip * 0.5) }, t > HD.bite ? 0 : m * 0.05);
+      float(P.bob.x, P.bob.y, true, P.dip);
+    } else if (!P.fish) {
+      // the beat of stillness as the line cracks taut
+      line(tip, { x: B.x + Math.sin(T * 53) * 0.8, y: B.y }, 0);
+    } else {
+      const F = P.fish;
+      if (!D.hit) {
+        D.hit = true;
+        // water thrown up where it comes out
+        for (let i = 0; i < 22; i++) D.drops.push({ x: B.x + rand(-10, 10), y: B.y, vx: rand(-230, 200), vy: -rand(240, 520), r: rand(1.2, 2.6) });
+      }
+      // dripping as it flies
+      if (F.k < 1 && Math.random() < fdt * 40) D.drops.push({ x: F.c.x + rand(-14, 14), y: F.c.y + rand(-8, 8), vx: rand(-30, 30), vy: rand(0, 60), r: rand(0.9, 1.8) });
+      // white water where it breaks the surface
+      if (F.k < 0.4) {
+        const a = 1 - F.k / 0.4;
+        x.fillStyle = `rgba(240,250,255,${(0.6 * a).toFixed(3)})`;
+        x.beginPath(); x.ellipse(B.x, B.y + 2, 26 + 30 * F.k, 7 + 6 * F.k, 0, 0, TAU); x.fill();
+      }
+      // the line to the float, the leader down to its mouth, and the fish, wet and wriggling
+      line(tip, { x: F.float.x, y: F.float.y - top }, 0);
+      float(F.float.x, F.float.y, false, 0);
+      x.strokeStyle = 'rgba(230,240,245,0.55)'; x.lineWidth = 1;
+      x.beginPath(); x.moveTo(F.float.x, F.float.y + rb * 0.8); x.lineTo(F.mouth.x, F.mouth.y); x.stroke();
+      if (D.fish) {
+        x.save();
+        // (still coming out, nothing below the surface is seen)
+        if (F.k < 0.3) { x.beginPath(); x.rect(B.x - 200, B.y - 400, 400, 402); x.clip(); }
+        x.translate(F.c.x, F.c.y); x.rotate(F.ang);
+        const wr = F.k < 1 ? 0.3 : 0.12 + 0.18 * Math.max(0, Math.sin(T * 2.4));
+        paintFish(x, D.fish, T, artScale(D.fish, HDP.fish, HDP.fish * 0.7, 1), lightFor(lit, F.ang, 1),
+          { curl: Math.sin(T * 7) * wr, amp: wr * 0.8, wave: T * 16 }, { gloss: 1.8, shine: 0.75 });
+        x.restore();
+      }
+    }
+    Gear.paintRod(x, save.equip.rod, HDP.base, tip, P.rod.bend, T, HDP.mr, P.rod.spin, { light: lit, line: lineId });
+    // the brass medallion springing up over the float at the bite, until the tap
+    if (t > HD.bite && !P.hit) {
+      const age = t - HD.bite, r0 = Math.max(15, m * 0.027), kk = clamp(age / BITE.pop, 0, 1);
+      const y = B.y - m * 0.1 + (1 - easeOut(kk)) * r0 * 0.5 + Math.sin(age * 7.5) * r0 * 0.04;
+      paintBiteMark(B.x, y, r0 * easeOutBack(kk), -0.2 * Math.cos(age * 17) * Math.exp(-age * 7), 1, age, 0, x, k);
+    }
+    // the ring closing on the float; at the tap, the burst and the stamp
+    const s = 0.8, r0 = Math.max(42, m * 0.15) * (0.65 + 0.35 * s), rt = Math.max(9, rb * 1.5);
+    const R = kk => ({ k: kk, r: lerp(r0, rt, kk), r0, rt });
+    if (t > HD.bite && !P.hit) paintSnapOpen(x, B, R(clamp((t - HD.bite) / HD.close, 0, 1)), t - HD.bite, s);
+    if (P.hit) {
+      const Rh = R(clamp((HD.tap - HD.bite) / HD.close, 0, 1));
+      if (!D.sparks.length && P.ht < 0.1) {
+        D.sparks = snapSparks(B, Rh.r, s, m);
+        if (D.loops === 0 && !$('#m-heir').hidden) Sound.play('snap', 1);
+      }
+      if (P.ht < SNAP_FX.hit) {
+        paintSnapHit(x, B, Rh, P.ht, s, D.sparks, fdt, m);
+        paintStamp(x, B.x + m * 0.12, B.y - m * 0.12 - m * 0.035 * P.ht, Math.round(m * 0.058), P.ht, 1);
+      }
+    }
+    // water in the air
+    x.fillStyle = 'rgba(228,242,255,0.85)';
+    for (const d of D.drops) {
+      d.vy += 900 * fdt; d.x += d.vx * fdt; d.y += d.vy * fdt;
+      if (d.vy > 0 && d.y > B.y + 4) continue;
+      x.beginPath(); x.arc(d.x, d.y, d.r, 0, TAU); x.fill();
+    }
+    D.drops = D.drops.filter(d => !(d.vy > 0 && d.y > B.y + 4));
+    // the hand: comes in as the ring opens, taps as it closes
+    if (t > HD.bite - 0.1 && t < HD.tap + 0.7) {
+      const u = 54, inK = easeOut(clamp((t - HD.bite + 0.1) / 0.3, 0, 1)), out = clamp((t - HD.tap - 0.35) / 0.35, 0, 1);
+      const press = Math.exp(-Math.pow((t - HD.tap + 0.02) / 0.06, 2));
+      const fx = B.x + r0 * 0.72, fy = B.y + r0 * 0.46;
+      if (P.hit) {
+        const kk = clamp(P.ht / 0.45, 0, 1);
+        x.strokeStyle = `rgba(255,240,210,${(0.75 * (1 - kk)).toFixed(3)})`; x.lineWidth = 1.6;
+        x.beginPath(); x.ellipse(fx, fy, u * (0.12 + 0.5 * kk), u * (0.12 + 0.5 * kk) * 0.7, 0, 0, TAU); x.stroke();
+      }
+      SnapArt.hand(x, fx + u * (0.5 * (1 - inK) + 0.1 * (1 - press)), fy + u * (0.6 * (1 - inK) + 0.16 * (1 - press)), u * (1 - 0.06 * press), -0.45, inK * (1 - out), k);
+    }
+    // a dusk veil falls at the end of each loop and lifts at the start of the next
+    const veil = t > HD.fade ? clamp((t - HD.fade) / 0.4, 0, 1) : clamp(1 - t / 0.35, 0, 1);
+    if (veil > 0) {
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.fillStyle = `rgba(10,16,30,${(veil * 0.85).toFixed(3)})`; x.fillRect(0, 0, x.canvas.width, x.canvas.height);
+    }
+  }
   function openHeirIntro() {
     const st = snapState();
     st.shown = 1; persist();
@@ -2697,9 +2923,7 @@
     }).join('');
     openModal('#m-heir');
     Sound.play('open');
-    const cv = $('#m-heir .hc-demo');
-    if (heirDemo) heirDemo.stop();
-    requestAnimationFrame(() => { heirDemo = SnapArt.demo(cv, { onSnap: first => { if (first && !$('#m-heir').hidden) Sound.play('snap', 1); } }); });
+    heirDemo = heirDemoMake($('#m-heir .hc-demo'));
   }
   $('#heir-go').addEventListener('click', () => closeModal('#m-heir'));
   // (waits for a quiet moment on the water: no menu open, a little after the last one closed, never mid-cast)
@@ -2771,7 +2995,8 @@
     }
     paintBiteMark(x, y, r0 * s, rot, alpha, age, fly);
   }
-  function paintBiteMark(x, y, r, rot, alpha, age, fly) {
+  function paintBiteMark(x, y, r, rot, alpha, age, fly, cx = ctx, dpr = DPR) {
+    const ctx = cx; // (the lake's canvas, or the introduction's)
     if (r < 0.5) return;
     ctx.save();
     ctx.translate(x, y); ctx.rotate(rot);
@@ -2807,7 +3032,7 @@
     ctx.restore();
     // the medallion: polished brass, a darker rim, a bevel catching the light
     ctx.save();
-    ctx.shadowColor = 'rgba(12,8,0,0.28)'; ctx.shadowBlur = r * 0.5 * DPR; ctx.shadowOffsetY = r * 0.12 * DPR;
+    ctx.shadowColor = 'rgba(12,8,0,0.28)'; ctx.shadowBlur = r * 0.5 * dpr; ctx.shadowOffsetY = r * 0.12 * dpr;
     const body = ctx.createRadialGradient(-r * 0.35, -r * 0.42, r * 0.05, 0, 0, r);
     body.addColorStop(0, '#fcf5e2'); body.addColorStop(0.24, '#f3e2b6'); body.addColorStop(0.6, '#e0c07c');
     body.addColorStop(0.87, '#c09852'); body.addColorStop(1, '#977238');
@@ -3217,7 +3442,8 @@
     if (m.id === 'm-intro') { save.intro = true; persist(); unlockAudio(); if (giftWelcome) setTimeout(openNews, 450); else Tides.offer(1100); }
     if (m.id === 'm-new') { save.s2 = true; persist(); unlockAudio(); newsArt.stop(); Tides.offer(1100); }
     if (m.id === 'm-tide') Tides.onClosed();
-    if (m.id === 'm-heir' && heirDemo) { const d = heirDemo; heirDemo = null; setTimeout(() => d.stop(), 320); }
+    // (the loop plays on while the card closes)
+    if (m.id === 'm-heir' && heirDemo) { const d = heirDemo; setTimeout(() => { if (heirDemo === d) heirDemo = null; }, 340); }
     if (m.id === 'm-shop') { updateHUD(); if (revealOpen()) renderRevealActions(); }
     if (m.id === 'm-tank') { Tank.onClosed(); updateHUD(); if (revealOpen()) renderRevealActions(); }
     if (m.id === 'm-book') Badges.onClosed();
@@ -4627,6 +4853,7 @@
     if (Shop.isOpen()) Shop.paint(G.t);
     if (Social.isOpen()) Social.paint(G.t);
     if (mapView.open) mapFrame(rdt);
+    if (heirDemo) heirFrame();
     Tank.frame(rdt);
   }
 

@@ -274,10 +274,15 @@ reaches the screen a frame late, worth another 16 ms.
 
 **Learning it, without a word.** The first time you are on the water with an Heirloom piece on (just
 after buying one, or the next time you open the game if you already have one), a card opens with no
-text at all: a gold medallion with a lightning bolt; a looping picture of a quiet evening, where a
-shadow circles the float, the fish takes it, a gold ring closes on it, a finger taps and the fish is
-yanked out under a "Perfect" stamp; and below it your rod, bobber and line, each lit with its Heirloom
-rank (one to three gold diamonds), so you can see which pieces give you the moment. A gold tick closes
+text at all: a gold medallion with a lightning bolt; a looping picture, close up, of the water you
+are fishing; and below it your rod, bobber and line, each lit with its Heirloom rank (one to three gold
+diamonds), so you can see which pieces give you the moment. The picture is painted with the lake's
+own pictures, not drawn for the card: the map's living picture of this water (on the GPU water, with
+its ripples, the float's dent and the fish's shadow in it), your own rod, line and float in the
+water's light, the brass medallion at the bite, the gold ring, its burst and the "Perfect" stamp. A
+shadow circles the float and noses at it, the fish takes it, the ring closes, a finger taps, and a
+fish of that water (the commonest kind there) is torn out of it nose first, throwing up water, to
+swing wriggling from your rod. The ring closes slower than on the lake, so it can be read. A gold tick closes
 it. Then, at the first bites with Heirloom gear, the lake itself teaches: time slows to a crawl as the
 ring opens (it stays open 1.5 seconds), the edges darken and a hand taps beside the float. Land one
 and the lesson is learned; miss three and it stops, leaving the real thing.
@@ -1773,7 +1778,7 @@ js/
   scenes.js         The six painted, animated waters and each water's light
   water-gl.js       WebGL sky and water, underwater fish shadow, bloom, god rays, haze
   fog-gl.js         WebGL volumetric sea fog (Sirensong Cove, Rich graphics only)
-  snapart.js        The perfect catch's pictures: the tapping hand, and the wordless introduction's loop
+  snapart.js        The perfect catch's tapping hand (the lesson, and the introduction card's loop)
   gear.js           Rod, bobber and line catalogue, and the code that draws and lights bobbers and lines
   rods.js           Rod modelling: materials, baked surfaces, lighting, guides, reels, ornaments, effects
   ui.js             Interface motion: cards glide to new sizes, new sections slide in, panels come and go, places are visited
