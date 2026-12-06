@@ -2074,6 +2074,9 @@
   }
   .mm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .mm-head h3 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 18px; }
+  /* the close button keeps to the panel's corner (.fc-close above), so the header leaves it room: the
+     Decorations panel's space dots and a long title stop short of it rather than running under it */
+  .mm-box > .mm-head { padding-right: 36px; }
   .mm-note { margin: 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
   .mm-tank {
     display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 11px 13px; border: 0; border-radius: 13px; text-align: left;
