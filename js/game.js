@@ -3918,6 +3918,8 @@
      rests meanwhile. */
   const VISTA = { w: 960, h: 600 }; // the view each picture shows, in the game's own units (16:10)
   const mapView = { open: false, cards: [], gl: null, glTried: false, obs: null, acc: 0, built: new Map(), pop: null };
+  // phones and tablets: no hover, and a sheet scrolled only by dragging
+  const TOUCH_UI = window.matchMedia('(hover: none), (pointer: coarse)');
   const LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   const FISH_SVG = '<svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12c2.6-3.6 7.4-4.6 11.2-1.6l3.8-2.6v8.4l-3.8-2.6C10.9 16.6 6.1 15.6 3.5 12z"/><circle cx="7.4" cy="11.4" r=".9"/></svg>';
   const speciesAt = loc => { const out = []; for (const r of RARITY_ORDER) for (const id in (loc.fish[r] || {})) out.push(id); return out; };
@@ -4199,7 +4201,21 @@
     const a = anchor.getBoundingClientRect(), s = sheet.getBoundingClientRect();
     const w = el.offsetWidth, left = clamp(a.left - s.left + sheet.scrollLeft - 6, 10, sheet.clientWidth - w - 10);
     el.style.left = `${left}px`;
-    el.style.top = `${a.bottom - s.top + sheet.scrollTop + 8}px`;
+    let top = a.bottom - s.top + sheet.scrollTop + 8;
+    // On a touchscreen the sheet can't be dragged while the panel is open (a touch anywhere else closes it),
+    // so the panel opens where it is seen whole: above the pill when there's no room below. The last water's
+    // pill sits at the very foot of the sheet, where the panel would otherwise open off the screen.
+    if (TOUCH_UI.matches) {
+      const head = sheet.querySelector(':scope > .sheet-head'), hb = head ? head.getBoundingClientRect().bottom : s.top;
+      const lo = Math.max(s.top, hb, 0) + 8, hi = Math.min(s.bottom, innerHeight) - 10;
+      const below = hi - (a.bottom + 8), above = a.top - 8 - lo, h = el.offsetHeight;
+      if (h > below) {
+        const up = above > below, room = Math.max(up ? above : below, 160);
+        if (h > room) el.style.maxHeight = `${room}px`;
+        if (up) { top = a.top - s.top + sheet.scrollTop - 8 - Math.min(h, room); el.classList.add('up'); }
+      }
+    }
+    el.style.top = `${top}px`;
     el.style.setProperty('--ox', `${Math.round(a.left - s.left - left + a.width / 2)}px`);
     // the fish: caught ones lit, as in the journal; the rest as silhouettes
     const dpr = Math.min(2, window.devicePixelRatio || 1);

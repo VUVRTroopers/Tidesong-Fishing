@@ -1214,6 +1214,11 @@
   .fish-pop.out { animation: fpOut 0.18s ease-in both; }
   @keyframes fpIn { from { opacity: 0; transform: translateY(-6px) scale(0.92); } }
   @keyframes fpOut { to { opacity: 0; transform: translateY(-4px) scale(0.96); } }
+  /* on a touchscreen, opened above the pill when there's no room below it (js/game.js openFishPop) */
+  .fish-pop.up { transform-origin: var(--ox, 30px) 100%; animation-name: fpInUp; }
+  .fish-pop.up.out { animation-name: fpOutUp; }
+  @keyframes fpInUp { from { opacity: 0; transform: translateY(6px) scale(0.92); } }
+  @keyframes fpOutUp { to { opacity: 0; transform: translateY(4px) scale(0.96); } }
   .fp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; margin-bottom: 10px; }
   .fp-head b { font-family: var(--display); font-size: 17px; font-weight: 600; }
   .fp-head span { font-size: 12.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
@@ -1235,7 +1240,7 @@
   .fp-fish.caught:hover { background-color: rgba(255, 255, 255, 0.05); transform: translateY(-1px); }
   .fp-fish.unknown { color: var(--ink-faint); }
   @media (max-width: 600px) { .sheet { padding: 18px 16px 20px; } .vista-title h3 { font-size: 20px; } }
-  @media (prefers-reduced-motion: reduce) { .vista-cv, .place.unlocking .vista-cv { transition: none; } .fish-pop, .vista-badge.new { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .vista-cv, .place.unlocking .vista-cv { transition: none; } .fish-pop, .fish-pop.up, .vista-badge.new { animation: none; } }
 
   /* journal */
   .journal { display: grid; gap: 20px; }
