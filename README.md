@@ -367,6 +367,24 @@ Each water opens at a fishing level and has its own fish, odds, light, sounds an
 frog hopping onto a lily pad, a gull sweeping past, dolphins leaping past the reef, a whale breaching
 under the aurora, a mermaid's tail far out in the moonlight.
 
+- **Dragonmere Sanctum** (level 15): a crimson lake under a great moon, a pagoda on its island, sky
+  lanterns rising out of the water into the night and paper lanterns set adrift on it. Each floating
+  lantern is a paper box open at the top, with a candle inside, on a little wooden raft, drawn in 3D:
+  the paper glows from within, brightest where the flame stands behind it and darker toward its base
+  and corners, with the frame's corner posts and crossbar shadowed through it, a lacquered band at the
+  top whose rim catches the moon, and a painted design (a moon, a lotus or waves) on alternate faces.
+  Seen from the shore you look down into its open top, lit by the candle. Unlike Sirensong's moored
+  floats, the lanterns are adrift: the lake's slow current carries them across, each at its own pace,
+  wandering nearer and farther, and one that drifts into another nudges it, both rocking and turning
+  apart. The flat raft rides the swell smoothly while the tall box on it rocks like a little boat,
+  lagging the water's slope and swinging back past upright. They turn slowly as they go, so their
+  corners come round and each face brightens as it turns toward you. The candle flickers and breathes,
+  leans against the lantern's sway, and now and then lets a spark rise from the open top. Its light
+  spills a warm pool on the water and lays a shimmering column of glints down the lake, with the
+  lantern itself mirrored in it, broken by the ripples. A cast that lands on one strikes it with a
+  soft papery tap: the lantern ducks, tips away from the blow, spins and is pushed off on the current,
+  its candle gutters low and flares back, throwing up sparks, and rings spread from it. A splash,
+  a bite or the bobber landing nearby rocks the lanterns as the ripple passes.
 - **Sirensong Cove** (Series 2, level 20) lies beyond Dragonmere: a hidden cove at moonrise under an
   indigo, violet and rose sky. Sea stacks and a weathered sea arch stand in the water on one side, a
   broken colonnade of white marble is sunk to its knees in the middle distance, and a lighthouse on

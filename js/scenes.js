@@ -532,7 +532,9 @@ const Scenes = (() => {
     } else if (id === 'dragonmere') {
       for (let i = 0; i < n(14); i++) P.list.push({ k: 'lantern', x: rnd() * L.w, y: rnd() * L.horizon, vy: 5 + rnd() * 9, s: 0.5 + rnd() * 0.8, ph: rnd() * TAU, age: 99 });
       for (let i = 0; i < n(18); i++) P.list.push({ k: 'petal', x: rnd() * L.w, y: rnd() * L.h, vy: 10 + rnd() * 14, r: 2 + rnd() * 2.5, ph: rnd() * TAU });
-      for (let i = 0; i < 7; i++) P.fixed.push({ k: 'float', fx: rnd(), fy: 0.06 + rnd() * 0.6, s: 0.6 + rnd() * 0.7, ph: rnd() * TAU });
+      // paper lanterns adrift: each on the current at its own pace, turning its own way, with its own painted design
+      for (let i = 0; i < 7; i++) P.fixed.push({ k: 'float', fx: rnd(), fy: 0.06 + rnd() * 0.58, s: 0.6 + rnd() * 0.7, ph: rnd() * TAU, vx: 0.003 + rnd() * 0.004, spin: (rnd() < 0.5 ? -1 : 1) * (0.08 + rnd() * 0.14), motif: Math.floor(rnd() * 3) });
+      P.fixed.sort((a, b) => a.fy - b.fy);
     } else if (id === 'sirensong') {
       // sparks of living light in the tide, a few moonlit wisps of cloud, glass floats adrift from old nets
       for (let i = 0; i < n(70); i++) P.list.push({ k: 'glim', x: rnd() * L.w, fy: Math.pow(rnd(), 0.8), ph: rnd() * TAU, sp: 0.6 + rnd() * 1.4, vx: (rnd() - 0.5) * 6 });
@@ -609,10 +611,18 @@ const Scenes = (() => {
     }
     for (const f of P.fixed) if (f.k === 'floe') { f.fx += f.vx * dt; if (f.fx < -0.15) f.fx = 1.15; if (f.fx > 1.15) f.fx = -0.15; }
     if (cur.id === 'sirensong') {
-      lastT = t; lastL = L;
+      if (!inVista) { lastT = t; lastL = L; }
       const h = Math.min(dt, 0.05);
       for (const f of P.fixed) if (f.k === 'glassfloat') gfStep(f, L, t, h);
       gfWaves(P, L, t);
+    } else if (cur.id === 'dragonmere') {
+      if (!inVista) { lastT = t; lastL = L; }
+      const h = Math.min(dt, 0.05);
+      for (const f of P.fixed) if (f.k === 'float') lnStep(f, L, t, h);
+      lnBump(P, L, t, h);
+      gfWaves(P, L, t);
+      // (nearer lanterns draw over farther ones as they wander)
+      P.fixed.sort((a, b) => a.fy - b.fy);
     }
   }
 
@@ -969,7 +979,7 @@ const Scenes = (() => {
   /* A ripple spreading from (x, y): it rocks each float as it passes. */
   function disturb(x, y, a = 1) {
     const P = cur.parts;
-    if (!P || cur.id !== 'sirensong') return;
+    if (!P || (cur.id !== 'sirensong' && cur.id !== 'dragonmere')) return;
     (P.waves || (P.waves = [])).push({ x, y, a, t0: lastT, r: 0 });
   }
   let lastT = 0, lastL = null;
@@ -979,10 +989,11 @@ const Scenes = (() => {
     for (const w of P.waves) {
       const r0 = w.r, r1 = (w.r = Math.max(0, t - w.t0) * sp), reach = L.m * (0.12 + 0.12 * w.a);
       for (const f of P.fixed) {
-        if (f.k !== 'glassfloat') continue;
-        const g = gfGeo(f, L, t), d = Math.hypot(g.x - w.x, (g.yw - w.y) / 0.32);
+        if (f.k !== 'glassfloat' && f.k !== 'float') continue;
+        const g = f.k === 'float' ? lnGeo(f, L, t) : gfGeo(f, L, t), d = Math.hypot(g.x - w.x, (g.yw - w.y) / 0.32);
         if (d <= r0 || d > r1 || d > reach) continue;
         const k = w.a * Math.pow(1 - d / reach, 2), B = g.B;
+        if (f.k === 'float') { lnWave(f, g, w, k); continue; }
         B.vh += 2.2 * k; B.vro -= Math.sign(g.x - w.x) * 1.5 * k; B.vpi += Math.sign(g.yw - w.y) * 1.1 * k;
         B.rings.push({ t: 0, a: Math.min(1, k) * 0.7 });
       }
@@ -1170,6 +1181,267 @@ const Scenes = (() => {
     if (tw > 0.7) glow(ctx, '240,240,255', x - R * 0.38, g.cy - R * 0.45, R * 0.9, (tw - 0.7) * 1.2);
   }
 
+  /* ================= Dragonmere's floating lanterns =================
+     Paper lanterns set adrift on the crimson lake: a paper box open at the top, a candle inside, on a little
+     wooden raft. They live differently from Sirensong's moored glass floats:
+     - Adrift, not moored: the lake's slow current carries them across, each at its own pace, wandering a little
+       nearer and farther. One that drifts into another nudges it, and both rock and turn apart.
+     - The flat raft rides the swell smoothly, without bobbing, but the tall box on it rocks like a little boat:
+       it lags the water's slope and swings back past upright before it settles, the top swaying more than the base.
+     - They turn slowly as they go, so their corners come round and each face brightens as it turns toward you.
+     - The candle lives: it flickers and breathes, leans against the lantern's sway, gutters when the lantern is
+       struck and flares back, and now and then lets a spark rise out of the open top.
+     - Their light is the heart of them: it glows through the paper (brightest where the flame stands behind
+       it, darker toward the base, the frame's shadow across it), fills the open top, spills a warm pool on the
+       water and lays a shimmering column down the lake, with the lantern itself mirrored in it, broken by the
+       ripples. A bobber that strikes one tips it away, spins it and pushes it off on the current; a splash
+       nearby rocks it as the ripple passes. Each is drawn as a box in 3D (raft, four paper faces, the open top)
+       into its own small picture, which also makes its reflection. */
+  const LN = { U: 16, hw: 0.5, y0: 0.08, y1: 1.3, rw: 0.66, r0: -0.12 };
+  // the swell under a lantern (the lake is calmer than the cove), in lantern units: height, and slopes
+  function lnSea(f, x, y0, t) {
+    const ph = 0.7 * t - 0.03 * y0 - 0.003 * x, c1 = 1.3 * t + 0.04 * x + f.ph * 3, c2 = 3.4 * t - 0.025 * x + f.ph * 5;
+    return { h: 0.07 * Math.sin(ph) + 0.03 * Math.sin(c1) + 0.02 * Math.sin(c2), roll: 0.045 * Math.cos(c1) + 0.02 * Math.cos(c2 + 1.1), pitch: 0.05 * Math.cos(ph) };
+  }
+  function lnState(f) {
+    return f.b || (f.b = { h: 0, vh: 0, ro: 0, vro: 0, pi: 0, vpi: 0, yaw: f.ph * 3, vyaw: f.spin, vdx: 0, vdy: 0, gut: 0, lean: 0, vlean: 0, fl: 1, sparks: [], sparkT: 1 + (f.ph % 1) * 4, rings: [], touch: new Set(), img: null });
+  }
+  // where a lantern is: its rest point, scale, size, the water's line under it, how it rides, and the look down at it
+  function lnGeo(f, L, t) {
+    const wh = L.h - L.horizon, y0 = L.horizon + Math.pow(f.fy, 1.25) * wh, persp = 0.35 + (y0 - L.horizon) / wh;
+    const s = f.s * persp * (L.m / 600), u = LN.U * s, B = lnState(f), x = f.fx * L.w;
+    const sea = lnSea(f, x, y0, t), yw = y0 - sea.h * u * 0.6, a = Math.atan((y0 - L.horizon) / (L.h * 1.1));
+    const lift = clamp(B.h - sea.h, -0.45, 0.3) * u * 0.9;
+    return { x, y0, s, u, yw, oy: yw - lift, sea, B, a, top: yw - lift - LN.y1 * u * Math.cos(a) };
+  }
+  function lnSpark(B, n, hot = 0) {
+    for (let i = 0; i < n; i++) B.sparks.push({ x: (Math.random() - 0.5) * 0.45, y: LN.y1 + 0.05, vx: (Math.random() - 0.5) * (0.25 + hot), vy: 0.45 + Math.random() * 0.5 + hot * 0.6, t: 0, life: 1.1 + Math.random() * 1.1, ph: Math.random() * TAU, r: 0.05 + Math.random() * 0.05 });
+  }
+  function lnStep(f, L, t, dt) {
+    const g = lnGeo(f, L, t), B = g.B, sea = g.sea;
+    // (a couple of small steps keep the springs steady at any frame rate)
+    const n = dt > 0.02 ? 2 : 1, h = dt / n;
+    for (let i = 0; i < n; i++) {
+      // the raft rides the swell smoothly; the box on it rocks slowly, lagging the slope and swinging past upright
+      B.vh += (12 * (sea.h - B.h) - 6.6 * B.vh) * h; B.h += B.vh * h;
+      B.vro += (5 * (sea.roll - B.ro) - 0.8 * B.vro) * h; B.ro += B.vro * h;
+      B.vpi += (5 * (sea.pitch - B.pi) - 0.8 * B.vpi) * h; B.pi += B.vpi * h;
+      // the flame leans against the sway and the push, and swings back
+      B.vlean += (40 * (clamp(B.vro * 0.45 - B.vdx * 25, -0.6, 0.6) - B.lean) - 6 * B.vlean) * h; B.lean += B.vlean * h;
+    }
+    // turning slowly as it drifts; a knock's spin dies away in the water
+    B.vyaw += (f.spin * (0.6 + 0.4 * Math.sin(0.07 * t + f.ph * 2)) - B.vyaw) * Math.min(1, dt * 0.6);
+    B.yaw += B.vyaw * dt;
+    // carried on the current; a push dies away
+    const damp = Math.exp(-dt * 0.9);
+    B.vdx *= damp; B.vdy *= damp;
+    f.fx += (f.vx + B.vdx) * dt;
+    f.fy = clamp(f.fy + (0.003 * Math.sin(0.05 * t + f.ph * 4) + B.vdy) * dt, 0.05, 0.64);
+    if (f.fx > 1.1) { f.fx = -0.1; B.vdx = 0; } else if (f.fx < -0.12) { f.fx = 1.08; B.vdx = 0; }
+    // the candle: flicker and breath; struck, it gutters low, then flares back
+    B.gut = Math.max(0, B.gut - dt * 0.8);
+    const e = 1 - B.gut, flick = 0.05 * Math.sin(t * 9.1 + f.ph) + 0.04 * Math.sin(t * 13.7 + f.ph * 2) + 0.03 * Math.sin(t * 23.3 + f.ph * 3) + 0.05 * Math.sin(t * 0.9 + f.ph);
+    B.fl = (1 + flick + B.gut * 0.25 * Math.sin(t * 31 + f.ph)) * (B.gut > 0 ? 0.3 + 0.7 * smooth(Math.min(1, e * 1.5)) + 0.3 * Math.sin(Math.PI * clamp01((e - 0.45) / 0.55)) : 1);
+    // sparks now and then from the open top
+    B.sparkT -= dt;
+    if (B.sparkT <= 0) { lnSpark(B, 1); B.sparkT = 2.5 + Math.random() * 5; }
+    for (const s of B.sparks) { s.t += dt; s.y += s.vy * dt; s.vy *= Math.exp(-dt * 0.6); s.x += (s.vx + Math.sin(t * 2.2 + s.ph) * 0.12) * dt; }
+    if (B.sparks.length) B.sparks = B.sparks.filter(s => s.t < s.life);
+    for (const r of B.rings) r.t += dt;
+    if (B.rings.length && B.rings[0].t > 2) B.rings.shift();
+  }
+  /* Lanterns that drift together nudge each other: they ease apart, and rock and turn at the touch. */
+  function lnBump(P, L, t, dt) {
+    const fl = P.fixed.filter(f => f.k === 'float'), G = fl.map(f => lnGeo(f, L, t));
+    for (let i = 0; i < fl.length; i++) for (let j = i + 1; j < fl.length; j++) {
+      const a = G[i], b = G[j], dx = b.x - a.x, dy = (b.yw - a.yw) / 0.35, d = Math.hypot(dx, dy), r = (a.u + b.u) * 0.72;
+      const was = a.B.touch.has(fl[j]);
+      if (d >= r) { if (was && d > r * 1.15) { a.B.touch.delete(fl[j]); b.B.touch.delete(fl[i]); } continue; }
+      const nx = d > 0.01 ? dx / d : 1, ny = d > 0.01 ? dy / d : 0, k = 0.09 * (1 - d / r) * dt;
+      a.B.vdx -= nx * k; b.B.vdx += nx * k; a.B.vdy -= ny * k * 0.25; b.B.vdy += ny * k * 0.25;
+      if (!was) {
+        a.B.touch.add(fl[j]); b.B.touch.add(fl[i]);
+        a.B.vro -= nx * 0.35; b.B.vro += nx * 0.35; a.B.vyaw -= 0.3 * Math.sign(ny || 1); b.B.vyaw += 0.3 * Math.sign(ny || 1);
+        a.B.rings.push({ t: 0, a: 0.4 }); b.B.rings.push({ t: 0, a: 0.4 });
+      }
+    }
+  }
+  /* Something struck it (at screen x ax): it dips, tips away from the blow and rocks, spins, is pushed off on the
+     current, and its candle gutters and flares, throwing up a few sparks. */
+  function lnKnock(f, a, ax, L, t) {
+    const g = lnGeo(f, L, t), B = g.B, side = ax === undefined ? (Math.random() < 0.5 ? -1 : 1) : clamp((g.x - ax) / Math.max(1, g.u * 0.5), -1, 1) || 1;
+    B.vh -= 2.4 * a; B.vro += side * 0.95 * a; B.vpi += 0.55 * a; B.vyaw += side * 1.5 * a + (Math.random() - 0.5) * 0.6;
+    B.vdx += side * 0.02 * a; B.vdy += (Math.random() - 0.5) * 0.01 * a;
+    B.gut = Math.min(1, B.gut + 0.85 * a);
+    lnSpark(B, 3 + Math.round(Math.random() * 3), 0.6);
+    B.rings.push({ t: 0, a: Math.min(1, a) }, { t: -0.3, a: Math.min(1, a) * 0.6 });
+  }
+  // as a ripple passes: lifted, rocked away from where it came from
+  function lnWave(f, g, w, k) {
+    const B = g.B;
+    B.vh += 1.3 * k; B.vro += Math.sign(g.x - w.x) * 0.6 * k; B.vpi += Math.sign(g.yw - w.y) * 0.35 * k;
+    B.rings.push({ t: 0, a: Math.min(1, k) * 0.6 });
+  }
+
+  /* Paint one lantern into its picture: the raft, the paper faces turned toward you, the glowing open top, and
+     what sinks below the water tinted by it. k: device pixels per CSS pixel. */
+  function lnPaint(f, g, t, k) {
+    const B = g.B, u = g.u * k, Wd = Math.ceil(3.2 * u) + 4, Hd = Math.ceil(2.45 * u) + 4, ox = Wd / 2, oy = Math.ceil(1.78 * u) + 2;
+    let I = B.img;
+    if (!I || I.W !== Wd || I.H !== Hd) {
+      const cv = document.createElement('canvas'); cv.width = Wd; cv.height = Hd;
+      I = B.img = { W: Wd, H: Hd, ox, oy, cv, x: cv.getContext('2d') };
+    }
+    const x = I.x, ca = Math.cos(g.a), sa = Math.sin(g.a), lift = (g.yw - g.oy) * k, fl = B.fl;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+    x.clearRect(0, 0, Wd, Hd);
+    // the lantern's frame: its roll (across), pitch (toward you) and turn
+    const M = m3(m3(rz3(-B.ro), rx3(B.pi)), ry3(B.yaw));
+    const P = (px, py, pz) => { const wx = M[0] * px + M[1] * py + M[2] * pz, wy = M[3] * px + M[4] * py + M[5] * pz, wz = M[6] * px + M[7] * py + M[8] * pz; return [ox + wx * u, oy - lift - (wy * ca - wz * sa) * u]; };
+    const vis = (nx, ny, nz) => (M[3] * nx + M[4] * ny + M[5] * nz) * sa + (M[6] * nx + M[7] * ny + M[8] * nz) * ca;
+    // a face as a unit square: (0,0) its bottom-left, (1,0) bottom-right, (0,1) top-left
+    const onFace = (p0, p1, p3) => x.setTransform(p1[0] - p0[0], p1[1] - p0[1], p3[0] - p0[0], p3[1] - p0[1], p0[0], p0[1]);
+    const sides = (hw, y0, y1) => [
+      { n: [0, 0, 1], q: [[-hw, y0, hw], [hw, y0, hw], [-hw, y1, hw]], ux: 1 },
+      { n: [1, 0, 0], q: [[hw, y0, hw], [hw, y0, -hw], [hw, y1, hw]], ux: 0 },
+      { n: [0, 0, -1], q: [[hw, y0, -hw], [-hw, y0, -hw], [hw, y1, -hw]], ux: -1 },
+      { n: [-1, 0, 0], q: [[-hw, y0, -hw], [-hw, y0, hw], [-hw, y1, -hw]], ux: 0 },
+    ];
+    const mix = (A, Bc, q) => `rgb(${Math.round(A[0] + (Bc[0] - A[0]) * q)},${Math.round(A[1] + (Bc[1] - A[1]) * q)},${Math.round(A[2] + (Bc[2] - A[2]) * q)})`;
+    // the raft: dark wood, moonlit along its top edge
+    const rw = LN.rw, r0 = LN.r0, r1 = LN.y0;
+    for (const F of sides(rw, r0, r1)) {
+      const v = vis(...F.n); if (v <= 0.01) continue;
+      onFace(P(...F.q[0]), P(...F.q[1]), P(...F.q[2]));
+      x.fillStyle = mix([28, 10, 10], [96, 42, 30], 0.25 + 0.45 * v); x.fillRect(0, 0, 1, 1);
+      x.fillStyle = `rgba(255,170,120,${0.28 * v})`; x.fillRect(0, 0.78, 1, 0.22);
+    }
+    if (vis(0, 1, 0) > 0.01) {
+      onFace(P(-rw, r1, rw), P(rw, r1, rw), P(-rw, r1, -rw));
+      x.fillStyle = mix([40, 15, 12], [120, 52, 32], 0.4); x.fillRect(0, 0, 1, 1);
+      // the candle's light falling on the raft around the paper
+      const gr = x.createRadialGradient(0.5, 0.5, 0.2, 0.5, 0.5, 0.75);
+      gr.addColorStop(0, `rgba(255,180,110,${0.55 * fl})`); gr.addColorStop(1, 'rgba(255,150,90,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 1, 1);
+    }
+    // the paper, lit from within
+    const hw = LN.hw, y0 = LN.y0, y1 = LN.y1, motif = f.motif;
+    sides(hw, y0, y1).forEach((F, i) => {
+      const v = vis(...F.n); if (v <= 0.01) return;
+      onFace(P(...F.q[0]), P(...F.q[1]), P(...F.q[2]));
+      const lum = clamp01(fl * (0.6 + 0.4 * v));
+      x.fillStyle = mix([92, 26, 22], [246, 160, 92], lum); x.fillRect(0, 0, 1, 1);
+      // the flame's hot spot behind the paper, swaying with its lean
+      const hx = 0.5 + B.lean * F.ux * 0.45, hot = 0.45 + 0.55 * v;
+      const gr = x.createRadialGradient(hx, 0.42, 0, hx, 0.42, 0.62);
+      gr.addColorStop(0, `rgba(255,250,228,${clamp01(0.95 * fl * hot)})`); gr.addColorStop(0.4, `rgba(255,218,150,${clamp01(0.6 * fl * hot)})`); gr.addColorStop(1, 'rgba(255,190,120,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 1, 1);
+      // darker toward the base and the corners
+      let lgr = x.createLinearGradient(0, 0, 0, 0.4); lgr.addColorStop(0, 'rgba(70,18,14,0.42)'); lgr.addColorStop(1, 'rgba(70,18,14,0)');
+      x.fillStyle = lgr; x.fillRect(0, 0, 1, 1);
+      lgr = x.createLinearGradient(0, 0, 1, 0); lgr.addColorStop(0, 'rgba(90,24,18,0.3)'); lgr.addColorStop(0.18, 'rgba(90,24,18,0)'); lgr.addColorStop(0.82, 'rgba(90,24,18,0)'); lgr.addColorStop(1, 'rgba(90,24,18,0.3)');
+      x.fillStyle = lgr; x.fillRect(0, 0, 1, 1);
+      // a painted design on every other face, its ink shadowed through the paper
+      if (i % 2 === 0) {
+        x.strokeStyle = x.fillStyle = `rgba(130,30,26,${0.34 * (0.5 + 0.5 * lum)})`; x.lineWidth = 0.055;
+        x.beginPath();
+        if (motif === 0) { x.arc(0.5, 0.48, 0.2, 0, TAU); x.stroke(); x.beginPath(); x.arc(0.5, 0.48, 0.07, 0, TAU); x.fill(); }
+        else if (motif === 1) { for (const d of [-1, 0, 1]) { x.beginPath(); x.ellipse(0.5 + d * 0.13, 0.42 + Math.abs(d) * -0.03, 0.07, 0.17, d * 0.5, 0, TAU); x.fill(); } }
+        else { for (const yy of [0.36, 0.54]) { x.beginPath(); x.arc(0.5, yy, 0.2, Math.PI * 0.05, Math.PI * 0.95); x.stroke(); } x.beginPath(); x.arc(0.5, 0.36, 0.09, Math.PI * 0.05, Math.PI * 0.95); x.stroke(); }
+      }
+      // the frame: corner posts, a rail at the foot, and a crossbar's shadow through the paper
+      x.fillStyle = 'rgba(52,16,14,0.92)';
+      x.fillRect(0, 0, 0.07, 1); x.fillRect(0.93, 0, 0.07, 1); x.fillRect(0, 0, 1, 0.06);
+      x.fillStyle = 'rgba(110,34,24,0.32)'; x.fillRect(0.07, 0.3, 0.86, 0.03);
+      // the lacquered band at the top, its rim catching the moon
+      x.fillStyle = mix([110, 24, 22], [214, 70, 58], 0.35 + 0.5 * v); x.fillRect(0, 0.87, 1, 0.13);
+      x.fillStyle = 'rgba(255,190,160,0.45)'; x.fillRect(0, 0.975, 1, 0.025);
+    });
+    // the open top: the inside lit by the candle, the flame's tip at its heart
+    const vt = vis(0, 1, 0);
+    if (vt > 0.02) {
+      onFace(P(-hw, y1, hw), P(hw, y1, hw), P(-hw, y1, -hw));
+      x.fillStyle = 'rgb(96,26,22)'; x.fillRect(0, 0, 1, 1);
+      const cx = 0.5 + B.lean * 0.25, gr = x.createRadialGradient(cx, 0.5, 0, cx, 0.5, 0.5);
+      gr.addColorStop(0, `rgba(255,250,225,${clamp01(fl)})`); gr.addColorStop(0.35, `rgba(255,200,120,${clamp01(0.85 * fl)})`); gr.addColorStop(1, 'rgba(190,70,40,0.2)');
+      x.fillStyle = gr; x.fillRect(0.06, 0.06, 0.88, 0.88);
+      x.fillStyle = 'rgba(70,16,14,0.95)';
+      x.fillRect(0, 0, 1, 0.06); x.fillRect(0, 0.94, 1, 0.06); x.fillRect(0, 0, 0.06, 1); x.fillRect(0.94, 0, 0.06, 1);
+    }
+    // below the water line: seen dimly through the lake
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalCompositeOperation = 'source-atop';
+    x.fillStyle = 'rgba(46,10,38,0.68)'; x.fillRect(0, oy, Wd, Hd - oy);
+    x.globalCompositeOperation = 'source-over';
+    return I;
+  }
+  function drawLantern(ctx, f, L, t) {
+    const B = lnState(f), g = lnGeo(f, L, t), u = g.u, x = g.x, yw = g.yw, fl = B.fl;
+    const k = Math.max(1, Math.min(2, ctx.getTransform().a || 1));
+    // (slow devices: each lantern is repainted every other frame)
+    if (!B.img || !lite || (B.flip = !B.flip)) lnPaint(f, g, t, k);
+    const I = B.img, sw = I.W / k, left = x - I.ox / k, top = yw - I.oy / k, sq = 0.2 + 0.22 * Math.min(1, (g.y0 - L.horizon) / (L.h - L.horizon));
+    // the warm pool of its light on the water
+    glow(ctx, '255,165,85', x, yw + u * 0.35, u * 3.4, 0.32 * fl);
+    // its light laid down the lake: a column of glints that waver and break with the ripples
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    // (slow devices: fewer glints, fewer slices of the reflection, one halo)
+    const n = lite ? 5 : 7, hh = Math.max(1, u * 0.07);
+    for (let i = 0; i < n; i++) {
+      const yy = yw + u * (0.3 + i * 0.42), w = u * (0.55 - 0.04 * i) * (0.75 + 0.25 * Math.sin(t * 1.9 + i * 2.1 + f.ph));
+      const off = Math.sin(t * 1.2 + i * 0.9 + f.ph * 2) * u * 0.12 * (1 + i * 0.25);
+      const al = fl * 0.4 * Math.pow(1 - i / (n + 0.5), 1.3) * (0.55 + 0.45 * Math.sin(t * 2.4 + i * 1.7 + f.ph));
+      if (al < 0.02) continue;
+      ctx.fillStyle = `rgba(255,186,118,${al})`;
+      if (Math.sin(t * 0.8 + i * 1.3 + f.ph) > 0.3) {
+        const gap = w * (0.25 + 0.15 * Math.sin(t * 1.3 + i));
+        ctx.fillRect(x + off - w, yy, w - gap / 2, hh); ctx.fillRect(x + off + gap / 2, yy, w - gap / 2, hh);
+      } else ctx.fillRect(x + off - w, yy, w * 2, hh);
+    }
+    ctx.restore();
+    // the lantern itself mirrored in the water, broken by the waves
+    const wl = I.oy, ns = lite ? 3 : 6;
+    ctx.save();
+    ctx.translate(0, 2 * yw); ctx.scale(1, -1);
+    for (let i = 0; i < ns; i++) {
+      const s0 = Math.max(0, wl - (wl / ns) * (i + 1)), s1 = Math.max(0, wl - (wl / ns) * i);
+      if (s1 - s0 < 0.5) continue;
+      const off = Math.sin(t * 2.1 + i * 1.3 + x * 0.05) * u * 0.16 * (i + 1) / ns;
+      ctx.globalAlpha = 0.34 * (1 - i / (ns + 1));
+      ctx.drawImage(I.cv, 0, s0, I.W, s1 - s0, left + off, top + s0 / k, sw, (s1 - s0) / k);
+    }
+    ctx.restore();
+    // the lantern
+    ctx.drawImage(I.cv, 0, 0, I.W, I.H, left, top, sw, I.H / k);
+    // its glow in the night air, swaying with the flame
+    const cy = g.oy - u * 0.72 * Math.cos(g.a), lx = x + B.lean * u * 0.15 + Math.sin(B.ro) * u * 0.6;
+    glow(ctx, '255,200,120', lx, cy, u * 1.35, 0.42 * fl);
+    if (!lite) glow(ctx, '255,170,90', lx, cy, u * 2.6, 0.16 * fl);
+    // the water lapping at the raft, and rings it sheds as it rocks or is struck
+    const rho = u * LN.rw * 1.15;
+    ctx.lineWidth = Math.max(0.6, u * 0.05);
+    ctx.strokeStyle = `rgba(255,196,150,${0.13 * Math.min(1.2, fl)})`;
+    ctx.beginPath(); ctx.ellipse(x, yw, rho, rho * sq + 0.5, 0, 0.08 * Math.PI, 0.92 * Math.PI); ctx.stroke();
+    for (const r of B.rings) {
+      if (r.t <= 0) continue;
+      const q = r.t / 2, rr = rho + u * 2.6 * (1 - Math.pow(1 - q, 2));
+      ctx.strokeStyle = `rgba(255,190,150,${0.34 * r.a * Math.pow(1 - q, 1.5)})`;
+      ctx.lineWidth = Math.max(0.6, u * 0.045 * (1 - q * 0.5));
+      ctx.beginPath(); ctx.ellipse(x, yw, rr, rr * sq, 0, 0, TAU); ctx.stroke();
+    }
+    // sparks rising from the open top, fading as they cool
+    if (B.sparks.length) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const s of B.sparks) {
+        const q = s.t / s.life, a = (q < 0.15 ? q / 0.15 : 1) * Math.pow(1 - q, 1.4);
+        const sx = x + (s.x + Math.sin(B.ro) * LN.y1) * u, sy = g.oy - s.y * u * Math.cos(g.a);
+        glow(ctx, '255,170,90', sx, sy, u * s.r * 5, a * 0.5);
+        glow(ctx, '255,240,200', sx, sy, u * s.r * 1.6, a);
+      }
+      ctx.restore();
+    }
+  }
+
   /* What floats or stands on the water where a cast could strike it: its footprint on the water (an ellipse
      around x, y), the height it stands to, and what it is made of. Positions include any bob from a knock. */
   const knockDip = (f, t) => { const e = t - (f.hitT ?? -99); return e > 0 && e < 3 ? Math.sin(e * 13) * Math.exp(-e * 3) * (f.hitA || 1) : 0; };
@@ -1180,7 +1452,10 @@ const Scenes = (() => {
       const y = L.horizon + Math.pow(f.fy, 1.25) * wh, persp = 0.35 + (y - L.horizon) / wh, x = f.fx * L.w, s = f.s * persp * (L.m / 600), d = knockDip(f, t);
       if (f.k === 'pad') out.push({ f, kind: 'leaf', x, y: y + d * 2.5 * s, rx: 22 * s, ry: 22 * s * 0.38, top: y + d * 2.5 * s, s });
       else if (f.k === 'floe') out.push({ f, kind: 'ice', x: x + s, y: y + 2 * s, rx: 45 * s, ry: 8 * s, top: y - 5 * s + d * 2 * s, s });
-      else if (f.k === 'float') out.push({ f, kind: 'paper', x, y, rx: 11 * s, ry: 5 * s, top: y - 16 * s + d * 3 * s, s });
+      else if (f.k === 'float') {
+        const g = lnGeo(f, L, t);
+        out.push({ f, kind: 'paper', x: g.x, y: g.yw, rx: g.u * 0.8, ry: Math.max(g.u * 0.3, 4), top: g.top, s: g.s, body: { x: g.x, y: (g.top + g.oy) / 2, r: Math.max(g.u * 0.85, 12) } });
+      }
       else if (f.k === 'post') { const ph = L.m / 600 * f.s; out.push({ f, kind: 'wood', x, y, rx: 8 * ph, ry: 5 * ph, top: y - 50 * ph, post: true, s: ph }); }
       else if (f.k === 'glassfloat') {
         const g = gfGeo(f, L, t);
@@ -1190,7 +1465,11 @@ const Scenes = (() => {
     return out;
   }
   /* Something struck it: it dips, rocks and settles. */
-  function knock(f, t, a = 1, at) { f.hitT = t; f.hitA = a; if (f.k === 'glassfloat' && lastL) gfKnock(f, a, at, lastL, t); }
+  function knock(f, t, a = 1, at) {
+    f.hitT = t; f.hitA = a;
+    if (f.k === 'glassfloat' && lastL) gfKnock(f, a, at, lastL, t);
+    else if (f.k === 'float' && lastL) lnKnock(f, a, at, lastL, t);
+  }
 
   /* Lily pad positions (for the frog). */
   function pads(L) {
@@ -1344,14 +1623,7 @@ const Scenes = (() => {
       } else if (f.k === 'glassfloat') {
         drawGlassFloat(ctx, f, L, t);
       } else if (f.k === 'float') {
-        const bob = Math.sin(t * 1.1 + f.ph) * 1.5;
-        glow(ctx, '255,170,90', x, y + 6 * s, 50 * s, 0.35);
-        ctx.fillStyle = 'rgba(255,170,100,0.22)';
-        for (let i = 0; i < 4; i++) ctx.fillRect(x - (12 - i * 2) * s, y + (6 + i * 6) * s, (24 - i * 4) * s, 1.3);
-        ctx.fillStyle = '#5a1a1e'; ctx.fillRect(x - 9 * s, y - 2 * s + bob, 18 * s, 4 * s);
-        ctx.fillStyle = '#ffcf8a'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - 7 * s, y - 16 * s + bob, 14 * s, 14 * s, 3 * s) : ctx.rect(x - 7 * s, y - 16 * s + bob, 14 * s, 14 * s); ctx.fill();
-        ctx.fillStyle = '#d2483f'; ctx.fillRect(x - 7 * s, y - 16 * s + bob, 14 * s, 3 * s);
-        glow(ctx, '255,200,120', x, y - 9 * s + bob, 22 * s, 0.6);
+        drawLantern(ctx, f, L, t);
       }
     }
   }
@@ -1457,6 +1729,7 @@ const Scenes = (() => {
     layout, ensure, update, vista, renderDyn, glMeta, lighting, pads, obstacles, knock, disturb, drawSurface,
     set lite(v) { lite = !!v; }, get lite() { return lite; },
     _cloudSprite: (seed, w) => cloudSprite(seed, w),
+    _lanterns: () => (cur.parts ? cur.parts.fixed : []).filter(f => f.k === 'float').map(f => ({ id: f.ph, fx: f.fx, fy: f.fy, ...(f.b ? { ro: f.b.ro, pi: f.b.pi, yaw: f.b.yaw, vyaw: f.b.vyaw, h: f.b.h, fl: f.b.fl, gut: f.b.gut, vdx: f.b.vdx, vdy: f.b.vdy, touch: f.b.touch.size } : {}) })),
     drawBack(ctx, L, t) { ctx.drawImage(cur.bg, 0, 0, L.w, L.h); drawSky(ctx, L, t); drawWater(ctx, L, t); drawSurface(ctx, L, t); },
     drawFront, drawAir,
     palette: id => PAL[id],
