@@ -758,7 +758,42 @@ const Tank = (() => {
     return true;
   }
   // where a lily stands in the tank on screen
-  const lilyBase = L => { const x = sc.ix0 + sc.iw * L.x; return { x, y: floorAt(x) + U * 0.4 }; };
+  const lilyBase = L => { const x = lilyX(L); return { x, y: floorAt(x) + U * 0.4 }; };
+  /* A lily stands where it was planted, unless a decoration now stands on that sand (one placed since,
+     or the same tanks laid out afresh on a friend's screen): then on the nearest clear sand beside it,
+     clear of other lilies too, so it is never painted over a decoration nor lost behind one. Worked out
+     again whenever the tank's decorations, size or lilies change. */
+  let spotFor = null, spots = new Map();
+  function lilyX(L) {
+    const mine = lilies().filter(q => q.t === here).sort((a, b) => a.id - b.id);
+    const key = `${here}|${sc.W}|${sc.H}|${mine.map(q => `${q.id}:${q.x}`).join(',')}`;
+    if (!spotFor || spotFor.sc !== sc || spotFor.decos !== sc.decos || spotFor.key !== key) {
+      spotFor = { sc, decos: sc.decos, key };
+      spots = new Map();
+      const s = lilySize(), lo = sc.ix0 + sc.iw * 0.08, hi = sc.ix1 - sc.iw * 0.08, step = sc.iw * 0.01, taken = [];
+      // how far a lily standing at x would reach into a decoration's sand, or another lily's
+      const clash = x => {
+        let o = 0;
+        for (const d of sc.decos || []) o += Math.max(0, d.D.w * d.k * 0.5 + s * 3 - Math.abs(x - d.x)) * 2;
+        for (const t of taken) o += Math.max(0, s * 5 - Math.abs(x - t));
+        return o;
+      };
+      for (const q of mine) {
+        const x0 = clamp(sc.ix0 + sc.iw * q.x, lo, hi);
+        let best = null;
+        for (let n = 0; n <= 200; n++) {
+          const x = x0 + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * step;
+          if (x < lo || x > hi) continue;
+          const c = clash(x), score = c + Math.abs(x - x0) * 0.02;
+          if (!best || score < best.score) best = { x, score };
+          if (c === 0) break;
+        }
+        spots.set(q.id, best ? best.x : x0);
+        taken.push(best ? best.x : x0);
+      }
+    }
+    return spots.has(L.id) ? spots.get(L.id) : sc.ix0 + sc.iw * L.x;
+  }
   const lilySize = () => U * (TSCALE[sc.id] || 1) * 0.95;
   const lilyTop = L => { const b = lilyBase(L), s = lilySize(); return { x: b.x + Math.sin(T * 0.9 + L.id) * s * 0.25, y: b.y - s * 7.5 }; };
   const lilyHere = uid => { const L = lilyOf(uid); return L && !L.res && L.t === here && sc ? L : null; };
@@ -929,11 +964,11 @@ const Tank = (() => {
      earlier one would keep the lily unborn (and invisible) for as long as the tank had been open then. */
   const sprouts = new Map();
   const HATCH = { close: 0.9, rise: 1.1, crack: 0.55, fade: 1.6, wilt: 2.2 };
-  function drawLilies() {
-    if (!sc) return;
+  // the lilies on the sand, each to be drawn in its place among the decorations (nearer over farther)
+  const lilyLayers = () => (sc ? lilies().filter(L => L.t === here).map(L => ({ y: lilyBase(L).y, draw: () => drawLily(L) })) : []);
+  function drawLily(L) {
     const s = lilySize(), now = Date.now();
-    for (const L of lilies()) {
-      if (L.t !== here) continue;
+    {
       const b = lilyBase(L), H = hatch && hatch.L === L ? hatch : null;
       const sp = sprouts.get(L.id), grow = sp != null ? clamp((T - sp) / 1.6, 0, 1) : 1;
       let k = L.res ? 0.2 : clamp((now - L.at) / (L.end - L.at), 0, 1) * 0.85 + 0.15, o = { ph: L.id, grow: grow * grow * (3 - 2 * grow) };
@@ -2642,9 +2677,8 @@ const Tank = (() => {
     const order = fish.slice().sort((a, b) => b.z - a.z);
     fishLayer(order.filter(f => f.z >= 0.5), sc.tint.far);
     TankEnv.mid(ctx, sc, T);
-    // decorations stand in front of the tank's own decor, never behind it
-    Deco.draw(ctx, sc, T);
-    drawLilies();
+    // decorations stand in front of the tank's own decor, never behind it, with the lilies among them
+    Deco.draw(ctx, sc, T, lilyLayers());
     fishLayer(order.filter(f => f.z < 0.5), sc.tint.near);
     Deco.drawFx(ctx, sc, T);
     glows();
@@ -4612,7 +4646,9 @@ const Tank = (() => {
     // mated pairs sharing a tank (each pair once), and those with a Moonlily already
     pairs: () => { if (!S || GV) return { n: 0, free: 0 }; let n = 0, free = 0; for (const r of api.save.net) { const m = mateRec(r); if (m && r.uid < m.uid && tankOf(m) === tankOf(r)) { n++; if (!lilyOf(r.uid)) free++; } } return { n, free }; },
     _ruffle: { temper: (a, b) => tempOf(a, b), tickRubs, get rubs() { return S.rubs; }, PRONE, RUFFLED },
-    _breed: { plant, canPlant, lilies: () => lilies(), spot: L => { const b = lilyBase(L), t = lilyTop(L); return toClient((b.x + t.x) / 2, b.y * 0.4 + t.y * 0.6); }, tickLilies, resolveLily, lilyOdds, get hatch() { return hatch; }, force(k) { forceRes = k; }, pairH, nursery: () => nursery() },
+    _breed: { plant, canPlant, lilies: () => lilies(),
+      // (for checking: where each lily stands and how far each decoration reaches along the sand, on screen)
+      layout: () => (sc ? { lilies: lilies().filter(L => L.t === here).map(L => ({ id: L.id, x: lilyBase(L).x, y: lilyBase(L).y, planted: sc.ix0 + sc.iw * L.x })), decos: (sc.decos || []).map(d => ({ id: d.id, x: d.x, y: d.y, hw: d.D.w * d.k / 2 })), s: lilySize(), ix0: sc.ix0, iw: sc.iw } : null), spot: L => { const b = lilyBase(L), t = lilyTop(L); return toClient((b.x + t.x) / 2, b.y * 0.4 + t.y * 0.6); }, tickLilies, resolveLily, lilyOdds, get hatch() { return hatch; }, force(k) { forceRes = k; }, pairH, nursery: () => nursery() },
     icons: { get heart() { return heartSVG(false); }, friends: FRIENDS_SVG, food: FOOD.full, ruffle: RUFFLE_SVG },
     decosIn: t => decosIn(t),
     get isOpen() { return isOpen; },

@@ -1138,16 +1138,20 @@ const Deco = (() => {
   }
 
   /* Drawing: every decoration in front of the tank's own decor (nearer ones over farther ones), and fx
-     (beams, glows) over the fish. */
-  function draw(c, sc, t) {
-    if (!sc.decos) return;
-    for (const d of sc.decos) {
+     (beams, glows) over the fish. `among` is what else stands on the sand ({ y, draw }: the Moonlilies),
+     drawn in its place among them. */
+  function draw(c, sc, t, among = []) {
+    const rest = among.slice().sort((a, b) => a.y - b.y);
+    let i = 0;
+    for (const d of sc.decos || []) {
+      while (i < rest.length && rest[i].y <= d.y) rest[i++].draw();
       const B = baseSprite(d.D, d.k * d.dpr, d.tint);
       c.save(); c.translate(d.x, d.y); c.scale(d.k, d.k);
       c.drawImage(B.c, -B.ox, -B.oy, B.w, B.h);
       if (d.D.anim) d.D.anim(c, d, t);
       c.restore();
     }
+    while (i < rest.length) rest[i++].draw();
     if (sc.decoRings) drawRings(c, sc);
   }
   function drawFx(c, sc, t) {

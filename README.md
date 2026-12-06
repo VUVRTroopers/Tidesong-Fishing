@@ -1035,7 +1035,10 @@ and "Show me" opens their card.
   given by the daily tides. Plant one from a mated fish's card: the pair must share a tank, and the
   aquariums need room for a young one.
 - **It blooms for six hours** on the sand beside them. The pair keep close to it, circling it and
-  trailing hearts. The card shows how far it has opened and how it is going (Uncertain, Hopeful,
+  trailing hearts. It always stands on clear sand: if a decoration now stands where it was planted
+  (one placed since, or the same tank laid out afresh on a friend's screen), the lily stands on the
+  nearest clear sand beside it, and lilies and decorations are drawn nearest last, so a lily is never
+  painted over a decoration nor lost behind one. The card shows how far it has opened and how it is going (Uncertain, Hopeful,
   Looking promising, Looking very promising).
 - **Whose lily is it?** Tap a Moonlily and a thread of pollen-light drifts from it to each of its
   pair. A soft lilac ring glows round them, they come over to it, and a word above the lily names them
