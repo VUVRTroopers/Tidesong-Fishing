@@ -69,8 +69,14 @@ const Social = (() => {
   /* ================= Your showcase ================= */
   function shelfData() {
     const s = api.getSave(), snap = Tank.shareSnap();
-    const av = Avatars.forCloud(s);
-    return { v: 1, uid: Sync.uid, name: myName(), ...(av ? { av } : {}), snap: JSON.stringify(snap), fish: snap.net.length, tanks: snap.tier + 1, level: api.levelOf(s.xp || 0) };
+    const av = Avatars.forCloud(s), ach = achOf(s);
+    return { v: 1, uid: Sync.uid, name: myName(), ...(av ? { av } : {}), ...(ach ? { ach } : {}), snap: JSON.stringify(snap), fish: snap.net.length, tanks: snap.tier + 1, level: api.levelOf(s.xp || 0) };
+  }
+  // the badges you have earned, for your friends to see on your card (not while you keep your figures
+  // off the leaderboards, nor while the cloud won't take them yet)
+  function achOf(s) {
+    if (Board.angler.hidden || Avatars.held()) return '';
+    return Object.keys((s.ach && s.ach.got) || {}).filter(id => /^[a-z0-9-]{1,24}$/.test(id)).join(',').slice(0, 4000);
   }
   // open your aquarium to visitors: a code of its own, and its first showcase (null if that can't be done)
   async function ensureShelf() {
@@ -92,7 +98,7 @@ const Social = (() => {
     }
     return null;
   }
-  const sigOf = d => `${d.name}|${d.av || ''}|${d.snap}`;
+  const sigOf = d => `${d.name}|${d.av || ''}|${d.ach || ''}|${d.snap}`;
   // the game saved: send the showcase on a little later, if it has changed
   function changed() {
     if (!api || !st().code || !signedIn() || Tank.visiting) return;
@@ -113,8 +119,8 @@ const Social = (() => {
         if (!B) return false;
         pubAt = Date.now();
         await Avatars.write(d, x => B.put(S.code, x));
-        // (sent without the avatar, if the cloud wouldn't take it yet: what was sent is what is kept)
-        pubSig = d.av && !Avatars.forCloud() ? sigOf(shelfData()) : sig;
+        // (sent without the avatar and badges, if the cloud wouldn't take them yet: what was sent is what is kept)
+        pubSig = Avatars.held() ? sigOf(shelfData()) : sig;
         return true;
       } catch (e) { return false; } finally { pubBusy = null; }
     })();
@@ -202,7 +208,7 @@ const Social = (() => {
   }
 
   /* ================= Visiting ================= */
-  async function visit(raw, from) {
+  async function visit(raw, from, o = {}) {
     const code = codeIn(raw);
     if (!code) { api.toast("That doesn't look like an aquarium code: it's six letters and numbers, like K7QM2P.", '#ff9a8a', 4200); return false; }
     // your own: your own aquarium
@@ -220,9 +226,11 @@ const Social = (() => {
       if (!snap || typeof snap !== 'object') { api.toast("That aquarium couldn't be opened. Please try again later.", '#ff9a8a', 4200); return false; }
       const name = Board.nameOk(shelf.name) ? shelf.name : 'An angler';
       const S = st(), f = S.friends.find(x => x.code === code);
-      if (f) { f.name = name; f.fish = shelf.fish | 0; f.tanks = shelf.tanks | 0; f.seen = Date.now(); if (Avatars.valid(shelf.av)) f.av = shelf.av; else delete f.av; api.persist(); }
+      looked.set(`s:${code}`, { t: Date.now(), v: shelf });
+      if (f) { learn(f, shelf); f.seen = Date.now(); api.persist(); }
       const go = () => {
-        if (!Tank.visit(snap, hooks(code, name, shelf))) { api.toast('Close your own aquarium first, then try again.', '#ff9a8a', 3600); return; }
+        // (from a friend's card, Send a gift: their gift box opens as you arrive)
+        if (!Tank.visit(snap, hooks(code, name, shelf), { gift: !!o.gift })) { api.toast('Close your own aquarium first, then try again.', '#ff9a8a', 3600); return; }
         api.play('tankOpen');
       };
       if (isOpen()) { closeLodge(); setTimeout(go, 320); } else go();
@@ -296,7 +304,7 @@ const Social = (() => {
     if (!S.friends.some(x => x.code === code)) {
       // (their avatar: from their showcase, or from the note they left)
       const fav = shelf && Avatars.valid(shelf.av) ? shelf.av : Avatars.valid(av) ? av : null;
-      S.friends.unshift({ code, name, at: Date.now(), fish: shelf ? shelf.fish | 0 : 0, tanks: shelf ? shelf.tanks | 0 : 1, seen: Date.now(), ...(fav ? { av: fav } : {}) });
+      S.friends.unshift({ code, name, at: Date.now(), fish: shelf ? shelf.fish | 0 : 0, tanks: shelf ? shelf.tanks | 0 : 1, seen: Date.now(), ...(fav ? { av: fav } : {}), ...(shelf && typeof shelf.uid === 'string' ? { uid: shelf.uid } : {}) });
       if (S.friends.length > MAX_FRIENDS) S.friends.length = MAX_FRIENDS;
       api.persist();
       api.note('friend');
@@ -308,6 +316,73 @@ const Social = (() => {
       const mine = await ensureShelf(), B = await Sync.social();
       if (B) { await Avatars.write({ v: 1, kind: 'friend', by: Sync.uid, name: myName(), ...myAv(), ...(mine ? { code: mine } : {}) }, d => B.note(code, `friend-${Sync.uid}`, d)); poke(code, shelf); }
     } catch (e) { /* they'll not hear this time */ }
+  }
+
+  /* ================= Friends' cards and their figures =================
+     A friend's card (js/profile.js) and the leaderboards' Friends view (js/board.js) read two public
+     records: the friend's showcase, aquaria/{code} (their name, avatar, level, fish, tanks and the badges
+     they have earned), and their leaderboard entry, board/{uid} (every figure the boards show). Each is
+     kept for two minutes once fetched. What a showcase says of a friend (their name, avatar, uid, fish and
+     tanks) is kept in the friend's record too, so the friends list stays up to date. */
+  const looked = new Map(), LOOK_TTL = 120000;
+  async function lookup(key, fetch, fresh) {
+    const c = looked.get(key);
+    if (c && !fresh && Date.now() - c.t < LOOK_TTL) return c.v;
+    const v = await fetch();
+    looked.set(key, { t: Date.now(), v });
+    return v;
+  }
+  const shelfOf = (code, fresh) => lookup(`s:${code}`, async () => {
+    const B = await Sync.social();
+    if (!B) throw new Error('no cloud');
+    return B.get(code);
+  }, fresh);
+  const entryOf = (uid, fresh) => lookup(`e:${uid}`, async () => {
+    const B = await Sync.board();
+    if (!B) throw new Error('no cloud');
+    return B.get(uid);
+  }, fresh);
+  // what a friend's showcase says of them, into their record (true if anything changed)
+  function learn(f, shelf) {
+    if (!f || !shelf) return false;
+    const before = JSON.stringify(f);
+    if (Board.nameOk(shelf.name)) f.name = shelf.name;
+    if (typeof shelf.uid === 'string' && shelf.uid) f.uid = shelf.uid;
+    f.fish = shelf.fish | 0; f.tanks = Math.max(1, shelf.tanks | 0);
+    if (shelf.level > 0) f.level = shelf.level | 0;
+    if (Avatars.valid(shelf.av)) f.av = shelf.av; else delete f.av;
+    return JSON.stringify(f) !== before;
+  }
+  // one angler's showcase and entry, by their code (entry: null when they keep off the boards, or
+  // undefined when it couldn't be read)
+  async function anglerData(code, fresh) {
+    const shelf = await shelfOf(code, fresh);
+    const f = st().friends.find(x => x.code === code);
+    if (f && shelf && learn(f, shelf)) api.persist();
+    // (a showcase since closed: their entry is still found by the uid known from before)
+    const uid = (shelf && shelf.uid) || (f && f.uid);
+    let entry = null;
+    if (uid) { try { entry = await entryOf(uid, fresh); } catch (e) { entry = undefined; } }
+    return { shelf, entry };
+  }
+  // every friend's leaderboard entry, for the Friends view of the boards: [{ f, e }] (e null for a friend
+  // who keeps off the boards, undefined for one that couldn't be read just now, or whose uid isn't known).
+  // A friend whose uid isn't known yet is looked up from their showcase once.
+  async function friendsEntries() {
+    const S = st();
+    if (!S.friends.length) return [];
+    const B = await Sync.board();
+    if (!B) throw new Error('no cloud');
+    let learned = false;
+    await Promise.all(S.friends.filter(f => !f.uid).map(f => shelfOf(f.code).then(sh => { if (learn(f, sh)) learned = true; }).catch(() => {})));
+    if (learned) api.persist();
+    return Promise.all(S.friends.filter(f => f.uid !== Sync.uid).map(f => (f.uid ? entryOf(f.uid).then(e => ({ f, e }), () => ({ f, e: undefined })) : { f, e: undefined })));
+  }
+  function removeFriend(code) {
+    const S = st();
+    S.friends = S.friends.filter(x => x.code !== code);
+    api.persist();
+    if (isOpen() && page === 'friends') renderFriends();
   }
 
   /* ================= Sharing ================= */
@@ -363,7 +438,7 @@ const Social = (() => {
     const apply = () => {
       fr.hidden = page !== 'friends'; bd.hidden = page !== 'boards';
       $('#board-title').textContent = "Anglers' Lodge";
-      $('#lodge-sub').textContent = page === 'friends' ? "Visit your friends' aquariums, and see who has been to yours." : 'How your fishing measures up against anglers everywhere.';
+      $('#lodge-sub').textContent = page === 'friends' ? "Visit your friends' aquariums, and see who has been to yours." : 'How your fishing measures up, against anglers everywhere or just your friends.';
       if (page === 'friends') renderFriends(); else Board.show();
     };
     if (anim) UIFX.swap($('#m-board .card'), $('#lodge-body'), apply, page === 'boards' ? 1 : -1); else apply();
@@ -403,7 +478,7 @@ const Social = (() => {
         : nt.kind === 'friend' && nt.code ? (isFriend ? `<button type="button" class="secondary-btn" data-fr="visit" data-code="${nt.code}">Visit</button>` : `<button type="button" class="primary-btn" data-fr="addback" data-code="${nt.code}" data-name="${esc(nt.name)}"${Avatars.valid(nt.av) ? ` data-av="${nt.av}"` : ''}>Add back</button>`)
         : nt.code ? `<button type="button" class="text-btn" data-fr="visit" data-code="${nt.code}">Visit back</button>` : '';
       return `<li class="fr-note ${nt.kind}${nt.seen ? '' : ' new'}">
-        <span class="fn-av" aria-hidden="true">${Avatars.html(Avatars.of(nt), 'av-note')}<i class="fn-kind">${nt.kind === 'fed' ? BOWL : nt.kind === 'gift' ? GIFT : HEART}</i></span>
+        ${nt.code ? `<button type="button" class="fn-av" data-fr="card" data-code="${nt.code}" aria-label="${esc(nt.name)}: their card">` : '<span class="fn-av" aria-hidden="true">'}${Avatars.html(Avatars.of(nt), 'av-note')}<i class="fn-kind">${nt.kind === 'fed' ? BOWL : nt.kind === 'gift' ? GIFT : HEART}</i>${nt.code ? '</button>' : '</span>'}
         <span class="fn-text"><span>${nt.kind === 'fed' ? `<b>${esc(nt.name)}</b> fed your fish in the <b>${esc(tankName(nt.tank))}</b>` : nt.kind === 'gift' ? `<b>${esc(nt.name)}</b> sent you <b>${esc(giftName(nt.what, nt.item))}</b>` : `<b>${esc(nt.name)}</b> added you as a friend`}</span><small>${ago(nt.at)}${nt.seen ? '' : ' · <em>new</em>'}</small></span>
         ${act}</li>`;
     };
@@ -414,7 +489,7 @@ const Social = (() => {
       const fedAt = Math.max(0, ...Object.values(S.fed[f.code] || {}));
       const bits = [f.fish ? `${f.fish} fish` : '', f.tanks > 1 ? `${f.tanks} tanks` : '', fedAt ? `you fed them ${ago(fedAt)}` : ''].filter(Boolean).join(' · ');
       const armed = removeArmed === f.code;
-      return `<li class="fr-friend">${Avatars.html(Avatars.of(f), 'ff-av')}<span class="ff-who"><b>${esc(f.name)}</b><small>${bits || 'Friends since ' + new Date(f.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</small></span>
+      return `<li class="fr-friend"><button type="button" class="ff-card" data-fr="card" data-code="${f.code}" aria-label="${esc(f.name)}: their card, stats and badges">${Avatars.html(Avatars.of(f), 'ff-av')}<span class="ff-who"><b>${esc(f.name)}</b><small>${bits || 'Friends since ' + new Date(f.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</small></span><i class="ff-chev" aria-hidden="true"></i></button>
         <button type="button" class="secondary-btn ff-visit" data-fr="visit" data-code="${f.code}">Visit</button>
         <button type="button" class="ff-x${armed ? ' armed' : ''}" data-fr="remove" data-code="${f.code}" aria-label="${armed ? `Tap again to remove ${esc(f.name)}` : `Remove ${esc(f.name)} from your friends`}">${armed ? 'Remove?' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>'}</button></li>`;
     };
@@ -436,7 +511,7 @@ const Social = (() => {
   }
   // the little window onto your own aquarium on the share card, alive while the Lodge is open
   function paint(t) {
-    if (!isOpen() || page !== 'friends') return;
+    if (!isOpen() || page !== 'friends' || $('#m-board').classList.contains('behind')) return;
     const c = document.querySelector('#lodge-friends .fr-tank');
     if (c) Tank.preview(c, c.dataset.tank, t, winFish);
   }
@@ -474,6 +549,7 @@ const Social = (() => {
     else if (act === 'share') share();
     else if (act === 'copy') { const c = st().code; if (c) { publish(true); copy(linkFor(c)); } }
     else if (act === 'visit') { api.play('click'); visit(b.dataset.code, b); }
+    else if (act === 'card') { api.play('click'); Profile.open({ code: b.dataset.code }, b); }
     else if (act === 'addback') { api.play('mates'); befriend(b.dataset.code, b.dataset.name, null, b.dataset.av).then(() => renderFriends()); renderFriends(); }
     else if (act === 'remove') {
       const code = b.dataset.code;
@@ -515,6 +591,12 @@ const Social = (() => {
 
   return {
     init, open, changed, publish, visit, paint, unseen, codeIn, dot,
+    // friends, for their cards (js/profile.js) and the boards' Friends view (js/board.js)
+    anglerData, friendsEntries, befriend, removeFriend,
+    get friends() { return api ? st().friends : []; },
+    friend: code => (api ? st().friends.find(x => x.code === code) || null : null),
+    fedAt: code => (api ? Math.max(0, ...Object.values(st().fed[code] || {})) : 0),
+    goto: pg => { if (!isOpen() || pg === page) return; page = pg; renderPages(); showPage(true); },
     // your name or avatar changed (the Your angler sheet): the Friends page shows it
     refresh: () => { if (isOpen() && page === 'friends') renderFriends(); },
     isOpen: () => isOpen() && page === 'friends',

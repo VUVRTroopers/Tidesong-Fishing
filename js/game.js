@@ -4732,6 +4732,14 @@
   });
   Social.dot();
 
+  // an angler's card (js/profile.js): a friend's figures beside yours, their badges, a visit and a gift
+  Profile.init({
+    levelOf: xp => levelFromXp(xp).level,
+    fmt, toast, openModal, closeModal,
+    play: (name, ...a) => Sound.play(name, ...a),
+    canUse: canUseMenus,
+  });
+
   Tank.tipsOn($('#m-book')); Tank.tipsOn($('#m-intro'));
 
   // the daily tides (js/tides.js): a gift each day, grander for each day in a row
@@ -4939,6 +4947,7 @@
     if (revealState && !$('#m-reveal').hidden) drawReveal();
     if (Shop.isOpen()) Shop.paint(G.t);
     if (Social.isOpen()) Social.paint(G.t);
+    if (Profile.isOpen()) Profile.paint(G.t);
     if (mapView.open) mapFrame(rdt);
     if (heirDemo) heirFrame();
     Tank.frame(rdt);

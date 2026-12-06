@@ -20,7 +20,7 @@
    are left off the lists. */
 'use strict';
 const Board = (() => {
-  let api = null, tab = 'angler', sp = null, token = 0, editing = false, err = '';
+  let api = null, tab = 'angler', sp = null, token = 0, editing = false, err = '', scope = 'all';
   const $ = s => document.querySelector(s);
   const STORE = 'tidesong.board.v1';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -53,6 +53,7 @@ const Board = (() => {
     chest: svg('<rect x="4" y="9.5" width="16" height="9.5" rx="1.6"/><path d="M4 13.2h16M5.6 9.5a6.4 4.4 0 0 1 12.8 0M10.8 12.2h2.4v3h-2.4z"/>'),
     plant: svg('<path d="M12 20.5V11M12 11c0-3.8-3-6-7-6 0 3.8 3 6 7 6zM12 14c0-3.8 3-6 7-6 0 3.8-3 6-7 6z"/>'),
     back: svg('<path d="M14.5 5.5 8 12l6.5 6.5"/>'),
+    globe: svg('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5S9.6 5.9 12 3.5z"/>'),
     edit: svg('<path d="M15.5 5.5l3 3L9 18H6v-3z"/><path d="M13.5 7.5l3 3"/>'),
   };
   const pearl = v => `<i class="pearl" aria-hidden="true"></i>${fmt(Math.round(v))}`;
@@ -222,6 +223,8 @@ const Board = (() => {
       try { const B = await Sync.board(); if (B) await B.drop(uid); } catch (e) { /* tried */ }
       store.sig = null; keep();
     } else if (!on) await publish();
+    // (your badges go from your showcase while you're hidden, and come back with you)
+    if (typeof Social !== 'undefined') Social.publish();
     api.play('click');
     renderMe(); renderBody();
   }
@@ -254,6 +257,7 @@ const Board = (() => {
     editing = false; err = '';
     angler();
     renderMe();
+    renderScope();
     renderTabs();
     renderBody();
     // your latest figures go up first, so your place on each board is your place now
@@ -296,6 +300,17 @@ const Board = (() => {
       </span>`;
   }
 
+  // whose figures: everyone's, or only you and your friends'
+  const friendsView = () => scope === 'friends' && Sync.enabled;
+  function renderScope() {
+    const el = $('#lb-scope');
+    if (!el) return;
+    const n = Social.friends.length;
+    el.hidden = !Sync.enabled;
+    el.innerHTML = [['all', ICO.globe, 'Everyone', ''], ['friends', ICO.friends, 'Friends', n ? `<small>${n}</small>` : '']]
+      .map(([k, ico, name, x]) => `<button type="button" role="radio" class="lb-sc${scope === k ? ' on' : ''}" aria-checked="${scope === k}" data-scope="${k}">${ico}<span>${name}</span>${x}</button>`).join('');
+  }
+
   function renderTabs() {
     const nav = $('#lb-tabs');
     nav.innerHTML = CATS.map(c => `<button type="button" class="tab${c.id === tab ? ' on' : ''}" role="tab" aria-selected="${c.id === tab}" data-cat="${c.id}">${c.name}</button>`).join('');
@@ -321,17 +336,52 @@ const Board = (() => {
     const body = $('#lb-body');
     if (!body) return;
     mineNow = mine();
+    seen.clear();
     const t = ++token;
+    // (the Friends view, with no friends yet: how to find some)
+    if (friendsView() && !Social.friends.length) { body.innerHTML = emptyHTML(); return; }
     if (tab === 'species') { renderSpecies(body, t); return; }
     const list = BOARDS.filter(b => b.cat === tab);
-    body.innerHTML = list.map(d => boardHTML(d, false)).join('') + footHTML();
+    body.innerHTML = introHTML() + list.map(d => boardHTML(d, false)).join('') + footHTML();
     for (const d of list) fill(body.querySelector(`.lb-board[data-k="${d.k}"]`), d, t, false);
+    if (friendsView()) friendsNote(t);
+  }
+  const emptyHTML = () => `<div class="lb-empty"><span class="lb-empty-ico">${ICO.friends}</span><b>No friends here yet</b>
+    <p>Send a friend the link to your aquarium, or open theirs and add them. Once you're friends, every board shows how the two of you measure up.</p>
+    <button type="button" class="primary-btn" data-lb="friends">Find friends in the Lodge</button></div>`;
+  // the Friends view's first line: who is on it, and (once known) who keeps their figures to themselves
+  const introHTML = () => {
+    if (!friendsView()) return '';
+    const n = Social.friends.length;
+    return `<p class="lb-intro lb-fr-note" id="lb-fr-note">You and your ${n === 1 ? 'friend' : `${n} friends`}, board by board. Tap a friend for their card.</p>`;
+  };
+  async function friendsNote(t) {
+    const list = await friendsData().catch(() => null), el = $('#lb-fr-note');
+    if (t !== token || !el || !list) return;
+    const off = list.filter(x => x.e === null).length;
+    if (off) el.insertAdjacentHTML('beforeend', ` <span>${off === 1 ? 'One friend keeps' : `${off} friends keep`} their figures off the boards.</span>`);
+  }
+  // your friends' entries (js/social.js), kept with the rest of what has been read for a minute and a half
+  const friendsData = () => cached(`friends:${Social.friends.map(f => f.code).join(',')}`, () => Social.friendsEntries());
+  // the anglers on the rows shown, for their cards
+  const seen = new Map();
+  // one row: a place, an angler (tap anyone else for their card) and their figure
+  function rowHTML(d, r, rank, o = {}) {
+    const v = valueAt(r, d.k), sid = d.id && r[d.id], g = !o.held && rank <= 3 ? ` g${rank}` : '';
+    const tag = o.mine ? `<small class="lb-tag">${o.tag || 'you'}</small>` : o.friend ? '<small class="lb-tag fr">friend</small>' : '';
+    const who = `${Avatars.html(o.mine ? Avatars.mine() : Avatars.of(r, true), 'av-row')}<span class="lb-nt"><b>${esc(o.mine ? angler().name : r.name || 'Angler')}</b>${tag}${sid && SPECIES[sid] ? `<small>${esc(SPECIES[sid].name)}</small>` : ''}</span>`;
+    const pickable = !o.mine && typeof r.uid === 'string' && r.uid;
+    if (pickable) seen.set(r.uid, r);
+    const name = pickable ? `<button type="button" class="lb-name lb-pick" data-lb="card" data-uid="${esc(r.uid)}" aria-label="${esc(r.name || 'Angler')}: their figures and badges">${who}</button>` : `<span class="lb-name">${who}</span>`;
+    return `<li class="lb-row${g}${o.mine ? ' me' : ''}${o.ghost ? ' ghost' : ''}"><span class="lb-rank">${fmt(rank)}</span>${name}
+      <span class="lb-val">${SHOW[d.show || 'n'](v)}${d.show === 'lvl' && !o.held ? `<small>${fmt(v)} XP</small>` : ''}</span></li>`;
   }
   const footHTML = () => `<p class="lb-foot">The boards show each angler's name and fishing figures, nothing else, and follow along as you play. Entries that couldn't be real are left off.</p>`;
 
   // fill a board in: its count, your place, and its top rows (3, or all 50 when opened out)
   async function fill(el, d, t, full) {
     if (!el) return;
+    if (friendsView()) return fillFriends(el, d, t, full);
     const rows = el.querySelector('.lb-rows'), my = valueAt(mineNow, d.k), me = Sync.uid, mineOn = onBoard();
     const want = full ? 50 : d.preview || 3;
     if (full) rows.innerHTML = '<li class="lb-skel"></li>'.repeat(4);
@@ -363,19 +413,13 @@ const Board = (() => {
         rk.classList.toggle('would', !mineOn);
         rk.classList.toggle('lead', rank <= 3 && mineOn);
       }
-      const row = (r, i, mine) => {
-        const v = valueAt(r, d.k), sid = d.id && r[d.id], g = i < 3 ? ` g${i + 1}` : '';
-        return `<li class="lb-row${g}${mine ? ' me' : ''}"><span class="lb-rank">${i + 1}</span>
-          <span class="lb-name">${Avatars.html(mine ? Avatars.mine() : Avatars.of(r, true), 'av-row')}<span class="lb-nt"><b>${esc(r.name || 'Angler')}</b>${mine ? '<small class="lb-tag">you</small>' : ''}${sid && SPECIES[sid] ? `<small>${esc(SPECIES[sid].name)}</small>` : ''}</span></span>
-          <span class="lb-val">${SHOW[d.show || 'n'](v)}${d.show === 'lvl' ? `<small>${fmt(v)} XP</small>` : ''}</span></li>`;
-      };
-      let html = shown.slice(0, want).map((r, i) => row(r, i, mineOn && r.uid === me)).join('');
+      // (your friends are marked)
+      const fr = new Set(Social.friends.map(f => f.uid).filter(Boolean));
+      let html = shown.slice(0, want).map((r, i) => rowHTML(d, r, i + 1, { mine: mineOn && r.uid === me, friend: fr.has(r.uid) })).join('');
       if (!shown.length) html = `<li class="lb-msg">${my > 0 ? (mineOn ? 'You\'re the first here: your place is being saved.' : 'No one is on this board yet. Sign in to be the first!') : 'No one is on this board yet.'}</li>`;
       // you, held at the foot when you're further down (or not up there at all)
       if (my > 0 && rank != null && !listed && (full || rank > want)) {
-        html += `<li class="lb-gap" aria-hidden="true">···</li><li class="lb-row me${mineOn ? '' : ' ghost'}"><span class="lb-rank">${fmt(rank)}</span>
-          <span class="lb-name">${Avatars.html(Avatars.mine(), 'av-row')}<span class="lb-nt"><b>${esc(angler().name)}</b><small class="lb-tag">${mineOn ? 'you' : 'you, if you signed in'}</small>${d.id && mineNow[d.id] && SPECIES[mineNow[d.id]] ? `<small>${esc(SPECIES[mineNow[d.id]].name)}</small>` : ''}</span></span>
-          <span class="lb-val">${SHOW[d.show || 'n'](my)}</span></li>`;
+        html += '<li class="lb-gap" aria-hidden="true">···</li>' + rowHTML(d, mineNow, rank, { mine: true, held: true, ghost: !mineOn, tag: mineOn ? 'you' : 'you, if you signed in' });
       }
       if (!full && count > want) html += `<li class="lb-more"><button type="button" class="text-btn" data-lb="more">See the top ${Math.min(50, count)}</button></li>`;
       rows.innerHTML = html;
@@ -384,6 +428,45 @@ const Board = (() => {
       rows.innerHTML = `<li class="lb-msg bad">Can't reach the boards right now. <button type="button" class="text-btn" data-lb="retry">Try again</button></li>`;
       el.querySelector('.lb-rank-me').textContent = '';
     }
+  }
+
+  /* ---------- the Friends view of a board: you and your friends in order, and your place among everyone ---------- */
+  async function fillFriends(el, d, t, full) {
+    const rows = el.querySelector('.lb-rows'), rk = el.querySelector('.lb-rank-me'), my = valueAt(mineNow, d.k), mineOn = onBoard();
+    const want = full ? 100 : Math.max(5, d.preview || 3);
+    if (full) rows.innerHTML = '<li class="lb-skel"></li>'.repeat(3);
+    let B = null;
+    try { B = await Sync.board(); } catch (e) { B = null; }
+    if (t !== token) return;
+    if (!B) { rows.innerHTML = '<li class="lb-msg">Can\'t reach the boards right now.</li>'; rk.textContent = ''; return; }
+    const [list, ahead] = await Promise.all([
+      friendsData().catch(() => null),
+      my > 0 ? cached(`a:${d.k}:${my}`, () => B.above(d.k, my)).catch(() => null) : null,
+    ]);
+    if (t !== token || !el.isConnected) return;
+    if (!list) {
+      rows.innerHTML = '<li class="lb-msg bad">Can\'t reach your friends\' figures right now. <button type="button" class="text-btn" data-lb="retry">Try again</button></li>';
+      rk.textContent = '';
+      return;
+    }
+    const people = list.filter(x => x.e && plausible(x.e) && +valueAt(x.e, d.k) > 0).map(x => ({ r: x.e, v: +valueAt(x.e, d.k) }));
+    const nf = people.length;
+    if (my > 0) people.push({ r: mineNow, v: my, me: true });
+    // (level pegging: you first, as the one looking)
+    people.sort((a, b) => b.v - a.v || (a.me ? -1 : b.me ? 1 : 0));
+    const rankOf = p => 1 + people.filter(q => q.v > p.v).length, n = people.length;
+    const meAt = people.findIndex(p => p.me), myRank = meAt >= 0 ? rankOf(people[meAt]) : null;
+    rk.classList.remove('would');
+    rk.classList.toggle('lead', myRank === 1 && n > 1);
+    rk.textContent = myRank ? `#${myRank} of ${n}` : 'not yet';
+    // and where you stand among everyone
+    const all = ahead == null ? '' : ` · ${mineOn ? '' : 'would be '}#${fmt(ahead + 1)} overall`;
+    el.querySelector('.lb-count').textContent = nf ? `${my > 0 ? 'you and ' : ''}${nf} ${nf === 1 ? 'friend' : 'friends'}${all}` : `none of your friends yet${all}`;
+    let html = people.slice(0, want).map(p => rowHTML(d, p.r, rankOf(p), { mine: p.me })).join('');
+    if (meAt >= want) html += '<li class="lb-gap" aria-hidden="true">···</li>' + rowHTML(d, mineNow, myRank, { mine: true, held: true });
+    if (!nf) html += `<li class="lb-msg">${my > 0 ? 'None of your friends has a figure here yet: you lead the way.' : 'None of your friends has a figure here yet.'}</li>`;
+    if (!full && n > want) html += `<li class="lb-more"><button type="button" class="text-btn" data-lb="more">See all ${n}</button></li>`;
+    rows.innerHTML = html;
   }
 
   /* ---------- the species page: every kind of fish, then one kind's two boards ---------- */
@@ -433,6 +516,15 @@ const Board = (() => {
 
   /* ================= Taps ================= */
   function onClick(e) {
+    const sc = e.target.closest('[data-scope]');
+    if (sc) {
+      if (sc.dataset.scope === scope) return;
+      scope = store.scope = sc.dataset.scope; keep();
+      api.play('click');
+      renderScope();
+      swapBody(scope === 'friends' ? 1 : -1);
+      return;
+    }
     const tabBtn = e.target.closest('[data-cat]');
     if (tabBtn) {
       if (tabBtn.dataset.cat === tab) return;
@@ -459,6 +551,8 @@ const Board = (() => {
     if (act === 'more') { const el = b.closest('.lb-board'); el.classList.add('open'); el.querySelector('.lb-head').setAttribute('aria-expanded', 'true'); api.play('click'); fill(el, defOf(el.dataset.k), token, true); }
     else if (act === 'retry') { cache.clear(); renderBody(); }
     else if (act === 'species-back') { sp = null; api.play('click'); swapBody(-1, true); }
+    else if (act === 'card') { const uid = b.dataset.uid; api.play('click'); Profile.open({ uid, entry: seen.get(uid) }, b); }
+    else if (act === 'friends') { api.play('click'); Social.goto('friends'); }
     else if (act === 'avatar') { api.play('click'); Avatars.open(b); }
     else if (act === 'edit') { editing = true; err = ''; api.play('click'); renderMe(); }
     else if (act === 'cancel') { editing = false; err = ''; api.play('click'); renderMe(); }
@@ -488,6 +582,7 @@ const Board = (() => {
   /* ================= Start ================= */
   function init(a) {
     api = a;
+    scope = store.scope === 'friends' ? 'friends' : 'all';
     const m = $('#m-board');
     m.addEventListener('click', onClick);
     m.addEventListener('submit', onSubmit);
@@ -509,6 +604,8 @@ const Board = (() => {
     // your name or avatar changed elsewhere (the Your angler sheet): the card at the top, and your rows
     refresh: () => { const m = $('#m-board'); if (m && !m.hidden && !editing && !$('#lodge-boards').hidden) { renderMe(); renderBody(); } },
     get angler() { return angler(); },
-    BOARDS, CATS,
+    BOARDS, CATS, ICO, valueAt,
+    // a figure as the boards write it
+    fmt: (d, v) => SHOW[d.show || 'n'](v),
   };
 })();

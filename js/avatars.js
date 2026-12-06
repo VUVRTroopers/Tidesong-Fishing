@@ -727,18 +727,21 @@ const Avatars = (() => {
   let refusedAt = 0;
   function forCloud(s = api && api.getSave()) {
     const id = s && s.angler && s.angler.av;
-    return id && mayWear(s, id) && Date.now() - refusedAt > 10 * 60e3 ? id : null;
+    return id && mayWear(s, id) && !held() ? id : null;
   }
+  // (the same goes for a showcase's list of badges, `ach`, which came with the same rules)
+  const NEWER = ['av', 'ach'];
   async function write(data, put) {
-    if (!data || !data.av) return put(data);
+    if (!data || !NEWER.some(k => k in data)) return put(data);
     try { return await put(data); } catch (e) {
       const bare = Object.assign({}, data);
-      delete bare.av;
+      for (const k of NEWER) delete bare[k];
       const r = await put(bare);
       refusedAt = Date.now();
       return r;
     }
   }
+  const held = () => Date.now() - refusedAt < 10 * 60e3;
 
   /* ================= Your angler: choosing one =================
      A sheet (#m-avatar) from your own picture in the Lodge (the Friends page and the Leaderboards), or
@@ -869,7 +872,7 @@ const Avatars = (() => {
   }
 
   return {
-    BASIC, PREMIUM, BY, svg, html, locked, forName, valid, of, mine, forBadge, forCloud, write, waiting, wear, open, init,
+    BASIC, PREMIUM, BY, svg, html, locked, forName, valid, of, mine, forBadge, forCloud, write, held, waiting, wear, open, init,
     badgeOf, earned: () => (api ? earned(api.getSave()) : []),
     get isOpen() { return isOpen(); },
   };

@@ -4054,7 +4054,7 @@ const Tank = (() => {
   }
   // (named apart from visit(f, p) above, a fish visiting a place in its tank: two functions of one name
   // in the same scope, and the later silently replaces the earlier)
-  function visitFriend(snap, hooks) {
+  function visitFriend(snap, hooks, o = {}) {
     if (!api || isOpen || GV) return false;
     const real = api, gs = guestSave(snap), g = Object.create(real);
     Object.defineProperty(g, 'save', { get: () => gs });
@@ -4068,6 +4068,8 @@ const Tank = (() => {
     S.at = best;
     document.body.classList.add('visiting');
     open({ tank: best });
+    // (come with a gift: the giving panel opens once you are in)
+    if (o.gift) setTimeout(() => { if (GV && isOpen && !giftOpen) openGift(); }, 700);
     return true;
   }
   function leaveVisit() {

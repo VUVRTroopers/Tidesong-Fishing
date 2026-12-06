@@ -913,5 +913,12 @@ const Badges = (() => {
     if (isOpen()) render();
   }
 
-  return { init, note, check, poke, open, onClosed, isOpen, medal, grant, dot, refresh: () => { if (isOpen() && !detail) render(); }, get list() { return LIST; }, get count() { return api ? shown().length : LIST.length; }, GRADES, PAGES, _measure: () => measure() };
+  return {
+    init, note, check, poke, open, onClosed, isOpen, medal, grant, dot, refresh: () => { if (isOpen() && !detail) render(); }, get list() { return LIST; }, get count() { return api ? shown().length : LIST.length; }, GRADES, PAGES, _measure: () => measure(),
+    // for a friend's card (js/profile.js): a badge by its id, whether it is yours, and whether your
+    // scrapbook shows it yet (the perfect catch's stay out of sight until you own Heirloom gear)
+    get: id => BY[id] || null,
+    has: id => !!(api && state().got[id]),
+    visible: id => !!(api && BY[id] && (!BY[id].heir || shown().includes(BY[id]))),
+  };
 })();

@@ -25,6 +25,9 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - **Friends' aquariums.** Share a link to your aquarium (on a phone, straight from the share sheet),
   look round your friends' tanks, feed their fish while you're there, and find in your visitors' book
   who came by and fed yours.
+- **Friends' cards and boards.** Tap a friend for their card: every leaderboard figure of theirs set
+  beside yours, all the badges they've earned, and a window onto their aquarium to visit or send a
+  gift. The leaderboards switch between everyone and just you and your friends.
 - **180 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
   to moon, with secrets to find (eight of them stay out of sight until you own Heirloom gear).
 - **An avatar beside your name** wherever other anglers see you: twelve fishing pictures to choose
@@ -1493,9 +1496,10 @@ there with the pencil), and how others see you in a row.
 - **Friends.** While visiting, **Add friend** in the band adds the angler to your friends. They find a
   note in their visitors' book that you added them, with **Add back**, and your own aquarium opens to
   visitors if it wasn't already, so they can come round in return. Your friends are listed on the
-  Friends page with how many fish they keep and when you last fed theirs; **Visit** takes you round any
-  time, and the × takes a friend off the list (tap it twice). The box at the foot of the page visits by
-  code, or by a pasted link.
+  Friends page with how many fish they keep and when you last fed theirs; tap a friend for their
+  card (see [A friend's card](#a-friends-card)), **Visit** takes you round any time, and the × takes a
+  friend off the list (tap it twice). The box at the foot of the page visits by code, or by a pasted
+  link.
 - **Gifts.** In a friend's aquarium, **Gift** (beside Feed) opens a panel of what you could give them:
   a sticker from your stock, or one of your own decorations (one from your storeroom first, otherwise
   from a tank). Tap **Give**, then **Give it?** to be sure. It needs you signed in, like feeding, and it
@@ -1522,8 +1526,9 @@ there with the pencil), and how others see you in a row.
   visiting), **Bearing Gifts** (give a friend a gift), **Stuck on You** (stick on a sticker a friend
   gave you) and **Good Neighbour** (feed a friend's fish), on the scrapbook's Friends & Mates page.
 - **In the cloud** (`js/social.js`, with the cloud calls in `js/sync.js`): each open aquarium is a
-  public document, `aquaria/{code}`, holding the angler name, level, the numbers of fish and tanks, and
-  the showcase. Visitors leave notes under it, `aquaria/{code}/notes/{id}`: one for each visitor and
+  public document, `aquaria/{code}`, holding the angler name, avatar, level, the numbers of fish and
+  tanks, the showcase, and the ids of the badges earned (for your card; left off while you're hidden
+  from the leaderboards). Visitors leave notes under it, `aquaria/{code}/notes/{id}`: one for each visitor and
   tank for meals (`fed-{tank}-{uid}`), one for each visitor for a friendship (`friend-{uid}`), and one
   for each gift (`gift-{uid}-{a few letters}`, holding what it is: a decoration or a sticker, by id). While
   you're signed in, the game listens to your notes, moves each into the save (`save.social`: your
@@ -1536,6 +1541,39 @@ there with the pencil), and how others see you in a row.
   owner read or delete its notes. Without a server of its own, the cloud can't check that a gift was
   really the giver's to give (a determined cheat could send decorations they never bought); the game
   takes it from the giver's save when it is sent, and only accepts gifts of things the game knows.
+
+### A friend's card
+
+Tap a friend on the Friends page (or a visitor's picture in your visitors' book, or anyone's row on the
+leaderboards) and their card opens over the Lodge (`js/profile.js`):
+
+- **Who they are:** their avatar large (an earned one says which badge it came with), their name and
+  level, how many fish they keep in how many tanks, how long you've been friends and when you last fed
+  their fish.
+- **Visit their aquarium**, with their aquarium alive in a little window (the tank with the most fish,
+  up to eight of them swimming), and **Send a gift**, which takes you round with the gift panel already
+  open. Someone who left a note in your visitors' book but isn't a friend yet has **Add friend** too.
+  **Remove from your friends** is at the foot (tap it twice).
+- **Side by side:** every figure the leaderboards keep (all 23, page by page), theirs and yours in two
+  columns, the leader's lit (coral for them, green for you), a bar beneath showing how the two split,
+  and the fish behind each record. The heading counts who leads on how many.
+- **Badges:** how many of each grade they have, how many you share and how many they have that you
+  haven't earned yet (marked with a coral dot), their grandest (Moon and Pearl), and every badge by
+  scrapbook page with how far through each page they are. Tap one to see what it's for and whether you
+  have it. A secret you haven't found yourself stays a "?", as do the perfect-catch badges until you
+  own Heirloom gear.
+- **What comes from where:** their name, avatar, level, fish and badges from their showcase
+  (`aquaria/{code}`), and their figures from their leaderboard entry (`board/{uid}`, found by the
+  account id their showcase carries). Both are public, so this needs nothing new from them; what is
+  read is kept for two minutes. A friend who hides from the leaderboards keeps both their figures and
+  their badges off their card ("keeps their figures off the leaderboards"). A friend whose game hasn't
+  updated yet shows their badge count, and the badges themselves once they next play.
+- **Someone on the leaderboards who isn't a friend** has a card too, with their figures beside yours;
+  their badges and aquarium are shared with their friends only.
+- **Setting it up in Firebase:** publish the updated `firestore.rules`, which allow `ach` on showcases
+  (badge ids joined by commas, letters, numbers and dashes only). Until they are published, the
+  showcase goes up without the badges (and without the avatar) and tries again ten minutes later, so
+  visiting keeps working; friends' cards simply say the badges will show once you next play.
 
 ### Leaderboards
 
@@ -1554,7 +1592,17 @@ signed in. Six pages of boards:
 Each board shows your own figure and your place (**#12**, and **top 5%** when you are in the top half
 of a big board), how many anglers are on it, and its top three with gold, silver and bronze. Tap it
 to open it out to the top 50; when you are further down, your own row is held at the foot. Lists and
-places are kept for a minute and a half, so moving between pages doesn't fetch them again.
+places are kept for a minute and a half, so moving between pages doesn't fetch them again. Your friends
+are marked **friend** on the lists, and tapping anyone's name opens their card (see
+[A friend's card](#a-friends-card)).
+
+- **Everyone or Friends:** the switch above the pages shows every angler (**Everyone**) or only you and
+  your friends (**Friends**, with how many). In the Friends view each board ranks you among them
+  ("#2 of 5", with the top five and **See all**) and still gives your place among everyone ("you and 4
+  friends · #213 overall"). A line at the top says how many of your friends keep their figures off the
+  boards, and with no friends yet the view says how to find some, with a way to the Friends page. The
+  choice is remembered. Friends' entries are read one by one (`board/{uid}`), each found by the
+  account id on their showcase, and kept with the rest for a minute and a half.
 
 - **Not signed in**, your figures are still measured against the boards ("would be #12", and your
   row at the foot marked "you, if you signed in"), and the card at the top offers **Sign in with
@@ -1871,6 +1919,7 @@ js/
   avatars.js        Avatars: the twelve to choose and the 22 earned with badges (their art), Your angler, the reveal
   board.js          The leaderboards: your entry from the save, sending it up, the boards and their page
   social.js         The Anglers' Lodge: your showcase and link, visiting friends, the visitors' book, friends
+  profile.js        A friend's card: their figures beside yours, their badges, a window onto their aquarium
   notify.js         Notifications: the invitation, the Settings, this device's push address and the aquarium's plan
   stickers.js       Tank stickers, given between friends: the catalogue and their die-cut art
   shop.js           The Driftwood Market: bait, gear, aquariums and decorations
