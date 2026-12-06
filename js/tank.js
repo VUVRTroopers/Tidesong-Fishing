@@ -1818,16 +1818,24 @@ const Tank = (() => {
   }
 
   /* ================= Feeding ================= */
-  /* The feeding cooldown runs by the clock (S.feedAt), so it carries on while the aquarium is closed;
-     when it ends while you are away fishing, game.js shows a little bowl by the Aquarium button if
-     another tank could do with a meal (feedReady). */
-  const FEED_MS = 30000;
-  let feedWatch = false;
-  const feedLeft = () => (S ? Math.max(0, FEED_MS - (Date.now() - (S.feedAt || 0))) : 0);
+  /* Each tank has its own short feeding cooldown (S.feedAt, tank by tank, by the clock), so you can go
+     round every tank and feed them one after another, but not shake the tub over one tank again and
+     again. If you feed some tanks and go back to fishing while another could still do with a meal,
+     game.js shows a little bowl by the Aquarium button a few seconds later (feedReady), once. */
+  const FEED_MS = 30000, FEED_NUDGE_MS = 5000;
+  let feedWatch = false, closedAt = 0;
+  const feedAtOf = t => { const m = S && S.feedAt; return m && typeof m === 'object' ? +m[t] || 0 : 0; };
+  const feedLeft = (t = here) => (S ? Math.max(0, FEED_MS - (Date.now() - feedAtOf(t))) : 0);
   function feedReady() {
-    if (!S || !api || isOpen || GV || !feedWatch || feedLeft() > 0) return 0;
+    if (!S || !api || isOpen || GV || !feedWatch || Date.now() - closedAt < FEED_NUDGE_MS) return 0;
     feedWatch = false;
     return tanks().filter(t => fishIn(t).length && satiety(t) < 0.92).length;
+  }
+  // the Feed button's cooling bar, for the tank in view
+  function renderCool() {
+    const k = 1 - feedLeft() / FEED_MS, fb = $('#tank-feed');
+    fb.style.setProperty('--cool', k.toFixed(3));
+    fb.classList.toggle('cooling', k < 1);
   }
   // flake food in its usual mix of colours, each with a paler edge
   const FLAKE = [['#e2563a', '#f6a088'], ['#f0913a', '#ffc98a'], ['#f2c65a', '#fff0b0'], ['#86b34a', '#c8e890'], ['#b97a42', '#e8c090']];
@@ -1843,9 +1851,10 @@ const Tank = (() => {
     if (!fedRecently(here)) badge('meal');
     tickLilies(Date.now(), here);
     tickRubs();
-    S.feedAt = S.fedAt[here] = Date.now(); feedWatch = !GV; dirty = true;
+    if (!S.feedAt || typeof S.feedAt !== 'object') S.feedAt = {};
+    S.feedAt[here] = S.fedAt[here] = Date.now(); feedWatch = !GV; dirty = true;
     if (GV) { const t = here; GV.hooks.onFeed(t).then(ok => { if (GV) visitNote(ok ? 'fed' : 'unsent', t); }); }
-    { const fb = $('#tank-feed'); fb.style.setProperty('--cool', '0'); fb.classList.add('cooling'); }
+    renderCool();
     renderRate(); tabSig = ''; renderTabs();
     const n = Math.min(24, 7 + Math.ceil(fish.length / 2.4));
     const cx = sc.ell ? sc.ell.cx + rand(-0.3, 0.3) * sc.ell.rx : lerp(sc.swim.x0, sc.swim.x1, rand(0.3, 0.7));
@@ -2955,6 +2964,7 @@ const Tank = (() => {
       el.hidden = false;
     }
     const fb = $('#tank-feed'), hg = hungry(here);
+    renderCool();
     fb.classList.toggle('hungry', hg && !(GV && GV.hooks.fedAt(here)));
     fb.setAttribute('aria-label', GV ? (GV.hooks.fedAt(here) ? `You fed ${GV.name}'s fish here` : `Feed ${GV.name}'s fish${hg ? ': they are hungry' : ''}`) : hg ? 'Feed: your fish are hungry' : 'Feed');
   }
@@ -4031,7 +4041,7 @@ const Tank = (() => {
       net, netTier: tier, pearls: 0, moonlilies: 0, caught: {}, uid: 1, stats: {},
       tank: {
         hinted: true, swept: true, breedIntro: true, ruffleIntro: true, at: 0, last: now, rubAt: now,
-        bonds: obj(snap.bonds), mates: obj(snap.mates), rubs: obj(snap.rubs), acc: {}, sands: {}, fedAt, feedAt: 0,
+        bonds: obj(snap.bonds), mates: obj(snap.mates), rubs: obj(snap.rubs), acc: {}, sands: {}, fedAt, feedAt: {},
         decos: (Array.isArray(snap.decos) ? snap.decos : []).filter(d => d && Deco.DEF[d.id] && (d.t | 0) <= tier).map(d => ({ uid: d.uid | 0, id: d.id, t: d.t | 0 })),
         stickers: (Array.isArray(snap.stickers) ? snap.stickers : []).filter(q => q && Stickers.DEF[q.id] && (q.t | 0) >= 0 && (q.t | 0) <= tier).slice(0, 60)
           .map(q => ({ uid: q.uid | 0, id: q.id, t: q.t | 0, x: clamp(num(q.x), 0, 1), y: clamp(num(q.y), 0, 1), r: clamp(num(q.r), -0.5, 0.5), from: typeof q.from === 'string' ? q.from.slice(0, 24) : '' })),
@@ -4219,7 +4229,7 @@ const Tank = (() => {
   };
   function onClosed() {
     if (!isOpen) return;
-    isOpen = false;
+    isOpen = false; closedAt = Date.now();
     hideTip();
     hideIntro();
     decorOpen = false; $('#decor-menu').hidden = true;
@@ -4345,9 +4355,7 @@ const Tank = (() => {
       placeCard();
       renderPearlHint();
       renderTabs();
-      const k = 1 - feedLeft() / FEED_MS, fb = $('#tank-feed');
-      fb.style.setProperty('--cool', k.toFixed(3));
-      fb.classList.toggle('cooling', k < 1);
+      renderCool();
     }
     if (dirty && (saveT -= dt) <= 0) { saveT = 5; dirty = false; api.persist(); }
   }

@@ -92,6 +92,8 @@
     s.tank = Object.assign(fresh().tank, d.tank || {});
     if (!s.tank.sands || typeof s.tank.sands !== 'object') s.tank.sands = {};
     if (!s.tank.fedAt || typeof s.tank.fedAt !== 'object') s.tank.fedAt = {};
+    // the feeding cooldown, once one for all tanks (a time), now tank by tank
+    if (!s.tank.feedAt || typeof s.tank.feedAt !== 'object') s.tank.feedAt = {};
     if (!s.tank.bonds || typeof s.tank.bonds !== 'object') s.tank.bonds = {};
     if (!s.tank.mates || typeof s.tank.mates !== 'object') s.tank.mates = {};
     if (!s.tank.acc || typeof s.tank.acc !== 'object') s.tank.acc = {};
@@ -1297,7 +1299,7 @@
     if (G.t < 1.8 || G.t < bondBusy || modalOpen() || wheel.open || Tank.isOpen || !NUDGE_CALM.includes(G.phase)) return;
     // a friend fed your fish (here, or while you were away): a little bowl with a heart
     if (friendFedN) { const k = friendFedN; friendFedN = 0; bondFloat('friendfed', k); bondBusy = G.t + 3; return; }
-    // the feeding cooldown over while you fish: a little bowl says your other tanks can be fed now
+    // back to fishing after feeding some tanks but not all: a little bowl says the others could do with a meal
     const nf = Tank.feedReady();
     if (nf) { bondFloat('feed', nf); bondBusy = G.t + 2.5; return; }
     const n = Tank.takeNews();
@@ -1311,7 +1313,7 @@
     mates: n => n > 1 ? `${n} pairs of your fish became mates` : 'Two of your fish became mates',
     best: n => n > 1 ? `${n} pairs of your fish became best friends` : 'Two of your fish became best friends',
     friends: n => n > 1 ? `${n} pairs of your fish became friends` : 'Two of your fish became friends',
-    feed: n => (n > 1 ? `You can feed again: ${n} of your tanks could do with a meal` : 'You can feed again: one of your tanks could do with a meal'),
+    feed: n => (n > 1 ? `${n} of your tanks could still do with a meal` : 'One of your tanks could still do with a meal'),
     friendfed: n => (n > 1 ? `Friends fed your fish ${n} times` : 'A friend fed your fish'),
   };
   function bondFloat(kind, n, slot = 0) {

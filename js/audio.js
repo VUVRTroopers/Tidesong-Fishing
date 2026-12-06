@@ -955,7 +955,7 @@ const Sound = (() => {
       osc(330, { type: 'triangle', glide: 210, glideTime: 0.22, a: 0.01, hold: 0.06, d: 0.18, gain: 0.018, wet: 0.2 });
       osc(250, { t: 0.14, type: 'triangle', glide: 170, glideTime: 0.2, a: 0.01, hold: 0.04, d: 0.16, gain: 0.014, wet: 0.2 });
     },
-    /* The feeding cooldown over while you fish: a little clink of the food tin and two soft notes. */
+    /* Back to fishing with a tank still unfed: a little clink of the food tin and two soft notes. */
     feedReady() {
       wood(midi(tr(79)), { gain: 0.02, dur: 0.06, wet: 0.15 });
       pluck(midi(tr(84)), { t: 0.06, gain: 0.03, dur: 0.9, bright: 0.3, wet: 0.3 });

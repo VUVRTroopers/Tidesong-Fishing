@@ -730,7 +730,7 @@ height, the Move and Decor panels fade their shade in and rise into place (and l
 grow and shrink smoothly as rows unfold, switching tanks slides the new one in from its side of the
 tabs, and the list's rows fall into place one after another. All of it respects reduced motion.
 **List** shows the tank's fish, most valuable first; **Sell unstarred** clears
-out the rest; and **Feed** (once every 30 seconds, by the clock, so the wait carries on while the aquarium is closed; when it ends while you are fishing, a little bowl floats up beside the Aquarium button if another tank could do with a meal; and once is enough for about ten hours) sprinkles food: ragged flakes in the usual mix of colours
+out the rest; and **Feed** (each tank has its own 30-second wait, by the clock, so you can go round every tank and feed them one after another, but not shake the tub over the same tank again and again; if you feed some tanks and go back to fishing while another could still do with a meal, a little bowl floats up beside the Aquarium button a few seconds later; and once is enough for about ten hours) sprinkles food: ragged flakes in the usual mix of colours
 that float a while, then tumble down, and a few pellets that sink straight to the bottom-dwellers.
 Each fish noses up to a morsel and snaps it up: it is sucked into its mouth, crumbs drift away and
 the fish chews. A big flake can take two bites.
@@ -2147,7 +2147,7 @@ In the browser console:
 | `Tidesong.addXp(500)` | Grants XP |
 | `Tidesong.addPearls(1000)` | Grants Moonpearls |
 | `Tidesong.flourish('frog')` | Plays a water's rare moment now: `frog`, `dragonfly`, `fishjump`, `owl`, `wisp`, `gull`, `dolphins`, `shootingstar`, `whale`, `crane` or `dragon` (at the matching water) |
-| `Tank._debug.feed()` | Feeds the open aquarium (it has the same 30-second cooldown as the button) |
+| `Tank._debug.feed()` | Feeds the tank in view (it has the same 30-second wait for that tank as the button) |
 | `Tank.settle(Date.now() + 6 * 3600e3)` | Lets six hours pass for the tanks (pearls and bonds), then open one |
 | `Tidesong.badges()` | Earns every badge, to see all the medals; `Tidesong.badges(['first-catch'])` earns just those |
 | `Badges.open('level-60')` | Opens the scrapbook at a badge |
