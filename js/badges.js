@@ -426,6 +426,8 @@ const Badges = (() => {
     if (won.length) {
       if (!quiet) { queue.push(...won.sort((a, b) => a.g - b.g)); pump(); }
       dot();
+      // (a badge with an avatar: the Lodge glows with it)
+      if (typeof Social !== 'undefined' && won.some(x => Avatars.forBadge(x.id))) Social.dot();
       if (isOpen()) render();
     }
     return won;
@@ -619,7 +621,10 @@ const Badges = (() => {
     const title = item.summary ? 'Your scrapbook is ready' : item.many ? `${item.many} new badges` : `${G.name} badge earned`;
     const name = item.summary ? `${fmt(item.summary)} badges from your adventures so far` : item.many ? 'Open your scrapbook to admire them' : b.name;
     const line = item.summary || item.many ? '' : b.secret ? 'A secret, found!' : b.desc;
-    el.innerHTML = `<span class="bp-medal">${medal(b)}</span><span class="bp-text"><small>${esc(title)}</small><b>${esc(name)}</b>${line ? `<em>${esc(line)}</em>` : ''}</span>`;
+    // a badge with an avatar of its own says so (it waits, glowing, in the Anglers' Lodge)
+    const av = !item.summary && !item.many && typeof Avatars !== 'undefined' ? Avatars.forBadge(b.id) : null;
+    el.innerHTML = `<span class="bp-medal">${medal(b)}</span><span class="bp-text"><small>${esc(title)}</small><b>${esc(name)}</b>${line ? `<em>${esc(line)}</em>` : ''}${av ? `<span class="bp-av">${Avatars.html(av.id, 'av-xs')}<span>New avatar unlocked!</span></span>` : ''}</span>`;
+    if (av) el.classList.add('with-av');
     el.setAttribute('aria-label', `${title}: ${name}. Open the scrapbook`);
     for (let i = 0; i < 10; i++) {
       const sp = document.createElement('i');
@@ -791,6 +796,14 @@ const Badges = (() => {
       h += `<div class="bk-dprog"><span class="bk-prog"><i style="width:${((v / b.goal) * 100).toFixed(1)}%"></i></span><span>${fmt(Math.floor(v))} of ${fmt(b.goal)}${b.unit ? ` ${b.unit}` : ''} · ${fmt(left)} to go</span></div>`;
     } else if (!secretShut) h += '<p class="bk-when">Not yet earned</p>';
     else h += '<p class="bk-when">Not yet found</p>';
+    // its avatar: hidden until the badge is earned, then yours to wear
+    const av = typeof Avatars !== 'undefined' ? Avatars.forBadge(b.id) : null;
+    if (av && !secretShut) {
+      const wearing = got && Avatars.mine(api.save) === av.id;
+      h += got
+        ? `<div class="bk-reward got g${b.g}">${Avatars.html(av.id, 'av-bk')}<span class="bkr-text"><small>Your avatar for this badge</small><b>${esc(av.name)}</b></span>${wearing ? '<span class="bkr-on">Wearing it</span>' : '<button type="button" class="primary-btn bkr-wear" data-wear="' + av.id + '">Wear it</button>'}</div>`
+        : `<div class="bk-reward g${b.g}">${Avatars.locked(b.g, 'av-bk')}<span class="bkr-text"><small>Its reward</small><b>A hidden avatar</b><em>Earn this badge to uncover it.</em></span></div>`;
+    }
     if (b.ser) {
       const sib = shown().filter(x => x.ser === b.ser);
       if (sib.length > 1) {
@@ -829,6 +842,11 @@ const Badges = (() => {
   }
 
   function onClick(e) {
+    const wear = e.target.closest('[data-wear]');
+    if (wear) {
+      if (Avatars.wear(wear.dataset.wear)) { api.play('badge', BY[detail] ? BY[detail].g : 4); render(); }
+      return;
+    }
     const claim = e.target.closest('[data-tide-book]');
     if (claim) {
       if (Tides.bookClaim(claim)) { dot(); UIFX.morph($('#m-book .card'), render); }
@@ -891,6 +909,7 @@ const Badges = (() => {
     const A = state(), now = Date.now();
     for (const b of LIST) if ((!ids || ids.includes(b.id)) && !A.got[b.id]) { A.got[b.id] = now; A.fresh.push(b.id); }
     api.persist(); dot();
+    if (typeof Social !== 'undefined') Social.dot();
     if (isOpen()) render();
   }
 

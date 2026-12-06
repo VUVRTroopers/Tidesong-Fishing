@@ -111,7 +111,8 @@ const Board = (() => {
   function angler() {
     const s = api.getSave();
     if (!s.angler || typeof s.angler !== 'object' || !nameOk(s.angler.name)) {
-      s.angler = { name: `${pick(ADJ)} ${pick(NOUN)} ${10 + Math.floor(Math.random() * 990)}`, hidden: !!(s.angler && s.angler.hidden) };
+      const old = s.angler && typeof s.angler === 'object' ? s.angler : {};
+      s.angler = Object.assign({}, old, { name: `${pick(ADJ)} ${pick(NOUN)} ${10 + Math.floor(Math.random() * 990)}`, hidden: !!old.hidden });
       api.persist();
     }
     return s.angler;
@@ -128,6 +129,8 @@ const Board = (() => {
   }
   function mine() {
     const s = api.getSave(), A = s.ach || {}, c = A.c || {}, st = s.stats || {}, e = { v: 1, name: angler().name };
+    const av = Avatars.forCloud(s);
+    if (av) e.av = av;
     const put = (k, v) => { if (Number.isFinite(v) && v > 0) e[k] = v; };
     put('xp', Math.round(s.xp || 0));
     put('caught', s.total | 0);
@@ -202,8 +205,9 @@ const Board = (() => {
         const B = await Sync.board();
         if (!B) return false;
         pubAt = Date.now();
-        await B.put(uid, e);
-        store.uid = uid; store.sig = sig; keep();
+        await Avatars.write(e, d => B.put(uid, d));
+        // (sent without the avatar, if the cloud wouldn't take it yet: what was sent is what is kept)
+        store.uid = uid; store.sig = e.av && !Avatars.forCloud() ? JSON.stringify(mine()) : sig; keep();
         cache.clear();
         return true;
       } catch (err) { return false; } finally { pubBusy = null; }
@@ -259,11 +263,12 @@ const Board = (() => {
   function renderMe() {
     const el = $('#lb-me');
     if (!el) return;
-    const A = angler(), signed = Sync.signedIn, initial = esc((A.name.match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase());
+    const A = angler(), signed = Sync.signedIn, w = Avatars.waiting();
+    const avBtn = `<button type="button" class="lb-avbtn${w ? ' av-new' : ''}" data-lb="avatar" aria-label="Choose your avatar${w ? `: ${w === 1 ? 'a new one is' : `${w} new ones are`} waiting` : ''}">${Avatars.html(Avatars.mine(), 'av-me')}<i class="av-pen" aria-hidden="true">${ICO.edit}</i></button>`;
     if (!Sync.enabled) { el.className = 'lb-me'; el.innerHTML = `<p class="lb-note">The leaderboards need the cloud, which isn't available here. Your own figures are below.</p>`; return; }
     if (editing) {
       el.className = 'lb-me editing';
-      el.innerHTML = `<span class="lb-av" aria-hidden="true">${initial}</span>
+      el.innerHTML = `${Avatars.html(Avatars.mine(), 'av-me')}
         <form class="lb-edit" data-lb="save">
           <label for="lb-name">Your angler name</label>
           <span class="lb-edit-row"><input id="lb-name" type="text" maxlength="20" autocomplete="off" spellcheck="false" value="${esc(A.name)}" aria-describedby="lb-name-help">
@@ -277,13 +282,13 @@ const Board = (() => {
     if (signed) {
       const state = A.hidden ? 'Hidden from the boards: your figures are only shown to you' : Sync.uid ? 'On the boards, as you play' : 'Joining the boards…';
       el.className = 'lb-me' + (A.hidden ? ' hidden-me' : ' on');
-      el.innerHTML = `<span class="lb-av" aria-hidden="true">${initial}</span>
+      el.innerHTML = `${avBtn}
         <span class="lb-who"><b><span class="lb-nm">${esc(A.name)}</span>${rename}</b><small>${state}</small></span>
         <span class="lb-acts"><button type="button" class="secondary-btn" data-lb="${A.hidden ? 'show' : 'hide'}">${A.hidden ? 'Show me on the boards' : 'Hide me'}</button></span>`;
       return;
     }
     el.className = 'lb-me out';
-    el.innerHTML = `<span class="lb-av" aria-hidden="true">${initial}</span>
+    el.innerHTML = `${avBtn}
       <span class="lb-who"><b><span class="lb-nm">${esc(A.name)}</span>${rename}</b><small>Not on the boards yet: your figures are measured against them below</small></span>
       <span class="lb-cta">
         <span class="lb-cta-text">Sign in to take your place on the boards${Sync.bonusOpen ? `, and get <b class="lb-bonus"><i class="pearl" aria-hidden="true"></i>+${fmt(Sync.BONUS)}</b> Moonpearls as a thank-you` : ''}.</span>
@@ -361,7 +366,7 @@ const Board = (() => {
       const row = (r, i, mine) => {
         const v = valueAt(r, d.k), sid = d.id && r[d.id], g = i < 3 ? ` g${i + 1}` : '';
         return `<li class="lb-row${g}${mine ? ' me' : ''}"><span class="lb-rank">${i + 1}</span>
-          <span class="lb-name"><b>${esc(r.name || 'Angler')}</b>${mine ? '<small class="lb-tag">you</small>' : ''}${sid && SPECIES[sid] ? `<small>${esc(SPECIES[sid].name)}</small>` : ''}</span>
+          <span class="lb-name">${Avatars.html(mine ? Avatars.mine() : Avatars.of(r, true), 'av-row')}<span class="lb-nt"><b>${esc(r.name || 'Angler')}</b>${mine ? '<small class="lb-tag">you</small>' : ''}${sid && SPECIES[sid] ? `<small>${esc(SPECIES[sid].name)}</small>` : ''}</span></span>
           <span class="lb-val">${SHOW[d.show || 'n'](v)}${d.show === 'lvl' ? `<small>${fmt(v)} XP</small>` : ''}</span></li>`;
       };
       let html = shown.slice(0, want).map((r, i) => row(r, i, mineOn && r.uid === me)).join('');
@@ -369,7 +374,7 @@ const Board = (() => {
       // you, held at the foot when you're further down (or not up there at all)
       if (my > 0 && rank != null && !listed && (full || rank > want)) {
         html += `<li class="lb-gap" aria-hidden="true">···</li><li class="lb-row me${mineOn ? '' : ' ghost'}"><span class="lb-rank">${fmt(rank)}</span>
-          <span class="lb-name"><b>${esc(angler().name)}</b><small class="lb-tag">${mineOn ? 'you' : 'you, if you signed in'}</small>${d.id && mineNow[d.id] && SPECIES[mineNow[d.id]] ? `<small>${esc(SPECIES[mineNow[d.id]].name)}</small>` : ''}</span>
+          <span class="lb-name">${Avatars.html(Avatars.mine(), 'av-row')}<span class="lb-nt"><b>${esc(angler().name)}</b><small class="lb-tag">${mineOn ? 'you' : 'you, if you signed in'}</small>${d.id && mineNow[d.id] && SPECIES[mineNow[d.id]] ? `<small>${esc(SPECIES[mineNow[d.id]].name)}</small>` : ''}</span></span>
           <span class="lb-val">${SHOW[d.show || 'n'](my)}</span></li>`;
       }
       if (!full && count > want) html += `<li class="lb-more"><button type="button" class="text-btn" data-lb="more">See the top ${Math.min(50, count)}</button></li>`;
@@ -454,6 +459,7 @@ const Board = (() => {
     if (act === 'more') { const el = b.closest('.lb-board'); el.classList.add('open'); el.querySelector('.lb-head').setAttribute('aria-expanded', 'true'); api.play('click'); fill(el, defOf(el.dataset.k), token, true); }
     else if (act === 'retry') { cache.clear(); renderBody(); }
     else if (act === 'species-back') { sp = null; api.play('click'); swapBody(-1, true); }
+    else if (act === 'avatar') { api.play('click'); Avatars.open(b); }
     else if (act === 'edit') { editing = true; err = ''; api.play('click'); renderMe(); }
     else if (act === 'cancel') { editing = false; err = ''; api.play('click'); renderMe(); }
     else if (act === 'hide') hide(true);
@@ -499,7 +505,9 @@ const Board = (() => {
   }
 
   return {
-    init, open, show, changed, publish, mine, plausible, nameOk,
+    init, open, show, changed, publish, mine, plausible, nameOk, cleanName, NAME_RE,
+    // your name or avatar changed elsewhere (the Your angler sheet): the card at the top, and your rows
+    refresh: () => { const m = $('#m-board'); if (m && !m.hidden && !editing && !$('#lodge-boards').hidden) { renderMe(); renderBody(); } },
     get angler() { return angler(); },
     BOARDS, CATS,
   };

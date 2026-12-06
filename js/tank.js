@@ -3360,10 +3360,10 @@ const Tank = (() => {
     const others = tanks().filter(t => t !== here);
     // the gift box: what friends have given, to place where you like
     const box = gifts(), onHere = stickersIn(here), stickFull = onHere.length >= STICKER_CAP;
-    if (box.length) h += `<div class="dm-sub gift-sub"><span class="gs-ico">${GIFT_SVG}</span><span>Gifts from friends</span></div><ul class="dm-list gift-list">${box.slice().reverse().map(g => `<li class="dm-item">${g.what === 'sticker' ? `<canvas class="dm-art" data-sticker="${g.id}" aria-hidden="true"></canvas>` : decoThumb(g.id)}<span class="dm-name">${esc(g.what === 'sticker' ? stickerName(g.id) : Deco.DEF[g.id].name)}<small>from ${esc(g.from)}</small></span>${g.what === 'sticker'
+    if (box.length) h += `<div class="dm-sub gift-sub"><span class="gs-ico">${GIFT_SVG}</span><span>Gifts from friends</span></div><ul class="dm-list gift-list">${box.slice().reverse().map(g => `<li class="dm-item">${g.what === 'sticker' ? `<canvas class="dm-art" data-sticker="${g.id}" aria-hidden="true"></canvas>` : decoThumb(g.id)}<span class="dm-name">${esc(g.what === 'sticker' ? stickerName(g.id) : Deco.DEF[g.id].name)}<small class="from-av">${fromAv(g)}from ${esc(g.from)}</small></span>${g.what === 'sticker'
       ? `<button type="button" class="secondary-btn dm-gbtn" data-dm="gstick" data-k="${esc(g.k)}" ${stickFull ? 'disabled title="This glass has all the stickers it can take"' : ''}>Stick on</button>`
       : `<button type="button" class="secondary-btn dm-gbtn" data-dm="gplace" data-k="${esc(g.k)}" ${full ? 'disabled title="This tank has no room"' : ''}>Place here</button>`}</li>`).join('')}</ul>`;
-    if (onHere.length) h += `<div class="dm-sub gift-sub"><span>Stickers on this glass</span><span class="dm-cap">${slotDots(onHere.length, STICKER_CAP)}</span></div><ul class="dm-list">${onHere.map(s => `<li class="dm-item"><canvas class="dm-art" data-sticker="${s.id}" aria-hidden="true"></canvas><span class="dm-name">${esc(stickerName(s.id))}${s.from ? `<small>from ${esc(s.from)}</small>` : ''}</span><span class="dm-acts"><button type="button" class="secondary-btn dm-gbtn" data-dm="smove" data-uid="${s.uid}">Move</button><button type="button" class="text-btn" data-dm="speel" data-uid="${s.uid}">Peel off</button></span></li>`).join('')}</ul>`;
+    if (onHere.length) h += `<div class="dm-sub gift-sub"><span>Stickers on this glass</span><span class="dm-cap">${slotDots(onHere.length, STICKER_CAP)}</span></div><ul class="dm-list">${onHere.map(s => `<li class="dm-item"><canvas class="dm-art" data-sticker="${s.id}" aria-hidden="true"></canvas><span class="dm-name">${esc(stickerName(s.id))}${s.from ? `<small class="from-av">${fromAv(s)}from ${esc(s.from)}</small>` : ''}</span><span class="dm-acts"><button type="button" class="secondary-btn dm-gbtn" data-dm="smove" data-uid="${s.uid}">Move</button><button type="button" class="text-btn" data-dm="speel" data-uid="${s.uid}">Peel off</button></span></li>`).join('')}</ul>`;
     if (box.length || onHere.length) h += `<div class="dm-sub"><span>${esc(T0.name)}</span></div>`;
     if (mine.length) h += `<ul class="dm-list">${mine.map(d => {
       const D = Deco.DEF[d.id];
@@ -3437,12 +3437,14 @@ const Tank = (() => {
   const stickersIn = t => stickersAll().filter(s => s.t === t);
   const stickerName = id => (Stickers.DEF[id] || {}).name || 'Sticker';
   // a gift from a friend (social.js): into the gift box (yours, even while you visit someone)
+  // the giver's little picture, beside their name
+  const fromAv = g => (g && g.from ? Avatars.html(Avatars.of({ av: g.fa, name: g.from }), 'av-xs') : '');
   function receiveGift(g) {
     const R = GV ? GV.real.save.tank : S;
     if (!R || !g || (g.what === 'deco' ? !Deco.DEF[g.id] : !Stickers.DEF[g.id])) return false;
     R.gifts = R.gifts || [];
     if (g.key && R.gifts.some(x => x.k === g.key)) return false;
-    R.gifts.push({ k: g.key || `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, what: g.what, id: g.id, from: String(g.from || 'A friend').slice(0, 24), at: g.at || Date.now() });
+    R.gifts.push({ k: g.key || `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, what: g.what, id: g.id, from: String(g.from || 'A friend').slice(0, 24), ...(Avatars.valid(g.fa) ? { fa: g.fa } : {}), at: g.at || Date.now() });
     if (R.gifts.length > 60) R.gifts.splice(0, R.gifts.length - 60);
     if (isOpen && decorOpen && !GV) renderDecor();
     return true;
@@ -3494,7 +3496,7 @@ const Tank = (() => {
       if (i < 0 || stickersIn(here).length >= STICKER_CAP) { stopPlacing(); return; }
       const g = gifts().splice(i, 1)[0];
       S.stickerUid = Math.max(S.stickerUid || 0, ...stickersAll().map(q => q.uid)) + 1;
-      s = { uid: S.stickerUid, id: g.id, t: here, x: nx, y: ny, r, from: g.from };
+      s = { uid: S.stickerUid, id: g.id, t: here, x: nx, y: ny, r, from: g.from, ...(g.fa ? { fa: g.fa } : {}) };
       stickersAll().push(s);
       api.note('sticker');
     }
@@ -3513,7 +3515,7 @@ const Tank = (() => {
   // a sticker tapped: what it is and who gave it, and (in your own tank) Move and Peel off
   function showStickPop(s) {
     const el = $('#stick-pop'), p = stickerPos(s);
-    el.innerHTML = `<p><b>${esc(stickerName(s.id))}</b><small>${s.from ? `A gift from ${esc(s.from)}` : 'A sticker'}</small></p>${GV ? '' : `<span class="sp-acts"><button type="button" class="secondary-btn" data-stick="move" data-uid="${s.uid}">Move</button><button type="button" class="text-btn" data-stick="peel" data-uid="${s.uid}">Peel off</button></span>`}`;
+    el.innerHTML = `<p><b>${esc(stickerName(s.id))}</b><small${s.from ? ' class="from-av"' : ''}>${s.from ? `${fromAv(s)}A gift from ${esc(s.from)}` : 'A sticker'}</small></p>${GV ? '' : `<span class="sp-acts"><button type="button" class="secondary-btn" data-stick="move" data-uid="${s.uid}">Move</button><button type="button" class="text-btn" data-stick="peel" data-uid="${s.uid}">Peel off</button></span>`}`;
     el.style.left = `${clamp(p.x, 90, W - 90)}px`;
     el.style.top = `${p.y}px`;
     el.classList.toggle('below', p.y < H * 0.35);
@@ -3538,7 +3540,7 @@ const Tank = (() => {
     const s = stickersAll().find(q => q.uid === uid);
     if (!s) return;
     S.stickers = stickersAll().filter(q => q.uid !== uid);
-    gifts().push({ k: `peel${uid}t${Date.now().toString(36)}`, what: 'sticker', id: s.id, from: s.from || 'A friend', at: Date.now() });
+    gifts().push({ k: `peel${uid}t${Date.now().toString(36)}`, what: 'sticker', id: s.id, from: s.from || 'A friend', ...(s.fa ? { fa: s.fa } : {}), at: Date.now() });
     play('click'); dirty = true; api.persist(); api.refresh();
     if (decorOpen) renderDecor();
   }
@@ -4023,7 +4025,7 @@ const Tank = (() => {
       net: s.net.map(r => ({ u: r.uid, i: r.id, kg: R(r.kg), cm: R(r.cm), v: r.v || 0, t: r.t | 0, at: r.at || 0, ...(r.gen ? { gen: r.gen } : {}), ...(r.g ? { g: r.g } : {}) })),
       bonds, mates: Y.mates || {}, rubs,
       decos: (Y.decos || []).filter(d => d.t >= 0).map(d => ({ uid: d.uid, id: d.id, t: d.t })),
-      stickers: (Y.stickers || []).map(q => ({ uid: q.uid, id: q.id, t: q.t, x: q.x, y: q.y, r: q.r || 0, ...(q.from ? { from: q.from } : {}) })),
+      stickers: (Y.stickers || []).map(q => ({ uid: q.uid, id: q.id, t: q.t, x: q.x, y: q.y, r: q.r || 0, ...(q.from ? { from: q.from } : {}), ...(q.fa ? { fa: q.fa } : {}) })),
       fedAt: Y.fedAt || {},
       lilies: (Y.lilies || []).filter(L => !L.res).map(L => ({ id: L.id, a: L.a, b: L.b, t: L.t, x: L.x, at: L.at, end: L.end, last: L.end, hs: 0, ht: 0, lead: L.lead, res: null })),
     };
@@ -4044,7 +4046,7 @@ const Tank = (() => {
         bonds: obj(snap.bonds), mates: obj(snap.mates), rubs: obj(snap.rubs), acc: {}, sands: {}, fedAt, feedAt: {},
         decos: (Array.isArray(snap.decos) ? snap.decos : []).filter(d => d && Deco.DEF[d.id] && (d.t | 0) <= tier).map(d => ({ uid: d.uid | 0, id: d.id, t: d.t | 0 })),
         stickers: (Array.isArray(snap.stickers) ? snap.stickers : []).filter(q => q && Stickers.DEF[q.id] && (q.t | 0) >= 0 && (q.t | 0) <= tier).slice(0, 60)
-          .map(q => ({ uid: q.uid | 0, id: q.id, t: q.t | 0, x: clamp(num(q.x), 0, 1), y: clamp(num(q.y), 0, 1), r: clamp(num(q.r), -0.5, 0.5), from: typeof q.from === 'string' ? q.from.slice(0, 24) : '' })),
+          .map(q => ({ uid: q.uid | 0, id: q.id, t: q.t | 0, x: clamp(num(q.x), 0, 1), y: clamp(num(q.y), 0, 1), r: clamp(num(q.r), -0.5, 0.5), from: typeof q.from === 'string' ? q.from.slice(0, 24) : '', ...(Avatars.valid(q.fa) ? { fa: q.fa } : {}) })),
         lilies: (Array.isArray(snap.lilies) ? snap.lilies : []).filter(L => L && L.end > now).map(L => ({ ...L, res: null, last: now, hs: 0, ht: 0 })),
         nursery: [],
       },
@@ -4090,8 +4092,8 @@ const Tank = (() => {
   function renderVisit() {
     const el = $('#visit-bar');
     if (!GV) { el.hidden = true; return; }
-    const friend = GV.hooks.isFriend(), initial = esc((GV.name.match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase());
-    el.innerHTML = `<span class="vb-av" aria-hidden="true">${initial}</span><span class="vb-who"><small>Visiting</small><b>${esc(GV.name)}<span class="wide-only">'s aquarium</span></b></span>${friend
+    const friend = GV.hooks.isFriend();
+    el.innerHTML = `${Avatars.html(GV.hooks.av || Avatars.forName(GV.name), 'vb-av')}<span class="vb-who"><small>Visiting</small><b>${esc(GV.name)}<span class="wide-only">'s aquarium</span></b></span>${friend
       ? `<span class="vb-friend" role="status">${FRIENDS_SVG}Friends</span>`
       : `<button type="button" class="primary-btn vb-add" data-visit="friend" aria-label="Add ${esc(GV.name)} as a friend">${FRIENDS_SVG}Add<span class="wide-only">&nbsp;friend</span></button>`}`;
     el.hidden = false;

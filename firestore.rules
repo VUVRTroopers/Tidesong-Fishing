@@ -22,13 +22,15 @@ service cloud.firestore {
     function sid(d, k) { let x = d.get(k, 'a'); return x is string && x.matches('^[a-z0-9]{1,24}$'); }
     // one count is never more than another it is part of (when both are there)
     function within(d, a, b) { return d.get(a, 0) <= d.get(b, 100000000000); }
+    // an avatar (js/avatars.js): absent, or a short lowercase id
+    function av(d) { let x = d.get('av', 'a'); return x is string && x.matches('^[a-z0-9-]{1,20}$'); }
     function board(d) {
-      return d.keys().hasOnly(['v', 'name', 'at', 'xp', 'caught', 'kinds', 'badges', 'days',
+      return d.keys().hasOnly(['v', 'name', 'av', 'at', 'xp', 'caught', 'kinds', 'badges', 'days',
           'heavy', 'heavyId', 'long', 'longId', 'prize', 'prizeId', 'trophies',
           'pearls', 'farm', 'sell', 'bigSale', 'rate', 'fights', 'streak', 'flawless', 'epic', 'legend',
           'kept', 'mates', 'besties', 'treasures', 'decor', 'kg', 'cm'])
         && d.v == 1
-        && d.name is string && d.name.matches("^[\\p{L}\\p{N}][\\p{L}\\p{N} .'-]{1,18}[\\p{L}\\p{N}.]$")
+        && d.name is string && d.name.matches("^[\\p{L}\\p{N}][\\p{L}\\p{N} .'-]{1,18}[\\p{L}\\p{N}.]$") && av(d)
         && d.at == request.time
         && num(d, 'xp', 1000000000) && num(d, 'caught', 10000000) && num(d, 'kinds', 300) && num(d, 'badges', 1000)
         && num(d, 'days', 40000) && num(d, 'heavy', 1000) && num(d, 'long', 1000) && num(d, 'prize', 1000000)
@@ -62,16 +64,16 @@ service cloud.firestore {
     function code6(c) { return c is string && c.matches('^[A-HJ-NP-Z2-9]{6}$'); }
     function anglerName(n) { return n is string && n.matches("^[\\p{L}\\p{N}][\\p{L}\\p{N} .'-]{1,18}[\\p{L}\\p{N}.]$"); }
     function shelf(d) {
-      return d.keys().hasOnly(['v', 'uid', 'name', 'at', 'snap', 'fish', 'tanks', 'level'])
-        && d.v == 1 && d.uid == request.auth.uid && anglerName(d.name) && d.at == request.time
+      return d.keys().hasOnly(['v', 'uid', 'name', 'av', 'at', 'snap', 'fish', 'tanks', 'level'])
+        && d.v == 1 && d.uid == request.auth.uid && anglerName(d.name) && av(d) && d.at == request.time
         && d.snap is string && d.snap.size() < 200000
         && num(d, 'fish', 5000) && num(d, 'tanks', 20) && num(d, 'level', 10000);
     }
     // a note left by a visitor: a meal (fed), a friendship (friend) or a gift (a decoration or a sticker,
     // by its id; each gift a note of its own, gift-{uid}-{a few letters})
     function note(d, id) {
-      return d.keys().hasOnly(['v', 'kind', 'by', 'name', 'code', 'tank', 'at', 'what', 'item'])
-        && d.v == 1 && d.by == request.auth.uid && anglerName(d.name) && d.at == request.time
+      return d.keys().hasOnly(['v', 'kind', 'by', 'name', 'av', 'code', 'tank', 'at', 'what', 'item'])
+        && d.v == 1 && d.by == request.auth.uid && anglerName(d.name) && av(d) && d.at == request.time
         && (d.kind == 'fed' || d.kind == 'friend' || d.kind == 'gift')
         && (!('code' in d) || code6(d.code))
         && (d.kind != 'fed' || (d.tank is int && d.tank >= 0 && d.tank <= 9))

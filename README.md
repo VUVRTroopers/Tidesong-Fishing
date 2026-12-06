@@ -27,6 +27,9 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
   who came by and fed yours.
 - **180 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
   to moon, with secrets to find (eight of them stay out of sight until you own Heirloom gear).
+- **An avatar beside your name** wherever other anglers see you: twelve fishing pictures to choose
+  from, and 22 grander ones, framed in moonlight or pearl, that stay hidden until a Moon or Pearl
+  badge uncovers them.
 - **Progress saves automatically** in the browser.
 
 ## Contents
@@ -1393,6 +1396,65 @@ credit from before the scrapbook), and `fresh` holds the badges not yet seen. `g
 aquarium's link, your visitors' book and your friends) and **Leaderboards**. It opens on Friends when
 there is something new in the visitors' book, and otherwise on the page you were last on.
 
+### Your angler: name and avatar
+
+Everywhere other anglers see you, your **angler name** has a little square **avatar** beside it: on the
+leaderboards, in friends' lists and visitors' books, on the banner when a friend is looking round your
+aquarium, and on gifts and stickers you give. Tap your picture (at the top of the Friends page, or on
+your card on the Leaderboards page) to open **Your angler**: your picture large, your name (rename it
+there with the pencil), and how others see you in a row.
+
+- **Twelve to choose from at the start**, all fishing: a bobber, a hook, a trout, a heron at sunset, a
+  rowboat, a lighthouse, a koi, an anchor, a dry fly, a reel, a kingfisher and an otter. Until you
+  choose, you wear one picked from your name, the same one for everybody who sees you.
+- **Twenty-two more are earned with badges**: sixteen of the Moon badges and six of the grandest Pearl
+  ones each bring an avatar of their own, framed in moonlit silver (Moon) or pearl (Pearl), with a slow
+  sheen and twinkling glints, and drawn for the badge (a trident for Master of the Waters, a dragon for
+  Dragon Tamer, a crown on a heap of pearls for Moonpearl Millionaire). They stay hidden until earned:
+  Your angler shows each as a locked tile marked with its grade, and a badge's page in the scrapbook
+  says *A hidden avatar: earn this badge to uncover it*.
+
+| Avatar | Badge | Grade |
+| --- | --- | --- |
+| Tidesong Legend | Catch 5,000 fish | Moon |
+| The Snap | Make 500 perfect catches | Moon |
+| Every Fish in the Sea | Discover every species | Moon |
+| Fish Baron | Sell 2,500 fish | Moon |
+| Moonpearl Millionaire | Earn 1,000,000 Moonpearls selling fish | Moon |
+| Every Last Lure | Own every rod, bobber and line | Moon |
+| Sea of Pearls | Gather 250,000 Moonpearls from your aquariums | Moon |
+| Kaleidoscope | Find 20 shimmer forms | Moon |
+| A Year of Tides | Gather 365 daily tides | Moon |
+| Tidesinger | Reach level 60 | Moon |
+| A Hundred Tides | Catch fish on 100 different days | Moon |
+| Faster Than Legend | A perfect catch of a Legendary or Extreme fish | Moon |
+| Dragon Tamer | Catch 5 Extreme fish | Moon |
+| Treasured Set | Own an Heirloom III rod, bobber and line | Moon |
+| Dragons' Dance | Two Extreme fish become mates | Moon |
+| Dazzling Legacy | Raise a shimmering Legendary or Extreme young one | Moon |
+| Here Be Dragons | Catch an Extreme fish | Pearl |
+| Living Legend | Catch 10 Legendary fish | Pearl |
+| Full House | Fill all 6 aquariums at once | Pearl |
+| Wild Shimmer | Catch a shimmering fish in the wild | Pearl |
+| Tide Keeper | Gather the tide 30 days in a row | Pearl |
+| Master of the Waters | Reach level 50 | Pearl |
+
+- **Finding a new one.** When such a badge is won, its pop-up says **New avatar unlocked!**, and the
+  Lodge on the wheel glows moonlight blue (as it glows warm for a new visitors' note). The Lodge opens
+  on Friends, where your own row glows with *A new avatar is yours!* and **See it**. In Your angler the
+  new ones come first, each still under its locked tile, which breaks away in a burst of sparks to
+  show the avatar beneath, with the badge's chime and a **New** tag. Once seen, the glow is gone. Tap
+  any tile to wear it, or **Wear it** on the badge's page in the scrapbook.
+- **Your choice is saved** in the save (`angler.av`, and `angler.avSeen` for the ones you've seen), so
+  it follows your account to every device, and it goes up with your leaderboard entry, your showcase
+  and the notes you leave friends, as a short id (`av`). Only a choice you made is sent. On the
+  boards, an earned avatar on an entry whose figures couldn't have won its badge (5,000 fish for
+  Tidesong Legend, level 50 for Master of the Waters) is shown as that angler's plain one instead.
+- **Setting it up in Firebase:** publish the updated `firestore.rules`, which allow `av` on
+  leaderboard entries, showcases and notes (a short id of letters, numbers and dashes). Until they
+  are published, the game sends everything without the avatar and tries again ten minutes later, so
+  nothing else stops working; others simply see the avatar picked from your name.
+
 ### Visiting friends
 
 - **Opening your aquarium to visitors.** The Friends page starts with a little live window onto your
@@ -1454,7 +1516,8 @@ there is something new in the visitors' book, and otherwise on the page you were
   see your stickers, and tapping one tells them who gave it. Stickers please no fish and make no
   pearls: they're just for fun.
 - **Your name** among friends is your angler name, the same made-up one you have on the leaderboards,
-  so nobody's real name is shown. Change it with the pencil on the Leaderboards page.
+  so nobody's real name is shown, with your avatar beside it. Change either from your row at the top
+  of the Friends page (see [Your angler](#your-angler-name-and-avatar)).
 - **Badges:** **Open House** (open your aquarium to visitors), **Fishing Buddies** (add a friend while
   visiting), **Bearing Gifts** (give a friend a gift), **Stuck on You** (stick on a sticker a friend
   gave you) and **Good Neighbour** (feed a friend's fish), on the scrapbook's Friends & Mates page.
@@ -1805,6 +1868,7 @@ js/
   badges.js         Badges and the scrapbook: the catalogue, counters, medal art, unlock moment, the book
   tides.js          The daily tides: the round of seven, the tide's card and its scrapbook page
   sync.js           Your progress on every device: signing in, the cloud save, copying a save by hand
+  avatars.js        Avatars: the twelve to choose and the 22 earned with badges (their art), Your angler, the reveal
   board.js          The leaderboards: your entry from the save, sending it up, the boards and their page
   social.js         The Anglers' Lodge: your showcase and link, visiting friends, the visitors' book, friends
   notify.js         Notifications: the invitation, the Settings, this device's push address and the aquarium's plan

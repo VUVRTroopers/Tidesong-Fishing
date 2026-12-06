@@ -1454,7 +1454,8 @@
   const NUDGES = {
     place: { btn: '#btn-place', on: () => $('#btn-place').classList.contains('pulse'), sig: () => 'new', first: () => 20 },
     book: { btn: '#btn-book', on: () => !$('#book-dot').hidden, sig: () => 'new', first: () => 25 },
-    lodge: { btn: '#btn-board', on: () => Social.unseen() > 0, sig: () => String(Social.unseen()), first: () => 20 },
+    // (notes in your visitors' book, or a new avatar earned with a badge)
+    lodge: { btn: '#btn-board', on: () => Social.unseen() > 0 || Avatars.waiting() > 0, sig: () => `${Social.unseen()}:${Avatars.waiting()}`, first: () => 20 },
     tank: {
       btn: '#btn-net', on: () => !ui.tankDot.hidden,
       sig: () => ui.tankDot.classList.contains('lily') ? 'lily' : ui.tankDot.classList.contains('heart') ? 'mates' : ui.tankDot.classList.contains('full') ? 'full' : 'pearls',
@@ -4716,6 +4717,20 @@
     // (the bowl floats up by the Aquarium button at the next calm moment)
     friendFed: n => { friendFedN += n; updateHUD(); },
   });
+
+  // your avatar, beside your name wherever other anglers see it (js/avatars.js): the Your angler sheet
+  Avatars.init({
+    getSave: () => save,
+    persist,
+    levelOf: xp => levelFromXp(xp).level,
+    openModal, closeModal,
+    play: (name, ...a) => Sound.play(name, ...a),
+    canUse: canUseMenus,
+    dot: () => Social.dot(),
+    // a new look or name: up to the boards and your showcase, and into the Lodge if it is open
+    changed: () => { Board.publish(); Social.publish(); Board.refresh(); Social.refresh(); },
+  });
+  Social.dot();
 
   Tank.tipsOn($('#m-book')); Tank.tipsOn($('#m-intro'));
 
