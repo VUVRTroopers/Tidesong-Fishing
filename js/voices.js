@@ -10,7 +10,7 @@
 Sound.defineVoices(K => {
   const { osc, noise, bubble, pluck, bell, wood, croak, filter, gainNode, panNode, route, env, endOf, midi, rand, pick, GLASS, TUBE } = K;
   const ac = () => K.ctx;
-  const now = () => ac().currentTime;
+  const now = () => K.clock();
 
   /* ================= Building blocks ================= */
 
@@ -18,7 +18,7 @@ Sound.defineVoices(K => {
      o: t, dur, f or curve (Hz over dur), type, formants [[f, q, gain, fCurve?]], dry (low-passed source),
         dryLp, rasp [Hz, depth] (roughness), vib [Hz, cents], a, rel, gain, lp, pan, wet, dest */
   function voiced(o) {
-    const c = ac(), t0 = c.currentTime + (o.t || 0), dur = o.dur, end = t0 + dur + 0.1;
+    const c = ac(), t0 = now() + (o.t || 0), dur = o.dur, end = t0 + dur + 0.1;
     const s = c.createOscillator();
     if (o.type === 'reed') s.setPeriodicWave(K.reedWave); else if (o.type === 'warm') s.setPeriodicWave(K.warmWave); else s.type = o.type || 'sawtooth';
     if (o.curve) { s.frequency.value = o.curve[0]; s.frequency.setValueCurveAtTime(o.curve, t0, dur); } else s.frequency.value = o.f;
@@ -47,7 +47,7 @@ Sound.defineVoices(K => {
 
   /* Noise gated by a fast pulse: snorts, wing beats, zips, rasping rope. rate (and rate1) in Hz. */
   function flutter(o) {
-    const c = ac(), t0 = c.currentTime + (o.t || 0), a = o.a ?? 0.02, d = o.d ?? o.dur * 0.6, hold = o.hold ?? o.dur * 0.3, end = endOf(t0, a, d, hold);
+    const c = ac(), t0 = now() + (o.t || 0), a = o.a ?? 0.02, d = o.d ?? o.dur * 0.6, hold = o.hold ?? o.dur * 0.3, end = endOf(t0, a, d, hold);
     const src = c.createBufferSource(); src.buffer = o.kind === 'brown' ? K.brownBuf : K.pinkBuf; src.loop = true;
     const f = filter(o.type || 'bandpass', o.f, o.q ?? 1);
     if (o.f1) { f.frequency.setValueAtTime(o.f, t0); f.frequency.exponentialRampToValueAtTime(o.f1, t0 + o.dur); }

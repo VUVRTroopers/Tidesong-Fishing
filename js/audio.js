@@ -30,10 +30,7 @@ const Sound = (() => {
 
   /* ================= Setup ================= */
   function init() {
-    if (ctx) {
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-      return;
-    }
+    if (ctx) { wake(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try { ctx = new AC(); } catch (e) { ctx = null; return; }
@@ -82,7 +79,7 @@ const Sound = (() => {
     gateCurve = shapeCurve(x => { const v = clamp((x - 0.35) / 0.3, 0, 1); return v * v * (3 - 2 * v); });
 
     setSpace('default', 0);
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    wake();
     ticker = setInterval(tick, 180);
     if (ambientWanted) startAmbient(ambientWanted);
   }
@@ -184,11 +181,14 @@ const Sound = (() => {
 
   /* ================= Takes =================
      Every effect played is a fresh take (see play()): the whole of it shifted a few cents, a touch louder
-     or softer, and each note after the first a few milliseconds early or late. Outside an effect (the
+     or softer, and each note after the first a few milliseconds early or late. A take can also start a
+     little later than asked (d, in seconds: see play()), all of it together. Outside an effect (the
      ambience, the reel, the gear's voices on their own) the take is neutral and nothing changes. */
-  const NO_TAKE = { c: 0, g: 1, j: 0 };
+  const NO_TAKE = { c: 0, g: 1, j: 0, d: 0 };
   let TAKE = NO_TAKE;
-  const when = o => { const t = o.t || 0; return o._fixed || t <= 0 || !TAKE.j ? t : Math.max(0, t + rand(-TAKE.j, TAKE.j)); };
+  const when = o => { const t = o.t || 0; return o._fixed ? t : TAKE.d + (t <= 0 || !TAKE.j ? t : Math.max(0, t + rand(-TAKE.j, TAKE.j))); };
+  // the moment an effect starts on the audio clock (voices that schedule themselves start from here)
+  const clock = () => ctx.currentTime + TAKE.d;
   /* For sounds with several variants: a different one each time, never the same twice running. */
   const lastPick = {};
   function pickV(name, n) {
@@ -434,7 +434,7 @@ const Sound = (() => {
   /* ================= Animal voices ================= */
   /* Frog: a reedy pulse train through two throat formants, in one or two syllables. */
   function croak(o = {}) {
-    const t0 = ctx.currentTime + (o.t || 0), deep = o.deep;
+    const t0 = clock() + (o.t || 0), deep = o.deep;
     const f = deep ? rand(86, 104) : rand(150, 195);
     const syll = deep ? [[0, 0.42, 1, 0.9]] : [[0, 0.09, 1, 0.93], [0.13, 0.15, 0.97, 0.8]];
     const s = ctx.createOscillator(); s.setPeriodicWave(reedWave); s.frequency.value = f;
@@ -459,7 +459,7 @@ const Sound = (() => {
 
   /* Gull: a raspy, nasal "kee-ow", the pitch leaping then falling, a little vibrato. */
   function gullCall(o = {}) {
-    const t0 = ctx.currentTime + (o.t || 0), n = o.n || 2 + Math.floor(Math.random() * 3), f = rand(1150, 1380);
+    const t0 = clock() + (o.t || 0), n = o.n || 2 + Math.floor(Math.random() * 3), f = rand(1150, 1380);
     const s = ctx.createOscillator(); s.setPeriodicWave(reedWave); s.frequency.value = f;
     const vib = ctx.createOscillator(); vib.frequency.value = rand(8, 10); const vg = gainNode(28); vib.connect(vg); vg.connect(s.detune);
     const f1 = filter('bandpass', 2200, 2.5), f2 = filter('bandpass', 3400, 4), mix = gainNode(1), f2g = gainNode(0.5);
@@ -483,7 +483,7 @@ const Sound = (() => {
 
   /* Birdsong: one voice sings a phrase of swept notes: rising chirps, falling slurs, or trills. */
   function birdPhrase(o = {}) {
-    const t0 = ctx.currentTime + (o.t || 0), base = rand(2500, 3700), n = 3 + Math.floor(Math.random() * 6);
+    const t0 = clock() + (o.t || 0), base = rand(2500, 3700), n = 3 + Math.floor(Math.random() * 6);
     const shape = pick(['up', 'down', 'trill', 'mixed', 'mixed']);
     const s = ctx.createOscillator(); s.frequency.value = base;
     const g = gainNode(0);
@@ -513,7 +513,7 @@ const Sound = (() => {
      the plain cast, plop and ratchet. */
   const GV = { rods: {}, bobbers: {}, lines: {} };
   const KIT = {
-    osc, noise, bubble, pluck, bell, wood, croak, splashFx, ksBuffer, filter, gainNode, panNode, route, env, endOf,
+    osc, noise, bubble, pluck, bell, wood, croak, splashFx, ksBuffer, filter, gainNode, panNode, route, env, endOf, clock,
     midi, rand, pick, clamp, BELL, GLASS, TUBE,
     get ctx() { return ctx; }, get sfx() { return sfx; }, get music() { return music; }, get verbIn() { return verbIn; },
     get pinkBuf() { return pinkBuf; }, get brownBuf() { return brownBuf; }, get whiteBuf() { return whiteBuf; },
@@ -1269,7 +1269,7 @@ const Sound = (() => {
 
   function updateReel(dt, s) {
     // s: { inBand, progress, holding, danger, speed, fishPos, tire (0-1: how tired the line is) }
-    if (!reel || !ctx) return;
+    if (!reel || !ctx || !running()) return;
     const now = ctx.currentTime, r = reel, T = (p, v, tc) => p.setTargetAtTime(v, now, tc), sp = Math.min(1, s.speed || 0), tire = Math.min(1, s.tire || 0);
     T(r.churn.g.gain, 0.012 + sp * 0.055, 0.12);
     T(r.churn.fl.frequency, 450 + sp * 900, 0.15);
@@ -1682,17 +1682,54 @@ const Sound = (() => {
     if (ctx && master) master.gain.setTargetAtTime(on ? MASTER : 0, ctx.currentTime, 0.12);
   }
   function suspend() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }
-  function resume() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }
+  function resume() { wake(); }
+
+  /* ================= The audio clock =================
+     Every sound is laid on the audio clock, and the clock can stop while the game goes on: the phone
+     suspends it in the background, during a call or with the screen locked (Safari calls that
+     'interrupted'), or just keeps it waiting for a touch. Anything asked for while it stands still waits
+     at the moment it stopped, and the instant it wakes all of it sounds together: one loud, stacked note,
+     rung out through the reverb. So effects are only laid on a clock that runs, and the rest are let go
+     unheard (as they were anyway). The touch that wakes it still sounds: a few effects in the moment after a
+     wake is asked for are kept. A clock that says it runs but has not moved for half a second (an output
+     switching over) counts as stopped. */
+  let wokeAt = -1e9, seenT = -1, seenAt = 0, kept = 0;
+  function wake() {
+    if (!ctx || ctx.state === 'running' || ctx.state === 'closed') return;
+    wokeAt = performance.now(); kept = 0;
+    ctx.resume().catch(() => {});
+  }
+  function running() {
+    if (offline) return true;
+    if (ctx.state !== 'running') return false;
+    const w = performance.now();
+    if (ctx.currentTime !== seenT) { seenT = ctx.currentTime; seenAt = w; kept = 0; }
+    return w - seenAt < 500;
+  }
+  const live = () => running() || (performance.now() - wokeAt < 400 && kept++ < 6);
 
   /* How far (in cents) each effect's take may wander in pitch: most a little, small clicks and splashes
      more, and anything tuned to a melody (the singing geodes) not at all. */
   // the music that answers the water's pad (bites, the meter, landings, rewards) stays in tune with it
   const SPREAD = { tada: 0, bond: 0, geode: 0, blessing: 4, gate: 6, landed: 0, levelUp: 0, unlock: 0, badge: 0, meterSet: 0, nudge: 0, wheel: 6, deco: 0, decoPlace: 3, escape: 2, bite: 3, coin: 2, buy: 2, release: 3, open: 3, equip: 3,
     click: 30, glass: 20, plop: 20, splashIn: 25, burst: 20, heave: 18, swoop: 16, thud: 22, gulp: 30, boop: 25, flakes: 25, pebbles: 25 };
+  /* The same effect asked for again in the same moment (one swipe gathering a handful of pearls at once,
+     a shoal laying together) starts a beat after the last, on the audio clock, so a heap rolls out as a
+     quick flurry instead of every copy starting together and stacking into one loud note. A flurry runs
+     for under a second; copies past that are let go. Anything asked for at a moment of its own plays at
+     once, exactly as before. */
+  const FLOCK = { same: 12, gap: 0.04, max: 0.8 }, flock = {};
   const play = (name, ...args) => {
-    if (!ctx || !enabled || !S[name]) return;
+    if (!ctx || !enabled || !S[name] || !live()) return;
+    const w = performance.now(), t = ctx.currentTime, L = flock[name] || (flock[name] = { w: -1e9, at: -1e9 });
+    let d = 0;
+    if (!offline && (w - L.w < FLOCK.same || L.at > t)) {
+      d = Math.max(0, L.at + FLOCK.gap - t);
+      if (d > FLOCK.max) return;
+    }
+    L.w = w; L.at = t + d;
     const sp = SPREAD[name] ?? 14;
-    TAKE = { c: rand(-sp, sp), g: rand(0.88, 1.04), j: 0.007 };
+    TAKE = { c: rand(-sp, sp), g: rand(0.88, 1.04), j: 0.007, d };
     try { S[name](...args); } finally { TAKE = NO_TAKE; }
   };
 

@@ -1956,6 +1956,13 @@ they never stutter), coasting down when you let go and clicking faster as drag w
   little chimes) also rotate through several variants of their notes, in the same key and never the
   same one twice running, so buying bait five times in a row sounds like five purchases rather than
   one played five times.
+- **Nothing piles up into one loud note:** sounds are laid on the audio clock, which a phone can stop
+  while the game carries on (in the background, during a call, with the screen locked). Effects asked
+  for while it stands still are let go rather than kept waiting, because otherwise they would all
+  sound together the moment it woke, as one loud note rung out through the reverb. The touch that
+  wakes the sound is still heard. The same effect asked for several times in one instant (one swipe
+  gathering a heap of pearls, a shoal laying together) rolls out as a quick flurry, a few hundredths
+  of a second apart, instead of stacking up.
 
 | Water | Soundscape |
 | --- | --- |
