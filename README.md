@@ -860,6 +860,16 @@ The game explains almost none of what follows; players find it by watching and t
   the first time one is in the tank you are looking at, a note says what it means; and moving one
   away says "away from the … that ruffled it". The Peacemaker badge is for settling a pair.
 
+  **Every move is weighed.** Moving or swapping fish is how the puzzle is played, so each move is
+  judged the moment it is made: what all your tanks together make in a day, well fed, just before and
+  just after. A move that helps rises out of the tank's mood face as a little green pill, "▲ +14 ⚪ a
+  day", while the face bounces and a glad chime rises a fifth. A move that costs sinks away in rose,
+  "▼ −9 a day", while the face sulks and two soft notes fall. A move that makes no real difference
+  (under a pearl a day, or half a percent) passes quietly. The move's message says why: "back with its
+  mate", "away from the Bluegill that ruffled it", "with 2 friends", "leaving a friend behind",
+  "beside the Perch that ruffles it". Only what changes at once is counted: new friendships still take
+  their time to grow.
+
   A fish's card shows how it is doing in little pictures rather than words:
   - **A face** for its mood: a red, grumpy face when it is Unhappy, amber when Restless, pale blue
     when Content, green and smiling when Happy, and a glowing gold grin when Joyful.

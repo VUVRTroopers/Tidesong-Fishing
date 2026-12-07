@@ -1090,6 +1090,45 @@
   .bond-pop .bp-heart { position: absolute; right: -9px; top: -9px; animation: bpHeart 1.3s ease-in-out infinite; }
   .bond-pop .bp-heart svg { width: 16px; height: 16px; }
   @keyframes bpHeart { 50% { transform: translateY(-3px) scale(1.12); } }
+  /* a move in the aquarium, weighed (js/tank.js showVerdict): more Moonpearls a day rise out of the tank's
+     mood face in glad green-gold while the face bounces; fewer sink away in a muted rose while it sulks */
+  .move-verdict {
+    position: fixed; z-index: 70; display: inline-flex; align-items: center; gap: 4px; pointer-events: none; white-space: nowrap;
+    padding: 6px 13px 6px 10px; border-radius: 999px;
+    font-family: var(--display); font-weight: 900; font-size: 19px; line-height: 1; font-variant-numeric: tabular-nums;
+    color: #d9ffc8; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 10px rgba(150, 240, 150, 0.55);
+    background: rgba(12, 30, 24, 0.86); box-shadow: inset 0 0 0 1px rgba(170, 245, 150, 0.45), 0 0 18px rgba(150, 240, 150, 0.35), 0 6px 16px rgba(0, 0, 0, 0.4);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    animation: mvUp 2.6s cubic-bezier(.25, .7, .3, 1) both;
+  }
+  .move-verdict small { font-size: 12px; font-weight: 800; opacity: 0.85; margin-left: 2px; }
+  .move-verdict .pearl { width: 15px; height: 15px; }
+  .move-verdict .mv-arrow { width: 0; height: 0; margin-right: 2px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 9px solid currentColor; filter: drop-shadow(0 0 4px rgba(150, 240, 150, 0.8)); }
+  .move-verdict.down { color: #f3c4cf; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); animation-name: mvDown;
+    background: rgba(32, 16, 24, 0.86); box-shadow: inset 0 0 0 1px rgba(230, 130, 160, 0.4), 0 6px 16px rgba(0, 0, 0, 0.4); }
+  .move-verdict.down .mv-arrow { border-bottom: 0; border-top: 9px solid currentColor; filter: none; }
+  @keyframes mvUp {
+    0% { opacity: 0; transform: translateY(10px) scale(0.5); }
+    14% { opacity: 1; transform: translateY(0) scale(1.16); }
+    24% { transform: translateY(-2px) scale(1); }
+    74% { opacity: 1; transform: translateY(-16px) scale(1); }
+    100% { opacity: 0; transform: translateY(-28px) scale(0.95); }
+  }
+  @keyframes mvDown {
+    0% { opacity: 0; transform: translateY(-6px) scale(0.7); }
+    14% { opacity: 1; transform: translateY(0) scale(1.04); }
+    24% { transform: scale(1); }
+    74% { opacity: 0.95; transform: translateY(9px) scale(0.98); }
+    100% { opacity: 0; transform: translateY(16px) scale(0.94); }
+  }
+  .mi.cheer .face { animation: faceCheer 0.9s cubic-bezier(.3, 1.6, .5, 1); }
+  .mi.sulk .face { animation: faceSulk 0.8s ease-in-out; }
+  @keyframes faceCheer { 0% { transform: none; } 30% { transform: translateY(-4px) scale(1.32) rotate(-8deg); } 55% { transform: translateY(0) scale(0.94) rotate(5deg); } 100% { transform: none; } }
+  @keyframes faceSulk { 0%, 100% { transform: none; filter: none; } 20% { transform: translateX(-2px) rotate(-6deg); filter: saturate(0.5); } 45% { transform: translateX(2px) rotate(5deg); filter: saturate(0.5); } 70% { transform: translateX(-1px) translateY(1px); filter: saturate(0.7); } }
+  @media (prefers-reduced-motion: reduce) { .move-verdict, .move-verdict.down { animation-name: mvFade; } .mi.cheer .face, .mi.sulk .face { animation: none; } }
+  .reduce-motion .move-verdict, .reduce-motion .move-verdict.down { animation-name: mvFade; }
+  @keyframes mvFade { 0%, 100% { opacity: 0; } 12%, 78% { opacity: 1; } }
+  .reduce-motion .mi.cheer .face, .reduce-motion .mi.sulk .face { animation: none; }
   @keyframes bondPop {
     0% { opacity: 0; transform: translate(-4px, 8px) scale(0.55); }
     16% { opacity: 1; transform: translate(0, 0) scale(1.1); }

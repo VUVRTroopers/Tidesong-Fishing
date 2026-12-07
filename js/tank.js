@@ -3717,24 +3717,68 @@ const Tank = (() => {
     if (m && tankOf(m) === to) { S.meet = (S.meet || []).filter(([a]) => a !== rec.uid).concat([[rec.uid, m.uid]]).slice(-8); badge('reunited'); }
     return true;
   }
-  function afterMove(msg) {
+  /* ================= A move, weighed =================
+     Arranging the fish is the aquarium's little puzzle: friends and mates together, fish that ruffle
+     each other apart. Every move or swap is weighed the moment it is made: what every tank together makes
+     in a day, well fed (so hunger doesn't cloud it), just before and just after. A move that helps rises
+     out of the tank's mood face as "+14 a day" with a glad chime and the face bounces; one that costs
+     sinks as "−9 a day" with a soft fall and the face sulks; one that makes no real difference passes
+     quietly. The message says why. Only what changes at once is counted: new friendships still take
+     their time. */
+  const aquariumDay = () => { compDirty = true; return api.save.net.reduce((a, r) => a + yieldOf(r, 1), 0) * 24; };
+  // a fish's company, to tell what a move changed for it
+  const companyOf = rec => { const C = companyAll().get(rec.uid) || {}; return { pals: (C.friends || 0) + (C.best || 0), mate: C.mate, rivals: (C.rivals || []).slice() }; };
+  const nameOf = uid => { const r = fishRec(uid); return r ? SPECIES[r.id].name : 'fish'; };
+  const listed = bits => bits.length > 1 ? `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}` : bits[0] || '';
+  function whyOf(rec, was) {
+    const now = companyOf(rec), bits = [];
+    if (was.mate === 'away' && now.mate === 'here') bits.push('back with its mate 💕');
+    else if (was.mate === 'here' && now.mate === 'away') bits.push('away from its mate');
+    const gone = was.rivals.filter(u => !now.rivals.includes(u)), met = now.rivals.filter(u => !was.rivals.includes(u));
+    if (gone.length) bits.push(`away from the ${nameOf(gone[0])} that ruffled it`);
+    if (met.length) bits.push(`beside the ${nameOf(met[0])} that ruffles it`);
+    const d = now.pals - was.pals;
+    if (d > 0) bits.push(`with ${d === 1 ? 'a friend' : `${d} friends`}`);
+    else if (d < 0) bits.push(`leaving ${d === -1 ? 'a friend' : `${-d} friends`} behind`);
+    return bits;
+  }
+  function showVerdict(d) {
+    if (!isOpen || GV) return;
+    const good = d > 0, n = Math.max(1, Math.round(Math.abs(d))), bar = $('#tank-rate');
+    const face = bar && !bar.hidden ? bar.querySelector('.mi') : null, at = (face || $('#tank-cap')).getBoundingClientRect(), row = $('#tank-cap').getBoundingClientRect();
+    if (!at.width) return;
+    const el = document.createElement('div');
+    el.className = `move-verdict ${good ? 'up' : 'down'}`;
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-label', `${good ? 'A good move' : 'A costly move'}: about ${fmt(n)} ${good ? 'more' : 'fewer'} Moonpearls a day`);
+    el.innerHTML = `<i class="mv-arrow" aria-hidden="true"></i><b>${good ? '+' : '−'}${fmt(n)}</b><span class="pearl" aria-hidden="true"></span><small>a day</small>`;
+    document.body.appendChild(el);
+    el.style.left = `${Math.round(clamp(at.left + at.width / 2 - el.offsetWidth / 2, Math.max(8, row.left - 4), window.innerWidth - el.offsetWidth - 8))}px`;
+    // (just above the tank's fish count, over the foot of the tank, so it rises into the water)
+    el.style.top = `${Math.round(Math.max(8, Math.min(at.top, row.top) - el.offsetHeight - 8))}px`;
+    setTimeout(() => el.remove(), 2700);
+    if (face) { face.classList.remove('cheer', 'sulk'); void face.offsetWidth; face.classList.add(good ? 'cheer' : 'sulk'); setTimeout(() => face.classList.remove('cheer', 'sulk'), 1000); }
+    play(good ? 'goodMove' : 'badMove');
+  }
+  function afterMove(msg, before) {
     dirty = true; affC.clear(); sellArmed = releaseArmed = 0; compDirty = true;
     play('boop');
-    api.toast(msg, '#9fe3b0', 2800);
+    api.toast(msg, '#9fe3b0', 3200);
     api.persist(); api.refresh();
     layout();
     renderUI();
+    // (a change too small to tell, under a pearl a day or half a percent, passes quietly)
+    const d = aquariumDay() - before;
+    if (Math.abs(d) >= 0.5 && Math.abs(d) >= before * 0.005) setTimeout(() => showVerdict(d), 280);
   }
   function moveFish(uid, to) {
     const rec = fishRec(uid);
-    // (who ruffled it where it was, before it goes)
-    const was = rec ? moodOf(rec).rivals.map(fishRec).filter(Boolean) : [];
-    if (!rec || to < 0 || to > api.save.netTier || fishIn(to).length >= TANKS[to].cap || !relocate(rec, to)) return false;
+    if (!rec || to < 0 || to > api.save.netTier || fishIn(to).length >= TANKS[to].cap || tankOf(rec) === to) return false;
+    const before = aquariumDay(), was = companyOf(rec);
+    if (!relocate(rec, to)) return false;
     compDirty = true;
-    const name = SPECIES[rec.id].name, m = mateRec(rec), still = moodOf(rec).rivals.map(fishRec).filter(Boolean);
-    const calm = was.length && !still.length ? `, away from the ${SPECIES[was[0].id].name} that ruffled it` : '';
-    const again = still.length ? ` It and the ${SPECIES[still[0].id].name} there still ruffle each other.` : '';
-    afterMove(`Your ${name} moves to the ${TANKS[to].name}${m ? (tankOf(m) === to ? ', back with its mate 💕' : `${calm}. It will miss its mate`) : calm}.${again}`);
+    const why = whyOf(rec, was);
+    afterMove(`Your ${SPECIES[rec.id].name} moves to the ${TANKS[to].name}${why.length ? `, ${listed(why)}` : ''}.`, before);
     return true;
   }
   function swapFish(a, b) {
@@ -3742,9 +3786,11 @@ const Tank = (() => {
     if (!A || !B) return false;
     const ta = tankOf(A), tb = tankOf(B);
     if (ta === tb) return false;
+    const before = aquariumDay(), wasA = companyOf(A), wasB = companyOf(B);
     relocate(A, tb); relocate(B, ta);
     compDirty = true;
-    afterMove(`Your ${SPECIES[A.id].name} and ${SPECIES[B.id].name} swap tanks.`);
+    const why = [[A, whyOf(A, wasA)], [B, whyOf(B, wasB)]].filter(([, w]) => w.length).map(([R, w]) => `the ${SPECIES[R.id].name} ${w[0]}`);
+    afterMove(`Your ${SPECIES[A.id].name} and ${SPECIES[B.id].name} swap tanks${why.length ? `: ${listed(why)}` : ''}.`, before);
     return true;
   }
 

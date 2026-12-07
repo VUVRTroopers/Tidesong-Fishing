@@ -1080,6 +1080,17 @@ const Sound = (() => {
       wood(midi(tr(74)), { t: 0.13, gain: 0.03, dur: 0.07, wet: 0.1 });
       pluck(midi(tr(88)), { t: 0.16, gain: 0.022, dur: 0.6, bright: 0.4, wet: 0.3 });
     },
+    /* a move in the aquarium, weighed (js/tank.js): more pearls rise in a glad little fifth with a glint
+       on top; fewer fall away a fourth, softly, more "oh well" than sad */
+    goodMove() {
+      const [a, b, c] = [[79, 86, 96], [76, 84, 91], [81, 88, 98]][pickV('goodMove', 3)];
+      pluck(midi(tr(a)), { gain: 0.045, dur: 1.1, wet: 0.28 }); pluck(midi(tr(b)), { t: 0.085, gain: 0.05, dur: 1.3, wet: 0.3 });
+      bell(midi(tr(c)), { t: 0.19, gain: 0.018, dur: 1.5, partials: GLASS, wet: 0.45, beat: false });
+    },
+    badMove() {
+      const [a, b] = [[74, 69], [76, 71], [72, 67]][pickV('badMove', 3)];
+      pluck(midi(tr(a)), { gain: 0.03, dur: 0.8, bright: 0.18, lpf: 2600, wet: 0.22 }); pluck(midi(tr(b)), { t: 0.14, gain: 0.026, dur: 1, bright: 0.15, lpf: 2000, wet: 0.25 });
+    },
     pearlLand() { bell(midi([98, 96, 100, 93][pickV('pearlLand', 4)]), { gain: 0.01, dur: 0.5, partials: GLASS, wet: 0.3, beat: false }); },
     /* run: how many pearls into a quick run of gathering this one is; each climbs a step up a pentatonic
        ladder, and later ones in a long sweep ring shorter and softer so a sweep of fifty stays a shimmer */
@@ -1711,7 +1722,7 @@ const Sound = (() => {
   /* How far (in cents) each effect's take may wander in pitch: most a little, small clicks and splashes
      more, and anything tuned to a melody (the singing geodes) not at all. */
   // the music that answers the water's pad (bites, the meter, landings, rewards) stays in tune with it
-  const SPREAD = { tada: 0, bond: 0, geode: 0, blessing: 4, gate: 6, landed: 0, levelUp: 0, unlock: 0, badge: 0, meterSet: 0, nudge: 0, wheel: 6, deco: 0, decoPlace: 3, escape: 2, bite: 3, coin: 2, buy: 2, release: 3, open: 3, equip: 3,
+  const SPREAD = { tada: 0, bond: 0, geode: 0, blessing: 4, gate: 6, landed: 0, levelUp: 0, unlock: 0, badge: 0, meterSet: 0, nudge: 0, wheel: 6, deco: 0, decoPlace: 3, escape: 2, goodMove: 0, badMove: 0, bite: 3, coin: 2, buy: 2, release: 3, open: 3, equip: 3,
     click: 30, glass: 20, plop: 20, splashIn: 25, burst: 20, heave: 18, swoop: 16, thud: 22, gulp: 30, boop: 25, flakes: 25, pebbles: 25 };
   /* The same effect asked for again in the same moment (one swipe gathering a handful of pearls at once,
      a shoal laying together) starts a beat after the last, on the audio clock, so a heap rolls out as a
