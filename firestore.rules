@@ -2,8 +2,8 @@ rules_version = '2';
 // Tidesong's cloud: each player's save, saves/{uid}, that only that player can read or write; and the
 // leaderboards, board/{uid}, one public entry per angler (an angler name and fishing stats, nothing
 // else) that anyone can read and only its owner can write, in a checked shape, within sensible bounds,
-// and no more than once every 20 seconds; friends' aquariums, aquaria/{code}, with their notes; and
-// notifications, push/{uid} (below).
+// and no more than once every 20 seconds; friends' aquariums, aquaria/{code}, with their notes; the
+// weekly tournaments, cups/{week}-{n}/e/{uid}; and notifications, push/{uid} (below).
 service cloud.firestore {
   match /databases/{database}/documents {
     match /saves/{uid} {
@@ -122,6 +122,26 @@ service cloud.firestore {
         allow update: if request.auth != null && resource.data.by == request.auth.uid && resource.data.kind != 'gift'
           && request.time > resource.data.at + duration.value(10, 'm') && note(request.resource.data, id);
       }
+    }
+
+    // The weekly tournaments (js/events.js): cups/{week}-{n}/e/{uid}, one entry per angler in each cup
+    // (week 2026-W52, n the cup's place in that week's event): their angler name and avatar, the figure
+    // the cup is decided by (val: a weight in kg, a length in cm, or how big for its kind, 0 to 100) and
+    // the fish (its kind, weight, length, shimmer). Anyone may read them; only the angler writes their own,
+    // at most every 20 seconds.
+    function cupEntry(d) {
+      return d.keys().hasOnly(['v', 'name', 'av', 'val', 'id', 'kg', 'cm', 'sh', 'at'])
+        && d.v == 1 && anglerName(d.name) && av(d) && d.at == request.time
+        && d.val is number && d.val >= 0 && d.val <= 1000
+        && sid(d, 'id') && 'id' in d && num(d, 'kg', 1000) && num(d, 'cm', 1000) && num(d, 'sh', 3);
+    }
+    match /cups/{key}/e/{uid} {
+      allow read: if true;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && key.matches('^20[0-9]{2}-W[0-5][0-9]-[0-9]$')
+        && (resource == null || request.time > resource.data.at + duration.value(20, 's'))
+        && cupEntry(request.resource.data);
     }
 
     // Notifications (js/notify.js; sent by notifier/ with the service account, which these rules don't

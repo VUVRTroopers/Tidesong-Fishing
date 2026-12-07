@@ -46,6 +46,7 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - [The aquarium](#the-aquarium)
 - [Shimmer and breeding](#shimmer-and-breeding)
 - [The daily tides](#the-daily-tides)
+- [Weekly events](#weekly-events)
 - [Badges and the scrapbook](#badges-and-the-scrapbook)
 - [The Anglers' Lodge: friends and leaderboards](#the-anglers-lodge-friends-and-leaderboards)
 - [Graphics](#graphics)
@@ -1100,6 +1101,126 @@ midnight, and the card comes back once more after the next catch. The scrapbook'
 in, what is coming, when the next tide arrives, your run and best run, and the tide badges. While a
 tide waits, the scrapbook's button glows sea-blue. A day is your own calendar day.
 
+## Weekly events
+
+Every week brings something different, the same for every angler at once: a festival fish that comes
+for a week a year, a market that pays double for certain fish, a tournament against everyone playing,
+tasks with gifts, a lucky streak, a sale. A week runs from Monday 00:00 UTC to the next Monday, so a
+tournament closes for the whole world at the same moment. When it ends, its fish, prices and prizes go
+with it.
+
+### What a week can bring
+
+| Part | What it does | For example |
+| --- | --- | --- |
+| **A visiting fish** | A fish turns up at one water, a few or all of them, as a share of the bites there (bait raises it as bait raises its rarity) | The Candy Basslet at Christmas; sea turtles in Ocean Week; penguins at Sirensong in February |
+| **The market pays more** | Chosen kinds, fish from one water, a rarity and up, or shimmering fish sell for ×1.5 to ×3 | The Feast of the Seven Fishes: ×2 for cod, eel, sardine and four more |
+| **A tournament** | Everyone's single best fish of the week that fits the cup: the heaviest (kg), the longest (cm) or the biggest for its kind (how far up its own size range, 0 to 100, so any fish can win) | The Christmas Cod, the Longest Koi, the Winter Grand |
+| **Tasks** | Three or four things to do, each with a gift, and often a gift for doing them all | Catch 7 fish for the feast; feed your fish 7 times; send a friend a gift |
+| **A lucky streak** | More experience, more shimmering fish, bigger fish, a rarity biting more often, or Moonlilies blooming more readily | Experience ×1.5 at New Year; shimmering fish ×2 at the solstice |
+| **A sale** | The market takes a share off bait, decorations, Moonlilies, gear, stickers or aquariums | Decorations −25% in Snow Globe Week |
+
+A part can run on some days only (the weekend, say), and the cards and pages say so.
+
+### The year's calendar
+
+The calendar lives in `js/events-data.js` as plain data, written by hand rather than generated, so
+each week has a name, a look and a reason. Sixteen **holidays** are tied to their dates and take
+whichever week their date falls in that year; when two land in the same week, the first listed keeps
+it and the other moves on a week. Every other week is the entry for its week number (1 to 53).
+
+| Holiday | When | Event | What makes it |
+| --- | --- | --- | --- |
+| New Year's Day | 1 Jan | First Light | The Bluefin Tuna; experience ×1.5; the First Tuna (Major cup); the First Light avatar |
+| | 21 Jan | The Winter Grand | A Grand Tournament for any fish (biggest for its kind); Winter Laurels for the podium |
+| Lunar New Year | its date each year | The Lantern Festival | The Ranchu; ×2 for goldfish, koi and carp; the Longest Koi; the Lantern Ranchu avatar |
+| Valentine's Day | 14 Feb | Sweethearts' Tide | The Kissing Gourami; a lucky streak; a sale; the Sweethearts avatar |
+| | 12 Mar | The Spring Grand | A Grand Tournament; Spring Laurels; a bait sale |
+| Cherry blossom | 3 Apr | Blossom Week | The Cherry Salmon; ×2 for river fish; the Longest Cherry Salmon; the Blossom Masu avatar |
+| Easter | its date each year | The Egg Hunt Tide | A lucky streak, a sale and a premium |
+| World Oceans Day | 8 Jun | Ocean Week | Sea turtles; two premiums; a cup |
+| Midsummer | 21 Jun | Midsummer Sun | The Mahi-mahi; a lucky streak; the Midsummer Dorado (Major cup and avatar) |
+| | 15 Jul | The Summer Grand | A Grand Tournament; Summer Laurels |
+| Harvest moon | 18 Sep | The Harvest Moon | The Moonfish; a premium; a lucky streak; the Harvest Moon avatar |
+| | 25 Sep | The Autumn Grand | A Grand Tournament; Autumn Laurels |
+| Autumn | 8 Oct | The Salmon Run | The Sockeye; ×2 for salmon and trout; the Heaviest Sockeye |
+| Halloween | 31 Oct | Hallowtide | The Barreleye; ×2 for the strange ones of the deep; the Anglerfish Lantern (Major cup); the Hallow Lantern avatar |
+| Winter solstice | 13 Dec | Winter Lights | The Aurora Trout; shimmering fish ×2; the Longest Aurora Trout |
+| Christmas | 25 Dec | Yuletide Lights | The Candy Basslet; the Feast of the Seven Fishes (×2); the Christmas Cod (Major cup); the Yuletide Wreath avatar |
+
+The weeks between follow the seasons: the Frost Fair, the Ice-Hole Derby, Aurora Nights and the
+Penguin Parade in winter; Snowmelt Streams, Frogsong Marsh, the Coral Spawning, the Koi Gala and the
+Mayfly Hatch in spring; Dragon Boats, the Reef Rally, the Flying Fish Regatta, Dolphin Days, the Manta
+Migration and the Perseids in summer; Leaf Fall, the Great Sturgeon Hunt, Eel Season, Bonfire Night and
+the Hunter's Moon in autumn; then First Frost, Advent Lights, the Frozen Lake Derby, Snow Globe Week,
+Holly and Ice and the Old Year's Last Light. `Tidesong.events(12)` in the console lists the coming weeks.
+
+### Festival fish
+
+Nine fish live in no water of their own and come only with their festival, one week a year: the
+Bluefin Tuna (New Year), Ranchu (Lunar New Year), Kissing Gourami (Valentine's), Cherry Salmon (Blossom
+Week), Mahi-mahi (Midsummer), Sockeye (the Salmon Run), Barreleye (Hallowtide), Aurora Trout (Winter
+Lights) and Candy Basslet (Christmas). Each is painted like any other fish, swims in the aquarium with
+its own temperament, and can be bred there, so a festival fish kept is a festival fish for good. The
+journal gives them a page of their own ("Festival"), each with the festival it comes with; they are
+not counted in the journal's total, the badges or the leaderboards, so nobody is held back by a week
+they missed. A festival fish's catch card says when it comes round again.
+
+### Tournaments
+
+A tournament ("cup") takes your best fish of the week that fits it. Every catch that beats your entry
+replaces it (a toast says so), and signed-in anglers send it to the cloud, where everyone's entries
+make the standings. The Lodge's Events page shows the top ten, how many have entered and your place.
+
+| Cup | 1st | 2nd | 3rd | Everyone who enters |
+| --- | --- | --- | --- | --- |
+| Weekly cup | 3,000 Moonpearls and a Moonlily | 2,000 Moonpearls and 5 Moon Shrimp | 1,200 Moonpearls and 10 Glow Worms | 5 Glow Worms |
+| Major cup | 6,000, 2 Moonlilies and the Champion's Cup avatar | 4,000, a Moonlily and the Silver Cup | 2,500, 3 Ember Roe and the Bronze Cup | 300 Moonpearls and 5 Glow Worms |
+| Grand Tournament | 12,000, 3 Moonlilies, the Champion's Cup and the season's Laurels | 8,000, 2 Moonlilies, the Silver Cup and the Laurels | 5,000, a Moonlily, the Bronze Cup and the Laurels | 600 Moonpearls and 5 Moon Shrimp |
+
+Five minutes after the week ends, the game reads the final standings, gives the prizes and shows a
+results card with the podium, your place and what you have won. Tournament prizes are the same for
+everyone; task gifts grow with the finest water you have reached, as the daily tides do. Taking part
+needs a sign-in (without one, your best still counts for your tasks, and the toast says how to enter).
+
+**Event avatars.** Fifteen avatars can be had only this way: the Champion's, Silver and Bronze Cups
+(gold, silver and bronze rims), four seasons of Laurels from the Grand Tournaments, and eight festival
+avatars (rose-gold rims) for doing every task of their festival: the Yuletide Wreath, First Light, the
+Lantern Ranchu, Sweethearts, the Blossom Masu, the Midsummer Dorado, the Harvest Moon and the Hallow
+Lantern. They have their own section in Your angler; tapping a locked one says when it next comes round.
+
+### Where you see it
+
+- **The week's card.** The first time you play in a new week, once the game is calm (after the welcome
+  and before the daily tide), the week arrives in its own card. Its colours and weather match the
+  event (snow, lanterns, petals, embers, fireworks, aurora and more), the ribbon drops in, the title
+  letters in, and each part of the week follows with its fish drawn in. "Let's fish!" closes it; "See
+  it in the Lodge" goes to the details. A holiday's card has a brighter, gilded edge. When a
+  tournament you entered has finished, its results card comes first.
+- **The medallion.** A small medallion under the helm wears the week's emblem and its time left (it
+  turns warm in the last two days). It glows when there is news: a new week, results, or tasks done
+  since you last looked. Tapping it opens the Lodge's Events page.
+- **The Lodge's Events page.** The Anglers' Lodge has an Events tab between Friends and Leaderboards:
+  the week's banner with its weather and countdown; the tasks with their progress and gifts; each
+  tournament with its rules, your best, the standings and the prizes; anything else on this week; the
+  next four weeks, with their parts and any festival fish as a silhouette to look forward to; last
+  week's results; and how many event avatars you have.
+- **In play.** The market's sell buttons carry a ×2 (or ×1.5) tag in the event's colour on fish it pays
+  more for, and sale prices are struck through with the discount on the button's corner. Finishing a
+  task brings a toast with its gift when you are back at the water, and your purse glints as the gift arrives.
+
+### Adding events
+
+`js/events-data.js` explains its format at the top. To add a week, write another entry with the same
+`w` (week number) as an existing one, and the two take turns year by year; to add a holiday, give it
+`on: { md: [month, day] }` (or `'easter'`, `'lunar'`). A festival fish is an entry in `FEST_FISH` with
+its art in `js/fish-art2.js`. `Tidesong.event('yule')` brings any entry on now to try it.
+
+**Setting it up in Firebase:** publish the updated `firestore.rules` (Firestore → Rules, paste,
+**Publish**). They add `cups/{week}-{n}/e/{uid}`: anyone may read the standings; only you may write your
+own entry, at most every 20 seconds, with its shape checked. Firestore's automatic single-field indexes
+cover the standings, so nothing else is needed.
+
 ## Badges and the scrapbook
 
 ![The scrapbook's On the Line page, with earned medals and pencilled-in ones still to earn, and the Master Angler badge up close](docs/screenshots/scrapbook.jpg)
@@ -1901,6 +2022,7 @@ index.html          Page markup and all styling (HUD, reel slider and ring, pane
 js/
   report.js         Problem reports: errors caught, kept on the device, sent to the cloud; the owner's viewer
   data.js           Rarities, species, the six waters and their odds, reel tuning, XP curve
+  events-data.js    The weekly events' calendar: holidays, the 53 weeks, festival fish, prizes (plain data)
   audio.js          Synthesised sound: instruments, water, creatures, spaces, ambience and the fight
   voices.js         The gear's own voices: each line's cast, each bobber's landing, each rod's reel
   fish-art.js       Procedural drawings of the first 58 species, their rarity auras and the shared painting kit
@@ -1931,6 +2053,8 @@ js/
   deco.js           Aquarium decorations: the catalogue, their art, places for fish, taps and comfort
   tank.js           The aquarium's life: swimming, temperaments, meetings, bonds, pearls, feeding, Moonlilies and young
   app.js            Tidesong as an app: the offline worker's registration, the install offer, the install sheet
+  events.js         The weekly events' engine: which week it is, its effects on the game, tasks, tournaments and prizes
+  festival.js       The weekly events on screen: the week's card, results, the medallion, the Lodge's Events page
   game.js           Game loop, cast, bite, reel and catch logic, input, saving, map and journal
 manifest.webmanifest  The app's name, colours, icons and store-style screenshots
 sw.js               The service worker: the game's files kept for offline play, fonts kept, the cloud left alone;
@@ -2276,6 +2400,10 @@ In the browser console:
 | `Tank.state()` | What the aquarium is doing: open, which tank and view, fish, menus (sent with every problem report) |
 | `Splash.state()` | Where the splash is: how full the bar is, scripts arrived, and whether the game has started, its frames are smooth, the fonts are in and the cloud has answered |
 | `Tidesong.phase()` | What the game is doing: `idle`, `casting`, `waiting`, `bite`, `reeling`, `landing` or `escaped` |
+| `Tidesong.event('yule')` | Brings a weekly event on now (any id from `js/events-data.js`) and shows its card; `Tidesong.event()` goes back to the calendar |
+| `Tidesong.eventShift(7)` | Moves the events' clock on by days, to see the next weeks, the end of a tournament and its results |
+| `Tidesong.eventCard()` | Shows this week's card again |
+| `Tidesong.events(12)` | Lists this week's event and the next ones |
 | `Tidesong.reset()` | Wipes the save |
 
 ## Browser support

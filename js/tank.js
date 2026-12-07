@@ -70,17 +70,22 @@ const Tank = (() => {
     mantaray: ['m', 0.9, 'C', 'loop'], seaturtle: ['m', 0.6, 'C', 'glide'], narwhal: ['m', 1.0, 'PC', 'loop'], salamander: ['b', 0.3, 'WH', 'gulp'],
     gatecarp: ['m', 1.0, 'GP', 'leap'], molamola: ['m', 0.4, 'C', 'flash'], opah: ['m', 1.2, '', 'flash'], coelacanth: ['b', 0.45, 'HY', 'glide'],
     mermaid: ['m', 1.0, 'PCG', 'sing'],
+    // the festival fish (js/events-data.js)
+    candybasslet: ['b', 0.8, 'YH', 'wiggle'], bluefin: ['m', 1.6, 'S', 'dart'], ranchu: ['m', 0.5, 'CP', 'nuzzle'],
+    kissinggourami: ['m', 0.7, 'C', 'nuzzle'], cherrysalmon: ['m', 1.2, 'S', 'leap'], mahimahi: ['t', 1.5, 'P', 'flash'],
+    sockeye: ['m', 1.2, 'S', 'leap'], barreleye: ['m', 0.35, 'YG', 'glow'], auroratrout: ['m', 1.1, 'CG', 'flash'],
   };
   const GLOW = {
     lanternfish: '#8ff4ff', glassfish: '#cfeeff', anglerfish: '#b8ffe8', icefish: '#bfe4ff', dragonfish: '#ffb05a',
     neon: '#6ae8ff', glowlight: '#ff9a60', pondjelly: '#ffd0b0', lionsmane: '#ffb070', seaangel: '#ffc0b0', electriceel: '#a8e8ff',
     fireflysquid: '#6ac8ff', ratfish: '#9affc8', gatecarp: '#ffc860', mermaid: '#a8fff0',
+    barreleye: '#7aff9a', auroratrout: '#a8ffd8',
   };
   const AIR = new Set(['gar', 'snakehead', 'betta', 'paradise', 'mudskipper', 'axolotl', 'bowfin', 'bichir', 'electriceel', 'arapaima', 'gourami', 'giantgourami', 'seaturtle', 'narwhal']);
   // bodies that do not bend as they swim (a shell, a box, a disc, a frond-covered dragon, wings seen from above)
   const RIGID = new Set(['penguin', 'puffer', 'seahorse', 'boxfish', 'porcupinefish', 'lumpfish', 'seaturtle', 'nautilus', 'frogfish', 'molamola', 'seadragon', 'mantaray']);
   // the swift and the playful who sometimes lap the whole tank
-  const LAPS = new Set(['penguin', 'dolphin', 'dragonfish', 'swordfish', 'flyingfish', 'mantaray', 'narwhal', 'opah', 'mermaid']);
+  const LAPS = new Set(['penguin', 'dolphin', 'dragonfish', 'swordfish', 'flyingfish', 'mantaray', 'narwhal', 'opah', 'mermaid', 'bluefin', 'mahimahi']);
   const TALL = new Set(['angelfish', 'seahorse', 'penguin', 'lionfish', 'pomfret', 'butterflyfish', 'mandarin']);
   const traits = id => {
     const t = TR[id] || ['m', 1, '', 'dart'];
@@ -696,7 +701,8 @@ const Tank = (() => {
   // the chance, from what is known so far (planting and the bloom so far)
   function lilyOdds(L) {
     const during = L.ht > 0 ? L.hs / L.ht : L.lead, h = LILY.lead * L.lead + (1 - LILY.lead) * during;
-    return { h, p: LILY.base + LILY.span * h };
+    // (planted during a week that favours new life, it keeps that week's blessing: js/events.js)
+    return { h, p: Math.min(0.98, LILY.base + LILY.span * h + (L.bb || 0)) };
   }
   let forceRes = null; // (for tests and the console: 'ok', 'fail', 'twins' or 'shiny')
   function resolveLily(L) {
@@ -707,7 +713,7 @@ const Tank = (() => {
     if (!a || !b) { L.res.why = 'parted'; return; }
     if (F ? F !== 'fail' : (Number.isFinite(L.roll) ? L.roll : Math.random()) < p) {
       L.res.ok = true;
-      const twins = F === 'twins' || (!F && h >= LILY.twinsFrom && (Number.isFinite(L.roll2) ? L.roll2 : Math.random()) < LILY.twins);
+      const twins = F === 'twins' || (!F && h >= LILY.twinsFrom && (Number.isFinite(L.roll2) ? L.roll2 : Math.random()) < LILY.twins * (L.tw || 1));
       if (F === 'shiny') { const k = 1 + Math.floor(Math.random() * formsOf(a.id)); L.forceV = k; }
       nursery().push(makeKid(a, b, L, twins));
       if (twins) nursery().push(makeKid(a, b, L, true));
@@ -747,6 +753,10 @@ const Tank = (() => {
     // (the luck of the night is drawn now, the odds it is weighed against only as the night goes:
     // the same chances as drawing it at the end, and the game can tell, ahead, how it will end)
     const L = { id: (S.lilyN = (S.lilyN || 0) + 1), a: rec.uid, b: m.uid, t, x, at: now, end: now + LILY.hours * HOUR, last: now, hs: 0, ht: 0, lead: pairH(rec, m), res: null, roll: Math.random(), roll2: Math.random() };
+    // a week that favours new life: a better chance, and twins likelier (kept with the lily)
+    const B = Events.bloom();
+    if (B.add) L.bb = B.add;
+    if (B.twins > 1) L.tw = B.twins;
     lilies().push(L);
     api.save.moonlilies = lilyCount() - 1;
     dirty = true; api.persist();
@@ -2955,7 +2965,7 @@ const Tank = (() => {
     const k = all ? s.net.length / room : n / cap;
     $('#tank-capbar').style.width = Math.min(100, k * 100) + '%';
     $('#tank-cap').classList.toggle('full', k >= 1);
-    const loose = (all ? s.net : fishIn(here)).filter(f => !f.fav), total = loose.reduce((a, f) => a + f.value, 0), armed = Date.now() - sellAllArmed < 3200;
+    const loose = (all ? s.net : fishIn(here)).filter(f => !f.fav), total = loose.reduce((a, f) => a + Events.sale(f), 0), armed = Date.now() - sellAllArmed < 3200;
     const b = $('#tank-sellall');
     b.disabled = !loose.length;
     b.classList.toggle('armed', armed);
@@ -3131,7 +3141,7 @@ const Tank = (() => {
     const say = [T.face, T.food, T.friends, T.mate, T.ruffle, T.rate].filter(Boolean).join('. ') + '.';
     const happyHTML = `<p class="fc-status" role="img" aria-label="${esc(say)}"><span class="mood-icons"><i class="mi"${tipAttr(T.face)}>${faceSVG(moodKey(md.mult))}</i><i class="mi"${tipAttr(T.food)}>${FOOD[foodKey(md.sat)]}</i><i class="mi${nf ? '' : ' zero'}"${tipAttr(T.friends)}>${FRIENDS_SVG}${nf}</i>${md.mate ? `<i class="mi"${tipAttr(T.mate)}>${heartSVG(md.mate === 'away')}</i>` : ''}${rivals.length ? `<i class="mi ruffle"${tipAttr(T.ruffle)}>${RUFFLE_SVG}</i>` : ''}</span><span class="pgauge"${tipAttr(T.rate)}>${gaugeHTML(rate)}</span></p>`;
     const genes = geneHTML(rec), breed = GV ? '' : breedHTML(rec);
-    const sig = [f.uid, rec.fav, armedS, armedR, bonds.map(b => b.uid + ':' + Math.floor(b.v / 10)).join(','), rivals.map(o => o.uid).join(','), rec.pearls || 0, missHTML, multi(), happyHTML, genes, breed].join('|');
+    const sig = [f.uid, rec.fav, armedS, armedR, bonds.map(b => b.uid + ':' + Math.floor(b.v / 10)).join(','), rivals.map(o => o.uid).join(','), rec.pearls || 0, missHTML, multi(), happyHTML, genes, breed, Events.sale(rec)].join('|');
     if (!force && sig === cardSig) return;
     cardSig = sig;
     const html = `<div class="fc-in">
@@ -3149,7 +3159,7 @@ const Tank = (() => {
       ${GV ? '' : `<p class="fc-since">${since(rec.at)}${rec.pearls ? ` · has left you ${pearlsHTML(rec.pearls)}` : ''}</p>`}
       ${GV ? '' : `<div class="fc-act">
         <button type="button" class="star-btn${rec.fav ? ' on' : ''}" data-tk="fav" aria-pressed="${rec.fav ? 'true' : 'false'}" aria-label="${rec.fav ? 'Unstar' : 'Star'} ${esc(sp.name)}">${STAR}</button>
-        <button type="button" class="sell-btn${armedS ? ' armed' : ''}" data-tk="sell">${armedS ? 'Tap again to sell' : `Sell · ${pearlsHTML(rec.value)}`}</button>
+        <button type="button" class="sell-btn${armedS ? ' armed' : ''}" data-tk="sell">${armedS ? 'Tap again to sell' : `Sell · ${pearlsHTML(Events.sale(rec))}${Events.tag(rec)}`}</button>
         ${multi() ? `<button type="button" class="secondary-btn move-btn" data-tk="move" aria-label="Move ${esc(sp.name)} to another tank">${MOVE}<span class="wide-only">Move</span></button>` : ''}
         <button type="button" class="text-btn${armedR ? ' armed' : ''}" data-tk="release">${armedR ? 'Tap again to release' : 'Release'}</button>
       </div>`}</div>`;
@@ -3246,7 +3256,7 @@ const Tank = (() => {
               <button type="button" class="fr-name fr-link" data-tk="show" data-uid="${f.uid}">${esc(sp.name)}${mate ? `<span class="fr-heart" role="img" aria-label="${miss ? 'misses its mate' : 'has a mate'}">${heartSVG(!!miss)}</span>` : ''}${f.v ? `<em class="tag shiny">✨ ${esc(FishGL.formName(f.id, f.v))}</em>` : ''}${lilyOf(f.uid) ? `<span class="fr-lily" role="img" aria-label="Moonlily blooming">${LILY_SVG}</span>` : ''}${md.rivals.length ? `<span class="fr-ruffle" role="img" aria-label="ruffled by a tankmate"${tipAttr(`Ruffled by ${md.rivals.map(fishRec).filter(Boolean).map(o => `${an(SPECIES[o.id].name)} ${SPECIES[o.id].name}`).join(' and ')}`)}>${RUFFLE_SVG}</span>` : ''}${tags.map(t => `<em class="tag">${t}</em>`).join('')}</button>
               <span class="fr-meta"><i class="dot"></i>${R.name} · ${kgText(f.kg)} · ${Math.round(f.cm)} cm<span class="fr-mood" role="img" aria-label="${esc(`${moodName(md.mult)}, about ${rateWord(rate)} pearls an hour`)}"><i class="mi"${tipAttr(`${moodName(md.mult)} · pearls ×${md.mult.toFixed(1)}`)}>${faceSVG(moodKey(md.mult))}</i><span class="pgauge sm"${tipAttr(`About ${rateWord(rate)} pearls an hour`)}>${gaugeHTML(rate)}</span></span></span>
             </div>
-            <span class="fr-val">${pearlsHTML(f.value)}</span>
+            <span class="fr-val">${pearlsHTML(Events.sale(f))}${Events.tag(f)}</span>
             <div class="fr-act">
               <button type="button" class="star-btn${f.fav ? ' on' : ''}" data-tk="fav" data-uid="${f.uid}" aria-pressed="${f.fav ? 'true' : 'false'}" aria-label="${f.fav ? 'Unstar' : 'Star'} ${esc(sp.name)}">${STAR}</button>
               ${multi() ? `<button type="button" class="secondary-btn fr-move" data-tk="move" data-uid="${f.uid}" aria-label="Move ${esc(sp.name)} to another tank">${MOVE}</button>` : ''}
@@ -3875,13 +3885,15 @@ const Tank = (() => {
       const rec = s.net[i];
       s.net.splice(i, 1);
       forget(uid);
-      if (how === 'sell') { total += rec.value; n += 1; top = Math.max(top, rec.value); if (s.caught[rec.id]) s.caught[rec.id].sold = (s.caught[rec.id].sold || 0) + 1; }
+      // (what the market pays now: its value, and any premium on it this week, js/events.js)
+      const got = Events.sale(rec);
+      if (how === 'sell') { total += got; n += 1; top = Math.max(top, got); if (s.caught[rec.id]) s.caught[rec.id].sold = (s.caught[rec.id].sold || 0) + 1; }
       else s.stats.released += 1;
       const f = fish.find(x => x.uid === uid);
       if (f) {
         if (f.int) endInt(f.int);
         f.react = null; f.leaving = { kind: how, t: 0 };
-        if (how === 'sell') { sparkle(f.x, f.y, '#ffe9a8', 5); parts.push({ kind: 'text', x: f.x, y: f.y - f.dh * 0.6, t: 0, v: rec.value }); }
+        if (how === 'sell') { sparkle(f.x, f.y, '#ffe9a8', 5); parts.push({ kind: 'text', x: f.x, y: f.y - f.dh * 0.6, t: 0, v: got }); }
         else { sparkle(f.x, f.y, '#dff6ff', 6); for (let k = 0; k < 6; k++) TankEnv.bubble(sc, f.x + rand(-1, 1) * f.len * 0.4, f.y, U * rand(0.2, 0.5), { z: f.z }); }
         if (sel === f) sel = null;
       }
@@ -4465,11 +4477,11 @@ const Tank = (() => {
       // the night so far, and the rest of it as the pair will be (fed as they are now)
       const span = Math.max(0, L.end - L.last);
       const hs = L.hs + (span > 1000 ? pairH(a, b, L.last, L.end) * span : 0), ht = L.ht + span;
-      const during = ht > 0 ? hs / ht : L.lead, h = LILY.lead * L.lead + (1 - LILY.lead) * during, p = LILY.base + LILY.span * h;
+      const during = ht > 0 ? hs / ht : L.lead, h = LILY.lead * L.lead + (1 - LILY.lead) * during, p = Math.min(0.98, LILY.base + LILY.span * h + (L.bb || 0));
       let res = 'unknown';
       if (Number.isFinite(L.roll) && Math.abs(L.roll - p) > 0.03) {
         if (L.roll > p) res = 'none';
-        else res = Number.isFinite(L.roll2) && L.roll2 < LILY.twins && h > LILY.twinsFrom + 0.03 ? 'twins' : 'young';
+        else res = Number.isFinite(L.roll2) && L.roll2 < LILY.twins * (L.tw || 1) && h > LILY.twinsFrom + 0.03 ? 'twins' : 'young';
       }
       out.lilies.push({ id: L.id, t: L.t, end: L.end, pair: (SPECIES[a.id] || {}).name || 'fish', out: res });
     }

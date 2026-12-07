@@ -756,7 +756,7 @@
     const R = RARITIES[rarity];
     const fish = G.hooked.fish || rollFish(id);
     if (G.forcedV) { fish.g.a = [G.forcedV, G.forcedV]; fish.v = G.forcedV; fish.tell = false; fish.value = fishValue(id, fish.kg, fish.cm, fish.v); G.forcedV = 0; }
-    const xp = Math.round(R.xp * (0.85 + 0.5 * fish.size));
+    const xp = Math.round(R.xp * (0.85 + 0.5 * fish.size) * Events.mod('xp'));
     const prev = save.caught[id];
     const first = !prev;
     const bonus = first ? R.xp : 0;
@@ -773,6 +773,8 @@
     recordCatch(fish);
     save.total += 1;
     Badges.note('land', { loc: save.loc, rarity, size: fish.size, bait: G.hooked.bait, slip: !!(G.reel && G.reel.slip), whisker: !!(G.reel && G.reel.low < REEL_ESCAPE + 0.035) });
+    // the week's tasks and tournaments (js/events.js)
+    Events.caught(fish, { loc: save.loc, bait: G.hooked.bait, snap });
     const before = lvl().level;
     save.xp += xp + bonus;
     const after = lvl().level;
@@ -1037,7 +1039,9 @@
     const loc = locById(save.loc), bait = activeBait();
     let id, rarity;
     if (G.forced) { id = G.forced; rarity = SPECIES[id].rarity; G.forced = null; }
-    else { rarity = weightedPick(baitedWeights(loc, bait)); id = weightedPick(loc.fish[rarity]); }
+    // (the week's visiting fish, now and then: js/events.js)
+    else if ((id = Events.guest(loc.id, bait))) rarity = SPECIES[id].rarity;
+    else { rarity = weightedPick(Events.weights(loc.id, baitedWeights(loc, bait))); id = weightedPick(loc.fish[rarity]); }
     return { id, rarity, bait, fish: rollFish(id) };
   }
 
@@ -3443,8 +3447,10 @@
     if (top && back && top.contains(back)) back.focus({ preventScroll: true });
     else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (m.id === 'm-reveal') afterReveal();
-    if (m.id === 'm-intro') { save.intro = true; persist(); unlockAudio(); if (giftWelcome) setTimeout(openNews, 450); else Tides.offer(1100); }
-    if (m.id === 'm-new') { save.s2 = true; persist(); unlockAudio(); newsArt.stop(); Tides.offer(1100); }
+    if (m.id === 'm-intro') { save.intro = true; persist(); unlockAudio(); if (giftWelcome) setTimeout(openNews, 450); else Festival.offer(1100); }
+    if (m.id === 'm-new') { save.s2 = true; persist(); unlockAudio(); newsArt.stop(); Festival.offer(1100); }
+    if (m.id === 'm-event') Festival.onClosed();
+    if (m.id === 'm-board') Festival.hide();
     if (m.id === 'm-tide') Tides.onClosed();
     // (the loop plays on while the card closes)
     if (m.id === 'm-heir' && heirDemo) { const d = heirDemo; setTimeout(() => { if (heirDemo === d) heirDemo = null; }, 340); }
@@ -3512,7 +3518,8 @@
         cell(`Best ${measure.toLowerCase()}`, rec.len ? `${Math.round(rec.len)} cm` : '—');
       xpLine.innerHTML = `${rec.sold ? `Sold ${fmt(rec.sold)}` : 'None sold yet'}${rec.top ? ` · most valuable ${pearlsHTML(rec.top)}` : ''}`;
       const where = whereFound(data.id).map(l => l.name).join(', ');
-      $('#rv-blurb').textContent = `${sp.blurb} Found in ${where}.`;
+      // (a festival fish lives in no water: it comes with its festival, js/events-data.js)
+      $('#rv-blurb').textContent = sp.ev ? `${sp.blurb} ${Festival.whenText(data.id)}` : `${sp.blurb} Found in ${where}.`;
       // its shimmer forms: those found can be looked at, the rest are a secret
       const n = formsOf(data.id), got = (rec.sh || []);
       forms.innerHTML = `<button type="button" class="on" data-form="0">Ordinary</button>` + Array.from({ length: n }, (_, i) => i + 1).map(k => got.includes(k)
@@ -3624,11 +3631,12 @@
       Sound.play('equip');
       if (r.t !== kid.t) setTimeout(() => toast(`The ${TANKS[kid.t].name} is full, so your young ${SPECIES[kid.id].name} swims off to the ${TANKS[r.t].name}.`, '#9fe3b0', 3600), 400);
     } else if (act === 'sell') {
-      save.pearls += kid.value;
-      save.stats.earned += kid.value;
+      const got = Events.sale(kid);
+      save.pearls += got;
+      save.stats.earned += got;
       save.stats.sold += 1;
       if (save.caught[kid.id]) save.caught[kid.id].sold = (save.caught[kid.id].sold || 0) + 1;
-      Badges.note('sale', { n: 1, top: kid.value });
+      Badges.note('sale', { n: 1, top: got });
       Sound.play('coin', 1);
       Tank.dropKid(kid);
     } else if (act === 'release') {
@@ -3655,11 +3663,11 @@
         ? `Your ${save.netTier ? 'aquariums are' : 'aquarium is'} full (${used} of ${cap}). Sell or release it, or decide later.`
         : `${save.netTier ? 'Aquariums' : 'Aquarium'}: ${used} of ${cap} fish`;
       box.innerHTML = full
-        ? `<button type="button" class="primary-btn" data-rv="sell" data-autofocus>Sell · ${pearlsHTML(kid.value)}</button>
+        ? `<button type="button" class="primary-btn" data-rv="sell" data-autofocus>Sell · ${pearlsHTML(Events.sale(kid))}${Events.tag(kid)}</button>
            <button type="button" class="secondary-btn" data-rv="later">Decide later</button>
            <button type="button" class="text-btn" data-rv="release">Release</button>`
         : `<button type="button" class="primary-btn" data-rv="keep" data-autofocus>Keep it</button>
-           <button type="button" class="secondary-btn" data-rv="sell">Sell · ${pearlsHTML(kid.value)}</button>
+           <button type="button" class="secondary-btn" data-rv="sell">Sell · ${pearlsHTML(Events.sale(kid))}${Events.tag(kid)}</button>
            <button type="button" class="text-btn" data-rv="release">Release</button>`;
       return;
     }
@@ -3678,11 +3686,11 @@
       ? `Your ${save.netTier ? 'aquariums are' : 'aquarium is'} full (${used} of ${cap}). Sell or release this fish, or make room.`
       : `${save.netTier ? 'Aquariums' : 'Aquarium'}: ${used} of ${cap} fish`;
     box.innerHTML = full
-      ? `<button type="button" class="primary-btn" data-rv="sell" data-autofocus>Sell · ${pearlsHTML(Ld.value)}</button>
+      ? `<button type="button" class="primary-btn" data-rv="sell" data-autofocus>Sell · ${pearlsHTML(Events.sale(Ld))}${Events.tag(Ld)}</button>
          <button type="button" class="secondary-btn" data-rv="room">Make room</button>
          <button type="button" class="text-btn" data-rv="release">Release</button>`
       : `<button type="button" class="primary-btn" data-rv="keep" data-autofocus>Keep it</button>
-         <button type="button" class="secondary-btn" data-rv="sell">Sell · ${pearlsHTML(Ld.value)}</button>
+         <button type="button" class="secondary-btn" data-rv="sell">Sell · ${pearlsHTML(Events.sale(Ld))}${Events.tag(Ld)}</button>
          <button type="button" class="text-btn" data-rv="release">Release</button>`;
     const first = box.querySelector('[data-autofocus]');
     if (first && !$('#m-reveal').hidden && !Shop.isOpen() && !Tank.isOpen) setTimeout(() => first.focus({ preventScroll: true }), 30);
@@ -3718,11 +3726,12 @@
       if (save.netTier > 0) setTimeout(() => toast(`Your ${SPECIES[Ld.id].name} swims off to the ${TANKS[home].name}.`, '#9fe3b0', 2600), prized ? 4100 : 300);
       if (prized) setTimeout(() => toast(`Your ${SPECIES[Ld.id].name} is starred, so “Sell all unstarred” will leave it alone.`, RARITIES[Ld.rarity].color, 3600), 400);
     } else if (act === 'sell') {
-      save.pearls += Ld.value;
-      save.stats.earned += Ld.value;
+      const got = Events.sale(Ld);
+      save.pearls += got;
+      save.stats.earned += got;
       save.stats.sold += 1;
       save.caught[Ld.id].sold = (save.caught[Ld.id].sold || 0) + 1;
-      Badges.note('sale', { n: 1, top: Ld.value });
+      Badges.note('sale', { n: 1, top: got });
       Sound.play('coin', 1);
     } else if (act === 'release') {
       save.stats.released += 1;
@@ -3886,7 +3895,7 @@
     if (!Ld.decided) {
       // closed without choosing (should not happen): keep it if there is room, otherwise sell it
       if (save.net.length < netCap()) { save.net.push(netRec(Ld, { fav: !!Ld.v, t: Tank.homeFor() })); Badges.note('keep'); }
-      else { save.pearls += Ld.value; save.stats.earned += Ld.value; save.stats.sold += 1; Badges.note('sale', { n: 1, top: Ld.value }); }
+      else { const got = Events.sale(Ld); save.pearls += got; save.stats.earned += got; save.stats.sold += 1; Badges.note('sale', { n: 1, top: got }); }
       persist();
     }
     toIdle();
@@ -4306,6 +4315,9 @@
     const jt = document.createElement('nav');
     jt.className = 'tabs jtabs'; jt.setAttribute('aria-label', 'Jump to a rarity');
     jt.innerHTML = RARITY_ORDER.map(r => { const ids = SPECIES_ORDER.filter(id => SPECIES[id].rarity === r); return `<button type="button" class="tab" data-jump="${r}" style="--rc:${RARITIES[r].color}"><i></i>${RARITIES[r].name}<small>${ids.filter(id => save.caught[id]).length}/${ids.length}</small></button>`; }).join('');
+    // (and the festival fish, a page of their own: js/festival.js)
+    const FJ = Festival.journalHTML(save, kgText);
+    jt.insertAdjacentHTML('beforeend', `<button type="button" class="tab" data-jump="festival" style="--rc:#ffb4a0"><i></i>Festival<small>${FJ.n}/${FJ.total}</small></button>`);
     jt.addEventListener('click', e => {
       const b = e.target.closest('[data-jump]');
       if (!b) return;
@@ -4335,6 +4347,20 @@
       }
       root.appendChild(sec);
     }
+    const fs = document.createElement('section');
+    fs.className = 'jgroup festival';
+    fs.dataset.r = 'festival';
+    fs.style.setProperty('--rc', '#ffb4a0');
+    fs.innerHTML = `<h3><i></i>Festival fish<span>${FJ.n} / ${FJ.total}</span></h3><p class="jfest-note">Nine fish that live in no water of their own: each comes only with its festival, one week a year.</p><div class="jgrid"></div>`;
+    const fg = fs.querySelector('.jgrid');
+    for (const c of FJ.cards) {
+      const card = document.createElement(c.rec ? 'button' : 'div');
+      card.className = 'jcard' + (c.rec ? '' : ' unknown');
+      if (c.rec) { card.type = 'button'; card.addEventListener('click', () => { Sound.play('open'); openReveal({ id: c.id }, 'view', 'journal'); }); }
+      card.innerHTML = c.html;
+      fg.appendChild(card);
+    }
+    root.appendChild(fs);
   }
 
   function drawThumbs() {
@@ -4764,6 +4790,32 @@
     remind: (text, sub) => { const b = shownBtn($('#btn-book')); if (b && !modalOpen()) callout(b, text, sub, 5600); },
   });
 
+  // the weekly events (js/events.js), and their screens (js/festival.js)
+  const calmFor = () => splashing() || modalOpen() || wheel.open || G.phase !== 'idle' || Tank.isOpen || mapView.open || (lastPress && Date.now() - lastPress.at < 1500);
+  Events.init({
+    getSave: () => save,
+    persist,
+    refresh: () => { updateHUD(); Festival.refresh(); },
+    level: () => lvl().level,
+    loc: () => save.loc,
+    taskDone: d => Festival.taskDone(d),
+    cupBest: x => Festival.cupBest(x),
+    results: () => Festival.results(),
+  });
+  Festival.init({
+    persist,
+    toast, openModal, closeModal, flashWallet,
+    play: (name, ...a) => Sound.play(name, ...a),
+    canUse: canUseMenus,
+    busy: calmFor,
+    // (a toast waits while a catch is being landed or its card is up)
+    busyToast: () => splashing() || ['bite', 'reeling', 'landing'].includes(G.phase) || modalOpen() || Tank.isOpen,
+    openLodge: pg => Social.open(null, pg),
+    avatarNews: () => Social.dot(),
+    // after the week's card (or with none to show): the daily tide
+    afterCard: () => Tides.offer(1100),
+  });
+
   Shop.init({
     get save() { return save; },
     note: (kind, v) => Badges.note(kind, v),
@@ -4956,6 +5008,12 @@
   /* ================= Dev helpers (console or #dev) ================= */
   window.Tidesong = {
     phase: () => G.phase,
+    /* the weekly events: bring an entry on now (its id from js/events-data.js; none: the calendar's own),
+       move the clock by days, see the week's card again, or list the weeks to come */
+    event(id) { const r = Events._force(id || null); if (Events.state) Events.state.seen = null; Festival.offer(300); return r ? `This week is now ${Events.current().e.name}` : `Back to the calendar: ${Events.current().e.name}`; },
+    eventShift(days) { return Events._shift((days || 0) * 864e5); },
+    eventCard() { return Festival.open('week') ? 'Shown' : 'Not now'; },
+    events(n = 8) { return [Events.current(), ...Events.upcoming(n)].map(E => `${E.wk}  ${E.e.name}${E.holiday ? ` (${E.e.tag})` : ''}`).join('\n'); },
     flourish(name) { return Flourish.trigger(name, L, G.t); },
     hook(id) { if (SPECIES[id]) { G.forced = id; return `Next bite: ${SPECIES[id].name}`; } return 'Unknown species'; },
     /* aim the next cast: at a point on the water (fx across, fy from the horizon down), or at the first thing floating on it */
@@ -5144,7 +5202,7 @@
   const greet = () => {
     if (!save.intro) { openModal('#m-intro'); Sync.warm(); }
     else if (!save.s2 || giftWelcome) openNews();
-    else Tides.offer(1600);
+    else Festival.offer(1600);
   };
   if (window.Splash) Splash.after(greet); else greet();
   if (save.marketGift) {

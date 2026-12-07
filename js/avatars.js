@@ -623,16 +623,222 @@ const Avatars = (() => {
       <path d="${wavesPath(54, 1.6, 4)}" fill="none" stroke="#bfeaff" stroke-opacity=".6" stroke-width=".8"/>` },
   ];
 
+  /* ================= Won at the festivals and the tournaments =================
+     Fifteen more that can't be earned with badges, only in particular weeks (js/events-data.js): the
+     three cups, for a place on the podium of a Major cup or a Grand Tournament; the four Grand
+     Tournaments' own laurels; and one for each of eight festivals, for doing everything its week asks.
+     A festival comes round once a year, so a missed one waits a year. They live in save.events.avs. */
+  const METAL = {
+    gold: { m: GOLD, rim: { stops: [[0, '#fffbe0'], [0.22, '#ffe08a'], [0.45, '#c9861e'], [0.64, '#fff2c0'], [0.84, '#e0a63a'], [1, '#8a5414']], edge: '#3e2608' } },
+    silver: { m: [[0, '#ffffff'], [0.5, '#c9d3e0'], [1, '#6f7c8f']], rim: { stops: [[0, '#ffffff'], [0.25, '#dfe6ef'], [0.45, '#8d98a8'], [0.65, '#f6f9fc'], [0.85, '#aab4c2'], [1, '#6b7584']], edge: '#232a36' } },
+    bronze: { m: [[0, '#ffe2c4'], [0.5, '#d08a4e'], [1, '#74401c']], rim: { stops: [[0, '#fff0de'], [0.22, '#f0b47e'], [0.45, '#9c5a2a'], [0.64, '#ffd6ac'], [0.84, '#c47a40'], [1, '#6e3a16']], edge: '#2e1606' } },
+  };
+  const star = (x, y, r, fill, o = 1, extra = '') => {
+    let d = '';
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; d += `${i ? 'L' : 'M'}${(x + q * Math.cos(a)).toFixed(2)} ${(y + q * Math.sin(a)).toFixed(2)}`; }
+    return `<path d="${d}Z" fill="${fill}" opacity="${o}"${extra}/>`;
+  };
+  // rays from behind a subject
+  const rays = (x, y, n, r, c, o) => {
+    let d = '';
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, b = a + Math.PI / n / 1.6; d += `M${x} ${y}L${(x + r * Math.cos(a)).toFixed(1)} ${(y + r * Math.sin(a)).toFixed(1)}L${(x + r * Math.cos(b)).toFixed(1)} ${(y + r * Math.sin(b)).toFixed(1)}Z`; }
+    return `<path d="${d}" fill="${c}" opacity="${o}"/>`;
+  };
+  function cupArt(metal, stars) {
+    return {
+      defs: k => lin(`${k}m`, METAL[metal].m, 1, 0.4) + rad(`${k}r`, [[0, '#fff4c8', 0.5], [1, '#fff4c8', 0]]),
+      art: k => `
+      <circle cx="32" cy="27" r="26" fill="url(#${k}r)"/>${rays(32, 27, 14, 46, '#fff', 0.05)}
+      ${[...Array(stars)].map((_, i) => star(32 + (i - (stars - 1) / 2) * 9, 10.8 + (i === (stars - 1) / 2 ? -1 : 0), 3.4, `url(#${k}m)`)).join('')}
+      <g filter="url(#${k}s)">
+        <path d="M21 19.6H14.6C13.4 27.4 17.4 32.2 23.2 32.6" fill="none" stroke="url(#${k}m)" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M43 19.6H49.4C50.6 27.4 46.6 32.2 40.8 32.6" fill="none" stroke="url(#${k}m)" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M19.4 16.4H44.6V24.4C44.6 32.6 39.4 38.2 32 38.8 24.6 38.2 19.4 32.6 19.4 24.4Z" fill="url(#${k}m)"/>
+        <ellipse cx="32" cy="16.6" rx="12.6" ry="2" fill="#000" opacity=".22"/>
+        <path d="M30 38.4H34V44.6H30Z" fill="url(#${k}m)"/><ellipse cx="32" cy="41" rx="4.4" ry="1.6" fill="url(#${k}m)"/>
+        <path d="M24.4 45H39.6L41.6 50.6H22.4Z" fill="url(#${k}m)"/><rect x="20.4" y="50.2" width="23.2" height="4.6" rx="1.2" fill="url(#${k}m)"/>
+        <rect x="26" y="51.3" width="12" height="2.4" rx=".6" fill="#000" opacity=".25"/>
+        <path d="${FISH}" transform="translate(32 26.4) scale(.3)" fill="#000" opacity=".28"/>
+        <path d="M22.6 19.4V25C22.6 30 25 34 28.4 35.6" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.3" stroke-linecap="round"/>
+      </g>
+      ${tw([[12, 12, 1.6, 0.9], [52.6, 38, 1.2, 0.7], [11, 44, 1, 0.6]])}` };
+  }
+  // a laurel round a medal, for the Grand Tournaments
+  function laurel(c) {
+    let s = '';
+    for (const side of [-1, 1]) for (let i = 0; i < 7; i++) {
+      const deg = 180 + side * (24 + i * 20), f = deg * Math.PI / 180, x = (32 + 19.4 * Math.sin(f)).toFixed(2), y = (31 - 19.4 * Math.cos(f)).toFixed(2);
+      s += `<ellipse cx="${x}" cy="${y}" rx="2.3" ry="4.9" transform="rotate(${deg + side * 38} ${x} ${y})" fill="${c}"/>`;
+    }
+    return s;
+  }
+  const SEASON_ART = {
+    winter: (c) => `<g stroke="${c}" stroke-width="1.5" stroke-linecap="round" fill="none">${[0, 60, 120].map(r => `<g transform="rotate(${r} 32 31)"><path d="M32 23.6V38.4M29.8 25.4 32 27.4 34.2 25.4M29.8 36.6 32 34.6 34.2 36.6"/></g>`).join('')}</g>`,
+    spring: (c) => `${[0, 72, 144, 216, 288].map(r => `<ellipse cx="32" cy="26.6" rx="3.2" ry="4.4" transform="rotate(${r} 32 31)" fill="${c}"/>`).join('')}<circle cx="32" cy="31" r="2.4" fill="#ffd95a"/>`,
+    summer: (c) => `${rays(32, 31, 12, 8.6, c, 0.95)}<circle cx="32" cy="31" r="4.4" fill="${c}"/>`,
+    autumn: (c) => `<path d="M32 22.6 33.6 26.6 37.4 25 36.4 29 40.2 29.8 37 32.6 38.6 35.2 34.4 34.8 33 38.6H31L29.6 34.8 25.4 35.2 27 32.6 23.8 29.8 27.6 29 26.6 25 30.4 26.6Z" fill="${c}"/><path d="M32 38.6V41" stroke="${c}" stroke-width="1.2"/>`,
+  };
+  function grandArt(season, inner, mark, ribbon) {
+    return {
+      defs: k => lin(`${k}m`, GOLD, 1, 1) + rad(`${k}r`, [[0, '#fff6d0', 0.45], [1, '#fff6d0', 0]]) + rad(`${k}i`, [[0, inner[0]], [1, inner[1]]], 0.4, 0.35, 0.7),
+      art: k => `
+      <circle cx="32" cy="31" r="25" fill="url(#${k}r)"/>
+      <g filter="url(#${k}s)">
+        <path d="M24.6 44 19.6 58.4 24 56.4 26.4 60.4 30.6 46.4ZM39.4 44 44.4 58.4 40 56.4 37.6 60.4 33.4 46.4Z" fill="${ribbon}"/>
+        <g opacity=".95">${laurel(`url(#${k}m)`)}</g>
+        <circle cx="32" cy="31" r="13" fill="url(#${k}m)" stroke="#7a4c10" stroke-width=".7"/>
+        <circle cx="32" cy="31" r="10.4" fill="url(#${k}i)"/>
+        ${SEASON_ART[season](mark)}
+        <path d="M23.6 26.4A9.6 9.6 0 0 1 30 21.8" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.1" stroke-linecap="round"/>
+      </g>
+      ${tw([[10, 12, 1.5, 0.85], [54, 14, 1.1, 0.7], [53, 50, 1, 0.55]])}` };
+  }
+  // falling things for a festival's sky
+  const motes = (pts, fill) => pts.map(([x, y, r, o = 0.8]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" opacity="${o}"/>`).join('');
+  const heart = (x, y, s, fill, o = 1) => `<path d="M${x} ${y + 3.2 * s}C${x - 4.6 * s} ${y + 0.2 * s} ${x - 4.2 * s} ${y - 3.4 * s} ${x - 1.8 * s} ${y - 3.4 * s}C${x - 0.8 * s} ${y - 3.4 * s} ${x} ${y - 2.6 * s} ${x} ${y - 1.8 * s}C${x} ${y - 2.6 * s} ${x + 0.8 * s} ${y - 3.4 * s} ${x + 1.8 * s} ${y - 3.4 * s}C${x + 4.2 * s} ${y - 3.4 * s} ${x + 4.6 * s} ${y + 0.2 * s} ${x} ${y + 3.2 * s}Z" fill="${fill}" opacity="${o}"/>`;
+  const blossom = (x, y, r, c, mid = '#ffe17a') => `${[0, 72, 144, 216, 288].map(a => `<ellipse cx="${x}" cy="${(y - r * 0.55).toFixed(2)}" rx="${(r * 0.42).toFixed(2)}" ry="${(r * 0.58).toFixed(2)}" transform="rotate(${a} ${x} ${y})" fill="${c}"/>`).join('')}<circle cx="${x}" cy="${y}" r="${(r * 0.22).toFixed(2)}" fill="${mid}"/>`;
+
+  const EVENT = [
+    Object.assign({ id: 'cup-gold', name: 'Champion’s Cup', g: 7, metal: 'gold', short: 'A tournament prize', how: 'Won for first place in a Major cup or a Grand Tournament', c: ['#2b4f86', '#0b1a3a'] }, cupArt('gold', 3)),
+    Object.assign({ id: 'cup-silver', name: 'Silver Cup', g: 7, metal: 'silver', short: 'A tournament prize', how: 'Won for second place in a Major cup or a Grand Tournament', c: ['#335070', '#0d1a2c'] }, cupArt('silver', 2)),
+    Object.assign({ id: 'cup-bronze', name: 'Bronze Cup', g: 7, metal: 'bronze', short: 'A tournament prize', how: 'Won for third place in a Major cup or a Grand Tournament', c: ['#4a3a5a', '#160f22'] }, cupArt('bronze', 1)),
+    Object.assign({ id: 'grand-winter', name: 'Winter Laurels', g: 7, hol: 'grandwinter', short: 'A Grand Tournament prize', how: 'Won on the podium of the Winter Grand', c: ['#2e5a94', '#0b1938'] }, grandArt('winter', ['#cfeaff', '#5f9fdc'], '#ffffff', '#3f7ac4')),
+    Object.assign({ id: 'grand-spring', name: 'Spring Laurels', g: 7, hol: 'grandspring', short: 'A Grand Tournament prize', how: 'Won on the podium of the Spring Grand', c: ['#3c8a52', '#0f2e1a'] }, grandArt('spring', ['#e6ffd8', '#7cc46a'], '#ffc4dc', '#3f9a5a')),
+    Object.assign({ id: 'grand-summer', name: 'Summer Laurels', g: 7, hol: 'grandsummer', short: 'A Grand Tournament prize', how: 'Won on the podium of the Summer Grand', c: ['#1f86b0', '#0a3050'] }, grandArt('summer', ['#fff3c2', '#f4a42a'], '#fff7d6', '#e0762a')),
+    Object.assign({ id: 'grand-autumn', name: 'Autumn Laurels', g: 7, hol: 'grandautumn', short: 'A Grand Tournament prize', how: 'Won on the podium of the Autumn Grand', c: ['#a2481c', '#3a1206'] }, grandArt('autumn', ['#ffe2b8', '#d9692a'], '#9a2a10', '#b8461c')),
+
+    { id: 'fest-yule', name: 'Yuletide Wreath', g: 6, hol: 'yule', short: 'A festival prize', how: 'Every task of the Yuletide Lights done', c: ['#9c1c32', '#3a0610'],
+      defs: k => lin(`${k}f`, [[0, '#e8333f'], [0.14, '#e8333f'], [0.14, '#fff6ee'], [0.3, '#fff6ee'], [0.3, '#e8333f'], [0.46, '#e8333f'], [0.46, '#fff6ee'], [0.62, '#fff6ee'], [0.62, '#e8333f'], [0.78, '#e8333f'], [0.78, '#fff6ee'], [1, '#fff6ee']], 1, 0.5) + glowDef(k, '#ffe7a0', 1.4),
+      art: k => `
+      ${motes([[10, 12, 1.2], [22, 7, 0.9], [50, 9, 1.3], [56, 22, 0.9], [8, 30, 0.8], [57, 44, 1.1], [13, 52, 1]], '#fff')}
+      <g filter="url(#${k}s)">
+        <circle cx="32" cy="33" r="17" fill="none" stroke="#1f6a3a" stroke-width="7"/>
+        <circle cx="32" cy="33" r="17" fill="none" stroke="#2f9a54" stroke-width="3.4" stroke-dasharray="3 2.6"/>
+        ${[[19, 24], [45.6, 23], [16.2, 39.4], [47.6, 41], [26, 49.4], [40, 49.4], [32, 16]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.9" fill="#ff3b4a" stroke="#7a0a16" stroke-width=".4"/>`).join('')}
+        <path d="M32 48 25 55.6 28.6 55.8 29.6 59 32 51.8 34.4 59 35.4 55.8 39 55.6Z" fill="#e8333f"/><circle cx="32" cy="49.6" r="2.6" fill="#ff4a5a"/>
+        <g transform="translate(31.4 33) scale(.64)"><path d="${FISH}" fill="url(#${k}f)" stroke="#8a1020" stroke-width="1.1"/><circle cx="11" cy="-1.6" r="1.7" fill="#2a0a10"/></g>
+      </g>
+      <g filter="url(#${k}g)">${star(32, 9, 3.4, '#ffe58a')}</g>` },
+
+    { id: 'fest-newyear', name: 'First Light', g: 6, hol: 'newyear', short: 'A festival prize', how: 'Every task of First Light done, at New Year', c: ['#1c1a4e', '#070616'],
+      defs: k => lin(`${k}t`, [[0, '#1d3f7a'], [0.5, '#5a86c8'], [0.56, '#e4ecf6'], [1, '#ffffff']]) + rad(`${k}u`, [[0, '#ffd86a'], [0.6, '#ff8a3a'], [1, '#ff8a3a', 0]]),
+      art: k => {
+        const burst = (x, y, r, c) => { let d = ''; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; d += `M${(x + r * 0.35 * Math.cos(a)).toFixed(1)} ${(y + r * 0.35 * Math.sin(a)).toFixed(1)}L${(x + r * Math.cos(a)).toFixed(1)} ${(y + r * Math.sin(a)).toFixed(1)}`; } return `<path d="${d}" stroke="${c}" stroke-width="1.3" stroke-linecap="round"/>${motes(Array.from({ length: 12 }, (_, i) => [+(x + r * 1.15 * Math.cos(i * Math.PI / 6 + 0.26)).toFixed(1), +(y + r * 1.15 * Math.sin(i * Math.PI / 6 + 0.26)).toFixed(1), 0.6, 0.9]), c)}`; };
+        return `
+      ${burst(17, 15, 8.4, '#ffd86a')}${burst(47, 12, 6.4, '#ff8ac8')}${burst(50, 30, 4.4, '#8ae0ff')}
+      <circle cx="32" cy="50" r="15" fill="url(#${k}u)"/>
+      ${water(48, '#0e1c46', 1, 1.4, 4)}<path d="M18 52H46M22 55.6H42" stroke="#ffcf6a" stroke-opacity=".55" stroke-width="1.1" stroke-linecap="round"/>
+      <g filter="url(#${k}s)" transform="translate(31 36) rotate(-22) scale(.62)">
+        <path d="${FISH}" fill="url(#${k}t)"/><path d="M-2-7.2-6-13 3-8Z" fill="#244a8a"/><path d="M-4 6.6-6 11.4 1 7.4Z" fill="#244a8a"/>
+        <path d="M-10 6.4-8.4 4.4M-12 5.2-10.6 3.2M-8 7.2-6.4 5.2" stroke="#ffd23a" stroke-width="1.4"/><circle cx="11.4" cy="-1.4" r="1.6" fill="#0a1430"/>
+      </g>`;
+      } },
+
+    { id: 'fest-lunar', name: 'Lantern Ranchu', g: 6, hol: 'lunar', short: 'A festival prize', how: 'Every task of the Lantern Festival done, at Lunar New Year', c: ['#a3141e', '#3a0408'],
+      defs: k => rad(`${k}l`, [[0, '#ffcf6a'], [0.45, '#f0442a'], [1, '#9c0c14']], 0.42, 0.42, 0.7) + rad(`${k}o`, [[0, '#fff0b0'], [0.5, '#ff9a2a'], [1, '#d4501a']], 0.4, 0.35, 0.7) + glowDef(k, '#ffb44a', 2.2),
+      art: k => {
+        const lantern = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0-14V-9" stroke="#3a1a10" stroke-width="1"/><rect x="-4" y="-9.6" width="8" height="2.4" rx=".8" fill="#e8b23c"/>
+          <ellipse cx="0" cy="0" rx="9" ry="8" fill="url(#${k}l)"/><path d="M-4.6-6.8Q-6.8 0-4.6 6.8M4.6-6.8Q6.8 0 4.6 6.8M0-8V8" fill="none" stroke="#7a0a10" stroke-opacity=".5" stroke-width=".8"/>
+          <rect x="-4" y="7.2" width="8" height="2.4" rx=".8" fill="#e8b23c"/><path d="M-1.6 9.6-2 16M0 9.6V17M1.6 9.6 2 16" stroke="#e8b23c" stroke-width=".9"/></g>`;
+        return `
+      <path d="M-2 4Q32 14 66 4" fill="none" stroke="#2a0a06" stroke-width="1.2"/>
+      <g filter="url(#${k}g)">${lantern(16, 19, 1)}${lantern(48, 16, 0.85)}</g>
+      ${motes([[30, 10, 0.9], [36, 22, 0.7], [8, 36, 0.8], [57, 34, 0.9]], '#ffd86a')}
+      <g filter="url(#${k}s)" transform="translate(33 45)">
+        <path d="M-9 0C-15-8-22-4-22 2-22 8-15 10-9 3Z" fill="#ffb24a" opacity=".85"/><path d="M-9 1C-14 6-19 12-14 13-10 14-8 8-8 4Z" fill="#ff9a3a" opacity=".8"/>
+        <ellipse cx="0" cy="0" rx="12" ry="9.4" fill="url(#${k}o)"/>
+        <path d="M5-8.6C9-9 12.4-5.6 12.4-1.6 10-2.6 7.6-4 5-8.6Z" fill="#ff5a2a"/>
+        <circle cx="7.4" cy="-1" r="1.6" fill="#2a0a06"/><circle cx="7.9" cy="-1.5" r=".5" fill="#fff"/>
+        <path d="M-2 8C-1 12 2 12 3 8.6" fill="#ffb24a"/>
+        <path d="M-6-5Q0-8 4-6" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.2" stroke-linecap="round"/>
+      </g>`;
+      } },
+
+    { id: 'fest-heart', name: 'Sweethearts', g: 6, hol: 'heart', short: 'A festival prize', how: 'Every task of Sweethearts’ Tide done, at Valentine’s', c: ['#c43a6e', '#4a0a24'],
+      defs: k => lin(`${k}f`, [[0, '#ffd2dc'], [1, '#f07a9a']]) + glowDef(k, '#ffd0e0', 1.8),
+      art: k => `
+      ${heart(12, 14, 1, '#ff9ab8', 0.5)}${heart(52, 50, 0.8, '#ff9ab8', 0.45)}${heart(54, 12, 0.6, '#ffd0e0', 0.55)}${heart(10, 48, 0.7, '#ffd0e0', 0.4)}
+      <g filter="url(#${k}g)">${heart(32, 19, 2.2, '#ff3d6e')}</g>
+      <g filter="url(#${k}s)">
+        <g transform="translate(21.6 38) scale(.56)"><path d="${FISH}" fill="url(#${k}f)"/><path d="M4-6.6-4-12.4 0-6Z" fill="#f07a9a"/><circle cx="11" cy="-1.6" r="1.7" fill="#4a0a24"/><path d="M17 0.2Q19.6 1 17.6 2.4" fill="none" stroke="#c43a6e" stroke-width="1.4"/></g>
+        <g transform="translate(42.4 38) scale(-.56 .56)"><path d="${FISH}" fill="url(#${k}f)"/><path d="M4-6.6-4-12.4 0-6Z" fill="#f07a9a"/><circle cx="11" cy="-1.6" r="1.7" fill="#4a0a24"/><path d="M17 0.2Q19.6 1 17.6 2.4" fill="none" stroke="#c43a6e" stroke-width="1.4"/></g>
+      </g>
+      ${motes([[32, 32, 1], [30, 28.6, 0.7], [34.6, 26, 0.6]], '#fff', 0.7)}
+      ${water(52, '#7a1440', 0.6, 1.4, 4)}` },
+
+    { id: 'fest-hanami', name: 'Blossom Masu', g: 6, hol: 'hanami', short: 'A festival prize', how: 'Every task of Blossom Week done', c: ['#7a3a6c', '#24081e'],
+      defs: k => lin(`${k}f`, [[0, '#5a6a8a'], [0.45, '#c2a0b8'], [0.6, '#ffd6e2'], [1, '#fff8fa']]),
+      art: k => `
+      <path d="M-2 10C10 12 18 9 28 13 36 16 44 13 50 16M28 13C30 7 34 5 38 4M14 11C14 16 17 19 21 20" fill="none" stroke="#3a1a1a" stroke-width="2.2" stroke-linecap="round"/>
+      ${blossom(8, 12, 4.6, '#ffc4d8')}${blossom(22, 18, 4, '#ffd8e6')}${blossom(31, 11, 4.4, '#ffb8d0')}${blossom(40, 5, 3.6, '#ffd8e6')}${blossom(48, 17, 4.2, '#ffc4d8')}
+      ${[[16, 30, 25], [52, 30, -30], [10, 44, 60], [44, 52, 10], [56, 42, -50]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="1.4" ry="2.2" transform="rotate(${r} ${x} ${y})" fill="#ffc4d8" opacity=".85"/>`).join('')}
+      ${water(48, '#3a1438', 0.6, 1.4, 4)}
+      <g filter="url(#${k}s)" transform="translate(32 41) rotate(-8) scale(.66)">
+        <path d="${FISH}" fill="url(#${k}f)"/>
+        <path d="M-10 0H14" stroke="#ff8ab0" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>
+        ${motes([[-6, -4, 1], [0, -5, 1], [6, -4.6, 1], [-2, -2.4, 0.8]], '#3a2a4a', 0.6)}
+        <circle cx="11.6" cy="-1.4" r="1.6" fill="#1a0a14"/>
+      </g>` },
+
+    { id: 'fest-midsummer', name: 'Midsummer Dorado', g: 6, hol: 'midsummer', short: 'A festival prize', how: 'Every task of the Midsummer Sun done', c: ['#1a8ab8', '#06324e'],
+      defs: k => rad(`${k}u`, [[0, '#fff8d0'], [0.55, '#ffd257'], [1, '#ffb02a']]) + lin(`${k}f`, [[0, '#2aa86a'], [0.45, '#b8d84a'], [1, '#ffe24a']]) + glowDef(k, '#fff0a0', 2.4),
+      art: k => `
+      <g filter="url(#${k}g)">${rays(40, 20, 16, 17, '#ffe58a', 0.55)}<circle cx="40" cy="20" r="9.6" fill="url(#${k}u)"/></g>
+      ${water(46, '#0a4a72', 1, 1.6, 4)}<path d="${wavesPath(46, 1.6, 4)}" fill="none" stroke="#bff2ff" stroke-opacity=".6" stroke-width=".9"/>
+      ${motes([[14, 46, 1.2], [19, 42, 0.9], [11, 40, 0.7]], '#dffaff', 0.85)}
+      <g filter="url(#${k}s)" transform="translate(26 36) rotate(-34) scale(.7)">
+        <path d="M13 1C14-5 10-10 4-10.6-4-11-10-8-12-2.6L-19-8.4Q-16.6 0-19 8.4L-12 2.6C-6 8.6 10 8.2 13 1Z" fill="url(#${k}f)"/>
+        <path d="M10-9.6Q0-14-12-4" fill="none" stroke="#1a8a5a" stroke-width="2.6" stroke-linecap="round"/>
+        ${motes([[-4, -2, 0.9], [2, -4, 0.9], [-8, 1, 0.8], [4, 2, 0.8]], '#1a7aa0', 0.8)}
+        <circle cx="8.6" cy="-3" r="1.5" fill="#0a2a1a"/>
+      </g>` },
+
+    { id: 'fest-harvest', name: 'Harvest Moon', g: 6, hol: 'harvest', short: 'A festival prize', how: 'Every task of the Harvest Moon done', c: ['#3a2a66', '#0e0820'],
+      defs: k => rad(`${k}u`, [[0, '#fff0c0'], [0.6, '#ffc25a'], [1, '#f0862a']], 0.42, 0.4, 0.7) + glowDef(k, '#ffc870', 3),
+      art: k => `
+      ${tw([[10, 10, 1.2, 0.8], [54, 8, 1, 0.7], [8, 30, 0.8, 0.6], [57, 30, 0.9, 0.6]])}
+      <g filter="url(#${k}g)"><circle cx="34" cy="27" r="15.6" fill="url(#${k}u)"/></g>
+      ${motes([[28, 22, 2.4, 0.18], [39, 30, 3, 0.15], [36, 18, 1.4, 0.18]], '#b8601a')}
+      <g transform="translate(34 29) rotate(-6) scale(.62)" opacity=".92"><path d="M18 1C12-12-4-14-12-4L-19-8.4Q-16.6 0-19 8.4L-12 4C-4 14 12 12 18 1Z" fill="#3a1a2a"/><path d="M2-11-4-17 6-12Z" fill="#3a1a2a"/></g>
+      ${water(50, '#140a2c', 1, 1.2, 4)}<path d="M22 53H46M27 56.4H41" stroke="#ffc25a" stroke-opacity=".5" stroke-width="1.1" stroke-linecap="round"/>
+      <g stroke="#e8b04a" stroke-width="1.1" stroke-linecap="round" fill="none">
+        <path d="M9 60C10 50 11 42 10.4 36M14 60C14 52 16 44 18 39M5 60C5 52 4 46 2 42"/>
+      </g>
+      <g fill="#e8b04a">${[[10.4, 36, -6], [18, 39, 20], [2, 42, -24]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="1.6" ry="4" transform="rotate(${r} ${x} ${y})"/>`).join('')}</g>` },
+
+    { id: 'fest-hallow', name: 'Hallow Lantern', g: 6, hol: 'hallow', short: 'A festival prize', how: 'Every task of Hallowtide done, at Halloween', c: ['#3a1a5a', '#0c0418'],
+      defs: k => rad(`${k}p`, [[0, '#ffb24a'], [0.6, '#f0721a'], [1, '#a83a0a']], 0.42, 0.38, 0.7) + glowDef(k, '#ffb040', 1.8),
+      art: k => `
+      <path d="M48 7A8.4 8.4 0 1 0 56.4 17.6 6.8 6.8 0 1 1 48 7Z" fill="#fff0c8" opacity=".9"/>
+      <path d="M12 16q3-3 6 0q-3-1.4-6 0ZM20 10q2.4-2.4 4.8 0q-2.4-1.2-4.8 0Z" fill="#0c0418" opacity=".9"/>
+      ${tw([[9, 30, 1, 0.6], [56, 32, 0.9, 0.5]], '#ffd8a0')}
+      <g filter="url(#${k}s)">
+        <path d="M32 25.6C33 21 35.6 19 38.6 18.6" fill="none" stroke="#3a5a1a" stroke-width="2.6" stroke-linecap="round"/>
+        <ellipse cx="22" cy="40" rx="11" ry="13" fill="url(#${k}p)"/><ellipse cx="42" cy="40" rx="11" ry="13" fill="url(#${k}p)"/>
+        <ellipse cx="32" cy="40" rx="11" ry="14" fill="url(#${k}p)"/>
+        <path d="M27 27.4Q24 40 27 52.4M37 27.4Q40 40 37 52.4" fill="none" stroke="#a83a0a" stroke-opacity=".5" stroke-width="1"/>
+      </g>
+      <g filter="url(#${k}g)" fill="#ffe27a">
+        <path d="${FISH}" transform="translate(24.4 36) scale(.2)"/><path d="${FISH}" transform="translate(39.6 36) scale(-.2 .2)"/>
+        <path d="M22 44.4Q32 51 42 44.4L39.4 45.6 38 48 36 46.6 32 48.6 28 46.6 26 48 24.6 45.6Z"/>
+      </g>` },
+  ];
+
   /* ================= The frames ================= */
   const RIMS = {
     5: { stops: [[0, '#ffffff'], [0.2, '#cddcfb'], [0.45, '#7189c2'], [0.62, '#eef4ff'], [0.82, '#93acdc'], [1, '#5d73aa']], edge: '#16204a' },
     4: { stops: [[0, '#fff7fc'], [0.22, '#dccbff'], [0.45, '#c8f2ff'], [0.66, '#ffdcee'], [0.85, '#efe4ff'], [1, '#b9a6dc']], edge: '#4b3d6b' },
+    // a festival's: rose gold and coral; a tournament's: gold (or the cup's own metal)
+    6: { stops: [[0, '#fff6e6'], [0.22, '#ffc98a'], [0.45, '#e2566e'], [0.64, '#ffe2b0'], [0.84, '#f08a6a'], [1, '#a83a52']], edge: '#4a1220' },
+    7: METAL.gold.rim,
   };
   const OUTER = 'M15 0H49A15 15 0 0 1 64 15V49A15 15 0 0 1 49 64H15A15 15 0 0 1 0 49V15A15 15 0 0 1 15 0Z';
   const INNER = 'M15.4 3.4H48.6A12 12 0 0 1 60.6 15.4V48.6A12 12 0 0 1 48.6 60.6H15.4A12 12 0 0 1 3.4 48.6V15.4A12 12 0 0 1 15.4 3.4Z';
   function frame(a, k) {
-    const R = RIMS[a.g];
-    const orn = a.g === 5
+    const R = (a.metal && METAL[a.metal].rim) || RIMS[a.g];
+    const orn = a.g >= 6
+      ? star(32, 60.4, 4.2, `url(#${k}o)`, 1, ` stroke="${R.edge}" stroke-opacity=".55" stroke-width=".6"`)
+      : a.g === 5
       ? `<circle cx="32" cy="60.6" r="3.6" fill="url(#${k}o)" stroke="${R.edge}" stroke-opacity=".6" stroke-width=".6"/><path d="M33 58.2a2.6 2.6 0 1 0 0 4.8 2.2 2.6 0 0 1 0-4.8Z" fill="#fffbe8"/>`
       : `<circle cx="27" cy="61.3" r="1.4" fill="url(#${k}o2)"/><circle cx="37" cy="61.3" r="1.4" fill="url(#${k}o2)"/><circle cx="32" cy="60.8" r="3.1" fill="url(#${k}o2)" stroke="${R.edge}" stroke-opacity=".4" stroke-width=".5"/>`;
     return `<svg class="av-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs>${lin(`${k}b`, [[0, a.c[0]], [1, a.c[1]]])}${lin(`${k}o`, R.stops, 1, 1)}${rad(`${k}o2`, PEARL, 0.35, 0.3, 0.7)}<clipPath id="${k}c"><path d="${INNER}"/></clipPath>${shadowDef(k)}${a.defs ? a.defs(k) : ''}</defs>
@@ -646,6 +852,7 @@ const Avatars = (() => {
   const BY = {};
   for (const a of BASIC) BY[a.id] = a;
   for (const a of PREMIUM) BY[a.id] = Object.assign(a, { prem: true });
+  for (const a of EVENT) BY[a.id] = Object.assign(a, { prem: true, ev: true });
 
   function svg(id) {
     const a = BY[id] || BASIC[0], k = `av${(++seq).toString(36)}`;
@@ -665,9 +872,10 @@ const Avatars = (() => {
     return `<span class="av${a.prem ? ` av-prem av-g${a.g}` : ''}${cls ? ` ${cls}` : ''}" data-av="${a.id}"${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}>${svg(a.id)}</span>`;
   }
   // a premium one not yet earned: its frame, and a question in the dark
-  function locked(g, cls = '') {
-    const c = g === 5 ? '#b4cbf3' : '#eadcff';
-    const svgL = frame({ g, c: g === 5 ? ['#2b3758', '#111725'] : ['#3b3354', '#16132a'], art: () => `
+  const LOCK = { 5: ['#b4cbf3', '#2b3758', '#111725'], 4: ['#eadcff', '#3b3354', '#16132a'], 6: ['#ffc6b0', '#4a2430', '#1a0a10'], 7: ['#ffe2a0', '#3e3018', '#16100a'] };
+  function locked(g, cls = '', metal) {
+    const [c, c1, c2] = LOCK[g] || LOCK[5];
+    const svgL = frame({ g, metal, c: [c1, c2], art: () => `
       <circle cx="32" cy="31" r="21" fill="${c}" opacity=".06"/>
       <path d="M24.6 24.2a7.4 7.4 0 1 1 11 6.5c-2.4 1.4-3.6 2.8-3.6 5.4v1.4" fill="none" stroke="${c}" stroke-opacity=".6" stroke-width="4.2" stroke-linecap="round"/>
       <circle cx="32" cy="45.2" r="2.7" fill="${c}" fill-opacity=".6"/>
@@ -686,8 +894,9 @@ const Avatars = (() => {
     return top ? (a.bid = top.id) : a.badge;
   }
   const forBadge = id => PREMIUM.find(a => badgeOf(a) === id) || null;
-  const gotIt = (s, a) => !!(s && s.ach && s.ach.got && s.ach.got[badgeOf(a)]);
-  const earned = s => PREMIUM.filter(a => gotIt(s, a));
+  // (a festival's or a tournament's: won in its week, kept in save.events.avs)
+  const gotIt = (s, a) => (a.ev ? !!(s && s.events && Array.isArray(s.events.avs) && s.events.avs.includes(a.id)) : !!(s && s.ach && s.ach.got && s.ach.got[badgeOf(a)]));
+  const earned = s => PREMIUM.concat(EVENT).filter(a => gotIt(s, a));
   const seenOf = s => (s && s.angler && Array.isArray(s.angler.avSeen) ? s.angler.avSeen : []);
   // earned, and not yet seen: these glow until you have been to look
   const fresh = s => { const seen = seenOf(s); return earned(s).filter(a => !seen.includes(a.id)); };
@@ -715,7 +924,7 @@ const Avatars = (() => {
     const id = r && r.av, name = r && r.name;
     if (!valid(id)) return forName(name);
     const a = BY[id];
-    if (!a.prem || !board) return id;
+    if (!a.prem || !board || a.ev) return id;
     const n = k => (typeof r[k] === 'number' ? r[k] : 0), need = NEED[a.badge];
     return n('badges') >= 1 && (!need || need(n)) ? id : forName(name);
   }
@@ -748,7 +957,7 @@ const Avatars = (() => {
      from a badge in the scrapbook: you as others see you, your name, the twelve to choose from, and the
      ones earned with badges (the rest stay hidden: a frame and a question). Ones newly earned are
      uncovered as the sheet opens, with sparkle, and keep a glow while it is open. A tap wears one. */
-  let api = null, reveal = [], revealed = false, editing = false, err = '', hint = '';
+  let api = null, reveal = [], revealed = false, editing = false, err = '', hint = '', hintEv = '';
   const $ = q => document.querySelector(q);
   const GRADE = { 5: 'Moon', 4: 'Pearl' };
   const EDIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5.5l3 3L9 18H6v-3z"/><path d="M13.5 7.5l3 3"/></svg>';
@@ -777,7 +986,7 @@ const Avatars = (() => {
   function open(from) {
     if (!api || (api.canUse && !api.canUse())) return;
     reveal = fresh(api.getSave()).map(a => a.id);
-    revealed = false; editing = false; err = ''; hint = '';
+    revealed = false; editing = false; err = ''; hint = ''; hintEv = '';
     render();
     revealed = true;
     api.openModal('#m-avatar', from);
@@ -800,18 +1009,21 @@ const Avatars = (() => {
           <span class="av-name-row"><input id="av-name-in" type="text" maxlength="20" spellcheck="false" value="${esc(A.name)}" aria-describedby="av-name-help"><button type="submit" class="primary-btn">Save</button><button type="button" class="text-btn" data-av-act="cancel">Cancel</button></span>
           <small id="av-name-help" class="${err ? 'bad' : ''}">${err ? esc(err) : '3 to 20 letters or numbers.'}</small></form>`
       : `<span class="av-name"><b>${esc(A.name)}</b><button type="button" class="lb-ibtn" data-av-act="edit" aria-label="Change your angler name">${EDIT}</button></span>`;
-    const what = a.prem ? `<span class="av-what g${a.g}">Earned with a ${GRADE[a.g]} badge: <b>${esc(a.name)}</b></span>`
+    const what = a.ev ? `<span class="av-what g${a.g}">${esc(a.short)}: <b>${esc(a.name)}</b></span>`
+      : a.prem ? `<span class="av-what g${a.g}">Earned with a ${GRADE[a.g]} badge: <b>${esc(a.name)}</b></span>`
       : `<span class="av-what">${chosen ? esc(a.name) : 'Picked for you from your name. Choose any you like!'}</span>`;
     const level = api.levelOf ? api.levelOf(s.xp || 0) : 1;
     const hero = `<div class="av-hero"><span class="av-hero-pic">${html(cur, 'av-xl')}</span><div class="av-hero-text">${nameHTML}${what}
       <span class="av-seen" aria-hidden="true"><small>Others see</small><span class="avs-row">${html(cur, 'av-row')}<b>${esc(A.name)}</b><i>Lv ${level}</i></span></span></div></div>`;
     const tileHTML = x => {
       const on = x.id === cur && (chosen || !x.prem), isNew = reveal.includes(x.id);
-      return `<button type="button" class="av-tile${on ? ' on' : ''}${x.prem ? ` prem g${x.g}` : ''}${isNew ? ` fresh${revealed ? ' shown' : ''}` : ''}" data-pick="${x.id}" aria-pressed="${on}" aria-label="${esc(x.name)}${x.prem ? `, earned with a ${GRADE[x.g]} badge` : ''}${isNew ? ', new' : ''}">
-        ${html(x.id)}${isNew && !revealed ? `<span class="av-cover">${locked(x.g)}</span>${'<i class="av-spark"></i>'.repeat(8)}` : ''}<i class="av-check" aria-hidden="true">${CHECK}</i>${x.prem ? `<small>${esc(x.name)}</small>` : ''}${isNew ? '<em class="av-newtag">New</em>' : ''}</button>`;
+      return `<button type="button" class="av-tile${on ? ' on' : ''}${x.prem ? ` prem g${x.g}` : ''}${isNew ? ` fresh${revealed ? ' shown' : ''}` : ''}" data-pick="${x.id}" aria-pressed="${on}" aria-label="${esc(x.name)}${x.ev ? `, ${esc(x.short)}` : x.prem ? `, earned with a ${GRADE[x.g]} badge` : ''}${isNew ? ', new' : ''}">
+        ${html(x.id)}${isNew && !revealed ? `<span class="av-cover">${locked(x.g, '', x.metal)}</span>${'<i class="av-spark"></i>'.repeat(8)}` : ''}<i class="av-check" aria-hidden="true">${CHECK}</i>${x.prem ? `<small>${esc(x.name)}</small>` : ''}${isNew ? '<em class="av-newtag">New</em>' : ''}</button>`;
     };
     const lockedHTML = x => `<button type="button" class="av-tile locked prem g${x.g}" data-locked="${x.g}" aria-label="A hidden avatar, earned with a ${GRADE[x.g]} badge">${locked(x.g)}<small>${GRADE[x.g]} badge</small></button>`;
-    const n = got.size;
+    const lockedEv = x => `<button type="button" class="av-tile locked prem g${x.g}" data-lockev="${x.id}" aria-label="${esc(x.name)}, not won yet">${locked(x.g, '', x.metal)}<small>${esc(x.name)}</small></button>`;
+    const n = PREMIUM.filter(x => got.has(x.id)).length, nEv = EVENT.filter(x => got.has(x.id)).length;
+    const evNew = EVENT.filter(x => reveal.includes(x.id));
     el.innerHTML = `${hero}
       <section class="av-sec"><h4>Choose your look</h4><div class="av-grid">${BASIC.map(tileHTML).join('')}</div></section>
       <section class="av-sec av-earned"><h4>Earned with badges <small>${n} of ${PREMIUM.length}</small></h4>
@@ -821,7 +1033,12 @@ const Avatars = (() => {
           // the new ones first, then the rest you have, then those still to find
           ...PREMIUM.filter(x => reveal.includes(x.id)), ...PREMIUM.filter(x => got.has(x.id) && !reveal.includes(x.id)), ...PREMIUM.filter(x => !got.has(x.id)),
         ].map(x => (got.has(x.id) ? tileHTML(x) : lockedHTML(x))).join('')}</div>
-        <p class="av-hint" role="status">${esc(hint)}</p></section>`;
+        <p class="av-hint" role="status">${esc(hint)}</p></section>
+      <section class="av-sec av-earned av-events"><h4>Festivals and tournaments <small>${nEv} of ${EVENT.length}</small></h4>
+        ${evNew.length ? `<p class="av-news">${evNew.length === 1 ? `Won this week: <b>${esc(evNew[0].name)}</b>!` : `${evNew.length} new prizes to wear!`} Nobody can have one any other way.</p>`
+          : `<p class="av-intro">Won only in their own weeks: the cups and laurels for a place on a tournament's podium, and each festival's own for doing everything it asks. Tap one to see when it comes round.</p>`}
+        <div class="av-grid prem">${EVENT.map(x => (got.has(x.id) ? tileHTML(x) : lockedEv(x))).join('')}</div>
+        <p class="av-hint av-hint-ev" role="status">${esc(hintEv)}</p></section>`;
     if (editing) setTimeout(() => { const i = $('#av-name-in'); if (i) { i.focus(); i.select(); } }, 30);
   }
 
@@ -844,6 +1061,15 @@ const Avatars = (() => {
       api.play('click');
       const h = document.querySelector('#av-body .av-hint');
       if (h) { h.textContent = hint; h.classList.remove('flash'); void h.offsetWidth; h.classList.add('flash'); }
+      return;
+    }
+    const le = e.target.closest('[data-lockev]');
+    if (le) {
+      const x = BY[le.dataset.lockev], when = typeof Festival !== 'undefined' ? Festival.avWhen(x.id) : '';
+      hintEv = `${x.name}: ${x.how.charAt(0).toLowerCase()}${x.how.slice(1)}.${when ? ` ${when}` : ''}`;
+      api.play('click');
+      const h = document.querySelector('#av-body .av-hint-ev');
+      if (h) { h.textContent = hintEv; h.classList.remove('flash'); void h.offsetWidth; h.classList.add('flash'); }
       return;
     }
     const b = e.target.closest('[data-av-act]');
@@ -872,8 +1098,9 @@ const Avatars = (() => {
   }
 
   return {
-    BASIC, PREMIUM, BY, svg, html, locked, forName, valid, of, mine, forBadge, forCloud, write, held, waiting, wear, open, init,
+    BASIC, PREMIUM, EVENT, BY, svg, html, locked, forName, valid, of, mine, forBadge, forCloud, write, held, waiting, wear, open, init,
     badgeOf, earned: () => (api ? earned(api.getSave()) : []),
+    name: id => (BY[id] ? BY[id].name : ''),
     get isOpen() { return isOpen(); },
   };
 })();

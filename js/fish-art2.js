@@ -3150,5 +3150,292 @@
     }, [-145, 120, -67, 52]);
   }
 
+  /* ================= FESTIVAL FISH =================
+     Nine that come only in their own festival's week (js/events-data.js), painted the same way. */
+  {
+    const b = { n: 96, t: -70, th: 10, top: 30, bot: 27, fb: 0.14, rr: 0.4, ny: 3 };
+    const fr = 'rgba(255,168,140,0.88)', red = '#d81f30', org = '#f6792a', lav = '#d9b6ee';
+    reg('candybasslet', fish({
+      b, body: [[0, '#f3c7c2'], [0.5, '#fff0ea'], [1, '#f8d6e6']], edge: 'rgba(120,20,30,0.5)', sheen: 0.42,
+      tail: { shape: 'fan', L: 34, s: 26, fill: [[0, '#ffb08a'], [0.5, '#ffd6c0'], [1, '#ffb08a']], rays: 'rgba(160,40,30,0.28)', edge: 'rgba(200,40,40,0.7)', ew: 1.4,
+        deco: (ctx, L, S) => { ocellus(ctx, -L * 0.62, -S * 0.42, 4.2, '#121016', '#fff0d0'); ocellus(ctx, -L * 0.62, S * 0.42, 4.2, '#121016', '#fff0d0'); } },
+      fins: [
+        { x0: 44, x1: 2, h: 22, spines: 8, split: 0.9, fill: fr, rays: 'rgba(160,40,30,0.3)', edge: 'rgba(210,40,40,0.7)' },
+        { x0: -4, x1: -56, h: 24, shape: 'round', fill: fr, rays: 'rgba(160,40,30,0.3)', edge: 'rgba(210,40,40,0.7)', deco: (at, ctx) => { const p = at(0.62, 0.62); ocellus(ctx, p[0], p[1], 4.4, '#121016', '#fff0d0'); } },
+        { x0: -24, x1: -52, h: 18, shape: 'round', bottom: true, fill: fr, edge: 'rgba(210,40,40,0.7)' },
+        { x0: 18, x1: 4, h: 16, shape: 'tri', bottom: true, fill: fr },
+      ],
+      pat: (ctx, t) => {
+        // the candy stripes, nose to tail: red, orange and lavender, each finely edged
+        const rows = [[-24, red, 5], [-16, org, 4.6], [-8, lav, 4], [0, red, 5], [8, org, 4.6], [16, lav, 4], [23, red, 5]];
+        for (const [y, c, w] of rows) {
+          const pts = [[-74, y * 0.36], [-30, y * 0.8], [30, y], [70, y * 0.82 + 1], [100, y * 0.3 + 3]];
+          stripe(ctx, pts, w + 1.6, 'rgba(90,10,20,0.35)'); stripe(ctx, pts, w, c);
+        }
+        sweep(ctx, t, 60, 0.42, 24);
+      },
+      gill: [70, 18, 20, 'rgba(150,30,30,0.4)', 8],
+      front: [{ k: 'pad', x: 60, y: 10, ang: 2.6, len: 20, w: 7, fill: fr }],
+      eye: [82, -5, 6, '#ff8a3a', { irisEdge: '#c0301a' }],
+      mouth: [96, 4, 91, 7, 86, 6, 'rgba(140,20,30,0.6)', 1.4],
+      top: (ctx, t) => twinkle(ctx, t, [[30, -30, 0], [-40, 20, 2.2], [80, 22, 4]], '#ffffff', 5),
+    }), [-106, 98, -42, 34]);
+  }
+  {
+    const b = { n: 112, t: -84, th: 6, top: 44, bot: 40, fb: 0.16, rr: 0.34, ny: 5 };
+    const gold = 'rgba(236,200,64,0.95)', navy = '#14284e';
+    reg('bluefin', fish({
+      b, body: [[0, '#0a1832'], [0.22, '#183a74'], [0.4, '#3d64a6'], [0.52, '#a9bcd6'], [0.66, '#e2eaf4'], [1, '#f8fbff']], edge: 'rgba(8,20,44,0.5)', sheen: 0.48,
+      tail: { shape: 'lunate', L: 54, s: 54, fill: [[0, '#0e2042'], [0.5, '#2a4a84'], [1, '#0e2042']], rays: 'rgba(0,10,30,0.25)' },
+      fins: [
+        { x0: 44, x1: 14, h: 24, shape: 'peak', fill: navy, rays: 'rgba(0,10,30,0.3)' },
+        { x0: -4, x1: -22, h: 26, shape: 'sickle', fill: 'rgba(140,130,90,0.95)' },
+        { x0: -10, x1: -26, h: 24, shape: 'sickle', bottom: true, fill: 'rgba(190,190,180,0.95)' },
+        { x0: 46, x1: 34, h: 12, shape: 'tri', bottom: true, fill: 'rgba(170,180,200,0.9)' },
+      ],
+      pat: (ctx, t) => {
+        // the pale broken lines and dots down the lower flank, and a cobalt stripe along the back
+        ctx.fillStyle = 'rgba(255,255,255,0.32)';
+        for (let i = 0; i < 12; i++) { const x = 60 - i * 12; for (let j = 0; j < 4; j++) { ctx.beginPath(); ctx.ellipse(x - j * 1.6, 6 + j * 6, 2.4, 1.3, 0.2, 0, TAU); ctx.fill(); } }
+        stripe(ctx, [[-84, -4], [-20, -22], [60, -24], [110, -6]], 4, 'rgba(110,170,255,0.35)');
+        sweep(ctx, t, 70, 0.5, 28);
+      },
+      over: () => { },
+      gill: [80, 28, 30, 'rgba(20,40,70,0.45)', 11],
+      front: [{ k: 'pad', x: 74, y: 4, ang: 2.75, len: 34, w: 8, fill: 'rgba(30,50,96,0.92)' }],
+      eye: [96, -8, 6.4, '#cdd6e2', { irisEdge: '#6a7a90' }],
+      mouth: [112, 6, 106, 10, 98, 9, 'rgba(20,30,50,0.6)', 1.6],
+      top: (ctx, t) => {
+        // the little yellow finlets toward the tail, and the keel at its root
+        ctx.fillStyle = gold;
+        for (let i = 0; i < 8; i++) {
+          const x = -30 - i * 6.6;
+          for (const bot of [false, true]) { const y = edgeY(b, x, bot), s = bot ? 1 : -1; ctx.beginPath(); ctx.moveTo(x + 2, y); ctx.lineTo(x - 3.4, y + s * 6); ctx.lineTo(x - 4.6, y - s * 0.5); ctx.closePath(); ctx.fill(); }
+        }
+        ctx.fillStyle = 'rgba(20,30,50,0.7)'; ctx.beginPath(); ctx.ellipse(-76, 0, 10, 2.4, 0, 0, TAU); ctx.fill();
+        twinkle(ctx, t, [[40, -26, 0], [-20, 10, 2.4], [90, 18, 4]], '#ffffff', 6);
+      },
+    }), [-142, 114, -60, 58]);
+  }
+  {
+    const b = { n: 62, t: -40, th: 13, top: 58, bot: 52, fb: 0.26, rr: 0.5, ny: 8 };
+    const silk = a => [[0, `rgba(255,214,150,${0.9 * a})`], [0.6, `rgba(255,170,110,${0.65 * a})`], [1, `rgba(255,240,220,${0.35 * a})`]];
+    reg('ranchu', (ctx, t) => {
+      // a short twin tail, and no fin along the back: the "king of goldfish"
+      for (const d of [-1, 1]) {
+        const res = ribbon(ctx, -38, 6 + d * 8, Math.PI - d * 0.34 - 0.12, 60, s => 6 + 22 * Math.sin(Math.min(1, s * 1.1) * Math.PI * 0.62), t, { freq: 2.2, k: 3.4, amp: 10, phase: d * 0.8 });
+        ctx.fillStyle = lg(ctx, -38, 0, -100, 0, silk(1)); ctx.fill();
+        ribbonRays(ctx, res, 7, 'rgba(255,255,255,0.4)');
+        res.build(); ctx.strokeStyle = 'rgba(255,230,200,0.55)'; ctx.lineWidth = 1; ctx.stroke();
+      }
+      for (const [x, y, a, L, ph] of [[-6, 44, 2.2, 26, 1], [-26, 40, 2.4, 22, 2]]) {
+        const r = ribbon(ctx, x, y, a, L, s => 3 + 8 * Math.sin(s * Math.PI * 0.8), t, { freq: 3, k: 3, amp: 5, phase: ph });
+        ctx.fillStyle = 'rgba(255,190,130,0.75)'; ctx.fill(); ribbonRays(ctx, r, 4, 'rgba(255,255,255,0.4)');
+      }
+      K.bodyShade(ctx, b, [[0, '#e8401a'], [0.4, '#ff7a2a'], [0.75, '#ffb054'], [1, '#fff0d8']], 'rgba(150,40,10,0.45)', { sheen: 0.45, pattern: () => {
+        // a calico's white saddle, and fine scales
+        ctx.fillStyle = 'rgba(255,250,240,0.85)';
+        ctx.beginPath(); ctx.ellipse(-4, 16, 30, 22, -0.3, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(-30, -10, 12, 16, 0.4, 0, TAU); ctx.fill();
+        scales(ctx, -44, 60, -56, 50, 8, 'rgba(170,60,10,0.3)', 0.9, 'rgba(255,240,200,0.35)');
+        sweep(ctx, t, 60, 0.45);
+      } });
+      // the raspberry hood (the wen) over its head and cheeks
+      const rnd = seeded(902);
+      for (let i = 0; i < 70; i++) {
+        const a = -2.9 + rnd() * 3.5, rr = 8 + Math.sqrt(rnd()) * 20, x = 44 + Math.cos(a) * rr * 0.95, y = -8 + Math.sin(a) * rr * 1.05, r = 2.6 + rnd() * 3;
+        if (Math.hypot(x - 50, y) < 8) continue;
+        circle(ctx, x, y, r); ctx.fillStyle = rnd() < 0.5 ? '#ff6a2a' : '#f0501e'; ctx.fill();
+        circle(ctx, x - r * 0.3, y - r * 0.35, r * 0.42); ctx.fillStyle = 'rgba(255,230,180,0.55)'; ctx.fill();
+      }
+      const pec = ribbon(ctx, 34, 22, 2.3, 28, s => 3 + 9 * Math.sin(s * Math.PI * 0.75), t, { freq: 2.6, k: 3, amp: 6, phase: 0.4 });
+      ctx.fillStyle = 'rgba(255,200,150,0.75)'; ctx.fill(); ribbonRays(ctx, pec, 5, 'rgba(255,255,255,0.5)');
+      eye(ctx, 50, 0, 5.4, '#2a1a10', { pupil: 0.74, ring: 'rgba(170,60,20,0.45)' });
+      line(ctx, [64, 12, 61, 16, 56, 15], 'rgba(150,50,20,0.65)', 1.4);
+      twinkle(ctx, t, [[0, -36, 0], [-30, 14, 2.2], [30, 34, 4]], '#fff4d0', 5);
+    }, [-114, 74, -52, 74]);
+  }
+  {
+    const b = { n: 90, t: -70, th: 12, top: 44, bot: 40, fb: 0.1, rr: 0.42, ny: 4 };
+    const fc = 'rgba(255,214,214,0.6)';
+    reg('kissinggourami', fish({
+      b, body: [[0, '#d8b0b4'], [0.35, '#f4d4d2'], [0.7, '#fff0ec'], [1, '#ffe4e4']], edge: 'rgba(150,80,90,0.45)', sheen: 0.5,
+      tail: { shape: 'notch', L: 40, s: 36, fill: [[0, 'rgba(255,200,200,0.7)'], [0.5, 'rgba(255,230,226,0.6)'], [1, 'rgba(255,200,200,0.7)']], rays: 'rgba(200,120,130,0.3)' },
+      fins: [
+        { x0: 34, x1: -66, h: 24, shape: 'low', fill: fc, rays: 'rgba(200,120,130,0.3)', edge: 'rgba(255,240,240,0.6)' },
+        { x0: 34, x1: -66, h: 24, shape: 'low', bottom: true, fill: fc, rays: 'rgba(200,120,130,0.3)', edge: 'rgba(255,240,240,0.6)' },
+      ],
+      pat: (ctx, t) => {
+        scales(ctx, -70, 80, -44, 40, 7, 'rgba(200,140,140,0.22)', 0.7, 'rgba(255,255,255,0.35)');
+        ctx.fillStyle = lg(ctx, 0, -10, 0, 30, [[0, 'rgba(255,190,200,0)'], [1, 'rgba(255,160,180,0.3)']]); ctx.fillRect(-80, -10, 190, 50);
+        sweep(ctx, t, 60, 0.5, 26);
+      },
+      gill: [64, 26, 26, 'rgba(180,110,120,0.4)', 9],
+      front: [{ k: 'pad', x: 56, y: 14, ang: 2.5, len: 24, w: 8, fill: fc }],
+      eye: [74, -8, 6, '#f2d0c0', { irisEdge: '#c08080' }],
+      top: (ctx, t) => {
+        // the famous lips, puckered for a kiss
+        const p = 1 + Math.max(0, Math.sin(t * 2.2)) * 0.12;
+        ctx.save(); ctx.translate(92, 4); ctx.scale(p, p);
+        for (const [y, r] of [[-4.6, 5], [4.6, 5]]) { ctx.beginPath(); ctx.ellipse(4, y, 8, r, 0, 0, TAU); ctx.fillStyle = rg(ctx, 2, y - 2, 0, 4, y, 8, [[0, '#ffc2c8'], [1, '#e8788a']]); ctx.fill(); ctx.strokeStyle = 'rgba(150,50,60,0.5)'; ctx.lineWidth = 1.2; ctx.stroke(); }
+        ctx.beginPath(); ctx.ellipse(10, 0, 2.6, 3.6, 0, 0, TAU); ctx.fillStyle = '#7a2030'; ctx.fill();
+        ctx.restore();
+        twinkle(ctx, t, [[20, -30, 0], [-40, 6, 2.2], [60, 28, 4]], '#fff0f4', 5);
+      },
+    }), [-112, 108, -50, 50]);
+  }
+  {
+    const b = { n: 100, t: -78, th: 10, top: 38, bot: 32, fb: 0.12, rr: 0.4, ny: 4 };
+    const fin1 = 'rgba(230,150,170,0.9)', tip = 'rgba(255,240,245,0.75)';
+    reg('cherrysalmon', fish({
+      b, body: [[0, '#33464a'], [0.24, '#5d7472'], [0.42, '#b9b6bc'], [0.56, '#f3a5ba'], [0.74, '#ff8aa8'], [1, '#fff0f2']], edge: 'rgba(60,40,50,0.5)', sheen: 0.42,
+      tail: { shape: 'notch', L: 46, s: 34, fill: [[0, '#5a5a62'], [0.5, '#a88a9a'], [1, '#5a5a62']], rays: 'rgba(40,30,40,0.3)' },
+      fins: [
+        { x0: 18, x1: -16, h: 28, shape: 'peak', fill: 'rgba(120,120,130,0.92)', rays: 'rgba(40,30,40,0.3)' },
+        { x0: -52, x1: -62, h: 9, shape: 'round', fill: '#5d7472' },
+        { x0: -30, x1: -56, h: 22, shape: 'back', bottom: true, fill: fin1, edge: tip, ew: 1.4 },
+        { x0: 12, x1: -4, h: 20, shape: 'tri', bottom: true, fill: fin1, edge: tip, ew: 1.4 },
+      ],
+      pat: (ctx, t) => {
+        // the parr marks, the cherry-blossom flush along the side, a few dark freckles on the back
+        ctx.fillStyle = 'rgba(70,60,80,0.3)';
+        for (let i = 0; i < 9; i++) { const x = 70 - i * 17; ctx.beginPath(); ctx.ellipse(x, mid(b, x) - 4, 6, 11, 0, 0, TAU); ctx.fill(); }
+        stripe(ctx, [[-78, 4], [-20, 0], [40, 0], [96, 4]], 10, 'rgba(255,110,150,0.45)');
+        spots(ctx, 911, 26, -70, 70, -34, -14, 1.1, 2.2, 'rgba(30,30,40,0.7)');
+        scales(ctx, -78, 94, -34, 30, 5, 'rgba(120,80,100,0.18)', 0.6, 'rgba(255,240,250,0.32)');
+        sweep(ctx, t, 64, 0.4);
+      },
+      gill: [72, 22, 24, 'rgba(110,50,70,0.45)', 9],
+      front: [{ k: 'pad', x: 64, y: 14, ang: 2.55, len: 26, w: 9, fill: fin1, edge: tip, ew: 1.2 }],
+      eye: [86, -8, 6, '#e8e0d8', { irisEdge: '#90807a' }],
+      mouth: [100, 6, 94, 10, 86, 9, 'rgba(70,40,50,0.6)', 1.6],
+      top: (ctx, t) => {
+        if (PLAIN) return;
+        // petals drifting past
+        for (let i = 0; i < 5; i++) {
+          const ph = (t * 0.18 + i / 5) % 1, x = 90 - ph * 210, y = -50 + i * 22 + Math.sin(t * 1.3 + i) * 6, a = Math.sin(ph * Math.PI) * 0.9;
+          ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.9 + i); ctx.fillStyle = `rgba(255,190,210,${a})`;
+          ctx.beginPath(); ctx.ellipse(0, 0, 3.4, 5.2, 0, 0, TAU); ctx.fill(); ctx.restore();
+        }
+      },
+    }), [-126, 102, -52, 42]);
+  }
+  {
+    const b = { n: 106, t: -86, th: 7, top: 46, bot: 34, fb: 0.02, rr: 0.3, ny: 12, k: 1.08 };
+    const blue = 'rgba(30,120,190,0.92)', yel = 'rgba(226,206,60,0.92)';
+    reg('mahimahi', fish({
+      b, body: [[0, '#145c62'], [0.2, '#1f9a78'], [0.42, '#86ca4a'], [0.62, '#f0d838'], [0.82, '#fbe27a'], [1, '#fff6c8']], edge: 'rgba(20,60,40,0.5)', sheen: 0.46,
+      tail: { shape: 'fork', L: 58, s: 48, fill: [[0, '#d8b828'], [0.5, '#f4e070'], [1, '#d8b828']], rays: 'rgba(100,80,10,0.3)' },
+      fins: [
+        { x0: 100, x1: -82, h: 22, shape: 'low', fill: blue, rays: 'rgba(10,50,90,0.35)', edge: 'rgba(120,210,255,0.6)' },
+        { x0: -8, x1: -80, h: 18, shape: 'low', bottom: true, fill: yel, rays: 'rgba(100,80,10,0.3)' },
+        { x0: 46, x1: 32, h: 16, shape: 'tri', bottom: true, fill: yel },
+      ],
+      pat: (ctx, t) => {
+        spots(ctx, 921, 60, -80, 90, -36, 20, 1.4, 3, 'rgba(30,110,200,0.75)');
+        spots(ctx, 922, 30, -80, 90, 0, 30, 1, 2, 'rgba(255,255,255,0.4)');
+        sweep(ctx, t, 70, 0.55, 30);
+      },
+      gill: [84, 30, 22, 'rgba(30,80,60,0.45)', 10],
+      front: [{ k: 'pad', x: 72, y: 12, ang: 2.6, len: 28, w: 9, fill: yel }],
+      eye: [92, 0, 6, '#e8e0a0', { irisEdge: '#806010' }],
+      mouth: [106, 12, 100, 16, 92, 15, 'rgba(30,60,30,0.6)', 1.6],
+      top: (ctx, t) => twinkle(ctx, t, [[40, -24, 0], [-30, -4, 2.4], [70, 24, 4]], '#fffbe0', 6),
+    }), [-146, 108, -54, 52]);
+  }
+  {
+    const b = { n: 104, t: -80, th: 10, top: 48, bot: 32, fb: 0.1, rr: 0.44, ny: 10 };
+    const olive = 'rgba(70,90,50,0.92)';
+    reg('sockeye', fish({
+      b, body: [[0, '#6a0c10'], [0.3, '#b8181c'], [0.6, '#de2e26'], [0.85, '#ee5a44'], [1, '#f6907a']], edge: 'rgba(70,10,10,0.55)', sheen: 0.34,
+      tail: { shape: 'notch', L: 46, s: 36, fill: [[0, '#2c4a2c'], [0.5, '#4a6a3c'], [1, '#2c4a2c']], rays: 'rgba(10,30,10,0.3)' },
+      fins: [
+        { x0: 10, x1: -22, h: 28, shape: 'peak', fill: '#7a1a14', rays: 'rgba(40,0,0,0.3)' },
+        { x0: -52, x1: -62, h: 9, shape: 'round', fill: '#8a1a16' },
+        { x0: -30, x1: -56, h: 22, shape: 'back', bottom: true, fill: olive },
+        { x0: 12, x1: -4, h: 20, shape: 'tri', bottom: true, fill: olive },
+      ],
+      pat: (ctx, t) => {
+        // the spawning colours: the bright red body and the olive-green head
+        ctx.fillStyle = lg(ctx, 58, 0, 74, 0, [[0, 'rgba(40,80,40,0)'], [1, 'rgba(46,92,52,1)']]); ctx.fillRect(58, -80, 60, 160);
+        ctx.fillStyle = lg(ctx, 0, -10, 0, 40, [[0, 'rgba(160,190,140,0)'], [1, 'rgba(190,210,170,0.45)']]); ctx.fillRect(66, -10, 50, 50);
+        scales(ctx, -80, 60, -46, 30, 5, 'rgba(90,0,0,0.2)', 0.6, 'rgba(255,190,170,0.2)');
+        sweep(ctx, t, 60, 0.3);
+      },
+      gill: [72, 30, 26, 'rgba(20,40,20,0.55)', 10],
+      front: [{ k: 'pad', x: 64, y: 16, ang: 2.55, len: 26, w: 9, fill: olive }],
+      eye: [88, -4, 5.6, '#d8c890', { irisEdge: '#706020' }],
+      top: (ctx, t) => {
+        // the hooked jaw (the kype) of a male on the run
+        ctx.fillStyle = '#3e6a40'; ctx.beginPath(); ctx.moveTo(98, 2); ctx.quadraticCurveTo(112, 6, 110, 16); ctx.quadraticCurveTo(104, 12, 96, 12); ctx.closePath(); ctx.fill();
+        line(ctx, [110, 15, 100, 13, 88, 14], 'rgba(20,40,20,0.7)', 1.6);
+        ctx.fillStyle = '#f4ead0'; for (const x of [96, 100, 104]) { ctx.beginPath(); ctx.moveTo(x, 13); ctx.lineTo(x + 1.4, 9.6); ctx.lineTo(x + 2.6, 13); ctx.fill(); }
+        twinkle(ctx, t, [[30, -30, 0], [-30, 0, 2.2], [70, 22, 4]], '#fff0e0', 5);
+      },
+    }), [-128, 112, -56, 42]);
+  }
+  {
+    const b = { n: 74, t: -64, th: 9, top: 26, bot: 24, fb: 0.16, rr: 0.42, ny: 4 };
+    reg('barreleye', (ctx, t) => {
+      // big glassy fins, then the dark little body
+      const fw = Math.sin(t * 2.2) * 0.12;
+      tailX(ctx, b.t + 2, 'fan', 34, 26, Math.sin(t * 2.4) * 0.08, 'rgba(160,140,120,0.5)', { rays: 'rgba(80,60,50,0.4)', edge: 'rgba(220,210,190,0.4)' });
+      for (const [x, y, a, L] of [[16, 16, 2.3 + fw, 54], [-10, -16, 3.6 - fw, 34], [-30, 18, 2.6 + fw, 30]]) {
+        const r = ribbon(ctx, x, y, a, L, s => 3 + 12 * Math.sin(s * Math.PI * 0.8), t, { freq: 2.4, k: 3, amp: 5, phase: x });
+        ctx.fillStyle = 'rgba(170,150,130,0.45)'; ctx.fill(); ribbonRays(ctx, r, 6, 'rgba(90,70,60,0.45)');
+      }
+      K.bodyShade(ctx, b, [[0, '#2a2018'], [0.4, '#4a3828'], [0.7, '#6a5038'], [1, '#8a6a4a']], 'rgba(20,10,5,0.6)', { sheen: 0.3, pattern: () => {
+        spots(ctx, 931, 40, -64, 70, -24, 24, 0.8, 1.6, 'rgba(20,14,10,0.6)');
+        scales(ctx, -64, 70, -24, 24, 6, 'rgba(20,10,0,0.25)', 0.7, 'rgba(255,220,170,0.15)');
+      } });
+      // the clear dome of its head, and inside it the two green barrel eyes looking up
+      const dome = () => { ctx.beginPath(); ctx.moveTo(22, -14); ctx.bezierCurveTo(16, -58, 70, -66, 82, -26); ctx.bezierCurveTo(84, -14, 78, -6, 70, -6); ctx.closePath(); };
+      dome(); ctx.fillStyle = 'rgba(190,240,230,0.14)'; ctx.fill();
+      for (const [x, s] of [[46, 1], [56, 0.86]]) {
+        ctx.save(); ctx.translate(x, -14); ctx.rotate(-0.08); ctx.scale(s, s);
+        ctx.fillStyle = lg(ctx, -6, 0, 6, 0, [[0, '#1a4a30'], [0.5, '#4aa870'], [1, '#1a4a30']]);
+        ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-6, -24); ctx.quadraticCurveTo(0, -30, 6, -24); ctx.lineTo(6, 0); ctx.closePath(); ctx.fill();
+        if (!PLAIN) { ctx.fillStyle = rg(ctx, 0, -26, 0, 0, -26, 10, [[0, 'rgba(160,255,190,0.7)'], [1, 'rgba(160,255,190,0)']]); ctx.fillRect(-10, -36, 20, 20); }
+        circle(ctx, 0, -25, 5); ctx.fillStyle = rg(ctx, -1.6, -27, 0, 0, -25, 5, [[0, '#e8fff0'], [0.4, '#7aff9a'], [1, '#1a8a4a']]); ctx.fill();
+        ctx.restore();
+      }
+      dome(); ctx.strokeStyle = 'rgba(220,255,250,0.55)'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(52, -26, 26, Math.PI * 1.15, Math.PI * 1.45); ctx.stroke();
+      // the "eyes" that aren't: its nostrils, and a little mouth
+      for (const x of [68, 62]) { circle(ctx, x, 0, 2.2); ctx.fillStyle = '#0c0806'; ctx.fill(); }
+      line(ctx, [74, 6, 70, 9, 66, 8], 'rgba(10,5,0,0.7)', 1.3);
+      twinkle(ctx, t, [[40, -50, 0], [-30, -24, 2.2], [10, 30, 4]], '#c8ffe0', 5);
+    }, [-100, 84, -54, 70]);
+  }
+  {
+    const b = { n: 98, t: -76, th: 10, top: 36, bot: 32, fb: 0.14, rr: 0.4, ny: 4 };
+    const fin1 = 'rgba(150,210,200,0.75)', tip = 'rgba(240,255,250,0.8)';
+    reg('auroratrout', fish({
+      b, body: [[0, '#163444'], [0.22, '#2a6a6e'], [0.42, '#7ad2b8'], [0.58, '#c8c0f0'], [0.76, '#f0b0d8'], [1, '#faf2ff']], edge: 'rgba(20,40,60,0.5)', sheen: 0.5,
+      tail: { shape: 'notch', L: 46, s: 34, fill: [[0, '#2a5a6a'], [0.5, '#7ac8c0'], [1, '#2a5a6a']], rays: 'rgba(10,40,50,0.3)', edge: tip, ew: 1.2 },
+      fins: [
+        { x0: 18, x1: -18, h: 30, shape: 'peak', fill: fin1, rays: 'rgba(20,60,70,0.3)', edge: tip, ew: 1.4 },
+        { x0: -52, x1: -62, h: 9, shape: 'round', fill: '#2a6a6e' },
+        { x0: -30, x1: -56, h: 22, shape: 'back', bottom: true, fill: 'rgba(240,160,200,0.8)', edge: tip, ew: 1.6 },
+        { x0: 12, x1: -4, h: 20, shape: 'tri', bottom: true, fill: 'rgba(240,160,200,0.8)', edge: tip, ew: 1.6 },
+      ],
+      pat: (ctx, t) => {
+        // spotless, as the real one is, with the northern lights rippling along its side
+        for (const [c, y, ph] of [['rgba(110,255,190,0.35)', -18, 0], ['rgba(190,140,255,0.3)', -4, 1.6], ['rgba(255,150,210,0.28)', 10, 3]]) {
+          const pts = [];
+          for (let i = 0; i <= 8; i++) { const x = -76 + i * 22; pts.push([x, y + Math.sin(t * 1.4 + i * 0.9 + ph) * 5]); }
+          stripe(ctx, pts, 9, c);
+        }
+        scales(ctx, -76, 92, -34, 30, 5, 'rgba(40,80,100,0.16)', 0.6, 'rgba(240,255,255,0.32)');
+        sweep(ctx, t, 64, 0.5);
+      },
+      gill: [72, 22, 24, 'rgba(30,70,90,0.45)', 9],
+      front: [{ k: 'pad', x: 64, y: 14, ang: 2.55, len: 26, w: 9, fill: 'rgba(240,160,200,0.8)', edge: tip, ew: 1.4 }],
+      eye: [86, -8, 6, '#e0f0f0', { irisEdge: '#6a90a0' }],
+      mouth: [98, 6, 92, 10, 84, 9, 'rgba(30,50,60,0.6)', 1.6],
+      top: (ctx, t) => twinkle(ctx, t, [[40, -24, 0], [-20, -16, 2.5], [70, 10, 4.4], [-60, 20, 1.2]], '#d8fff0', 6),
+    }), [-124, 100, -54, 42]);
+  }
+
   FishArt.plain = v => { PLAIN = !!v; };
 })();

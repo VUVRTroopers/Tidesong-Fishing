@@ -557,7 +557,8 @@ function shimmerAllele(id, rnd = Math.random) {
 }
 /* A wild fish's genes. */
 function wildGenes(id, s, rnd = Math.random) {
-  const q = SHIMMER.q[SPECIES[id].rarity] || 0.05;
+  // (a week's event can make shimmering fish likelier: js/events.js)
+  const q = (SHIMMER.q[SPECIES[id].rarity] || 0.05) * (typeof Events !== 'undefined' ? Math.sqrt(Events.mod('shiny')) : 1);
   const a = [rnd() < q ? shimmerAllele(id, rnd) : 0, rnd() < q ? shimmerAllele(id, rnd) : 0];
   if (a[0] && a[1] && rnd() < SHIMMER.wildDamp) a[1] = 0;
   return { s: clamp01(s), a };
@@ -592,9 +593,10 @@ function fishValue(id, kg, cm, v = 0) {
   return Math.max(1, Math.round(VALUE[sp.rarity] * (sp.worth || 1) * (0.7 + 0.4 * kgU + 0.3 * cmU) * m));
 }
 
-/* Roll a freshly caught fish: its size (most are modest; trophies are rare) and its genes. */
+/* Roll a freshly caught fish: its size (most are modest; trophies are rare) and its genes. A week's
+   event can make fish run larger (js/events.js): the luck of size stretched toward the top. */
 function rollFish(id) {
-  const size = Math.pow(Math.random(), 1.6), { kg, cm } = sizeFromGene(id, size);
+  const size = Math.pow(Math.random(), 1.6 / (typeof Events !== 'undefined' ? Events.mod('size') : 1)), { kg, cm } = sizeFromGene(id, size);
   const g = wildGenes(id, size), v = shimmerOf(g.a);
   const tell = !v && carries(g.a) && Math.random() < SHIMMER.tell;
   return { id, kg, cm, size, g, v, tell, value: fishValue(id, kg, cm, v) };

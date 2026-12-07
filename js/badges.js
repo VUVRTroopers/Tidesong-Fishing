@@ -356,7 +356,7 @@ const Badges = (() => {
     M.level = api.level();
     for (const r of RARITY_ORDER) M[r] = 0;
     let species = 0;
-    for (const id in s.caught) { const sp = SPECIES[id]; if (!sp) continue; species++; M[sp.rarity] += s.caught[id].n || 0; }
+    for (const id in s.caught) { const sp = SPECIES[id]; if (!sp) continue; if (!sp.ev) species++; M[sp.rarity] += s.caught[id].n || 0; }
     M.species = species;
     M.waters = LOCATIONS.filter(L => (A.c[`w.${L.id}`] || 0) > 0).length;
     for (const L of LOCATIONS) M[`jw.${L.id}`] = LOC_SPECIES[L.id].filter(id => s.caught[id]).length;
@@ -435,6 +435,8 @@ const Badges = (() => {
 
   /* Moments the save does not otherwise remember. */
   function note(kind, v = {}) {
+    // (the week's tasks count some of the same things: js/events.js)
+    if (typeof Events !== 'undefined') Events.note(kind, v);
     if (!api) return;
     const A = state(), c = A.c, k = A.k;
     const inc = (key, n = 1) => { c[key] = (c[key] || 0) + n; };

@@ -13,6 +13,10 @@ const Shop = (() => {
   const $ = s => document.querySelector(s);
   const fmt = n => Math.round(n).toLocaleString('en-US');
   const pearls = n => `<span class="pearl" aria-hidden="true"></span>${fmt(n)}`;
+  // a price, less any sale on that kind of thing this week (js/events.js), and how it reads: the old
+  // price struck through beside the new one
+  const cost = (kind, p) => Events.cost(kind, p);
+  const priceHTML = (kind, p) => { const c = cost(kind, p); return c < p ? `<s class="was">${fmt(p)}</s>${pearls(c)}<em class="ev-off">−${Math.round(Events.off(kind) * 100)}%</em>` : pearls(p); };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const TABS = [
@@ -118,7 +122,7 @@ const Shop = (() => {
       </article>`;
     for (const id of BAIT_ORDER) {
       const B = BAITS[id], have = s.bait[id] || 0, on = using === id;
-      const afford = s.pearls >= B.price;
+      const afford = s.pearls >= cost('bait', B.price);
       html += `
         <article class="item bait-item${on ? ' on' : ''}">
           <canvas class="item-art bait-art" data-bait="${id}" aria-hidden="true"></canvas>
@@ -129,9 +133,9 @@ const Shop = (() => {
             <p class="small">Bites come about ${Math.round((B.bite - 1) * 100)}% sooner.</p>
           </div>
           <div class="item-foot">
-            <button type="button" class="buy-btn" data-action="buy-bait" data-id="${id}" ${afford ? '' : 'disabled'}>Buy ${B.pack} · ${pearls(B.price)}</button>
+            <button type="button" class="buy-btn" data-action="buy-bait" data-id="${id}" ${afford ? '' : 'disabled'}>Buy ${B.pack} · ${priceHTML('bait', B.price)}</button>
             ${on ? '<span class="on-pill">In use</span>' : `<button type="button" class="secondary-btn" data-action="use-bait" data-id="${id}" ${have ? '' : 'disabled'}>Use</button>`}
-            ${afford ? '' : `<span class="need">Need ${pearls(B.price - s.pearls)} more</span>`}
+            ${afford ? '' : `<span class="need">Need ${pearls(cost('bait', B.price) - s.pearls)} more</span>`}
           </div>
         </article>`;
     }
@@ -166,12 +170,12 @@ const Shop = (() => {
     const s = api.save, slot = Gear.SLOT[kind], level = api.level();
     const owned = s.owned[kind].includes(g.id), on = s.equip[slot] === g.id;
     const locked = !owned && g.level && level < g.level;
-    const afford = s.pearls >= g.price;
+    const afford = s.pearls >= cost('gear', g.price);
     let foot;
     if (on) foot = '<span class="on-pill">Equipped</span>';
     else if (owned) foot = `<button type="button" class="secondary-btn" data-action="equip" data-kind="${kind}" data-id="${g.id}">Equip</button>`;
     else if (locked) foot = `<span class="lock-pill">${LOCK}Opens at level ${g.level}</span>`;
-    else foot = `<button type="button" class="buy-btn" data-action="buy-gear" data-kind="${kind}" data-id="${g.id}" ${afford ? '' : 'disabled'}>Buy · ${pearls(g.price)}</button>${afford ? '' : `<span class="need">Need ${pearls(g.price - s.pearls)} more</span>`}`;
+    else foot = `<button type="button" class="buy-btn" data-action="buy-gear" data-kind="${kind}" data-id="${g.id}" ${afford ? '' : 'disabled'}>Buy · ${priceHTML('gear', g.price)}</button>${afford ? '' : `<span class="need">Need ${pearls(cost('gear', g.price) - s.pearls)} more</span>`}`;
     return `
         <article class="item gear${on ? ' on' : ''}${owned ? '' : ' unowned'}${g.heir ? ' heirloom' : ''}">
           <div class="art-wrap">
@@ -207,7 +211,7 @@ const Shop = (() => {
       if (!list.length) continue;
       const locked = T.level && level < T.level;
       const cost = !T.n ? '<span class="tier-cost free">Where you began</span>'
-        : `<span class="tier-cost">${locked ? `${LOCK}Level ${T.level} · ` : ''}${pearls(T.price)}</span>`;
+        : `<span class="tier-cost">${locked ? `${LOCK}Level ${T.level} · ` : ''}${priceHTML('gear', T.price)}</span>`;
       html += `
       <section class="tier-group${T.heir ? ' heir' : ''}${locked ? ' locked' : ''}" id="tier-${kind}-${T.n}" aria-label="${T.name}">
         <header class="tier-head">
@@ -230,12 +234,12 @@ const Shop = (() => {
       <div class="tank-visit stick-visit"><span>${total ? `You have <b>${total}</b> ${total === 1 ? 'sticker' : 'stickers'} to give.` : 'You have no stickers to give yet.'}</span><button type="button" class="secondary-btn" data-action="lodge">Visit a friend</button></div>
       <div class="items sticker-grid">`;
     for (const S of Stickers.LIST) {
-      const n = have[S.id] || 0, afford = s.pearls >= S.price;
+      const n = have[S.id] || 0, afford = s.pearls >= cost('sticker', S.price);
       html += `
         <article class="item sticker-item">
           <canvas class="item-art sticker-art" data-sticker="${S.id}" aria-hidden="true"></canvas>
           <div class="item-body"><h4>${esc(S.name)}</h4><p>${esc(S.about)}</p>${n ? `<span class="have">${n} to give</span>` : ''}</div>
-          <div class="item-foot"><button type="button" class="buy-btn" data-action="buy-sticker" data-id="${S.id}" ${afford ? '' : 'disabled'}>Buy · ${pearls(S.price)}</button></div>
+          <div class="item-foot"><button type="button" class="buy-btn" data-action="buy-sticker" data-id="${S.id}" ${afford ? '' : 'disabled'}>Buy · ${priceHTML('sticker', S.price)}</button></div>
         </article>`;
     }
     return html + '</div>';
@@ -248,10 +252,10 @@ const Shop = (() => {
       <div class="items tank-grid">`;
     TANKS.forEach((T, i) => {
       const state = i <= cur ? 'current' : i === cur + 1 ? 'next' : 'later';
-      const afford = s.pearls >= T.price;
+      const afford = s.pearls >= cost('tank', T.price);
       let foot;
       if (state === 'current') foot = `<span class="on-pill">Yours · ${inTank(i)} of ${T.cap}</span><button type="button" class="secondary-btn" data-action="visit" data-t="${i}">Visit</button>`;
-      else if (state === 'next') foot = `<button type="button" class="buy-btn" data-action="buy-tank" ${afford ? '' : 'disabled'}>Buy · ${pearls(T.price)}</button>${afford ? '' : `<span class="need">Need ${pearls(T.price - s.pearls)} more</span>`}`;
+      else if (state === 'next') foot = `<button type="button" class="buy-btn" data-action="buy-tank" ${afford ? '' : 'disabled'}>Buy · ${priceHTML('tank', T.price)}</button>${afford ? '' : `<span class="need">Need ${pearls(cost('tank', T.price) - s.pearls)} more</span>`}`;
       else foot = `<span class="muted">${pearls(T.price)} · after the ${esc(TANKS[i - 1].name)}</span>`;
       html += `
         <article class="item tank-item ${state}${state === 'current' ? ' on' : ''}">
@@ -286,7 +290,7 @@ const Shop = (() => {
         <button type="button" class="secondary-btn" data-action="visit">Visit</button>
       </div>${renderLily()}<div class="items deco-grid">`;
     for (const D of Deco.LIST) {
-      const n = have(D.id), afford = s.pearls >= D.price;
+      const n = have(D.id), afford = s.pearls >= cost('decor', D.price);
       html += `
         <article class="item deco-item">
           <div class="deco-art-wrap"><canvas class="item-art deco-art" data-deco="${D.id}" data-tip="${esc(Deco.about(D))}" aria-label="${esc(Deco.about(D))}"></canvas>${n ? `<span class="deco-have" data-tip="You have ${n}">×${n}</span>` : ''}</div>
@@ -298,7 +302,7 @@ const Shop = (() => {
             </div>
           </div>
           <div class="item-foot">
-            <button type="button" class="buy-btn" data-action="buy-deco" data-id="${D.id}" ${afford ? '' : 'disabled'}>Buy · ${pearls(D.price)}</button>
+            <button type="button" class="buy-btn" data-action="buy-deco" data-id="${D.id}" ${afford ? '' : 'disabled'}>Buy · ${priceHTML('decor', D.price)}</button>
           </div>
         </article>`;
     }
@@ -309,7 +313,7 @@ const Shop = (() => {
      night, and may bring them young; it is used up as it blooms. Dear, as it should be, and given now
      and then by the daily tides. */
   function renderLily() {
-    const s = api.save, n = s.moonlilies || 0, afford = s.pearls >= LILY.price, P = Tank.pairs();
+    const s = api.save, n = s.moonlilies || 0, afford = s.pearls >= cost('lily', LILY.price), P = Tank.pairs();
     const hint = P.n ? (P.free ? `${P.free === 1 ? 'One pair is' : `${P.free} pairs are`} ready for one` : 'Every pair has one blooming') : 'For a mated pair sharing a tank';
     return `<div class="items"><article class="item lily-item">
         <canvas class="item-art lily-art" data-lily aria-hidden="true"></canvas>
@@ -319,8 +323,8 @@ const Shop = (() => {
           <p class="small">${Tank.lilyIcon}${hint} · also from the daily tides</p>
         </div>
         <div class="item-foot">
-          <button type="button" class="buy-btn lily-buy" data-action="buy-lily" ${afford ? '' : 'disabled'}>Buy · ${pearls(LILY.price)}</button>
-          ${afford ? '' : `<span class="need">Need ${pearls(LILY.price - s.pearls)} more</span>`}
+          <button type="button" class="buy-btn lily-buy" data-action="buy-lily" ${afford ? '' : 'disabled'}>Buy · ${priceHTML('lily', LILY.price)}</button>
+          ${afford ? '' : `<span class="need">Need ${pearls(cost('lily', LILY.price) - s.pearls)} more</span>`}
         </div>
       </article></div>`;
   }
@@ -377,7 +381,7 @@ const Shop = (() => {
     switch (b.dataset.action) {
       case 'buy-bait': {
         const B = BAITS[id];
-        if (!spend(B.price)) return;
+        if (!spend(cost('bait', B.price))) return;
         s.bait[id] = (s.bait[id] || 0) + B.pack;
         if (!s.equip.bait) s.equip.bait = id;
         if (api.note) api.note('bait', { id });
@@ -396,7 +400,7 @@ const Shop = (() => {
       case 'buy-gear': {
         const kind = b.dataset.kind, g = Gear.CATALOG[kind].find(x => x.id === id);
         if (!g || (g.level && api.level() < g.level)) { api.play('deny'); return; }
-        if (!spend(g.price)) return;
+        if (!spend(cost('gear', g.price))) return;
         s.owned[kind].push(id);
         api.play('buy');
         // a new piece goes straight on, unless it would be a step down the ladder from what is equipped
@@ -428,7 +432,7 @@ const Shop = (() => {
         break;
       case 'buy-tank': {
         const next = TANKS[s.netTier + 1];
-        if (!next || !spend(next.price)) return;
+        if (!next || !spend(cost('tank', next.price))) return;
         s.netTier += 1;
         s.tank.at = s.netTier;
         api.play('buy');
@@ -437,7 +441,7 @@ const Shop = (() => {
       }
       case 'buy-deco': {
         const D = Deco.DEF[id];
-        if (!D || !spend(D.price)) return;
+        if (!D || !spend(cost('decor', D.price))) return;
         const t = Tank.addDecor(id);
         api.play('buy');
         if (api.note) api.note('decorBuy', { id });
@@ -446,7 +450,7 @@ const Shop = (() => {
       }
       case 'buy-sticker': {
         const D = Stickers.DEF[id];
-        if (!D || !spend(D.price)) return;
+        if (!D || !spend(cost('sticker', D.price))) return;
         s.stickers = s.stickers || {};
         s.stickers[id] = (s.stickers[id] || 0) + 1;
         api.play('buy');
@@ -456,7 +460,7 @@ const Shop = (() => {
       }
       case 'lodge': api.closeModal('#m-shop'); setTimeout(() => document.querySelector('#btn-board').click(), 330); return;
       case 'buy-lily': {
-        if (!spend(LILY.price)) return;
+        if (!spend(cost('lily', LILY.price))) return;
         s.moonlilies = (s.moonlilies || 0) + 1;
         api.play('lilyPlant');
         if (api.note) api.note('lilyBuy');

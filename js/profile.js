@@ -103,7 +103,7 @@ const Profile = (() => {
       (SH || f) && !who.gone ? fact(ICO.tank, fish ? `<b>${fmt(fish)}</b> fish in ${tanks} ${tanks === 1 ? 'tank' : 'tanks'}` : 'An aquarium waiting for its first fish') : '',
       f ? fact(ICO.heart, `Friends since ${shortDate(f.at)}`, 'heart') : who.code ? fact(ICO.heart, 'Not in your friends list yet') : '',
       fedAt ? fact(ICO.food, `You fed their fish ${ago(fedAt)}`) : '',
-      A && A.prem ? `<li class="an-wears g${A.g}">${Avatars.html(avId, 'av-xs')}<span>Wears <b>${esc(A.name)}</b>, earned with a ${GRADE(A.g).name} badge</span></li>` : '',
+      A && A.prem ? `<li class="an-wears g${A.g}">${Avatars.html(avId, 'av-xs')}<span>Wears <b>${esc(A.name)}</b>, ${A.ev ? A.short.charAt(0).toLowerCase() + A.short.slice(1) : `earned with a ${GRADE(A.g).name} badge`}</span></li>` : '',
     ].filter(Boolean).join('');
     $('#an-title').textContent = who.name;
     $('#an-kick').innerHTML = f ? `${ICO.heart}Your friend` : 'Angler';

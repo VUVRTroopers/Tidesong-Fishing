@@ -142,9 +142,12 @@ const Board = (() => {
     for (const id in s.caught || {}) {
       const r = s.caught[id];
       if (!SPECIES[id] || !r) continue;
-      kinds++;
-      if (r.best > 0) { kg[id] = Math.round(r.best * 100) / 100; if (!heavy || r.best > heavy.v) heavy = { v: kg[id], id }; }
-      if (r.len > 0) { cm[id] = Math.round(r.len * 10) / 10; if (!long || r.len > long.v) long = { v: cm[id], id }; }
+      // (a festival fish, js/events-data.js, counts among your records but not as a species found, nor
+      // on the species boards: those are for the fish every water holds all year)
+      const fest = !!SPECIES[id].ev;
+      if (!fest) kinds++;
+      if (r.best > 0) { const v = Math.round(r.best * 100) / 100; if (!fest) kg[id] = v; if (!heavy || r.best > heavy.v) heavy = { v, id }; }
+      if (r.len > 0) { const v = Math.round(r.len * 10) / 10; if (!fest) cm[id] = v; if (!long || r.len > long.v) long = { v, id }; }
       if (r.top > 0 && (!prize || r.top > prize.v)) prize = { v: Math.round(r.top), id };
       if (tierOf(id) >= 2) epic += r.n || 0;
       if (tierOf(id) >= 3) legend += r.n || 0;

@@ -323,6 +323,12 @@ const FishGL = (() => {
     opah: { metal: 0.5, irid: 0.26, gloss: 0.7, shine: 36 }, coelacanth: { metal: 0.15, irid: 0.14, detail: 1.7 },
     // the mermaid's skin must never look like metal
     mermaid: { gloss: 0.42, shine: 30, metal: 0.08, irid: 0.1, scale: 0.0, bend: 0.0, back: 0.5, detail: 0.7, norm: 0.7, rim: [0.7, 1.0, 0.92] },
+    // the festival fish
+    candybasslet: { scale: 0.1, gloss: 0.62, irid: 0.12 }, bluefin: { metal: 0.55, irid: 0.2, gloss: 0.72, shine: 36 },
+    ranchu: { scale: 0.0, bend: 0.0, metal: 0.3, irid: 0.16 }, kissinggourami: { scale: 0.1, irid: 0.14, metal: 0.2 },
+    cherrysalmon: { scale: 0.2, metal: 0.4, irid: 0.18 }, mahimahi: { scale: 0.0, metal: 0.45, irid: 0.32, gloss: 0.7 },
+    sockeye: { scale: 0.15, metal: 0.2 }, barreleye: { scale: 0.1, bend: 0.0, gloss: 0.78, shine: 40, detail: 1.2 },
+    auroratrout: { scale: 0.2, metal: 0.45, irid: 0.42, gloss: 0.7 },
   });
   const mat = id => Object.assign({}, BASE[SPECIES[id].rarity], OVR[id] || {});
 

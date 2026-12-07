@@ -147,6 +147,19 @@ const Sync = (() => {
             key: async () => { const d = await F.getDoc(F.doc(db, 'meta', 'push')); return d.exists() ? d.data().publicKey || null : null; },
           };
         })(),
+        /* The weekly tournaments (js/events.js): cups/{week}-{n}/e/{uid}, one entry per angler in each
+           cup (their best fish of the week that fits it), anyone may read, only its owner write
+           (firestore.rules checks its shape, and that it is at most every 20 seconds). */
+        cups: (() => {
+          const col = key => F.collection(db, 'cups', key, 'e');
+          return {
+            put: (key, uid, d) => F.setDoc(F.doc(db, 'cups', key, 'e', uid), Object.assign({}, d, { at: F.serverTimestamp() })),
+            get: async (key, uid) => { const d = await F.getDoc(F.doc(db, 'cups', key, 'e', uid)); return d.exists() ? Object.assign({ uid: d.id }, d.data()) : null; },
+            top: async (key, n) => (await F.getDocs(F.query(col(key), F.orderBy('val', 'desc'), F.limit(n)))).docs.map(d => Object.assign({ uid: d.id }, d.data())),
+            above: async (key, v) => (await F.getCountFromServer(F.query(col(key), F.where('val', '>', v)))).data().count,
+            count: async key => (await F.getCountFromServer(col(key))).data().count,
+          };
+        })(),
         board: (() => {
           const col = F.collection(db, 'board'), fp = path => new F.FieldPath(...path.split('.'));
           return {
@@ -525,6 +538,8 @@ const Sync = (() => {
     social: () => (enabled() ? ready().then(b => b.social || null) : Promise.resolve(null)),
     // notifications (js/notify.js), the same way
     push: () => (enabled() ? ready().then(b => b.push || null) : Promise.resolve(null)),
+    // the weekly tournaments (js/events.js), the same way
+    cups: () => (enabled() ? ready().then(b => b.cups || null) : Promise.resolve(null)),
     beforeSignOut: f => outHooks.push(f),
     // the project, for a public read without Firebase loaded (the key notifications are signed with)
     project: { id: CONFIG.projectId, key: CONFIG.apiKey },
