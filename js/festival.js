@@ -463,7 +463,7 @@ const Festival = (() => {
     </div>`).join('');
   }
   function cupHTML(E, p) {
-    const o = st(), mine = o.cups[p.key], P = prizeOf(p), S = standing[p.key];
+    const o = st(), mine = Events.best(p.key), P = prizeOf(p), S = standing[p.key];
     const signedIn = typeof Sync !== 'undefined' && !!Sync.uid, cloud = typeof Sync !== 'undefined' && Sync.enabled;
     const rows = S && S.top ? S.top.map((r, i) => `<li class="${signedIn && r.uid === Sync.uid ? 'me' : ''}${i < 3 ? ` pd-${i + 1}` : ''}"><i>${i + 1}</i>${Avatars.html(Avatars.of(r), 'av-row')}<b>${esc(r.name || 'An angler')}</b><small>${SPECIES[r.id] ? esc(SPECIES[r.id].name) : ''}</small><em>${valText(p, r.val)}</em></li>`).join('') : '';
     const meRow = mine && S && S.rank > S.top.length ? `<li class="me gap"><i>${fmt(S.rank)}</i>${Avatars.html(Avatars.mine(), 'av-row')}<b>You${S.inCloud ? '' : ' (not sent yet)'}</b><small>${esc(SPECIES[mine.id].name)}</small><em>${valText(p, mine.val)}</em></li>` : '';
@@ -496,7 +496,7 @@ const Festival = (() => {
     const o = st(), E = Events.past(1)[0];
     const keys = Object.keys(o.res).filter(k => k.slice(0, 8) === E.wk);
     const h = o.hist.find(x => x.wk === E.wk);
-    const cups = keys.map(k => { const R = o.res[k], p = Events.cupPart(k); if (!p) return ''; return `<li>${ico('cup')}<span><b>${esc(Events.cupName(p))}</b>${R.local ? 'Not entered in the cloud' : `${ordinal(R.rank)} of ${fmt(R.n || R.rank)}`}</span>${R.rank && R.rank <= 3 ? `<b class="medal m${R.rank}">${PLACE[R.rank - 1]}</b>` : ''}</li>`; }).join('');
+    const cups = keys.map(k => { const R = o.res[k], p = Events.cupPart(k); if (!p || !R || R.gone) return ''; return `<li>${ico('cup')}<span><b>${esc(Events.cupName(p))}</b>${R.local ? 'Not entered in the cloud' : `${ordinal(R.rank)} of ${fmt(R.n || R.rank)}`}</span>${R.rank && R.rank <= 3 ? `<b class="medal m${R.rank}">${PLACE[R.rank - 1]}</b>` : ''}</li>`; }).join('');
     const pend = Object.keys(o.cups).filter(k => k.slice(0, 8) === E.wk && !o.res[k]).length;
     return `<div class="ev-last" style="--ev:${E.e.c[1]};--evd:${E.e.c[0]}"><p><b>${esc(E.e.name)}</b> <small>${span(E)}</small></p>
       <ul>${cups}${pend ? `<li>${ico('clock')}<span>${pend === 1 ? 'A result is' : `${pend} results are`} on the way.</span></li>` : ''}${h ? `<li>${ico('tasks')}<span>${h.done ? `${h.done} ${h.done === 1 ? 'task' : 'tasks'} done` : 'No tasks done'}</span></li>` : ''}

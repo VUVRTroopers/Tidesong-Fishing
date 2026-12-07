@@ -343,9 +343,9 @@ const Events = (() => {
     const o = st();
     for (const p of active('cup')) {
       if (!fits(p, fish, loc)) continue;
-      const val = scoreOf(p, fish), prev = o.cups[p.key];
+      const val = scoreOf(p, fish), prev = best(p.key);
       if (prev && prev.val >= val) continue;
-      o.cups[p.key] = { val, id: fish.id, kg: fish.kg, cm: fish.cm, v: fish.v || 0, at: now(), sent: prev ? prev.sent || 0 : 0, wk: current().wk };
+      o.cups[p.key] = { val, id: fish.id, kg: fish.kg, cm: fish.cm, v: fish.v || 0, at: now(), sent: prev ? prev.sent || 0 : 0, wk: current().wk, ev: current().id };
       api.persist();
       api.cupBest({ part: p, val, prev: prev ? prev.val : null, fish });
       send();
@@ -361,7 +361,7 @@ const Events = (() => {
     clearTimeout(sendT);
     if (!api || !signedIn() || hidden() || sending) return;
     const o = st(), E = current();
-    const due = E.parts.filter(p => p.k === 'cup' && o.cups[p.key] && o.cups[p.key].val > (o.cups[p.key].sent || 0) && now() < p.to);
+    const due = E.parts.filter(p => p.k === 'cup' && best(p.key) && best(p.key).val > (best(p.key).sent || 0) && now() < p.to);
     if (!due.length) return;
     const wait = 21000 - (Date.now() - sentAt);
     if (wait > 0) { sendT = setTimeout(send, wait + 50); return; }
@@ -370,7 +370,7 @@ const Events = (() => {
         const C = await Sync.cups();
         if (!C) return;
         for (const p of due) {
-          const B = o.cups[p.key];
+          const B = best(p.key);
           /* firestore.rules caps each figure at 1000; a record past that still enters, at the cap */
           const cap = x => Math.min(1000, Math.max(0, +x || 0));
           const d = { v: 1, name: Board.angler.name, val: cap(B.val), id: B.id, kg: cap(B.kg), cm: cap(B.cm), sh: Math.min(3, B.v || 0) };
@@ -395,7 +395,7 @@ const Events = (() => {
     if (c && !fresh && Date.now() - c.at < 45000) return c;
     const C = typeof Sync !== 'undefined' ? await Sync.cups().catch(() => null) : null;
     if (!C) return null;
-    const o = st(), mine = o.cups[key];
+    const o = st(), mine = best(key);
     const [top, count] = await Promise.all([C.top(key, n), C.count(key)]);
     let rank = 0, inCloud = false;
     if (mine) {
@@ -420,8 +420,8 @@ const Events = (() => {
     settling = (async () => {
       let changed = false;
       for (const key of keys) {
-        const B = o.cups[key], part = cupPart(key);
-        if (!part) { o.res[key] = { rank: 0, gone: true }; changed = true; continue; }
+        const B = best(key), part = cupPart(key);
+        if (!part || !B) { o.res[key] = { rank: 0, gone: true }; changed = true; continue; }
         if (!B.sent) { o.res[key] = { rank: 0, local: true, val: B.val }; changed = true; continue; }
         if (!signedIn()) continue;
         try {
@@ -449,6 +449,15 @@ const Events = (() => {
     return settling;
   }
   // a cup's part and end, from its key (2026-W52-2)
+  /* Your best in a cup, if it was made for the event that week holds (a week's cups are numbered by
+     their place in its event, so an entry kept from an event tried out with Tidesong.event() is not
+     carried into another's cup). */
+  function best(key) {
+    const B = st().cups[key];
+    if (!B) return null;
+    if (B.ev) { const ws = idStart(key.slice(0, 8)); if (Number.isFinite(ws) && at(ws).id !== B.ev) return null; }
+    return B;
+  }
   function cupPart(key) {
     const ws = idStart(key.slice(0, 8));
     if (!Number.isFinite(ws)) return null;
@@ -472,7 +481,7 @@ const Events = (() => {
     init, now, weekStart, weekId, idStart, isoWeek, at, current, upcoming, past, entryAt, byId, live, active,
     guest, guestsAt, weights, mod, bloom, premium, sale, tag, off, cost, covers,
     tasks, taskText, note, caught, giftWords, pearlsOf, scoreOf, cupName, cupPart,
-    standings, settle, send,
+    standings, settle, send, best,
     get state() { return api ? st() : null; },
     // tests and the dev tools: bring an entry on now, or move the clock
     _force(id) { forced = id ? byId(id) : null; cache.clear(); if (api) { st(); api.refresh(); } return forced ? forced.id : null; },
