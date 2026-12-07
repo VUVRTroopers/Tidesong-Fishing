@@ -3,7 +3,8 @@ rules_version = '2';
 // leaderboards, board/{uid}, one public entry per angler (an angler name and fishing stats, nothing
 // else) that anyone can read and only its owner can write, in a checked shape, within sensible bounds,
 // and no more than once every 20 seconds; friends' aquariums, aquaria/{code}, with their notes; the
-// weekly tournaments, cups/{week}-{n}/e/{uid}; and notifications, push/{uid} (below).
+// weekly tournaments, cups/{week}-{n}/e/{uid} (and the referee's private judgements, x/{uid}); and
+// notifications, push/{uid} (below).
 service cloud.firestore {
   match /databases/{database}/documents {
     match /saves/{uid} {
@@ -135,13 +136,25 @@ service cloud.firestore {
         && d.val is number && d.val >= 0 && d.val <= 1000
         && sid(d, 'id') && 'id' in d && num(d, 'kg', 1000) && num(d, 'cm', 1000) && num(d, 'sh', 3);
     }
+    // (an angler whose entry the referee took off, cups/{key}/x/{uid} with st 'struck', can't enter
+    // that cup again unless the owner lets them back)
+    function struck(key, uid) {
+      return exists(/databases/$(database)/documents/cups/$(key)/x/$(uid))
+        && get(/databases/$(database)/documents/cups/$(key)/x/$(uid)).data.st == 'struck';
+    }
     match /cups/{key}/e/{uid} {
       allow read: if true;
       allow delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
         && key.matches('^20[0-9]{2}-W[0-5][0-9]-[0-9]$')
         && (resource == null || request.time > resource.data.at + duration.value(20, 's'))
-        && cupEntry(request.resource.data);
+        && cupEntry(request.resource.data)
+        && !struck(key, uid);
+    }
+    // the referee's judgements (notifier/referee.mjs, with the service account, which these rules don't
+    // govern): private; the owner reads and decides them in the Firebase console
+    match /cups/{key}/x/{uid} {
+      allow read, write: if false;
     }
 
     // Notifications (js/notify.js; sent by notifier/ with the service account, which these rules don't

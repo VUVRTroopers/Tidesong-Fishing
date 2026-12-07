@@ -29,7 +29,8 @@
 
    save.events: { wk (the week the tasks below belong to), ev (its event), t ({ [part]: { c: counts,
    g: gifts given, s: sets (waters, kinds), all } }), seen (the last week whose card you have seen),
-   cups ({ [key]: { val, id, kg, cm, v, at, sent } }), res ({ [key]: { rank, n, top, gifts } }),
+   cups ({ [key]: { val, id, kg, cm, v, at, sent } }), tries (the same, for an event being tried out from
+   the console, never sent), res ({ [key]: { rank, n, top, gifts } }),
    show (results not yet shown), avs (event avatars earned), hist ([{ wk, ev, rank }]) }.
    game.js hands init() an api object. */
 'use strict';
@@ -339,13 +340,13 @@ const Events = (() => {
       && (!S.big || (fish.size || 0) >= S.big) && (!S.shiny || !!fish.v) && (!S.bait || !!ctx.bait));
     bump('waters', null, 1, loc);
     bump('kinds', null, 1, fish.id);
-    // the week's cups
-    const o = st();
+    // the week's cups (an event being tried out keeps its own, apart: see trying())
+    const o = st(), box = trying() ? (o.tries = o.tries && typeof o.tries === 'object' ? o.tries : {}) : o.cups;
     for (const p of active('cup')) {
       if (!fits(p, fish, loc)) continue;
       const val = scoreOf(p, fish), prev = best(p.key);
       if (prev && prev.val >= val) continue;
-      o.cups[p.key] = { val, id: fish.id, kg: fish.kg, cm: fish.cm, v: fish.v || 0, at: now(), sent: prev ? prev.sent || 0 : 0, wk: current().wk, ev: current().id };
+      box[p.key] = { val, id: fish.id, kg: fish.kg, cm: fish.cm, v: fish.v || 0, at: now(), sent: prev && !trying() ? prev.sent || 0 : 0, wk: current().wk, ev: current().id };
       api.persist();
       api.cupBest({ part: p, val, prev: prev ? prev.val : null, fish });
       send();
@@ -354,12 +355,17 @@ const Events = (() => {
 
   /* ================= Tournaments in the cloud ================= */
   const signedIn = () => typeof Sync !== 'undefined' && !!Sync.uid;
+  /* Trying an event out from the console (Tidesong.event(), Tidesong.eventShift()): its cups are measured
+     as you fish, in save.events.tries, apart from your real entries, and never go to the cloud, so a try
+     can't land in a real cup (the cups are numbered by week, so a tried event's cup would otherwise be
+     sent as this week's). They are cleared on going back to the calendar. */
+  const trying = () => !!forced || !!shift;
   const hidden = () => typeof Board !== 'undefined' && Board.angler && Board.angler.hidden;
   let sendT = 0, sentAt = 0, sending = null;
   // send any entry the cloud hasn't had (at most every 21 seconds, as the rules allow)
   function send() {
     clearTimeout(sendT);
-    if (!api || !signedIn() || hidden() || sending) return;
+    if (!api || trying() || !signedIn() || hidden() || sending) return;
     const o = st(), E = current();
     const due = E.parts.filter(p => p.k === 'cup' && best(p.key) && best(p.key).val > (best(p.key).sent || 0) && now() < p.to);
     if (!due.length) return;
@@ -453,7 +459,7 @@ const Events = (() => {
      their place in its event, so an entry kept from an event tried out with Tidesong.event() is not
      carried into another's cup). */
   function best(key) {
-    const B = st().cups[key];
+    const o = st(), B = (trying() && o.tries && o.tries[key]) || o.cups[key];
     if (!B) return null;
     if (B.ev) { const ws = idStart(key.slice(0, 8)); if (Number.isFinite(ws) && at(ws).id !== B.ev) return null; }
     return B;
@@ -466,6 +472,9 @@ const Events = (() => {
   }
   const cupEnd = key => { const p = cupPart(key); return p ? p.to : idStart(key.slice(0, 8)) + WEEK; };
   const cupName = p => p.name || `${p.by === 'kg' ? 'The heaviest' : p.by === 'cm' ? 'The longest' : 'The biggest for its kind'}${p.fish ? ` ${p.fish.map(id => SPECIES[id].name).join(' or ')}` : ''}`;
+
+  // back on the calendar: what was caught in a try is let go
+  function untry() { const o = st(); if (!trying() && o.tries) { delete o.tries; api.persist(); } }
 
   /* ================= Setup ================= */
   function init(a) {
@@ -484,8 +493,8 @@ const Events = (() => {
     standings, settle, send, best,
     get state() { return api ? st() : null; },
     // tests and the dev tools: bring an entry on now, or move the clock
-    _force(id) { forced = id ? byId(id) : null; cache.clear(); if (api) { st(); api.refresh(); } return forced ? forced.id : null; },
-    _shift(ms) { shift = ms; cache.clear(); if (api) { st(); api.refresh(); } return weekId(now()); },
+    _force(id) { forced = id ? byId(id) : null; cache.clear(); if (api) { untry(); api.refresh(); } return forced ? forced.id : null; },
+    _shift(ms) { shift = ms; cache.clear(); if (api) { untry(); api.refresh(); } return weekId(now()); },
     _placed: placed,
   };
 })();

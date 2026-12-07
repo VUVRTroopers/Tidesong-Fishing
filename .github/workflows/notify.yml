@@ -1,4 +1,5 @@
-# Tidesong's notifications: every quarter of an hour, send what is due (notifier/send.mjs).
+# Tidesong's notifications: every quarter of an hour, send what is due (notifier/send.mjs); then the
+# tournaments' referee looks over the cups (notifier/judge.mjs, README, Tournaments).
 # Needs the FIREBASE_SERVICE_ACCOUNT secret (README, Notifications); until it is added, each run just
 # says so and stops. GitHub may run a scheduled job a little late at busy times, which is fine here.
 name: Notifications
@@ -34,7 +35,10 @@ jobs:
       - if: env.READY == 'true'
         uses: actions/checkout@v4
         with:
-          sparse-checkout: notifier
+          # (the referee reads the game's calendar and fish from js/)
+          sparse-checkout: |
+            notifier
+            js
       - if: env.READY == 'true'
         uses: actions/setup-node@v4
         with:
@@ -47,5 +51,10 @@ jobs:
         run: node --test test.mjs test-run.mjs
       - if: env.READY == 'true'
         run: node send.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      # (the referee runs even if sending failed, and its tests never hold the notifications up)
+      - if: env.READY == 'true' && !cancelled()
+        run: node --test test-referee.mjs && node judge.mjs
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

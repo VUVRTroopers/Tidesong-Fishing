@@ -1193,6 +1193,34 @@ results card with the podium, your place and what you have won. Tournament prize
 everyone; task gifts grow with the finest water you have reached, as the daily tides do. Taking part
 needs a sign-in (without one, your best still counts for your tasks, and the toast says how to enter).
 
+**The referee.** Each angler's game writes its own entry, so the cloud's rules can check an entry's
+shape but not that its fish was ever caught. A referee looks over last week's, this week's and next
+week's cups every quarter of an hour (with the notifications: `notifier/referee.mjs`), using the game's
+own calendar and fish (it loads `js/data.js`, `js/events-data.js` and `js/events.js` as they are):
+
+- **Taken off:** an entry no fish caught in that cup could make: a kind the cup isn't for, a fish
+  bigger than its kind ever grows, a figure that isn't the fish's own, a shimmer form its kind doesn't
+  have, or one sent long before the cup began or after it ended (15 hours' grace for a device clock
+  that is out). Nothing the game makes can fail these: its tests roll every size every fish can be, in
+  every cup of the year, and none is ever judged impossible. The entry is kept with the reason, and the
+  angler can't enter that cup again.
+- **Marked for a look, and left standing:** an entry the angler's own save doesn't bear out (a save
+  written well after it without that fish in that cup), or one made with no more of its kind caught
+  than the referee saw before it. A genuine angler can now and then look like this (choosing the other
+  device's save throws a catch away), so these are never taken off by the referee.
+- **Left as they are:** every entry made before the referee first looked, whatever it says (it notes
+  what it would have said, `would`). The exception is a cup that hasn't begun, which nothing caught yet
+  can be in.
+
+Its judgements are kept privately with each cup, `cups/{week}-{n}/x/{uid}` (`st`: `ok`, `flag`,
+`struck` or `old`, and `why`), readable only in the Firebase console. There, in Firestore › cups › the
+cup › x › the angler, adding a field `back` (boolean, true) to a struck one puts the entry back on the
+next run and the referee never takes that angler off that cup again; `strike` (true) on any other takes
+it off. The job's log, which is public, gives counts only. The rules in `firestore.rules` keep the
+judgements private and stop a struck angler entering that cup again (publish them as in
+[Setting it up, once](#notifications)). A determined cheat who edits their save with care, slowly,
+can still pass: for that, the catch itself would have to be rolled by a server.
+
 **Event avatars.** Fifteen avatars can be had only this way: the Champion's, Silver and Bronze Cups
 (gold, silver and bronze rims), four seasons of Laurels from the Grand Tournaments, and eight festival
 avatars (rose-gold rims) for doing every task of their festival: the Yuletide Wreath, First Light, the
@@ -2102,7 +2130,8 @@ sw.js               The service worker: the game's files kept for offline play, 
                     notifications shown, and a tap opening the game where it points
 icons/              The app icon (any, maskable, Apple), the notification badge, the favicon and the install screenshots
 notifier/           The notification sender, run by GitHub Actions (.github/workflows/notify.yml): what is due,
-                    what to say (logic.mjs, tested in test.mjs) and sending it by Web Push (run.mjs, send.mjs)
+                    what to say (logic.mjs, tested in test.mjs) and sending it by Web Push (run.mjs, send.mjs);
+                    then the tournaments' referee (referee.mjs, tested in test-referee.mjs; judge.mjs)
 visit/
   index.html        The page a friend's aquarium link points to: its own preview, then on to the game
 docs/
@@ -2345,7 +2374,8 @@ quiet night on its own; blocked in the browser, it says how to allow them.
   hour (`.github/workflows/notify.yml`). It reads what is due, decides what to say (`logic.mjs`, every
   rule above, tested in `test.mjs`), and sends it by Web Push (encrypted for the device, signed with
   the game's own key), only to the browsers' push services, forgetting a device whose address has
-  gone. Its log says how many, never who.
+  gone. Its log says how many, never who. The same job then runs the tournaments' referee
+  (`judge.mjs`, see [Tournaments](#tournaments)), with the same secret.
 - The signing key is made the first time the sender runs and kept in Firestore (`meta/pushKey`, which
   only the sender can read; its public half, `meta/push`, is what the game subscribes with). Until
   then the game doesn't offer notifications at all.
@@ -2444,8 +2474,8 @@ In the browser console:
 | `Tank.state()` | What the aquarium is doing: open, which tank and view, fish, menus (sent with every problem report) |
 | `Splash.state()` | Where the splash is: how full the bar is, scripts arrived, and whether the game has started, its frames are smooth, the fonts are in and the cloud has answered |
 | `Tidesong.phase()` | What the game is doing: `idle`, `casting`, `waiting`, `bite`, `reeling`, `landing` or `escaped` |
-| `Tidesong.event('yule')` | Brings a weekly event on now (any id from `js/events-data.js`) and shows its card; `Tidesong.event()` goes back to the calendar |
-| `Tidesong.eventShift(7)` | Moves the events' clock on by days, to see the next weeks, the end of a tournament and its results |
+| `Tidesong.event('yule')` | Brings a weekly event on now (any id from `js/events-data.js`) and shows its card; `Tidesong.event()` goes back to the calendar. A cup tried this way measures your catches as usual but keeps them apart from your real entries and never sends them; they are let go on going back |
+| `Tidesong.eventShift(7)` | Moves the events' clock on by days, to see the next weeks and the end of a tournament; catches made meanwhile are kept apart and never sent, as above |
 | `Tidesong.eventCard()` | Shows this week's card again |
 | `Tidesong.events(12)` | Lists this week's event and the next ones |
 | `Tidesong.reset()` | Wipes the save |
