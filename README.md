@@ -1891,6 +1891,18 @@ world rather than laid over it:
 The reel track is a groove with etched graduations, the green band a piece of polished jade, the
 fish a gilded needle, and the catch ring a groove cut into a stone disc.
 
+**Messages land like a float on the water.** A message (a level reached, a move in the aquarium, a
+gift, a problem) is a slab with a little porthole of night water at its head, where a night float
+with a glowing tip, its cap in the message's colour, drops in, plunges, bobs itself level and rides
+the swell as rings spread round it. The slab lands the same way, dipping and settling with rings
+opening beneath it, and a glint of moonlight runs over the glass. When its time is up, something
+takes the line: the float is pulled under, the message sinks after it, and the ones below rise into
+its place. Messages always show above whatever is open (a menu, the catch card, the aquarium), so
+one is never hidden behind the panel it is about; only badges, a move's verdict and the little tips
+sit above them. The same words again while they are up give the float a nibble and keep it a little
+longer instead of stacking a copy, and no more than three show at once (the oldest is drawn under
+early to make room). With reduced motion, a message simply fades in and out in place.
+
 **Type.** Two typefaces, both from Google Fonts:
 - **Fraunces** gives the game its voice: names, titles, the prompt, the catch card and the
   scrapbook. It is a warm old-style serif with its soft axis turned right up, which rounds its
@@ -2397,6 +2409,7 @@ In the browser console:
 | `Tidesong.hook('dolphin')` | The next bite is that species (any id from `SPECIES`) |
 | `Tidesong.hookRarity('epic')` | The next bite is a random species of that rarity |
 | `Tidesong.land()` | Wins the fight on the line now, to see a landing |
+| `Tidesong.say('Hello')` | Shows a message (a toast), to see how one lands, stacks and leaves; a colour such as `'#ff9a8a'` and a time in ms may follow |
 | `Tidesong.__bite()` | While waiting, the fish bites now (with Heirloom gear, the perfect catch's moment opens); `Tidesong.__bite(3000)` holds the moment open 3 seconds |
 | `Tidesong.__snap()` | The perfect catch: Heirloom ranks on, the moment's state, the run and lesson, and the window for each rarity |
 | `Tidesong.glimpse()` | The fish on the line (or the next one) shows itself as soon as it can, whatever its rarity |

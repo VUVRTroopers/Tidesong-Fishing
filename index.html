@@ -1136,23 +1136,130 @@
     72% { opacity: 1; transform: translate(3px, -9px) scale(1); }
     100% { opacity: 0; transform: translate(5px, -17px) scale(0.94); }
   }
-  /* ---------- toasts ---------- */
+  /* ---------- toasts: the game's messages ----------
+     Each message is a float cast onto still water. At its head, in a little porthole of night water,
+     a float in the message's colour (--tc) drops in, plunges, bobs itself level and rides the swell,
+     rings spreading round it; the slab itself lands the same way, dipping and settling with rings
+     opening on the water beneath it, then a glint of moonlight runs over the glass. When its time is
+     up, something takes the line: the float is pulled under and the message sinks after it, and the
+     ones below rise to close the gap. The layer sits above every menu, sheet and the aquarium, so a
+     message is never hidden behind the panel it is about (badges, a move's verdict and the little
+     tips stay above it). */
   .toasts {
-    position: absolute; left: 0; right: 0; z-index: 6; pointer-events: none;
+    position: fixed; left: 0; right: 0; z-index: 55; pointer-events: none;
     top: calc(env(safe-area-inset-top, 0px) + 136px);
-    display: grid; justify-items: center; gap: 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
     padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
-  .toast {
-    --tc: var(--ink);
-    max-width: 460px; padding: 10px 18px; border-radius: 16px; text-align: center;
-    font-family: var(--display); font-size: 15.5px; line-height: 1.4; text-wrap: balance;
-    color: var(--ink); background: var(--grain), var(--slab-deep);
+  .toast { --tc: #dfe8f2; position: relative; max-width: min(100%, 520px); transition: height 0.42s var(--ease), margin 0.42s var(--ease); }
+  .tst-slab {
+    position: relative; display: flex; align-items: center; gap: 11px; overflow: hidden;
+    padding: 6px 20px 6px 6px; min-height: 42px; box-sizing: border-box; border-radius: 24px;
+    font-family: var(--display); font-size: 15.5px; line-height: 1.36; text-wrap: balance; color: var(--ink); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    /* moonlight caught on the water under it, in the message's colour */
+    background: radial-gradient(80% 90% at 50% 140%, color-mix(in srgb, var(--tc) 26%, transparent), transparent 70%), var(--grain), var(--slab-deep);
     -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
-    box-shadow: var(--slab-edge), inset 0 2px 0 -1px var(--tc), 0 12px 30px rgba(0, 0, 0, 0.3);
-    opacity: 0; transform: translateY(-8px); transition: opacity 0.45s ease, transform 0.45s ease;
+    box-shadow: var(--slab-edge), inset 0 -1.5px 0 color-mix(in srgb, var(--tc) 60%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--tc) 16%, transparent),
+      0 10px 26px rgba(0, 0, 0, 0.34), 0 8px 26px -8px color-mix(in srgb, var(--tc) 45%, transparent);
+    animation: tstLand 1.15s linear both;
   }
-  .toast.show { opacity: 1; transform: none; }
+  /* the glint: one sweep of moonlight across the glass once it has settled */
+  .tst-slab::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.09) 46%, rgba(255, 255, 255, 0.18) 50%, rgba(255, 255, 255, 0.09) 54%, transparent 62%) no-repeat;
+    background-size: 250% 100%; background-position: 160% 0; animation: tstGlint 1.15s 0.6s cubic-bezier(.4, 0, .3, 1) both;
+  }
+  .tst-text { min-width: 0; padding: 4px 0; }
+  /* the porthole: a little well of night water under a few stars, its surface lit in the message's colour */
+  .tst-well {
+    position: relative; flex: none; align-self: center; width: 34px; height: 34px; border-radius: 50%; overflow: hidden;
+    background: radial-gradient(1.3px 1.3px at 26% 30%, rgba(255, 255, 255, 0.85), transparent), radial-gradient(1.1px 1.1px at 74% 20%, rgba(255, 255, 255, 0.6), transparent),
+      radial-gradient(1px 1px at 60% 42%, rgba(255, 255, 255, 0.45), transparent),
+      radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--tc) 26%, rgba(26, 44, 62, 0.95)), rgba(5, 12, 22, 0.95) 72%);
+    box-shadow: var(--well-edge), 0 0 0 1px color-mix(in srgb, var(--tc) 26%, transparent);
+  }
+  /* the water: lit brightest at the float, with the float's glow reflected down into it */
+  .tst-well::after {
+    content: ""; position: absolute; z-index: 2; left: 0; right: 0; top: 19px; bottom: 0;
+    background: radial-gradient(42% 2px at 50% 0, color-mix(in srgb, var(--tc) 80%, #fff), transparent),
+      radial-gradient(2.5px 8px at 50% 5px, color-mix(in srgb, var(--tc) 40%, transparent), transparent),
+      linear-gradient(180deg, color-mix(in srgb, var(--tc) 30%, rgba(10, 30, 46, 0.62)), rgba(4, 14, 24, 0.82) 80%);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--tc) 38%, transparent);
+  }
+  /* the float: a night float with a glowing tip, its cap in the message's colour, its body pale, half under */
+  .tst-bob {
+    position: absolute; z-index: 1; left: 10px; top: 2px; width: 14px; height: 30px; color: var(--tc); transform-origin: 50% 57%;
+    filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--tc) 65%, transparent));
+    animation: tstBobIn 1.25s 0.08s linear both, tstBobRide 3s 1.35s ease-in-out infinite;
+  }
+  .tst-ripple {
+    position: absolute; z-index: 3; left: 50%; top: 19px; width: 14px; height: 4px; margin: -2px 0 0 -7px; border-radius: 50%; pointer-events: none;
+    border: 1px solid color-mix(in srgb, var(--tc) 70%, #fff); opacity: 0; animation: tstRipple 1.3s 0.38s ease-out both;
+  }
+  .tst-ripple + .tst-ripple { animation-delay: 0.66s; }
+  /* rings on the water under the slab as it lands */
+  .tst-ring {
+    position: absolute; left: 50%; bottom: 0; width: 78%; height: 22px; margin-left: -39%; margin-bottom: -11px; border-radius: 50%; pointer-events: none;
+    border: 1.5px solid color-mix(in srgb, var(--tc) 75%, transparent); box-shadow: 0 0 8px color-mix(in srgb, var(--tc) 40%, transparent);
+    opacity: 0; animation: tstRing 1.4s 0.2s cubic-bezier(.2, .7, .3, 1) both;
+  }
+  .tst-ring + .tst-ring { animation-delay: 0.42s; animation-duration: 1.6s; }
+  /* the same words again while they are up: a nibble on the line, rather than a second copy */
+  .toast.nudge .tst-slab { animation: tstNudge 0.6s ease-out; }
+  .toast.nudge .tst-bob { animation: tstBobRide 3s 1.35s ease-in-out infinite, tstNibble 0.75s ease-out; }
+  .toast.nudge .tst-ripple { animation: tstRippleAgain 1s 0.12s ease-out both; }
+  .toast.nudge .tst-ripple + .tst-ripple { animation-delay: 0.4s; }
+  /* something takes the line: the float is pulled under, and the message sinks after it */
+  .toast.out .tst-bob { animation: tstBobUnder 0.42s cubic-bezier(.5, 0, .9, .5) both; }
+  .toast.out .tst-ripple { animation: tstRippleLast 0.8s 0.14s ease-out both; }
+  .toast.out .tst-ripple + .tst-ripple { display: none; }
+  .toast.out .tst-slab { animation: tstSink 0.5s 0.24s cubic-bezier(.5, 0, .75, .4) both; }
+  @keyframes tstLand {
+    0% { opacity: 0; transform: translateY(-18px) scale(0.95); animation-timing-function: cubic-bezier(.5, 0, 1, .6); }
+    20% { opacity: 1; transform: translateY(5px) scale(1.012, 0.982); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+    40% { transform: translateY(-2.6px) scale(0.996, 1.006); animation-timing-function: ease-in-out; }
+    58% { transform: translateY(1.3px) scale(1); animation-timing-function: ease-in-out; }
+    76% { transform: translateY(-0.6px); animation-timing-function: ease-in-out; }
+    100% { opacity: 1; transform: none; }
+  }
+  @keyframes tstGlint { to { background-position: -60% 0; } }
+  @keyframes tstBobIn {
+    0% { opacity: 0; transform: translateY(-17px); animation-timing-function: cubic-bezier(.5, 0, 1, .7); }
+    24% { opacity: 1; transform: translateY(5px) rotate(-6deg); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+    44% { transform: translateY(-2px) rotate(4deg); animation-timing-function: ease-in-out; }
+    62% { transform: translateY(1.2px) rotate(-2deg); animation-timing-function: ease-in-out; }
+    80% { transform: translateY(-0.4px) rotate(1deg); animation-timing-function: ease-in-out; }
+    100% { opacity: 1; transform: none; }
+  }
+  @keyframes tstBobRide { 0%, 100% { transform: none; } 25% { transform: translateY(0.8px) rotate(5deg); } 50% { transform: translateY(1.4px); } 75% { transform: translateY(0.6px) rotate(-5deg); } }
+  @keyframes tstNibble { 0% { transform: none; } 22% { transform: translateY(5px); } 42% { transform: translateY(-1px); } 62% { transform: translateY(3.5px) rotate(4deg); } 100% { transform: none; } }
+  @keyframes tstBobUnder { 0% { transform: none; } 28% { transform: translateY(-2px); } 100% { transform: translateY(24px); } }
+  @keyframes tstRipple { 0% { opacity: 0; transform: scale(0.6, 0.5); } 14% { opacity: 0.95; } 100% { opacity: 0; transform: scale(2.5, 1.2); } }
+  @keyframes tstRippleAgain { 0% { opacity: 0; transform: scale(0.6, 0.5); } 14% { opacity: 0.9; } 100% { opacity: 0; transform: scale(2.3, 1.15); } }
+  @keyframes tstRippleLast { 0% { opacity: 0; transform: scale(0.5, 0.5); } 16% { opacity: 1; } 100% { opacity: 0; transform: scale(2.6, 1.3); } }
+  @keyframes tstRing { 0% { opacity: 0; transform: scale(0.55, 0.4); } 12% { opacity: 0.85; } 100% { opacity: 0; transform: scale(1.32, 1.9); } }
+  @keyframes tstNudge { 0% { transform: none; } 28% { transform: translateY(4px) scale(1.01, 0.985); } 58% { transform: translateY(-1.6px); } 100% { transform: none; } }
+  @keyframes tstSink {
+    0% { opacity: 1; transform: none; }
+    22% { opacity: 1; transform: translateY(-3px); }
+    100% { opacity: 0; transform: translateY(16px) scale(0.965, 0.94); }
+  }
+  @keyframes tstFade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes tstGone { from { opacity: 1; } to { opacity: 0; } }
+  /* reduced motion (the device's or the Settings switch): the message simply fades in and out in
+     place, its float resting on the water */
+  @media (prefers-reduced-motion: reduce) {
+    .tst-slab, .toast.nudge .tst-slab { animation: tstFade 0.35s ease both; }
+    .toast.out .tst-slab { animation: tstGone 0.35s ease both; }
+    .tst-slab::after, .tst-ring, .tst-ripple { display: none; }
+    .tst-bob, .toast.nudge .tst-bob, .toast.out .tst-bob { animation: none; }
+    .toast { transition: none; }
+  }
+  .reduce-motion .tst-slab, .reduce-motion .toast.nudge .tst-slab { animation: tstFade 0.35s ease both; }
+  .reduce-motion .toast.out .tst-slab { animation: tstGone 0.35s ease both; }
+  .reduce-motion .tst-slab::after, .reduce-motion .tst-ring, .reduce-motion .tst-ripple { display: none; }
+  .reduce-motion :is(.tst-bob, .toast.nudge .tst-bob, .toast.out .tst-bob) { animation: none; }
+  .reduce-motion .toast { transition: none; }
 
   /* ---------- bottom dock: prompt + reel ---------- */
   .dock {

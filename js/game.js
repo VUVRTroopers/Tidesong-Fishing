@@ -3340,15 +3340,46 @@
 
   // the splash is still up (see index.html): wait for it, so the toast is seen
   const splashing = () => !!(window.Splash && !Splash.done);
+  // A message lands like a float cast on still water (index.html, toasts), above every menu and the
+  // aquarium. The same words again while they are still up give that one a tug and a little longer,
+  // rather than stacking a copy; past three at once, the oldest is drawn under early to make room.
+  const TOASTS_MAX = 3;
+  // the porthole at a message's head: night water with a float on it (cap in the message's colour)
+  const TOAST_WELL = '<span class="tst-well" aria-hidden="true"><i class="tst-ripple"></i><i class="tst-ripple"></i>'
+    + '<svg class="tst-bob" viewBox="0 0 14 30"><path d="M7 3v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
+    + '<circle cx="7" cy="2.4" r="1.7" fill="#fff"/><circle cx="7" cy="2.4" r="2.6" fill="currentColor" opacity=".45"/>'
+    + '<path d="M1 17a6 6 0 0 1 12 0z" fill="currentColor"/><path d="M1 17c0 3.6 2.8 6 6 7.4c3.2-1.4 6-3.8 6-7.4z" fill="#f4efe3"/>'
+    + '<path d="M7 24.4v4" stroke="#f4efe3" stroke-width="1.3" stroke-linecap="round"/>'
+    + '<path d="M1.2 17h11.6" stroke="rgba(8,18,28,.5)" stroke-width="1"/><ellipse cx="4.6" cy="14" rx="1.3" ry="1.6" fill="#fff" opacity=".7"/></svg></span>';
+  const calm = () => document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   function toast(text, color, ms = 3400) {
     if (splashing()) { Splash.after(() => toast(text, color, ms)); return; }
+    const box = ui.toasts, up = [...box.children].filter(t => !t.classList.contains('out'));
+    const same = up.find(t => t._text === text);
+    if (same) {
+      clearTimeout(same._t); same._t = setTimeout(() => sinkToast(same), ms);
+      same.classList.remove('nudge'); void same.offsetWidth; same.classList.add('nudge');
+      return;
+    }
     const el = document.createElement('div');
-    el.className = 'toast';
+    el.className = 'toast'; el._text = text;
     if (color) el.style.setProperty('--tc', color);
-    el.textContent = text;
-    ui.toasts.appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
-    setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 600); }, ms);
+    el.innerHTML = `<i class="tst-ring" aria-hidden="true"></i><i class="tst-ring" aria-hidden="true"></i><div class="tst-slab">${TOAST_WELL}<span class="tst-text"></span></div>`;
+    el.querySelector('.tst-text').textContent = text;
+    box.appendChild(el);
+    if (up.length >= TOASTS_MAX) sinkToast(up[0]);
+    el._t = setTimeout(() => sinkToast(el), ms);
+  }
+  // drawn under; then the room it took closes up, so the messages below rise into its place
+  function sinkToast(el) {
+    if (el.classList.contains('out')) return;
+    clearTimeout(el._t); el.classList.add('out');
+    const quick = calm();
+    setTimeout(() => {
+      el.style.height = `${el.offsetHeight}px`; void el.offsetHeight;
+      el.style.height = '0px'; el.style.marginBottom = '-8px';
+      setTimeout(() => el.remove(), quick ? 0 : 420);
+    }, quick ? 360 : 740);
   }
 
   /* ---------- modals ---------- */
@@ -5021,6 +5052,8 @@
       if (fx === undefined) { const o = Scenes.obstacles(L, G.t).find(q => q.x > W * 0.3 && q.x < W * 0.92); if (!o) return 'Nothing on this water to aim at'; fx = o.x / W; fy = (o.y - L.horizon) / (H - L.horizon); }
       G.aim = [fx, fy]; return `Next cast lands at ${fx.toFixed(2)}, ${fy.toFixed(2)}`;
     },
+    // show a message (a toast), in any colour, to see how one lands, stacks and leaves
+    say(text = 'A message from the water.', color = '#9fe3b0', ms = 3400) { toast(text, color, ms); return 'Shown'; },
     // win the fight on the line now (to see a landing)
     land() { if (G.phase === 'reeling' && G.reel) { G.reel.progress = 2; return 'Landing'; } return 'No fish on the line'; },
     // the perfect catch: the fish bites now (while waiting), and how the moment went
