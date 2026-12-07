@@ -3084,7 +3084,7 @@ const Tank = (() => {
     if (rec.v) out.push(`<em class="gene shiny"${tipAttr('A shimmer form, rare as anything in the wild')}>✨ ${esc(FishGL.formName(rec.id, rec.v))}</em>`);
     else if (rec.known) out.push(`<em class="gene carrier"${tipAttr('A shimmering parent passed its shimmer on: paired with another carrier, its young may shimmer')}>✧ Carries the shimmer</em>`);
     else if (rec.tell) out.push(`<em class="gene carrier"${tipAttr('A faint shimmer in its scales: it carries the shimmer, hidden. Paired with another carrier, its young may shimmer')}>✧ Faint shimmer</em>`);
-    if (rec.gen) out.push(`<em class="gene bred"${tipAttr(`Raised in your aquarium${rec.gen > 1 ? `, its family's ${rec.gen === 2 ? 'second' : rec.gen === 3 ? 'third' : `${rec.gen}th`} generation` : ''}`)}>Bred${rec.gen > 1 ? ` · gen ${rec.gen}` : ''}</em>`);
+    if (rec.gen) out.push(`<em class="gene bred"${tipAttr(`Raised in ${GV ? `${GV.name}'s` : 'your'} aquarium${rec.gen > 1 ? `, its family's ${rec.gen === 2 ? 'second' : rec.gen === 3 ? 'third' : `${rec.gen}th`} generation` : ''}`)}>Bred${rec.gen > 1 ? ` · gen ${rec.gen}` : ''}</em>`);
     return out.length ? `<p class="fc-genes">${out.join('')}</p>` : '';
   }
   /* Breeding, on a mated fish's card: a Moonlily to plant, or its bloom so far. */
@@ -4114,7 +4114,8 @@ const Tank = (() => {
     for (const k in Y.rubs || {}) if (Y.rubs[k] >= 25) rubs[k] = Math.round(Y.rubs[k]);
     return {
       v: 1, tier: s.netTier,
-      net: s.net.map(r => ({ u: r.uid, i: r.id, kg: R(r.kg), cm: R(r.cm), v: r.v || 0, t: r.t | 0, at: r.at || 0, ...(r.gen ? { gen: r.gen } : {}), ...(r.g ? { g: r.g } : {}) })),
+      net: s.net.map(r => ({ u: r.uid, i: r.id, kg: R(r.kg), cm: R(r.cm), v: r.v || 0, t: r.t | 0, at: r.at || 0, ...(r.gen ? { gen: r.gen } : {}), ...(r.g ? { g: r.g } : {}),
+        ...(r.tell ? { tell: 1 } : {}), ...(r.known ? { known: 1 } : {}) })),
       bonds, mates: Y.mates || {}, rubs,
       decos: (Y.decos || []).filter(d => d.t >= 0).map(d => ({ uid: d.uid, id: d.id, t: d.t })),
       stickers: (Y.stickers || []).map(q => ({ uid: q.uid, id: q.id, t: q.t, x: q.x, y: q.y, r: q.r || 0, ...(q.from ? { from: q.from } : {}), ...(q.fa ? { fa: q.fa } : {}) })),
@@ -4126,8 +4127,11 @@ const Tank = (() => {
   function guestSave(snap) {
     const tier = clamp(snap.tier | 0, 0, TANKS.length - 1), now = Date.now(), num = v => (Number.isFinite(+v) ? +v : 0);
     const net = (Array.isArray(snap.net) ? snap.net : []).filter(r => r && SPECIES[r.i] && (r.t | 0) >= 0 && (r.t | 0) <= tier).slice(0, 600).map(r => {
-      const kg = num(r.kg), cm = num(r.cm), v = clamp(r.v | 0, 0, 9);
-      return { uid: r.u | 0, id: r.i, kg, cm, v, t: r.t | 0, at: num(r.at) || now, gen: r.gen | 0, g: r.g && typeof r.g === 'object' ? r.g : undefined, value: fishValue(r.i, kg, cm, v), fav: false, seen: true, pearls: 0 };
+      const kg = num(r.kg), cm = num(r.cm), v = clamp(r.v | 0, 0, formsOf(r.i));
+      // (its genes as far as they show: the size gene, and the two shimmer alleles, each a form it can have)
+      const g = r.g && typeof r.g === 'object' && Array.isArray(r.g.a) ? { s: clamp(num(r.g.s), 0, 1), a: r.g.a.slice(0, 2).map(x => clamp(x | 0, 0, formsOf(r.i))) } : undefined;
+      return { uid: r.u | 0, id: r.i, kg, cm, v, t: r.t | 0, at: num(r.at) || now, gen: r.gen | 0, g, value: fishValue(r.i, kg, cm, v), fav: false, seen: true, pearls: 0,
+        ...(r.tell ? { tell: 1 } : {}), ...(r.known ? { known: 1 } : {}) };
     });
     const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
     const fedAt = {}; for (const k in obj(snap.fedAt)) fedAt[k] = Math.min(num(snap.fedAt[k]), now);
@@ -4203,7 +4207,7 @@ const Tank = (() => {
       cloud: `<p><b>Feeding needs the cloud</b><span>It isn't available here, but you're welcome to look round.</span></p>`,
       done: `<p><b>You've fed this tank already</b><span>Come back in a few hours and they'll be glad of another meal.</span></p>`,
       fed: `<p><b>You fed ${name}'s fish!</b><span>They'll see it was you who fed the ${tank}.</span></p>`,
-      unsent: `<p><b>They're eating happily</b><span>But the cloud couldn't be reached, so ${name} may not hear of it.</span></p>`,
+      unsent: `<p><b>They're eating happily</b><span>The cloud can't be reached just now, so ${name} will hear of it a little later.</span></p>`,
       gift: `<p><b>Your gift is on its way!</b><span>${name} will find ${esc(what || 'it')} in their gift box.</span></p>`,
       giftunsent: `<p><b>Your gift couldn't be sent</b><span>The cloud couldn't be reached. It's still yours: try again in a moment.</span></p>`,
     }[why];

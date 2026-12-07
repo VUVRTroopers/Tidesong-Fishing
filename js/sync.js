@@ -36,6 +36,14 @@ const Sync = (() => {
   let api = null, be = null, beP = null, listening = false, user = null;
   let pushT = 0, busy = false, lastPull = 0, failed = false, popOpen = false;
   const sub = new Set();
+  /* In step: as far as this device last knew, its save is the account's latest (the cloud had what it
+     had, or took what it sent). Off while the cloud turns out to be ahead (another device played since),
+     until that is settled one way or the other. `saved` subscribers hear of each save that reaches the
+     cloud, with the time this device's save was read for it: anything it held by then is safe there
+     (js/social.js clears friends' notes from the cloud only then, so a note taken in on a device whose
+     save is about to be replaced is not lost with it). */
+  let inStep = false;
+  const savedSubs = new Set();
   /* Settled: this device knows where it stands with the cloud, so the splash can lift (see index.html).
      At once for an angler who isn't signed in; otherwise once the first look at the cloud is done
      (or failed, or they turned out to be signed out). Taking a newer save from the cloud reloads the
@@ -125,6 +133,11 @@ const Sync = (() => {
             listen: (code, cb, onErr) => F.onSnapshot(F.collection(db, 'aquaria', code, 'notes'),
               snap => cb(snap.docs.map(d => Object.assign({ id: d.id }, d.data(), { at: when(d.data().at) }))), onErr),
             drop: (code, id) => F.deleteDoc(note(code, id)),
+            // cleared only if it is still the note that was read (a friend may have renewed it since)
+            dropIf: (code, id, at) => F.runTransaction(db, async t => {
+              const d = await t.get(note(code, id));
+              if (d.exists() && when(d.data().at) === at) t.delete(note(code, id));
+            }),
           };
         })(),
         /* Notifications (js/notify.js): push/{uid}, this angler's devices' push addresses, what is coming
@@ -216,8 +229,9 @@ const Sync = (() => {
     if (!u) {
       // signed out (here or elsewhere): this device keeps its save, and stops syncing
       if (meta.uid || meta.pending) { meta = { dev: meta.dev }; writeMeta(); }
-      user = null; render(); settle(); return;
+      user = null; inStep = false; render(); settle(); return;
     }
+    if (!user || user.uid !== u.uid) inStep = false;
     user = u;
     delete meta.pending;
     if (meta.uid !== u.uid) { meta = { dev: meta.dev, uid: u.uid, base: null, dirty: true }; }
@@ -240,9 +254,10 @@ const Sync = (() => {
       const doc = await be.get(user.uid), local = api.getSave();
       if (!doc) { await push(); return; }
       // up to date: send any changes, and a save that has never had the thank-you gets it now
-      if (meta.base && doc.at === meta.base) { if (meta.dirty || !hasBonus(local)) await push(); return; }
+      if (meta.base && doc.at === meta.base) { if (meta.dirty || !hasBonus(local)) await push(); else inStep = true; return; }
       // the cloud has moved on since this device last looked
-      if (doc.save === JSON.stringify(local)) { meta.base = doc.at; meta.dirty = false; writeMeta(); render(); return; }
+      if (doc.save === JSON.stringify(local)) { meta.base = doc.at; meta.dirty = false; writeMeta(); inStep = true; render(); return; }
+      inStep = false;
       if (meta.base ? !meta.dirty : slight(local)) { adopt(doc); return; }
       choose(doc);
     } catch (e) { failed = true; render(); }
@@ -252,7 +267,7 @@ const Sync = (() => {
   async function push(overwrite) {
     if (!user || !be) return;
     clearTimeout(pushT);
-    const s = api.getSave(), uid = user.uid;
+    const readAt = Date.now(), s = api.getSave(), uid = user.uid;
     let grant = false, sent = null;
     const ok = await be.tx(uid, cur => {
       if (cur && !overwrite && cur.at !== meta.base) return null;
@@ -264,9 +279,10 @@ const Sync = (() => {
       return sent;
     });
     if (!ok) { busy = false; lastPull = 0; return pull(true); } // someone else wrote first: look again
-    meta.base = sent.at; meta.dirty = false; meta.syncedAt = Date.now(); failed = false; writeMeta();
+    meta.base = sent.at; meta.dirty = false; meta.syncedAt = Date.now(); failed = false; inStep = true; writeMeta();
     if (grant) api.grant(BONUS, BONUS_ID);
     render();
+    for (const f of savedSubs) { try { f(readAt); } catch (e) { /* theirs */ } }
   }
   // take the cloud's save: write it where the game keeps its save and start again with it
   function adopt(doc) {
@@ -554,6 +570,10 @@ const Sync = (() => {
     get enabled() { return enabled(); }, get bonusOpen() { return !!api && bonusOpen(); }, BONUS,
     frozen: false,
     onChange: f => sub.add(f),
+    // each save of this device's that reaches the cloud (with the time the save was read for it)
+    onSaved: f => savedSubs.add(f),
+    // this device's save is in the cloud as it stands: in step with it, and nothing changed since
+    get clean() { return !!user && inStep && !booting && !Sync.frozen && !meta.dirty; },
     get signedIn() { return !!(user || meta.uid); },
   };
 })();

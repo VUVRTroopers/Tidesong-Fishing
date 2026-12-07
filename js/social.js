@@ -143,6 +143,18 @@ const Social = (() => {
   // them and sum them up; they're taken as soon as you're back)
   let held = null;
   document.addEventListener('visibilitychange', () => { if (!document.hidden && held) { const l = held; held = null; firstBatch = true; inbox(l); } });
+  /* A note is cleared from the cloud only once the save that holds it is safely there too
+     (Sync.onSaved). Opening the game on a device that is behind (another device played since), the
+     notes can be taken in a moment before the newer save arrives from the cloud and replaces this one;
+     they are then still in the cloud, and taken in again with the newer save. (A note already in the
+     book goes as soon as this device's save is in the cloud as it stands.) */
+  const pend = new Map();
+  const dropNote = (id, at) => {
+    const code = st().code;
+    if (code) Sync.social().then(B => B && (B.dropIf ? B.dropIf(code, id, at) : B.drop(code, id))).catch(() => {});
+  };
+  function clearSaved(upTo) { for (const [id, p] of [...pend]) if (p.t <= upTo) { pend.delete(id); dropNote(p.id, p.at); } }
+  function clearLater(n) { const p = pend.get(n.id); if (!p || p.at !== n.at) pend.set(n.id, { id: n.id, at: n.at, t: Date.now() }); }
   function inbox(list) {
     if (document.hidden) { held = list; return; }
     const S = st(), fresh = [];
@@ -165,24 +177,42 @@ const Social = (() => {
         const f = rec.code && S.friends.find(x => x.code === rec.code);
         if (f) { f.name = rec.name; if (rec.av) f.av = rec.av; else delete f.av; }
       }
-      // (read: cleared from the cloud)
-      Sync.social().then(B => B && B.drop(S.code, n.id)).catch(() => {});
+      // (read: cleared from the cloud once this save is safely there)
+      clearLater(n);
     }
     const wasFirst = firstBatch;
     firstBatch = false;
+    if (fresh.length) {
+      S.notes.sort((a, b) => b.at - a.at);
+      if (S.notes.length > MAX_NOTES) S.notes.length = MAX_NOTES;
+      api.persist();
+    }
+    if (Sync.clean) clearSaved(Date.now());
     if (!fresh.length) return;
-    S.notes.sort((a, b) => b.at - a.at);
-    if (S.notes.length > MAX_NOTES) S.notes.length = MAX_NOTES;
-    api.persist();
     dot();
     const fed = fresh.filter(n => n.kind === 'fed');
     if (fed.length) api.friendFed(fed.length);
-    // while you play, a friendly word as it happens (coming back, the glow and the book say it)
+    // while you play, a friendly word as it happens; coming back, one word for all that came while you
+    // were away (and the glow and the book say it all)
     if (!wasFirst) {
       const n = fresh[0];
       api.toast(n.kind === 'fed' ? `🐟 ${n.name} just fed your fish in the ${tankName(n.tank)}!` : n.kind === 'gift' ? `🎁 ${n.name} sent you ${giftName(n.what, n.item)}! It's waiting in your aquarium's gift box.` : `💛 ${n.name} added you as a friend`, '#ffcf9e', 5600);
-    }
+    } else api.toast(awayWords(fresh), '#ffcf9e', 6000);
     if (isOpen() && page === 'friends') renderFriends();
+  }
+  // what friends did while you were away, in a sentence: "Mira fed your fish in the Reed Tank." or
+  // "While you were away, Mira and Jun fed your fish, and Sam sent you a gift."
+  function awayWords(notes) {
+    const names = kind => [...new Set(notes.filter(n => n.kind === kind).map(n => n.name))];
+    const who = xs => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, 2).join(', ')} and ${xs.length - 2} more`);
+    const fed = names('fed'), gave = names('gift'), added = names('friend'), gifts = notes.filter(n => n.kind === 'gift').length;
+    const tanks = [...new Set(notes.filter(n => n.kind === 'fed').map(n => tankName(n.tank)))];
+    const bits = [];
+    if (fed.length) bits.push(`${who(fed)} fed your fish${tanks.length === 1 ? ` in the ${tanks[0]}` : ''}`);
+    if (gave.length) bits.push(`${who(gave)} sent you ${gifts === 1 ? 'a gift' : `${gifts} gifts`}`);
+    if (added.length) bits.push(`${who(added)} added you as a friend`);
+    const icon = fed.length ? '🐟' : gave.length ? '🎁' : '💛';
+    return `${icon} While you were away, ${bits.length === 1 ? bits[0] : `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}`}.`;
   }
   // new notes glow on the Lodge (and so on the helm), and on the Friends tab inside it
   // (or a new avatar, earned with a badge and not yet seen: moonlight)
@@ -252,6 +282,47 @@ const Social = (() => {
       if (P) await P.poke(uid);
     } catch (e) { /* no notifications there, or nudged a moment ago */ }
   }
+  /* A meal left for a friend is kept on this device (the outbox) until the cloud has its note: if it
+     can't be written just now (no connection, or the game is closed before it goes), it is sent when the
+     game next starts or comes back, for as long as the meal is still news (FEED_GAP). */
+  const OUTBOX_KEY = 'tidesong.outbox.v1';
+  const outbox = () => { try { const l = JSON.parse(localStorage.getItem(OUTBOX_KEY)); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+  const keepOutbox = l => { try { if (l.length) localStorage.setItem(OUTBOX_KEY, JSON.stringify(l)); else localStorage.removeItem(OUTBOX_KEY); } catch (e) { /* storage unavailable */ } };
+  const sameNote = (x, o) => x.code === o.code && x.id === o.id;
+  let flushing = false, flushT = 0;
+  async function leave(o) {
+    keepOutbox(outbox().filter(x => !sameNote(x, o)).concat(o));
+    const ok = await deliver(o);
+    if (!ok) { clearTimeout(flushT); flushT = setTimeout(flushOutbox, 60000); }
+    return ok;
+  }
+  async function deliver(o) {
+    const sent = () => keepOutbox(outbox().filter(x => !(sameNote(x, o) && x.t <= o.t)));
+    try {
+      const B = await Sync.social();
+      if (!B || !Sync.uid || o.uid !== Sync.uid) return false;
+      await Promise.race([Avatars.write(o.d, d => B.note(o.code, o.id, d)), new Promise((_, no) => setTimeout(() => no(new Error('no answer')), 15000))]);
+      sent();
+      return true;
+    } catch (e) {
+      // (refused: it reached them a moment ago, from here or another of your devices, or it never will)
+      if (e && /permission/i.test(`${e.code || ''} ${e.message || ''}`)) sent();
+      return false;
+    }
+  }
+  async function flushOutbox() {
+    if (flushing || !api || !signedIn() || document.hidden) return;
+    const now = Date.now(), list = outbox().filter(o => o && now - o.t < FEED_GAP && o.t <= now);
+    keepOutbox(list);
+    if (!list.length) return;
+    flushing = true;
+    try {
+      for (const o of list) if (o.uid === Sync.uid && await deliver(o)) poke(o.code);
+    } finally { flushing = false; }
+    if (outbox().some(o => o.uid === Sync.uid)) { clearTimeout(flushT); flushT = setTimeout(flushOutbox, 60000); }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) flushOutbox(); });
+  window.addEventListener('online', () => flushOutbox());
   function hooks(code, name, shelf) {
     const S = st();
     return {
@@ -274,13 +345,12 @@ const Social = (() => {
         if (keys.length > MAX_FRIENDS) for (const k of keys.slice(0, keys.length - MAX_FRIENDS)) delete S.fed[k];
         api.persist();
         api.note('friendfed');
-        try {
-          const B = await Sync.social(), mine = S.code;
-          if (!B) return false;
-          await Avatars.write({ v: 1, kind: 'fed', by: Sync.uid, name: myName(), ...myAv(), tank: t, ...(mine ? { code: mine } : {}) }, d => B.note(code, `fed-${t}-${Sync.uid}`, d));
-          poke(code, shelf);
-          return true;
-        } catch (e) { return false; }
+        if (!Sync.uid) return false;
+        const mine = S.code;
+        const ok = await leave({ code, id: `fed-${t}-${Sync.uid}`, uid: Sync.uid, t: Date.now(),
+          d: { v: 1, kind: 'fed', by: Sync.uid, name: myName(), ...myAv(), tank: t, ...(mine ? { code: mine } : {}) } });
+        if (ok) poke(code, shelf);
+        return ok;
       },
       canGift: () => (!Sync.enabled ? { why: 'cloud' } : !signedIn() ? { why: 'signin' } : { ok: true }),
       // a gift to this angler: true once it is in their inbox (the caller then takes it from yours)
@@ -588,11 +658,13 @@ const Social = (() => {
       const uid = Sync.uid;
       if (uid === wasUid) { if (isOpen() && page === 'friends') renderFriends(); return; }
       wasUid = uid;
-      if (uid) { listen(); if (st().code) setTimeout(() => publish(), 2500); }
+      if (uid) { listen(); if (st().code) setTimeout(() => publish(), 2500); setTimeout(flushOutbox, 3000); }
       else stop();
       if (isOpen() && page === 'friends') renderFriends();
     };
     Sync.onChange(follow);
+    // a save of this device's reached the cloud: the notes it holds can be cleared from the inbox now
+    Sync.onSaved(clearSaved);
     // (a player who signed in before: the cloud wakes up on its own, and we follow it)
     follow();
   }

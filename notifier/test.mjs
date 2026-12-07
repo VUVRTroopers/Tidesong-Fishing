@@ -115,6 +115,21 @@ test('a dozen gifts make one notification, not twelve', () => {
   assert.equal(r3.sends[0].payload.body, 'Zoe fed your fish, and Mira, Jun and 10 others sent you 12 gifts.');
 });
 
+test('a friend who feeds the same tank again is told of again (the note keeps its name, renewed)', () => {
+  const first = [{ id: 'fed-0-x', kind: 'fed', name: 'Mira', tank: 0, at: NOON - 20 * M }];
+  const r = decide(base({}), first, NOON);
+  assert.equal(r.sends.length, 1);
+  assert.equal(r.sends[0].payload.title, 'Mira fed your fish');
+  const doc = Object.assign(base({}), r.set);
+  // the same note, still there: not told twice
+  assert.equal(decide(doc, first, NOON + 4 * H).sends.length, 0);
+  // the next day she feeds that tank again: the same note, renewed, is news again
+  const again = [{ id: 'fed-0-x', kind: 'fed', name: 'Mira', tank: 0, at: NOON + 20 * H }];
+  const r2 = decide(doc, again, NOON + 21 * H);
+  assert.equal(r2.sends.length, 1);
+  assert.equal(r2.sends[0].payload.body, 'Your fish in the Glass Bowl have had a meal.');
+});
+
 test('a friend\'s note waits a few minutes, so others that follow come along', () => {
   const r = decide(base({}), [{ id: 'friend-a', kind: 'friend', name: 'Mira', at: NOON - M }], NOON);
   assert.equal(r.sends.length, 0);

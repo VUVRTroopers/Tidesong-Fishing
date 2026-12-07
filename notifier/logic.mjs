@@ -191,10 +191,11 @@ export function decide(doc, notes, now, jitter = 0.5) {
   const fedBy = new Set(notes.filter(n => n.kind === 'fed' && n.at > planAt).map(n => n.tank));
   due = due.filter(it => { if (it.k === 'hungry' && fedBy.has(it.t)) { sent[it.key] = now; return false; } return true; });
 
-  // friends' notes: any not yet told of starts one, which then tells of all of them
+  // friends' notes: any not yet told of starts one, which then tells of all of them. (A note is known by
+  // its name and its time: a friend's note for a tank keeps its name, and each meal renews it.)
   const fresh = notes.filter(n => now - n.at < CFG.NOTE_AGE && ['fed', 'gift', 'friend'].includes(n.kind));
-  const told = new Set(doc.nn || []);
-  const untold = kinds.social ? fresh.filter(n => !told.has(n.id)) : [];
+  const told = new Set(doc.nn || []), nk = n => `${n.id}@${n.at}`;
+  const untold = kinds.social ? fresh.filter(n => !told.has(nk(n))) : [];
   let social = false;
   if (untold.length) {
     const newest = Math.max(...untold.map(n => n.at)), gapEnd = (doc.socialAt || 0) + CFG.SOCIAL_GAP;
@@ -220,7 +221,7 @@ export function decide(doc, notes, now, jitter = 0.5) {
         const T = socialText(fresh);
         out.sends.push({ payload: { title: T.title, body: T.body, tag: 'social', go: T.go, ts: now, renotify: true, badge: fresh.length }, ttl: CFG.TTL_SOCIAL, topic: 'social' });
         out.set.socialAt = now;
-        out.set.nn = [...told, ...untold.map(n => n.id)].slice(-CFG.NN_MAX);
+        out.set.nn = [...told, ...untold.map(nk)].slice(-CFG.NN_MAX);
         log.push(now);
       } else if (social) later(log[0] + 24 * 3600e3 + 60e3);
       out.set.log = log;

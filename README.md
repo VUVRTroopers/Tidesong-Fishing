@@ -1604,10 +1604,13 @@ there with the pencil), and how others see you in a row.
   computers, it copies the link instead, as **Copy link** always does. Shared in a chat, the link
   unfurls into an invitation card (see [Link previews](#link-previews)). Not signed in, the card offers
   **Sign in with Google** first (with the 1,500 thank-you pearls while they are waiting).
-- **What your friends see** is a showcase of your aquarium: your fish (shimmer and all), who is friends,
-  best friends or mates, your decorations, any Moonlilies in bloom, and when each tank was last fed. It
-  is sent to the cloud when you open your aquarium, then about 20 seconds after your aquarium changes.
-  Nothing else from your save leaves it: not your purse, your pearls or your gear.
+- **What your friends see** is a showcase of your aquarium: your fish as they are, a true shimmer in
+  its shimmer colours and, on its card, every mark your own card shows (a carrier's **Faint shimmer**,
+  **Carries the shimmer** for a shimmering parent's young, and **Bred · gen 2**, raised in your
+  aquarium), who is friends, best friends or mates, your decorations, any Moonlilies in bloom, and
+  when each tank was last fed. It is sent to the cloud when you open your aquarium, then about 20
+  seconds after your aquarium changes. Nothing else from your save leaves it: not your purse, your
+  pearls or your gear.
 - **Visiting.** A friend's link opens the game straight into their aquarium (waiting, if you're in the
   middle of something, until no fish is on the line and no menu is open), in the tank with the most
   fish. A band above the tank shows whose aquarium it is. Look round every tank, watch the fish go about
@@ -1619,14 +1622,18 @@ there with the pencil), and how others see you in a row.
   the fish rise for it, and a little note thanks you with hearts. It needs you signed in, so your friend
   knows who it was, and you can feed each of a friend's tanks once every three hours (the button reads
   **Fed** until then). The meal reaches their aquarium as if they had fed the fish themselves, so their
-  fish stay happy and make more pearls.
+  fish stay happy and make more pearls. If the cloud can't be reached just then (a weak signal, or the
+  game put away before the meal was sent), the note says so ("The cloud can't be reached just now, so
+  Silver Gull 698 will hear of it a little later") and the meal is kept on your device, then sent as
+  soon as it can be: when the connection is back, when you come back to the game, or within a minute.
 - **Being visited.** When a friend feeds your fish, it is written in your **visitors' book**: "Patient
   Pike 647 fed your fish in the Coral Reef", and when, with **Visit back**. If you're playing just then,
   a note says so at once ("🐟 Patient Pike 647 just fed your fish in the Coral Reef!") and, at the next
   calm moment, a little food bowl with a heart rises beside the Aquarium button. If you were away, it is
-  all waiting the next time you open the game: the Lodge glows warm coral on the wheel (and the helm
-  with it), nudging now and then like the other notifications, until you've had a look, and the bowl
-  rises then.
+  all waiting the next time you open the game, with one word for all of it ("🐟 While you were away,
+  Patient Pike 647 fed your fish in the Coral Reef."): the Lodge glows warm coral on the wheel (and
+  the helm with it), nudging now and then like the other notifications, until you've had a look,
+  and the bowl rises then.
 - **Friends.** While visiting, **Add friend** in the band adds the angler to your friends. They find a
   note in their visitors' book that you added them, with **Add back**, and your own aquarium opens to
   visitors if it wasn't already, so they can come round in return. Your friends are listed on the
@@ -1668,13 +1675,18 @@ there with the pencil), and how others see you in a row.
   you're signed in, the game listens to your notes, moves each into the save (`save.social`: your
   code, your friends, the visitors' book with the latest 40 notes, and when you last fed each friend's
   tanks; a gift goes into the aquarium's gift box, `save.tank.gifts`, and stickers on the glass are kept
-  in `save.tank.stickers` and sent with your showcase) and then deletes it from the cloud, so it is only ever told once. The rules (`firestore.rules`)
-  let anyone read a showcase but only its owner write it (its shape checked, no more than every 15
-  seconds), let any signed-in angler leave a note in their own name and of the right shape (no more
-  than every 10 minutes for the same note; a gift can't be rewritten), and let only the aquarium's
-  owner read or delete its notes. Without a server of its own, the cloud can't check that a gift was
-  really the giver's to give (a determined cheat could send decorations they never bought); the game
-  takes it from the giver's save when it is sent, and only accepts gifts of things the game knows.
+  in `save.tank.stickers` and sent with your showcase) and deletes it from the cloud once that save is
+  safely in the cloud too, so it is only ever told once. (A note that comes in while a newer save from
+  your other device is on its way, or while you're choosing between two saves, stays in the cloud and is
+  read again into the save you keep, so no meal is lost.) A friend who feeds the same tank again
+  rewrites their note with the new time, and it is told again, here and as a notification. The rules
+  (`firestore.rules`) let anyone read a showcase but only its owner write it (its shape checked, no
+  more than every 15 seconds), let any signed-in angler leave a note in their own name and of the
+  right shape (no more than every 10 minutes for the same note; a gift can't be rewritten), and let
+  only the aquarium's owner read or delete its notes. Without a server of its own, the cloud can't
+  check that a gift was really the giver's to give (a determined cheat could send decorations they
+  never bought); the game takes it from the giver's save when it is sent, and only accepts gifts of
+  things the game knows.
 
 ### A friend's card
 
@@ -2326,7 +2338,9 @@ quiet night on its own; blocked in the browser, it says how to allow them.
   they were last playing. It rewrites it whenever it changes (`js/notify.js`).
 - A friend who leaves a note (a meal, a gift, a friendship) nudges `push/{their uid}`, so it is looked
   at within minutes; the nudge carries nothing but the time. While the game is out of sight, friends'
-  notes stay in the cloud for the sender to sum up, and are taken into the game when it is back.
+  notes stay in the cloud for the sender to sum up, and are taken into the game when it is back. The
+  sender remembers each note it has told of by its name and its time, so a friend who comes back and
+  feeds the same tank tomorrow is told of again.
 - **The sender** (`notifier/`) is a small Node program that GitHub Actions runs every quarter of an
   hour (`.github/workflows/notify.yml`). It reads what is due, decides what to say (`logic.mjs`, every
   rule above, tested in `test.mjs`), and sends it by Web Push (encrypted for the device, signed with
