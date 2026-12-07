@@ -31,6 +31,13 @@ const Sync = (() => {
   const PROVIDERS = { google: true, facebook: false, apple: false };
   const BONUS = 1500, BONUS_ID = 'sync1500';
   const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  /* App Check: every request to the cloud carries a token showing it comes from this game on its own site
+     (an invisible reCAPTCHA check, no puzzles), so the cloud can refuse scripts writing to it directly
+     once enforcement is turned on in the Firebase console (README, Keeping the cloud honest). The site
+     key is public by design. On the game's own computer (localhost), App Check's debug mode stands in:
+     the console prints a debug token, to be added once in App Check › Apps › Manage debug tokens. */
+  const APP_CHECK_KEY = '6Lf9f0EuAAAAAFjtI0ULEbpomziOMwrRo8dFWS3G';
+  const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   const META_KEY = 'tidesong.sync.v1', NOTE_KEY = 'tidesong.sync.note';
 
   let api = null, be = null, beP = null, listening = false, user = null;
@@ -71,11 +78,21 @@ const Sync = (() => {
   if (!meta.dev) { meta.dev = Math.random().toString(36).slice(2, 10); writeMeta(); }
 
   /* ---------- the backend ---------- */
+  // (never in the way: if it can't start, the cloud is reached as before, which works until enforcement)
+  async function appCheck(app) {
+    try {
+      const C = await import(SDK + 'firebase-app-check.js');
+      if (LOCAL) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+      C.initializeAppCheck(app, { provider: new C.ReCaptchaEnterpriseProvider(APP_CHECK_KEY), isTokenAutoRefreshEnabled: true });
+    } catch (e) { /* offline, or blocked */ }
+  }
   function backend() {
     if (window.TidesongSyncBackend) return Promise.resolve(window.TidesongSyncBackend); // tests
     if (!beP) beP = (async () => {
       const [App, A, F] = await Promise.all(['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(f => import(SDK + f)));
-      const app = App.initializeApp(CONFIG), auth = A.getAuth(app), db = F.getFirestore(app);
+      const app = App.initializeApp(CONFIG);
+      await appCheck(app);
+      const auth = A.getAuth(app), db = F.getFirestore(app);
       const make = { google: () => new A.GoogleAuthProvider(), facebook: () => new A.FacebookAuthProvider(), apple: () => new A.OAuthProvider('apple.com') };
       const ref = uid => F.doc(db, 'saves', uid);
       return {
@@ -505,14 +522,16 @@ const Sync = (() => {
   /* The account panel: signed in, who as, when it last synced, and signing out; otherwise why to sign
      in (every device, and progress kept safe), the sign-in button and the thank-you pearls. Copying a
      save out and pasting one in are there either way. */
+  // (App Check's reCAPTCHA corner badge is hidden, index.html, so its notice is here, as Google asks)
+  const RC_NOTE = '<p class="sp-rc">This site is protected by reCAPTCHA and the Google <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.</p>';
   function paneHTML(signedIn) {
     if (signedIn) return `<div class="sp-who">${CLOUD_OK}<span><b>${esc(meta.name || 'Signed in')}</b><small>${failed ? 'Can’t reach the cloud right now: your progress is safe here and will sync later' : meta.syncedAt ? `Synced ${ago(meta.syncedAt)}` : 'Syncing…'}</small></span></div>
            <p class="sp-why">Your fish, pearls and progress are kept in your account, and follow you to any phone or computer you sign in on.</p>
            ${hasBonus(api.getSave()) ? `<p class="sp-got"><i class="pearl" aria-hidden="true"></i>+${(BONUS).toLocaleString('en-US')} thank-you pearls received</p>` : ''}
-           <button type="button" class="secondary-btn sp-out" data-sync="out">Sign out</button>${SAVE_ROW}`;
+           <button type="button" class="secondary-btn sp-out" data-sync="out">Sign out</button>${SAVE_ROW}${RC_NOTE}`;
     return `<div class="sp-lead">${CLOUD}<b>Play on all your devices</b></div>
            <p class="sp-why">Sign in to keep your fish, pearls and progress safe, and pick up where you left off on any phone or computer.</p>
-           ${inApp ? IN_APP + `<a class="secondary-btn sync-out" href="${esc(outHref())}">${OUT_ICO}Open in browser</a>` : `<span class="sync-provs">${buttons(true)}</span>${bonusOpen() ? `<p class="sp-bonus">${BONUS_CHIP}<span>a thank-you, the first time you sign in</span></p>` : ''}`}${SAVE_ROW}`;
+           ${inApp ? IN_APP + `<a class="secondary-btn sync-out" href="${esc(outHref())}">${OUT_ICO}Open in browser</a>` : `<span class="sync-provs">${buttons(true)}</span>${bonusOpen() ? `<p class="sp-bonus">${BONUS_CHIP}<span>a thank-you, the first time you sign in</span></p>` : ''}`}${SAVE_ROW}${RC_NOTE}`;
   }
   function onClick(e) {
     const b = e.target.closest('[data-sync]');

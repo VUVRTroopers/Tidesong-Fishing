@@ -2271,6 +2271,35 @@ sign-in window) is picked up when the page comes back.
   (`vuvrtroopers.github.io`) under Authentication → Settings → Authorized domains, create the Firestore
   database and paste `firestore.rules` into its Rules tab.
 
+### Keeping the cloud honest
+
+The cloud's rules (`firestore.rules`) let each player write only their own save, board entry and cup
+entries, but anyone with the site's Firebase settings (which every web page has to hand out) could
+write those with a script instead of the game. **App Check** closes that door: every request to the
+cloud carries a short-lived token showing it comes from the game on its own site, issued after an
+invisible reCAPTCHA Enterprise check (no puzzles), and once enforcement is on the cloud refuses
+requests without one. It is started in `Sync.backend()` (`js/sync.js`) before anything else touches
+the cloud, with the site key in `APP_CHECK_KEY` (public by design); if its script can't load, the game
+carries on as before, which works until enforcement is on. Its corner badge is hidden and the notice
+Google asks for in its place sits at the foot of the account sheet. The tournaments' referee
+([Tournaments](#tournaments)) does the rest: App Check stops scripts, the referee checks what the game sent.
+
+- **Setting it up:** in Google Cloud, Security → reCAPTCHA, a website key for `vuvrtroopers.github.io`
+  (and `localhost`) with the checkbox challenge off; in Firebase, App Check → Apps → the web app →
+  reCAPTCHA Enterprise, with that key (a token lifetime of a day is plenty).
+- **Testing on your own computer:** on `localhost` or `127.0.0.1` the game uses App Check's debug mode.
+  Open it there, sign in, and the browser console prints *App Check debug token: …*; add it once under
+  App Check → Apps → the web app's menu → **Manage debug tokens**. Keep it private: it stands in for
+  the game. A new browser profile prints a new one.
+- **Turning it on:** App Check → APIs → Cloud Firestore shows how many requests come with a valid
+  token. Once nearly all do (give it a week, so players' open copies of the old page have reloaded),
+  press **Enforce**. Authentication can be enforced the same way. Enforcement can be switched off
+  again at any time from the same page.
+- **Its limit:** reCAPTCHA Enterprise assesses 10,000 tokens a month free, without billing. Each
+  player's game asks for one when it opens and once a day after; past the limit no new tokens are
+  issued until the month turns, so with enforcement on, watch the count (Security → reCAPTCHA → the
+  key's metrics) as the game grows, and add billing before it nears the limit.
+
 ### Moving a save by hand
 
 Google won't sign in inside an app's own browser (Snapchat's, Instagram's, Facebook's, TikTok's and
