@@ -1371,14 +1371,22 @@
       st.setProperty('--lx', `${(-s * d).toFixed(1)}px`); st.setProperty('--ly', `${(c * d).toFixed(1)}px`);
       st.setProperty('--tx', `${(-50 - 50 * s).toFixed(1)}%`); st.setProperty('--ty', `${(-50 * (1 - c)).toFixed(1)}%`);
       st.setProperty('--ox', s.toFixed(3)); st.setProperty('--oy', (-c).toFixed(3));
-      // where it sits from the hub (its hover and press grow it about its own centre, not the hub's)
-      st.setProperty('--fx', `${(-s * R).toFixed(1)}px`); st.setProperty('--fy', `${(c * R).toFixed(1)}px`);
+      // where it can be pointed at, steady while it grows and swings out (index.html, .wi-hit): over the
+      // item and over its name, each scaling about the hub (from its own top left: the hub sits at the
+      // item's centre less its offset, sR left and cR up, from its spoke)
+      const hit = (k) => { let h = it.querySelector(`:scope > .wi-hit.${k}`); if (!h) { h = document.createElement('i'); h.className = `wi-hit ${k}`; h.setAttribute('aria-hidden', 'true'); it.prepend(h); } return h; };
+      const hubX = size / 2 + s * R, hubY = size / 2 - c * R;
+      hit('b').style.transformOrigin = `${(hubX + 2).toFixed(1)}px ${(hubY + 2).toFixed(1)}px`;
       // the far corner of its name, for the size of the disc
       const lab = it.querySelector('.wi-label');
       if (lab) {
         const w = lab.offsetWidth, h = lab.offsetHeight, ax = -s * (R + d), ay = c * (R + d);
         const x0 = ax + (-0.5 - 0.5 * s) * w, y0 = ay - 0.5 * (1 - c) * h;
         far = Math.max(far, Math.hypot(x0, y0 + h), Math.hypot(x0, y0), Math.hypot(x0 + w, y0 + h));
+        // its name's box, from the item's top left, 2px wider all round
+        const L = hit('l').style, lx = size / 2 + (x0 + s * R) - 2, ly = size / 2 + (y0 - c * R) - 2;
+        L.left = `${lx.toFixed(1)}px`; L.top = `${ly.toFixed(1)}px`; L.width = `${w + 4}px`; L.height = `${h + 4}px`;
+        L.transformOrigin = `${(hubX - lx).toFixed(1)}px ${(hubY - ly).toFixed(1)}px`;
       }
     });
     const ws = wheel.el.style;
