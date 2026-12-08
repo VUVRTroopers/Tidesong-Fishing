@@ -94,10 +94,12 @@ keyboard, Enter opens it on the first menu and the arrow keys go round the rim. 
 a ship's wheel as it turns. Anything waiting inside (new badges, a note in the visitors' book) glows on
 the helm, and nudges it.
 
-**Settings** (the gear on the wheel) apply at once and are kept on the device:
+**Settings** (the gear on the wheel) apply at once and are kept on the device (all but Perfect catch,
+which is kept with your progress):
 
 | Setting | What it does |
 | --- | --- |
+| Perfect catch | Only for anglers who own a piece of Heirloom gear, at the top under **Fishing**. On (the default): a tap the instant a fish bites snatches it straight out (see [The perfect catch](#the-perfect-catch)). Off: every bite is a fight as usual, with no gold ring at the bite or on the float, and Heirloom gear keeps the rest of its strength. Kept in the save, so it follows you to every device |
 | Rich graphics | On: the WebGL water, light, bloom and lit fish, in the lake, the map and the aquariums, and the sea fog over Sirensong Cove. Off: the simpler 2D renderer of the original game, lighter on a phone and its battery. Greyed out on a device without WebGL. |
 | Frame rate | 60 or 30 a second (30 skips every other screen refresh, to save battery) |
 | Sharpness | Full, or Lower (the picture drawn at one pixel per screen point, the GPU scene at 0.8, and Frostveil's aurora from a small texture): smoother on older phones |
@@ -295,6 +297,25 @@ swing wriggling from your rod. The ring closes slower than on the lake, so it ca
 it. Then, at the first bites with Heirloom gear, the lake itself teaches: time slows to a crawl as the
 ring opens (it stays open 1.5 seconds), the edges darken and a hand taps beside the float. Land one
 and the lesson is learned; miss three and it stops, leaving the real thing.
+
+**Yours to turn off.** The perfect catch is there for anglers who want it: to farm fish, or to hurry
+through Commons and Rares on the way to the bigger ones. Anyone who would rather fight every fish can
+turn it off in the Settings (**Fishing › Perfect catch**), and back on any time. Off, the bite is the
+ordinary bite: no ring, no gold on the float as it settles, no introduction card, and nothing to
+miss; the Heirloom gear keeps the rest of its strength. The choice is kept in the save.
+
+![The card that says perfect catches can be turned off, and the Settings opened from it at the Perfect catch switch, which glows](docs/screenshots/perfect-switch.jpg)
+
+A player with Heirloom gear on who lets **12 bites in a row** go by without a try at it is told so,
+once. A try is any tap at the bite: in time, or up to 0.3 s after the moment has closed (a slow hand,
+not the fight); a tap starts the count again, and so does a perfect catch. At the next calm moment
+(between casts or waiting for a bite, nothing open, no other card or badge on screen) a card like the
+sign-in reminder's slips down beside the wheel: "Rather reel in every fish?", a line on what a perfect
+catch is good for and that it can be turned off in the Settings, **Open Settings** (which opens them
+at the switch, the row glowing twice) and **Keep them on**. It leaves by itself like the others, and
+comes no more once it has been seen. If a bite cuts it short before it could be read (under five
+seconds, untouched), it comes back at the next calm moment, three times in a sitting at most. Turning
+the switch either way counts as having seen it.
 
 ### A glimpse of the fish
 
@@ -2680,7 +2701,7 @@ In the browser console:
 | `Tidesong.land()` | Wins the fight on the line now, to see a landing |
 | `Tidesong.say('Hello')` | Shows a message (a toast), to see how one lands, stacks and leaves; a colour such as `'#ff9a8a'` and a time in ms may follow |
 | `Tidesong.__bite()` | While waiting, the fish bites now (with Heirloom gear, the perfect catch's moment opens); `Tidesong.__bite(3000)` holds the moment open 3 seconds |
-| `Tidesong.__snap()` | The perfect catch: Heirloom ranks on, the moment's state, the run and lesson, and the window for each rarity |
+| `Tidesong.__snap()` | The perfect catch: Heirloom ranks on, the moment's state, the run and lesson, the window for each rarity, and in `save` the Settings switch (`off`), the bites let go by in a row (`quiet`) and whether the reminder has been seen (`told`) |
 | `Tidesong.__scuff('rods')` | Scuffs the rod you have on (or `'bobbers'`, `'lines'`); with nothing, lists what is scuffed |
 | `Tidesong.__lose()` | During a fight, the fish gets away on the next step; `Tidesong.__lose(true)` with the line giving way |
 | `Tidesong.glimpse()` | The fish on the line (or the next one) shows itself as soon as it can, whatever its rarity |

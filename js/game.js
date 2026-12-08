@@ -469,7 +469,7 @@
     for (let i = 0; i < Math.round(6 * soft); i++) G.drops.push({ x: to.x, y: to.y, vx: rand(-60, 60) * s, vy: -rand(80, 170) * s * soft, t: 0, floor: to.y + 2, r: rand(1, 2) * s });
     setPhase('waiting');
     // (with Heirloom gear: a glint of gold spreading from the bobber, the perfect catch ready)
-    G.armFx = heirRungs() ? { at: G.t, n: heirGear().length } : null;
+    G.armFx = snapOn() ? { at: G.t, n: heirGear().length } : null;
     G.wait = { tick: 0, min: rand(1.0, 1.8), nibCool: rand(1, 2), taker: null, next: null, comeAt: 0, eager: false, spooked: 0 };
     stirShoal(to);
     setPrompt(WAIT_TEXT);
@@ -638,14 +638,21 @@
     return n;
   }
   // n: perfect catches made; run: in a row now; best: the longest run; learned: the lesson done;
-  // lessons: lessons missed; shown: the Heirloom's introduction seen
-  const snapState = () => (save.snap = save.snap || { n: 0, run: 0, best: 0, learned: 0, lessons: 0, shown: 0 });
+  // lessons: lessons missed; shown: the Heirloom's introduction seen; off: turned off in the Settings;
+  // quiet: bites in a row let go by without a try at it; told: the reminder that it can be turned off seen
+  const snapState = () => (save.snap = save.snap || { n: 0, run: 0, best: 0, learned: 0, lessons: 0, shown: 0, off: 0, quiet: 0, told: 0 });
+  // the perfect catch is there to be made: Heirloom gear on, and not turned off in the Settings
+  const snapOn = () => heirRungs() > 0 && !(save.snap && save.snap.off);
+  // any Heirloom piece owned, worn or not (or worn once): the Settings' switch is the player's from then on
+  const heirOwned = () => !!save.snap || [['rods', Gear.ROD], ['bobbers', Gear.BOB], ['lines', Gear.LINE]].some(([k, M]) => (save.owned[k] || []).some(id => M[id] && M[id].heir));
+  // a tap this soon after the moment has closed still counts as a try at it (a slow hand, not the fight)
+  const SNAP_TRY = 300;
   const snapWindow = (rarity, rungs) => { const [w, step] = SNAP.win[rarity] || SNAP.win.common; return w + step * (rungs - 1); };
   // the bite: the moment opens (with Heirloom gear on)
   function openSnap(rarity) {
     const h = heirRungs();
     G.snap = null;
-    if (!h) return;
+    if (!h || (save.snap && save.snap.off)) return;
     const st = snapState(), lesson = !st.learned && st.lessons < SNAP.lesson.max;
     G.snap = { at: performance.now(), win: lesson ? SNAP.lesson.win : snapWindow(rarity, h), h, lesson, state: 'open', sparks: [] };
     if (lesson) G.timeScale = SNAP.lesson.scale;
@@ -654,6 +661,8 @@
   function snapTap(ev) {
     const S = G.snap;
     if (!S) return;
+    // (a try at it, in time or not, and the reminder that it can be turned off waits again: see snapNag)
+    if (S.state === 'open' || (S.state === 'missed' && performance.now() - S.endAt < SNAP_TRY)) snapState().quiet = 0;
     if (S.state !== 'open') { if (S.state === 'missed' && !S.late) S.late = performance.now(); return; }
     const when = ev && ev.timeStamp > 0 ? ev.timeStamp : performance.now();
     const allow = (ev && (ev.pointerType === 'touch' || ev.pointerType === 'pen') ? SNAP.touch : 0) + (settings.fps === 30 ? SNAP.slow : 0);
@@ -667,6 +676,8 @@
     if (late) S.late = S.endAt;
     if (S.lesson) st.lessons += 1;
     else st.run = 0;
+    // (the moment let go by with no tap at all)
+    if (!late) st.quiet = (st.quiet | 0) + 1;
     G.timeScale = 1;
   }
   function perfectCatch(S, dt) {
@@ -1358,6 +1369,7 @@
     bondNews(dt);
     syncNag();
     appNag();
+    snapNag();
     // the meter's entrance is over a second after it began
     if (G.enterAt != null && G.t - G.enterAt > 1.05 && ui.reel.classList.contains('enter')) ui.reel.classList.remove('enter');
     animateRod(dt);
@@ -3022,7 +3034,7 @@
   $('#heir-go').addEventListener('click', () => closeModal('#m-heir'));
   // (waits for a quiet moment on the water: no menu open, a little after the last one closed, never mid-cast)
   function heirIntroDue(rdt) {
-    if ((save.snap && save.snap.shown) || G.phase !== 'idle' || G.rt < 3 || !heirRungs() || Tank.isOpen || mapView.open || modalOpen() || (window.Splash && !Splash.done)) { G.heirWait = 0; return; }
+    if ((save.snap && (save.snap.shown || save.snap.off)) || G.phase !== 'idle' || G.rt < 3 || !heirRungs() || Tank.isOpen || mapView.open || modalOpen() || (window.Splash && !Splash.done)) { G.heirWait = 0; return; }
     G.heirWait = (G.heirWait || 0) + rdt;
     if (G.heirWait > 0.8) { G.heirWait = 0; openHeirIntro(); }
   }
@@ -4571,13 +4583,13 @@
   function settingsHTML() {
     const seg = (key, opts, val, dis) => `<div class="seg" role="radiogroup" aria-labelledby="set-${key}" data-seg="${key}" style="--n:${opts.length};--at:${Math.max(0, opts.findIndex(o => o[0] === val))}">${opts.map(([v, label]) => `<button type="button" role="radio" aria-checked="${v === val}" data-set="${key}" data-v="${v}"${dis ? ' disabled' : ''}>${label}</button>`).join('')}</div>`;
     const gpu = canGPU();
-    return `<section class="set-group"><h3>Graphics</h3><div class="set-list">
+    return `${fishingHTML()}<section class="set-group"><h3>Graphics</h3><div class="set-list">
         ${row('gl', 'Rich graphics', gpu ? 'Shimmering water, glowing light and glassy fish. Turn off for the simpler 2D look: lighter on your phone and its battery.' : 'This device can’t show them, so the simpler 2D look is used.', sw('gl', gpu && settings.gl, !gpu), gpu ? '' : 'off')}
         ${row('fps', 'Frame rate', '30 a second saves battery', seg('fps', [[60, '60'], [30, '30']], settings.fps), 'stack')}
         ${row('sharp', 'Sharpness', 'Lower draws fewer pixels: smoother on older phones', seg('sharp', [['auto', 'Full'], ['low', 'Lower']], settings.sharp), 'stack')}
         ${row('lite', 'Lighter scenery', 'Less work for the moving sky and weather', sw('lite', settings.lite))}
       </div></section>
-      <section class="set-group"><h3>Comfort</h3><div class="set-list">
+      <section class="set-group set-comfort"><h3>Comfort</h3><div class="set-list">
         ${row('motion', 'Reduce motion', 'Menus settle in place instead of moving, and a catch makes a simple leap. Off follows your device.', sw('motion', settings.motion === 'reduce'))}
         ${row('shake', 'Screen shake', 'The jolt of the view when a big fish breaks the water', sw('shake', settings.shake))}
         ${row('haptics', 'Vibration', !Haptics.supported ? 'This device or browser can\'t vibrate.' : Haptics.way === 'switch' ? 'A tap in your hand at a bite, a kick and a catch. On iPhone, Safari taps lightly (iOS 18 and later).' : 'A buzz in your hand at a bite, a kick and a catch. Soft is gentle; Strong is the full feel.', seg('haptics', [['off', 'Off'], ['soft', 'Soft'], ['strong', 'Strong']], Haptics.supported ? settings.haptics : 'off', !Haptics.supported), 'stack' + (Haptics.supported ? '' : ' off'))}
@@ -4591,6 +4603,13 @@
       </div></section>
       ${Sync.enabled ? '<section class="set-group"><h3>Account</h3><div class="set-list set-acct"><div class="sync-pane"></div></div></section>' : ''}
       <div class="set-foot"><button type="button" class="text-btn" data-set="reset">Back to the defaults</button></div>`;
+  }
+  // the perfect catch, for anyone who owns Heirloom gear: on or off, kept in the save (so on every device)
+  function fishingHTML() {
+    if (!heirOwned()) return '';
+    return `<section class="set-group set-fishing"><h3>Fishing</h3><div class="set-list">
+        ${row('snap', 'Perfect catch', 'With Heirloom gear, tap the instant a fish bites to snatch it straight out. Off, you reel in every fish; your gear keeps its other strengths. Saved with your progress.', sw('snap', !(save.snap && save.snap.off)))}
+      </div></section>`;
   }
   // Tidesong as an app (js/app.js): Install, or a word that this is it
   const APP_DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10.5M7.8 10.6 12 14.8l4.2-4.2"/><path d="M5 16.5v1.8A1.7 1.7 0 0 0 6.7 20h10.6a1.7 1.7 0 0 0 1.7-1.7v-1.8"/></svg>';
@@ -4612,7 +4631,7 @@
   // the switches and choices follow the settings in place (so each slides rather than redraws)
   function syncSettingsUI() {
     if ($('#m-settings').hidden) return;
-    const val = { gl: canGPU() && settings.gl, lite: settings.lite, motion: settings.motion === 'reduce', shake: settings.shake, sound: save.sound, reports: !Report.off };
+    const val = { gl: canGPU() && settings.gl, lite: settings.lite, motion: settings.motion === 'reduce', shake: settings.shake, sound: save.sound, reports: !Report.off, snap: !(save.snap && save.snap.off) };
     setBody.querySelectorAll('.switch').forEach(b => { if (b.dataset.set in val) b.setAttribute('aria-checked', String(!!val[b.dataset.set])); });
     setBody.querySelectorAll('.seg').forEach(g => {
       const opts = [...g.querySelectorAll('button')], cur = g.dataset.seg === 'haptics' && !Haptics.supported ? 'off' : String(settings[g.dataset.seg]);
@@ -4632,7 +4651,7 @@
       cur.querySelectorAll('.set-row small').forEach((x, i) => { const y = nu.querySelectorAll('.set-row small')[i]; if (y && x.textContent !== y.textContent) x.textContent = y.textContent; });
     } else if (cur && nu) cur.replaceWith(nu);
     else if (cur) cur.remove();
-    else if (nu) { const before = setBody.querySelectorAll('.set-group')[2]; if (before) before.before(nu); else setBody.prepend(nu); }
+    else if (nu) { const after = setBody.querySelector('.set-comfort'); if (after) after.after(nu); else setBody.prepend(nu); }
   }
   setBody.addEventListener('click', e => {
     const b = e.target.closest('[data-set]');
@@ -4642,6 +4661,16 @@
     if (k === 'sound') { toggleSound(); return; }
     if (k === 'app') { Sound.play('click'); App.install(b); return; }
     if (k === 'reports') { Report.off = !Report.off; Sound.play('click'); syncSettingsUI(); return; }
+    if (k === 'snap') {
+      // (kept in the save, not with this device's settings; the reminder has done its work once it is found)
+      const st = snapState();
+      st.off = st.off ? 0 : 1; st.told = 1; st.quiet = 0;
+      persist();
+      Sound.play('click');
+      syncSettingsUI();
+      hideSnapNag();
+      return;
+    }
     if (k === 'replog') {
       Sound.play('click');
       const txt = Report.text();
@@ -4727,7 +4756,7 @@
     if (nag.secs - nagSaved > 15) { nagSaved = nag.secs; saveNag(); }
     if ((nagTick -= rdt) > 0) return;
     nagTick = 1;
-    if (!nagEl.hidden || nag.secs < nag.next || save.total < 5 || document.querySelector('.badge-pop') || (anEl && !anEl.hidden)) return;
+    if (!nagEl.hidden || nag.secs < nag.next || save.total < 5 || document.querySelector('.badge-pop') || (anEl && !anEl.hidden) || !skEl.hidden) return;
     if (!['idle', 'waiting'].includes(G.phase) || G.pt < 2 || modalOpen() || wheel.open || Tank.isOpen || mapView.open || G.t < bondBusy) return;
     showNag();
   }
@@ -4796,7 +4825,7 @@
     anTick = 1;
     if (!anEl.hidden || anag.secs < anag.next || save.total < 10) return;
     // (nor over another card: the sign-in reminder, or a badge's moment)
-    if (!nagEl.hidden || now - nagShownAt < 180000 || document.querySelector('.badge-pop')) return;
+    if (!nagEl.hidden || !skEl.hidden || now - nagShownAt < 180000 || document.querySelector('.badge-pop')) return;
     if (!['idle', 'waiting'].includes(G.phase) || G.pt < 2 || modalOpen() || wheel.open || Tank.isOpen || mapView.open || G.t < bondBusy) return;
     showAppNag();
   }
@@ -4835,6 +4864,88 @@
   App.init({ toast, openModal, closeModal, play: (name, ...a) => Sound.play(name, ...a) });
   // (Settings follows: an install made, or a browser that has just offered one)
   App.onChange(() => { if (!$('#m-settings').hidden) { setBody.innerHTML = settingsHTML(); Sync.render(); } if (!App.invitable()) hideAppNag(); });
+
+  /* ================= The perfect catch is the player's to turn off =================
+     Not everyone takes to snatching fish out at the bite. A player with Heirloom gear on who lets a
+     dozen bites in a row go by without a try at it (a tap at the bite, in time or a moment late; see
+     snapTap) is told, once, by a card like the sign-in reminder's at a calm moment, that perfect catches
+     can be turned off in the Settings and back on any time: Open Settings goes straight to the switch,
+     and Keep them on lets it be. A card cut short by a bite before it could be read comes back at the
+     next calm moment (three times in a sitting at most). Kept in the save, so it is told once anywhere. */
+  const SNAP_NAG = { after: 12, calm: 1.2, read: 5000, tries: 3 };
+  const skEl = $('#snap-nag');
+  const SK_ICON = `<span class="sk-icon" aria-hidden="true"><svg viewBox="0 0 46 46">
+      <ellipse class="sk-water" cx="23" cy="29" rx="19" ry="6"/>
+      <ellipse class="sk-ring" cx="23" cy="29" rx="18" ry="9"/>
+      <path class="sk-stem" d="M23 21.5v-6"/>
+      <path class="sk-top" d="M16.6 28a6.4 6.4 0 0 1 12.8 0z"/>
+      <path class="sk-low" d="M16.6 28a6.4 6.4 0 0 0 12.8 0z"/>
+    </svg></span>`;
+  let skT = 0, skShownAt = 0, skCut = 0, skCalm = 0, skLast = 0, skTouched = false;
+  function snapNag() {
+    const now = performance.now(), rdt = skLast ? Math.min(1, (now - skLast) / 1000) : 0;
+    skLast = now;
+    if (!skEl.hidden && (['bite', 'reeling', 'landing'].includes(G.phase) || modalOpen() || wheel.open)) hideSnapNag(true);
+    const st = save.snap;
+    if (document.hidden || !st || st.told || st.off || (st.quiet | 0) < SNAP_NAG.after || skCut >= SNAP_NAG.tries || !snapOn() || !skEl.hidden) { skCalm = 0; return; }
+    // (a calm moment: between casts or waiting for a bite, a little after anything closed, no other card)
+    if (!['idle', 'waiting'].includes(G.phase) || modalOpen() || wheel.open || Tank.isOpen || mapView.open || G.t < bondBusy || splashing()
+      || !nagEl.hidden || !anEl.hidden || !$('#notify-nag').hidden || document.querySelector('.badge-pop')) { skCalm = 0; return; }
+    if ((skCalm += rdt) >= SNAP_NAG.calm) { skCalm = 0; showSnapNag(); }
+  }
+  function showSnapNag() {
+    skShownAt = performance.now(); skTouched = false;
+    skEl.innerHTML = `<div class="sn-head">${SK_ICON}<span><h3 id="sk-title">Rather reel in every fish?</h3><p>Perfect catches are up to you</p></span></div>
+      <p class="sn-body">With Heirloom gear, a tap the instant a fish bites snatches it straight out: handy for hurrying through Commons and Rares. If you’d rather fight every fish, you can turn perfect catches off in the Settings, and back on any time.</p>
+      <div class="sn-acts"><button type="button" class="primary-btn" data-sk="open">Open Settings</button><button type="button" class="text-btn" data-sk="later">Keep them on</button></div>
+      <i class="sn-timer" aria-hidden="true" style="--life:${NAG_LIFE}s"></i>`;
+    clearTimeout(skT);
+    skEl.hidden = false;
+    skEl.classList.remove('out', 'in');
+    void skEl.offsetWidth;
+    skEl.classList.add('in');
+    Sound.play('nudge', 'book');
+    if (UIFX.reduced()) skT = setTimeout(() => hideSnapNag(), NAG_LIFE * 1000);
+  }
+  // the reminder has been seen (kept in the save): it comes no more
+  function snapTold() {
+    const st = snapState();
+    if (st.told) return;
+    st.told = 1;
+    persistRaw();
+  }
+  // cut: hidden by the game (a bite, a menu) rather than by the player or its own time
+  function hideSnapNag(cut) {
+    if (skEl.hidden || skEl.classList.contains('out')) return;
+    // (cut short before it could be read, and not touched: it comes back at the next calm moment)
+    if (cut && !skTouched && performance.now() - skShownAt < SNAP_NAG.read && ++skCut < SNAP_NAG.tries) { /* again later */ } else snapTold();
+    clearTimeout(skT);
+    skEl.classList.remove('in');
+    skEl.classList.add('out');
+    skT = setTimeout(() => { skEl.hidden = true; skEl.classList.remove('out'); }, UIFX.reduced() ? 0 : 320);
+  }
+  skEl.addEventListener('pointerdown', () => { skTouched = true; });
+  skEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-sk]');
+    if (!b) return;
+    snapTold();
+    if (b.dataset.sk === 'later') { Sound.play('click'); hideSnapNag(); return; }
+    hideSnapNag();
+    openSettingsAt('snap', b);
+  });
+  skEl.addEventListener('animationend', e => { if (e.target.classList.contains('sn-timer') && !UIFX.reduced()) hideSnapNag(); });
+  // the Settings, opened at one row, which glows a moment to show where it is
+  function openSettingsAt(key, from) {
+    openSettings(from);
+    const r = setBody.querySelector(`[data-set="${key}"]`);
+    const at = r && r.closest('.set-row');
+    if (!at) return;
+    at.scrollIntoView({ block: 'nearest' });
+    const still = UIFX.reduced();
+    at.classList.add('spot');
+    if (still) at.classList.add('still');
+    setTimeout(() => at.classList.remove('spot', 'still'), still ? 3500 : 2800);
+  }
 
   // the leaderboards (js/board.js): your figures from the save, against every angler's
   Board.init({
@@ -5019,7 +5130,7 @@
   }
   // a calm moment for the invitation: nothing on the line, no other card, no catch or birth in front
   const notifyCalm = () => !splashing() && save.intro && !['bite', 'reeling', 'landing'].includes(G.phase)
-    && nagEl.hidden && anEl.hidden && !document.querySelector('.badge-pop') && !wheel.open
+    && nagEl.hidden && anEl.hidden && skEl.hidden && !document.querySelector('.badge-pop') && !wheel.open
     && [...openModals()].every(el => el.id === 'm-tank' || el.id === 'm-board')
     && !(lastPress && Date.now() - lastPress.at < 1200);
   Notify.init({
