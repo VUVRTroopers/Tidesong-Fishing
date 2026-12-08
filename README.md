@@ -1303,7 +1303,7 @@ beside it, one after another when there are several.
 is ready: 61 badges from your adventures so far"). Credit comes from everything the save already shows:
 catches, species, sales, pearls, gear, tanks, levels, today's mates and best friends, and treasures
 opened. Waters fished are worked out from species that live in only one water. Things an old save never
-recorded (fish lost, meals served, streaks, trophy sizes, days played) start counting from then.
+recorded (fish lost, meals served, streaks, trophy and tiddler sizes, days played) start counting from then.
 
 <details>
 <summary>Every badge (spoilers, except the secrets)</summary>
@@ -1355,6 +1355,8 @@ recorded (fish lost, meals served, streaks, trophy sizes, days played) start cou
 | By a Whisker | Silver | Land a fish when the reel was a hair from letting it go. |
 | Trophy Catch | Silver | Land a fish at the very top of its size range. |
 | Trophy Wall | Gold | Land 25 trophy-sized fish. |
+| Tiddler | Bronze | Land a fish at the very bottom of its size range (as rare as a trophy). |
+| Small Fry Society | Silver | Land 25 of the tiniest fish. |
 | On a Roll | Silver | Land 10 fish in a row without one getting away. |
 | Steady as a Rock | Gold | Land 50 fish in a row without one getting away. |
 | Unbreakable | Pearl | Land 200 fish in a row without one getting away. |

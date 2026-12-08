@@ -66,6 +66,7 @@ const Badges = (() => {
     bolt: P('M13.6 2.5L5 13.4h6.1l-1.6 8.1 8.6-11.1H12z'),
     hourglass: P('M6.5 4h11M6.5 20h11') + P('M8 4c0 4 4 5 4 8s-4 4-4 8M16 4c0 4-4 5-4 8s4 4 4 8') + P('M10 17.5h4'),
     trophy: P('M8 4.5h8v5a4 4 0 0 1-8 0z') + P('M8 6.5H5.5a2.6 2.6 0 0 0 2.9 3.4M16 6.5h2.5a2.6 2.6 0 0 1-2.9 3.4') + P('M12 13.5v3M9.5 16.5h5v3h-5z'),
+    tiny: '<circle cx="10" cy="10" r="6.5"/>' + P('M14.8 14.8l5.7 5.7') + P('M5.4 10c1.8-2.4 4.4-2.9 6.6-1.4l2-1.5v5.8l-2-1.5c-2.2 1.5-4.8 1-6.6-1.4z'),
     flame: P('M12 20.5c-3.6 0-6-2.4-6-5.6 0-3.6 3-5.3 3.4-9.4 2.4 1.6 3.4 3.6 3.2 5.6 1-.6 1.6-1.8 1.8-3 1.8 1.6 3.6 4 3.6 6.8 0 3.2-2.4 5.6-6 5.6z') + P('M12 20.5c-1.5 0-2.5-1-2.5-2.3 0-1.6 1.4-2.5 2.5-4.2 1.1 1.7 2.5 2.6 2.5 4.2 0 1.3-1 2.3-2.5 2.3z'),
     book: P('M5 4.5h10.5A3.5 3.5 0 0 1 19 8v12H8.5A3.5 3.5 0 0 1 5 16.5z') + P('M5 16.5A3.5 3.5 0 0 1 8.5 13H19') + P('M9 8.5c1.6-1.6 3.6-1.6 5 0-1.4 1.6-3.4 1.6-5 0z'),
     compass: '<circle cx="12" cy="12" r="8.5"/>' + P('M15.5 8.5l-2 5-5 2 2-5z') + P('M12 3.5V5M12 19v1.5M3.5 12H5M19 12h1.5'),
@@ -141,6 +142,8 @@ const Badges = (() => {
   for (const t of Gear.THEMES) THEME[t.id] = { name: t.name, n: 0, cost: 0 };
   for (const k of KINDS) for (const g of Gear.CATALOG[k]) if (THEME[g.theme]) { THEME[g.theme].n++; THEME[g.theme].cost += g.price || 0; }
   const NSPECIES = SPECIES_ORDER.length, NTANKS = TANKS.length;
+  // the tiniest fish: a size gene this low comes up as often as a trophy's (about 1 catch in 53; data.js rollFish)
+  const TINY = 0.0018;
   const MEAL_NOTE = 'Fed fish stay full for 15 minutes, so a tank counts one meal at a time. Every tank you feed counts.';
 
   // ---- First Casts: the first day ----
@@ -166,6 +169,9 @@ const Badges = (() => {
   add('line', 'Feats', 2, 'hourglass', 'whisker', 'By a Whisker', 'Land a fish when the reel was a hair from letting it go.', 'whisker');
   add('line', 'Feats', 2, 'trophy', 'trophy-1', 'Trophy Catch', 'Land a fish at the very top of its size range.', 'trophies', 1, { ser: 'trophy' });
   add('line', 'Feats', 3, 'trophy', 'trophy-25', 'Trophy Wall', 'Land 25 trophy-sized fish.', 'trophies', 25, { ser: 'trophy', n: 25 });
+  // (as rare as a trophy: fish run small, so the very bottom is a far thinner slice of sizes than the top)
+  add('line', 'Feats', 1, 'tiny', 'tiny-1', 'Tiddler', 'Land a fish at the very bottom of its size range.', 'tinies', 1, { ser: 'tiny' });
+  add('line', 'Feats', 2, 'tiny', 'tiny-25', 'Small Fry Society', 'Land 25 of the tiniest fish.', 'tinies', 25, { ser: 'tiny', n: 25 });
   ladder('line', 'Feats', 'streak', 'flame', 'best', [[10, 2, 'On a Roll'], [50, 3, 'Steady as a Rock'], [200, 4, 'Unbreakable']],
     n => `Land ${n} fish in a row without one getting away.`);
   add('line', 'Feats', 4, 'target', 'flawless-legend', 'Untouchable', 'Land a Legendary or Extreme fish without it ever slipping out of your band.', 'flawlessLegend', 1, { face: 'legendary' });
@@ -449,6 +455,7 @@ const Badges = (() => {
         if (!v.slip) { inc('flawless'); if (tier >= 3) inc('flawlessLegend'); }
         if (v.whisker) k.whisker = 1;
         if (v.size >= 0.97) inc('trophies');
+        if (v.size <= TINY) inc('tinies');
         const now = new Date(), day = now.toDateString(), h = now.getHours();
         if (c.lastDay !== day) { c.lastDay = day; inc('days'); }
         if (h < 4) k.night = 1;
