@@ -131,6 +131,11 @@
       r.v = 0;
       if (carries(r.g.a) && rnd() < SHIMMER.tell) r.tell = 1;
     }
+    // shimmering Commons, Rares and Epics now sell for more (SHIMMER.mult): one kept, or waiting in the
+    // nursery, takes its new price (never less than it had)
+    const reprice = r => { if (r && r.v > 0 && SPECIES[r.id] && Number.isFinite(r.kg) && Number.isFinite(r.cm)) r.value = Math.max(r.value || 0, fishValue(r.id, r.kg, r.cm, r.v)); };
+    for (const r of s.net) reprice(r);
+    if (Array.isArray(s.tank.nursery)) for (const k of s.tank.nursery) reprice(k);
     s.fullWarned = Math.max(0, s.fullWarned | 0);
     // (a save from before the map showed waters opening has seen every water it has open)
     if (!Array.isArray(s.mapSeen)) s.mapSeen = LOCATIONS.filter(l => levelFromXp(s.xp).level >= l.level).map(l => l.id);

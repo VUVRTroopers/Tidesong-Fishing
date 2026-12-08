@@ -541,11 +541,20 @@ const SHIMMER = {
   q: { common: 0.07, rare: 0.055, epic: 0.045, legendary: 0.035, extreme: 0.03 },
   // which form a shimmer allele is, for kinds with one, two or three forms
   w: [[1], [0.65, 0.35], [0.55, 0.3, 0.15]],
-  // what a shimmering fish is worth, as a multiple of an ordinary one, by form
-  mult: { common: [1, 6], rare: [1, 5], epic: [1, 4, 5], legendary: [1, 3, 3.6, 4.5], extreme: [1, 3, 3.6, 4.5] },
+  // what a shimmering fish is worth, as a multiple of an ordinary one, by form. A shimmering Common or Rare
+  // sells for more than an ordinary fish one rarity up (it is rarer than one), an Epic nearly what an
+  // ordinary Legendary does; Legendary
+  // and Extreme stay lower, as a shimmering pair of those already breeds young worth far more than the
+  // Moonlily (raising them would make breeding them a money press)
+  mult: { common: [1, 15], rare: [1, 10], epic: [1, 6, 8], legendary: [1, 3, 3.6, 4.5], extreme: [1, 3, 3.6, 4.5] },
+  // the Moonpearls a shimmering fish makes in a tank, as a multiple of an ordinary one's, by form
+  // (on top of what its higher price adds: js/tank.js)
+  pearls: [1, 1.5, 1.65, 1.8],
   tell: 0.5, mutate: 0.005, wildDamp: 0.25,
 };
 const formsOf = id => SHIMMER.forms[(SPECIES[id] || {}).rarity] || 1;
+/* How many more Moonpearls a fish makes for its shimmer form v. */
+const shimmerPearls = (id, v) => (v > 0 ? SHIMMER.pearls[Math.min(v, formsOf(id))] || SHIMMER.pearls[1] : 1);
 /* The form a fish shows: 0 ordinary, else its shimmer form. */
 const shimmerOf = a => (a && a[0] && a[1] ? Math.min(a[0], a[1]) : 0);
 const carries = a => !!(a && (a[0] || a[1]));

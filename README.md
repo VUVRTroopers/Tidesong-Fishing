@@ -824,8 +824,9 @@ The game explains almost none of what follows; players find it by watching and t
   become **mates 💕** for life.
 - **Moonpearls.** Every kept fish slowly makes pearls, a little more the more it is worth: its base
   rate is 3.8 x its sale price to the power 0.12 an hour, about 5 for a Common, 6 for a Rare, 7 for an
-  Epic, 9 for a Legendary and 10 for an Extreme (a big one of its kind a little more), and how happy it
-  is scales that up or down:
+  Epic, 9 for a Legendary and 10 for an Extreme (a big one of its kind a little more; a shimmering one
+  about twice that for a Common, Rare or Epic and about 1.75 times for a Legendary or Extreme, from its
+  shimmer bonus and its higher price), and how happy it is scales that up or down:
   - **Food.** A fish fed just now makes 1.2 times as much, and that slowly falls to 0.6 over the next
     ten hours, so a feed or two a day keeps a tank well fed.
   - **Friends.** Each friend in the same tank adds a tenth, and each best friend three twentieths,
@@ -1018,8 +1019,11 @@ pieces a grand tank full of fish, where the first of them pays back in about a w
 Every species has a **shimmer form**: the same fish in brilliant colours, with a glitter that catches
 the light. Commons and Rares have one, Epics two, and Legendary and Extreme fish three (the last of
 them, Prismatic, a rainbow sheen). The Red-Headed Mermaid has her own: Pearl, Abyssal and Prismatic
-tails. A shimmering fish is worth several times as much (×6 for a common, ×5 rare, ×4 or ×5 epic,
-×3 to ×4.5 legendary and extreme), and its catch card says so with a rainbow pill and a card edged in
+tails. A shimmering fish is worth many times as much (×15 for a common, ×10 rare, ×6 or ×8 epic,
+×3 to ×4.5 legendary and extreme: a shimmering Common or Rare sells for more than an ordinary fish
+one rarity up, an Epic nearly what an ordinary Legendary does, and Legendary and Extreme stay lower because a shimmering pair of
+those already breeds young worth far more than their Moonlily), makes half as much again in Moonpearls
+in a tank (×1.5, ×1.65 for a second form, ×1.8 for a third, on top of what its price adds), and its catch card says so with a rainbow pill and a card edged in
 moving light. Shimmering fish are starred when kept, so "Sell all unstarred" leaves them alone. The
 journal shows every form you have found, and keeps the rest a secret.
 
@@ -2174,6 +2178,7 @@ Most balance lives in `js/data.js`:
 | Band feel | `BAND_PHYS`: acceleration while holding, sink speed, drag |
 | The ring | `REEL_START` (starting fill), `REEL_ESCAPE` (the red mark), `REEL_GRACE` |
 | Fish prices | `VALUE` (base price per rarity) and each species' `worth`, `kg` and `cm` ranges |
+| Shimmer | `SHIMMER`: how many fish carry it (`q`), what a shimmering fish is worth (`mult`) and the Moonpearls it makes in a tank (`pearls`), by form |
 | Bait | `BAITS`: pack size, price, odds boost per rarity, bite speed-up |
 | Aquarium sizes and prices | `TANKS` |
 | Tiring line in stalled fights | `REEL_STRAIN`: grace before it can start, seconds without a new high, seconds per extra 100% drain |

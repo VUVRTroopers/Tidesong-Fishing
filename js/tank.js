@@ -262,7 +262,8 @@ const Tank = (() => {
      and a couple of rares pays its way from the first day (about 50 an hour: a pack of Glow Worms every
      hour and a half, a Tier I upgrade or a trinket in an afternoon or overnight), while a legendary or
      extreme catch is worth more sold than kept for a few days (it takes about 3 and 12 days of a happy
-     fish's pearls to match its price). Bigger fish of a kind make a little more.
+     fish's pearls to match its price). Bigger fish of a kind make a little more, and a shimmering one half as
+     much again or more (SHIMMER.pearls in js/data.js: x1.5, x1.65 for a second form, x1.8 for a third).
      Tuned in a simulation of 30-day careers (fishing, keeping or selling, buying gear, tanks and
      decorations, checking in a few times a day, fish fed, making friends and pairing up hour by hour):
      a player who fishes an hour a day and keeps their fish happy now earns about 40% of their pearls
@@ -274,7 +275,7 @@ const Tank = (() => {
      of what that tank's fish make when well fed (a whole night in the bowl, less in the grander, busier
      tanks, which want tending more often); when it is full its fish stop until you gather it. */
   const PEARL_K = 3.8, PEARL_EXP = 0.12;
-  const baseYield = rec => PEARL_K * Math.pow(Math.max(1, rec.value || VALUE[rarityOf(rec)] || 1), PEARL_EXP);
+  const baseYield = rec => PEARL_K * Math.pow(Math.max(1, rec.value || VALUE[rarityOf(rec)] || 1), PEARL_EXP) * shimmerPearls(rec.id, rec.v);
   const DROP = { common: 2.5, rare: 3, epic: 3.5, legendary: 4.5, extreme: 5.5 };
   const BED_HOURS = [10, 9, 7.5, 6.5, 5.5, 5], MAX_LYING = 60;
   /* How content a fish is, as a multiplier on its pearls:
