@@ -104,16 +104,18 @@ const Market = (() => {
     });
   }
   // a thing in a list: its picture, name, what it is, and what it is worth
-  // (a particular fish asked for is one of yours, or one of theirs, by which side you are on)
-  function row(it, extra = '', cls = '', whose = 'Their') {
-    const D = Trade.describe(it), est = it.k === 'fs' && !it.u;
-    return `<li class="mk-row k-${it.k}${D.rarity ? ` r-${D.rarity}` : ''}${D.scuffed ? ' scuffed' : ''} ${cls}">${art(it)}<span class="mk-row-main"><b>${esc(D.name)}${D.shimmer ? `<em class="tag shiny">✨ ${esc(D.shimmer)}</em>` : ''}${D.scuffed ? '<em class="tag scuffed">Scuffed</em>' : ''}</b><small>${D.one ? `${whose} fish · ` : ''}${esc(D.sub)}</small></span><span class="mk-val">${est ? '<i>≈</i>' : ''}${pearls(Trade.worth(it))}</span>${extra}</li>`;
+  // (a particular fish asked for is one of yours, or one of theirs, by which side you are on; a piece of
+  // gear coming to you that you have already is worth half to you, as Moonpearls: Trade.worthIn)
+  function row(it, extra = '', cls = '', whose = 'Their', inc = false) {
+    const D = Trade.describe(it), est = it.k === 'fs' && !it.u, dup = inc && Trade.dupe(it);
+    const val = dup ? `<s class="was">${fmt(Trade.worth(it))}</s>${pearls(Trade.worthIn(it))}` : `${est ? '<i>≈</i>' : ''}${pearls(Trade.worth(it))}`;
+    return `<li class="mk-row k-${it.k}${D.rarity ? ` r-${D.rarity}` : ''}${D.scuffed ? ' scuffed' : ''}${dup ? ' dup' : ''} ${cls}">${art(it)}<span class="mk-row-main"><b>${esc(D.name)}${D.shimmer ? `<em class="tag shiny">✨ ${esc(D.shimmer)}</em>` : ''}${D.scuffed ? '<em class="tag scuffed">Scuffed</em>' : ''}${dup ? '<em class="tag dup">You have one</em>' : ''}</b><small>${D.one ? `${whose} fish · ` : ''}${esc(D.sub)}${dup ? ' · half its worth comes instead' : ''}</small></span><span class="mk-val">${val}</span>${extra}</li>`;
   }
   // the same, small, for a card in a list
-  function chip(it) {
-    const D = Trade.describe(it);
+  function chip(it, inc) {
+    const D = Trade.describe(it), dup = inc === true && Trade.dupe(it);
     const name = it.k === 'p' ? fmt(it.n) : it.k === 'fs' && D.any ? D.name.replace(/^Any /, 'Any ') : D.name;
-    return `<li class="mk-chip k-${it.k}${D.rarity ? ` r-${D.rarity}` : ''}${D.scuffed ? ' scuffed' : ''}">${art(it, 'sm')}<span>${esc(name)}</span>${D.shimmer ? '<em aria-label="shimmering">✨</em>' : ''}${D.scuffed ? '<em class="scuff" aria-label="scuffed">Scuffed</em>' : ''}</li>`;
+    return `<li class="mk-chip k-${it.k}${D.rarity ? ` r-${D.rarity}` : ''}${D.scuffed ? ' scuffed' : ''}">${art(it, 'sm')}<span>${esc(name)}</span>${D.shimmer ? '<em aria-label="shimmering">✨</em>' : ''}${D.scuffed ? '<em class="scuff" aria-label="scuffed">Scuffed</em>' : ''}${dup ? '<em class="dup" aria-label="you have one: half its worth comes instead">Half</em>' : ''}</li>`;
   }
   // who comes out ahead, and by how much: get is what you'd have, give what you'd hand over
   function scale(get, give, est, mine) {
@@ -150,7 +152,7 @@ const Market = (() => {
   const sides = d => (relation(d) === 'mine' ? { get: d.want, give: d.give } : { get: d.give, give: d.want });
 
   function card(d) {
-    const rel = relation(d), S = sides(d), get = Trade.total(S.get), give = Trade.total(S.give);
+    const rel = relation(d), S = sides(d), get = Trade.totalIn(S.get), give = Trade.total(S.give);
     const est = Trade.rough(d.want), counter = rel === 'tome' && Trade.counterOf(d);
     const tag = rel === 'mine' ? '<span class="mk-tag mine">Yours</span>' : counter ? '<span class="mk-tag counter">Counter-offer</span>' : rel === 'tome' ? `<span class="mk-tag tome">${d.want.length ? 'For you' : 'A gift'}</span>` : isFriend(d.f) ? '<span class="mk-tag friend">Friend</span>' : '';
     const fresh = rel === 'tome' && !Trade.seen(d);
@@ -159,9 +161,9 @@ const Market = (() => {
     return `<li><article class="mk-card ${rel}${fresh ? ' fresh' : ''}" data-mk="open" data-id="${esc(d.id)}" tabindex="0" role="button" aria-label="${esc(`${rel === 'mine' ? 'Your offer' : `Offer from ${d.fn}`}: gives ${Trade.words(d.give)}, ${d.want.length ? `wants ${Trade.words(d.want)}` : 'asks nothing'}`)}">
       <header class="mk-head">${avOf(rel === 'mine' ? Avatars.mine() : d.fa, d.fn)}<span class="mk-who"><b>${esc(rel === 'mine' ? 'Your offer' : d.fn)}</b><small>${whoLine} · ${status}</small></span>${tag}</header>
       <div class="mk-swap">
-        <div class="mk-side give"><span class="mk-lbl">${rel === 'mine' ? 'You give' : 'They give'}<b>${pearls(Trade.total(d.give))}</b></span><ul class="mk-chips">${d.give.map(chip).join('')}</ul></div>
+        <div class="mk-side give"><span class="mk-lbl">${rel === 'mine' ? 'You give' : 'They give'}<b>${pearls(Trade.total(d.give))}</b></span><ul class="mk-chips">${d.give.map(it => chip(it, rel !== 'mine')).join('')}</ul></div>
         <span class="mk-arrow">${ICO.swap}</span>
-        <div class="mk-side want"><span class="mk-lbl">${rel === 'mine' ? 'You ask for' : 'They want'}<b>${est ? '≈ ' : ''}${pearls(Trade.total(d.want))}</b></span>${d.want.length ? `<ul class="mk-chips">${d.want.map(chip).join('')}</ul>` : '<p class="mk-none">Nothing: a gift</p>'}</div>
+        <div class="mk-side want"><span class="mk-lbl">${rel === 'mine' ? 'You ask for' : 'They want'}<b>${est ? '≈ ' : ''}${pearls(Trade.total(d.want))}</b></span>${d.want.length ? `<ul class="mk-chips">${d.want.map(it => chip(it, rel === 'mine')).join('')}</ul>` : '<p class="mk-none">Nothing: a gift</p>'}</div>
       </div>
       <footer class="mk-foot">${d.note ? `<q class="mk-note-q">${esc(d.note)}</q>` : '<span></span>'}${deal(get, give, est)}</footer>
     </article></li>`;
@@ -196,8 +198,8 @@ const Market = (() => {
       if (words.length) { const h = hay(d); if (!words.every(w => h.includes(w))) return false; }
       return true;
     });
-    const get = d => Trade.total(d.give), want = d => (d.f === me() ? 0 : Trade.total(d.want));
-    const by = { new: (a, b) => b.c - a.c, ending: (a, b) => Trade.ends(a) - Trade.ends(b), value: (a, b) => get(b) - get(a), deal: (a, b) => (get(b) - want(b)) - (get(a) - want(a)) };
+    const get = d => Trade.total(d.give), want = d => (d.f === me() ? 0 : Trade.total(d.want)), gain = d => (d.f === me() ? Trade.total(d.give) : Trade.totalIn(d.give));
+    const by = { new: (a, b) => b.c - a.c, ending: (a, b) => Trade.ends(a) - Trade.ends(b), value: (a, b) => get(b) - get(a), deal: (a, b) => (gain(b) - want(b)) - (gain(a) - want(a)) };
     return list.sort(by[filt.sort] || by.new);
   }
 
@@ -319,7 +321,7 @@ const Market = (() => {
     const back = `<button type="button" class="mk-back" data-mk="back">${ICO.back}${from === 'inbox' ? 'For you' : from === 'mine' ? 'Your offers' : from === 'history' ? 'History' : 'The board'}</button>`;
     if (!d) return `${back}<p class="fr-empty">This offer is no longer here: it may have been accepted or taken down.</p>`;
     if (flash && flash.done) return `${back}${doneView(flash)}`;
-    const rel = relation(d), S = sides(d), get = Trade.total(S.get), give = Trade.total(S.give), est = Trade.rough(d.want);
+    const rel = relation(d), S = sides(d), get = Trade.totalIn(S.get), give = Trade.total(S.give), est = Trade.rough(d.want);
     const counter = rel === 'tome' && Trade.counterOf(d);
     const live = rel === 'mine' ? (d.st === 'open' && !d.posting) : (d.st === 'open' && !Trade.expired(d));
     const status = rel === 'mine' ? mineStatus(d) : d.st !== 'open' ? 'no longer open' : left(Trade.ends(d) - Date.now());
@@ -328,7 +330,7 @@ const Market = (() => {
     let giveRows;
     if (rel === 'mine') giveRows = d.give.map(it => row(it)).join('');
     else giveRows = d.want.map((w, i) => (w.k === 'fs' ? fishChoice(w, i) : row(w))).join('');
-    const getRows = (rel === 'mine' ? d.want : d.give).map(it => row(it)).join('');
+    const getRows = (rel === 'mine' ? d.want : d.give).map(it => row(it, '', '', 'Their', true)).join('');
     let acts = '', warn = '';
     if (rel === 'mine') {
       if (live) acts = `<button type="button" class="secondary-btn" data-mk="edit">${ICO.edit}Change it</button><button type="button" class="secondary-btn" data-mk="renew">${ICO.clock}Renew time</button><button type="button" class="${armed === 'down' ? 'secondary-btn armed' : 'text-btn'}" data-mk="down">${armed === 'down' ? 'Take it down? Tap again' : 'Take it down'}</button>`;
@@ -674,7 +676,7 @@ const Market = (() => {
         const d = curDoc, r = await Trade.accept(d, picks);
         working = false;
         if (r.ok) {
-          flash = { done: 1, got: d.give, who: d.fn, notes: r.notes, gift: !d.want.length, fish: d.give.some(it => it.k === 'f') };
+          flash = { done: 1, got: r.got && r.got.length ? r.got : d.give, who: d.fn, notes: r.notes, gift: !d.want.length, fish: d.give.some(it => it.k === 'f') };
           render();
         } else {
           flash = { err: WHY[r.why] || 'That didn’t work.' };

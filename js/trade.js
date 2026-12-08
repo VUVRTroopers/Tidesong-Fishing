@@ -110,6 +110,12 @@ const Trade = (() => {
     return 0;
   }
   const total = xs => (xs || []).reduce((a, it) => a + worth(it), 0);
+  // what a thing is worth arriving here: a piece of gear you have already comes as Moonpearls, half its worth
+  // (so gear can't be turned back into its full price by passing it to someone who has one)
+  const DUP = 0.5;
+  const dupe = it => !!it && it.k === 'g' && ownsGear(it.s, it.id);
+  const worthIn = it => (dupe(it) ? Math.floor(worth(it) * DUP) : worth(it));
+  const totalIn = xs => (xs || []).reduce((a, it) => a + worthIn(it), 0);
   // (a fish described, not named, is an estimate)
   const rough = xs => (xs || []).some(it => it.k === 'fs' && !it.u);
   const weight = kg => (kg < 1 ? `${Math.max(1, Math.round(kg * 1000))} g` : `${kg < 10 ? kg.toFixed(2) : kg.toFixed(1)} kg`);
@@ -264,28 +270,35 @@ const Trade = (() => {
       }
     }
   }
-  // things from another angler arriving: a piece of gear you have already brings its worth instead (its
-  // price, less a repair if it came scuffed); a scuffed one stays scuffed until you repair it
+  // things from another angler arriving: a piece of gear you have already brings half its worth instead (its
+  // price, less a repair if it came scuffed, halved: DUP); a scuffed one stays scuffed until you repair it.
+  // Says what came (got: such a piece as its Moonpearls) and anything worth a word (notes)
   function receive(xs, from) {
-    const s = S(), notes = [];
-    for (const it of xs) switch (it.k) {
-      case 'p': s.pearls = (s.pearls || 0) + it.n; break;
-      case 'b': if (BAITS[it.id]) { s.bait[it.id] = (s.bait[it.id] || 0) + it.n; if (!s.equip.bait) s.equip.bait = it.id; } break;
-      case 'l': s.moonlilies = (s.moonlilies || 0) + it.n; break;
-      case 'g': {
-        const g = gearOf(it.s, it.id);
-        if (!g) break;
-        if (ownsGear(it.s, it.id)) { s.pearls = (s.pearls || 0) + worth(it); notes.push(`You had ${g.name} already, so its worth came instead.`); break; }
-        s.owned[it.s].push(it.id);
-        if (it.sc && Gear.wears(g)) { Gear.setScuffed(s, it.s, it.id, true); notes.push(`${g.name} came scuffed: repair it at the Market.`); }
-        const slot = Gear.SLOT[it.s], cur = gearOf(it.s, s.equip[slot]);
-        if ((!cur || g.tier > cur.tier) && (!g.level || level() >= g.level)) s.equip[slot] = it.id;
-        break;
+    const s = S(), notes = [], got = [];
+    let back = 0;
+    for (const it of xs) {
+      let kept = true;
+      switch (it.k) {
+        case 'p': s.pearls = (s.pearls || 0) + it.n; break;
+        case 'b': if (BAITS[it.id]) { s.bait[it.id] = (s.bait[it.id] || 0) + it.n; if (!s.equip.bait) s.equip.bait = it.id; } break;
+        case 'l': s.moonlilies = (s.moonlilies || 0) + it.n; break;
+        case 'g': {
+          const g = gearOf(it.s, it.id);
+          if (!g) break;
+          if (ownsGear(it.s, it.id)) { const n = worthIn(it); s.pearls = (s.pearls || 0) + n; back += n; kept = false; notes.push(`You had ${g.name} already, so half its worth came instead.`); break; }
+          s.owned[it.s].push(it.id);
+          if (it.sc && Gear.wears(g)) { Gear.setScuffed(s, it.s, it.id, true); notes.push(`${g.name} came scuffed: repair it at the Market.`); }
+          const slot = Gear.SLOT[it.s], cur = gearOf(it.s, s.equip[slot]);
+          if ((!cur || g.tier > cur.tier) && (!g.level || level() >= g.level)) s.equip[slot] = it.id;
+          break;
+        }
+        case 'd': if (Deco.DEF[it.id]) for (let k = 0; k < it.n; k++) Tank.addDecor(it.id); break;
+        case 'f': if (SPECIES[it.i]) Tank.admitFish(newRec(it, from)); break;
       }
-      case 'd': if (Deco.DEF[it.id]) for (let k = 0; k < it.n; k++) Tank.addDecor(it.id); break;
-      case 'f': if (SPECIES[it.i]) Tank.admitFish(newRec(it, from)); break;
+      if (kept) got.push(it);
     }
-    return notes;
+    if (back) { const i = got.findIndex(x => x.k === 'p'); if (i >= 0) got[i] = { k: 'p', n: got[i].n + back }; else got.push({ k: 'p', n: back }); }
+    return { notes, got };
   }
   // a fish of yours that fits one asked for
   function fits(spec, r) {
@@ -548,13 +561,13 @@ const Trade = (() => {
       payBack(d.id); save();
       return { ok: false, why: !r.doc ? 'gone' : r.doc.st !== 'open' ? 'taken' : r.doc.ver !== d.ver ? 'changed' : 'gone', doc: r.doc };
     }
-    const notes = gotIt(d.id);
+    const { notes, got } = gotIt(d.id);
     save();
     api.play('mates');
     if (api.note) api.note('trade', { n: 1 });
     poke(d.f);
     finishTake(d.id);
-    return { ok: true, notes };
+    return { ok: true, notes, got };
   }
   // what you paid, back (the offer wasn't yours after all)
   function payBack(id) {
@@ -566,12 +579,12 @@ const Trade = (() => {
   // what it gives is yours
   function gotIt(id) {
     const T = st(), p = T.pend[id];
-    if (!p || p.st !== 'try') return [];
-    const notes = receive(p.give, p.fn);
+    if (!p || p.st !== 'try') return { notes: [], got: [] };
+    const r = receive(p.give, p.fn);
     p.st = 'got';
     T.done[`${id}:${p.n}`] = Date.now();
     logIt({ kind: 'bought', id, n: p.n, who: p.fn, av: p.fa, gave: p.pay, got: p.give, new: 0 });
-    return notes;
+    return r;
   }
   async function finishTake(id) {
     const T = st(), p = T.pend[id];
@@ -603,13 +616,13 @@ const Trade = (() => {
     const T = st(), m = T.mine[id];
     if (!m) return;
     if (m.ed) { if (d.ver === m.ed.ver) doEdit(id); else undoEdit(id); }
-    const notes = receive(d.pay || [], d.bn);
+    const { notes, got } = receive(d.pay || [], d.bn);
     delete T.mine[id];
     T.done[key(d)] = Date.now();
     T.fin[id] = d.n;
     logIt({ kind: 'sold', id, n: d.n, who: d.bn, av: d.ba || '', gave: m.give, got: d.pay || [] });
     if (api.note) api.note('trade', { n: 1, sold: 1 });
-    told.push({ kind: 'sold', who: d.bn, got: d.pay || [], notes });
+    told.push({ kind: 'sold', who: d.bn, got, notes });
   }
   // an offer of yours this save never knew of (made on another device, on a save since replaced)
   async function adopt(d) {
@@ -864,7 +877,7 @@ const Trade = (() => {
   return {
     init, SLOTS, MAX, DAYS, NOTE_MAX,
     // what things are and are worth
-    worth, total, rough, describe, words, weight, formName, estimate, sane,
+    worth, total, worthIn, totalIn, dupe, DUP, rough, describe, words, weight, formName, estimate, sane,
     // your things
     stock, lack, fits, choices, fishItem, getSaveFish, room, level, ownsGear, gearOf, decoCount,
     // offers

@@ -1889,8 +1889,10 @@ decorations with each other. It has four lists, **Board** (offers open to everyo
   comes back (each fish just as it was, gear back on the rod if it was there). Accepting pays at once
   and what the offer gives is yours at once; its maker is paid as soon as their game next looks
   (straight away, if it is open). Two anglers can never both take one offer: the second is told
-  someone accepted it first, and keeps everything. A piece of gear you already own brings its worth
-  instead.
+  someone accepted it first, and keeps everything. A piece of gear you already own brings half its
+  worth in Moonpearls instead; an offer marks it **You have one** and counts it at half before you
+  accept. (Passing gear to someone who has it can't turn it back into its full price, which the
+  Market never pays.)
 - **Scuffed gear goes as it is.** It is marked **Scuffed** wherever it appears and is worth its price
   less the cost of repairing it. It arrives scuffed, and comes back scuffed if the offer doesn't go
   through. An offer that asks for a piece as new can't be paid with a scuffed one until it has been
