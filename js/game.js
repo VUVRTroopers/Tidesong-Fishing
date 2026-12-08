@@ -144,6 +144,9 @@
     const reprice = r => { if (r && r.v > 0 && SPECIES[r.id] && Number.isFinite(r.kg) && Number.isFinite(r.cm)) r.value = Math.max(r.value || 0, fishValue(r.id, r.kg, r.cm, r.v)); };
     for (const r of s.net) reprice(r);
     if (Array.isArray(s.tank.nursery)) for (const k of s.tank.nursery) reprice(k);
+    // (and fish waiting at the Lodge for room, js/tank.js: only real fish)
+    if (s.tank.wait !== undefined) s.tank.wait = Array.isArray(s.tank.wait) ? s.tank.wait.filter(r => r && SPECIES[r.id] && Number.isFinite(r.uid)) : [];
+    for (const r of s.tank.wait || []) reprice(r);
     s.fullWarned = Math.max(0, s.fullWarned | 0);
     // (a save from before the map showed waters opening has seen every water it has open)
     if (!Array.isArray(s.mapSeen)) s.mapSeen = LOCATIONS.filter(l => levelFromXp(s.xp).level >= l.level).map(l => l.id);
@@ -180,6 +183,13 @@
   const isUnlocked = loc => lvl().level >= loc.level;
   const xpToReach = level => { let s = 0; for (let i = 1; i < level; i++) s += xpForLevel(i); return s; };
   const netCap = () => tanksRoom(save.netTier);
+  /* The tanks' places in use: every fish in them, and the places kept for fish in your Marketplace offers
+     (js/trade.js: held), which a new catch or a young one can't take. A fish that comes back from an
+     offer finds its place waiting; one that still finds no room waits at the Lodge (js/tank.js). */
+  const heldForOffers = () => (typeof Trade !== 'undefined' && Trade.held ? Trade.held() : 0);
+  const netUsed = () => save.net.length + heldForOffers();
+  // "…full (30 of 30, 2 kept for your Marketplace offers)" and the like
+  const keptWords = h => `${h} ${h === 1 ? 'place' : 'places'} kept for your Marketplace offers`;
   const activeBait = () => (save.equip.bait && save.bait[save.equip.bait] > 0 ? save.equip.bait : null);
   /* What the equipped gear does for the fight, from each piece's tier: the rod widens the band, the line
      slows the drain, the bobber speeds the fill (a scuffed piece a little less: Gear.WEAR). heir marks slots
@@ -440,9 +450,9 @@
     // only at a new ceiling: after a new tank is bought and filled, or the tanks are emptied to three
     // quarters and filled again. A player who keeps fishing at the ceiling, selling one to keep one,
     // knows already.
-    const cap = netCap();
-    if (save.net.length <= cap * 0.75) save.fullWarned = 0;
-    else if (save.net.length >= cap && save.fullWarned !== cap) {
+    const cap = netCap(), used = netUsed();
+    if (used <= cap * 0.75) save.fullWarned = 0;
+    else if (used >= cap && save.fullWarned !== cap) {
       save.fullWarned = cap; persist();
       toast(`Your ${save.netTier ? 'aquariums are' : 'aquarium is'} full. Sell a few fish, or buy another tank, to keep new catches.`, '#ff8c7c', 3800);
     }
@@ -3386,11 +3396,11 @@
     if (sl) sl.textContent = save.sound ? 'Sound on' : 'Sound off';
     ui.pearls.textContent = fmt(save.pearls);
     ui.pearlBtn.setAttribute('aria-label', `${fmt(save.pearls)} Moonpearls. Open the market`);
-    const cap = netCap(), used = save.net.length;
+    const cap = netCap(), used = netUsed();
     ui.netCount.textContent = `${used}/${cap}`;
     ui.netBtn.classList.toggle('full', used >= cap);
     // (a gift from a friend waiting in the aquarium's gift box glows like a Moonlily's news)
-    const pend = Tank.pending(), lily = pend.lilies + pend.young + (pend.gifts || 0);
+    const pend = Tank.pending(), lily = pend.lilies + pend.young + (pend.gifts || 0) + (pend.waiting || 0);
     ui.tankDot.hidden = !pend.pearls && !pend.hearts && !lily;
     ui.tankDot.classList.toggle('heart', !!pend.hearts);
     ui.tankDot.classList.toggle('full', !pend.hearts && pend.full);
@@ -3731,7 +3741,7 @@
     if (st.decided) return;
     if (act === 'later') { closeModal('#m-reveal'); return; }
     if (act === 'keep') {
-      if (save.net.length >= netCap()) { renderRevealActions(); return; }
+      if (netUsed() >= netCap()) { renderRevealActions(); return; }
       const r = Tank.keepKid(kid);
       if (!r) return;
       Badges.note('keepBred', { id: kid.id, v: kid.v || 0 });
@@ -3763,12 +3773,12 @@
   function renderRevealActions() {
     const box = $('#rv-actions'), note = $('#rv-net');
     if (revealState && revealState.mode === 'birth') {
-      const kid = revealState.kid, cap = netCap(), used = save.net.length, full = used >= cap;
+      const kid = revealState.kid, cap = netCap(), used = netUsed(), h = used - save.net.length, full = used >= cap;
       note.hidden = false;
       note.classList.toggle('full', full);
       note.textContent = full
-        ? `Your ${save.netTier ? 'aquariums are' : 'aquarium is'} full (${used} of ${cap}). Sell or release it, or decide later.`
-        : `${save.netTier ? 'Aquariums' : 'Aquarium'}: ${used} of ${cap} fish`;
+        ? `Your ${save.netTier ? 'aquariums are' : 'aquarium is'} full (${used} of ${cap}${h ? `, ${keptWords(h)}` : ''}). Sell or release it, or decide later.`
+        : `${save.netTier ? 'Aquariums' : 'Aquarium'}: ${save.net.length} of ${cap} fish${h ? `, and ${keptWords(h)}` : ''}`;
       box.innerHTML = full
         ? `<button type="button" class="primary-btn" data-rv="sell" data-autofocus>Sell · ${pearlsHTML(Events.sale(kid))}${Events.tag(kid)}</button>
            <button type="button" class="secondary-btn" data-rv="later">Decide later</button>
@@ -3786,12 +3796,12 @@
         : '<button type="button" class="primary-btn" data-rv="close" data-autofocus>Close</button>';
       return;
     }
-    const Ld = G.land, cap = netCap(), used = save.net.length, full = used >= cap;
+    const Ld = G.land, cap = netCap(), used = netUsed(), h = used - save.net.length, full = used >= cap;
     note.hidden = false;
     note.classList.toggle('full', full);
     note.textContent = full
-      ? `Your ${save.netTier ? 'aquariums are' : 'aquarium is'} full (${used} of ${cap}). Sell or release this fish, or make room.`
-      : `${save.netTier ? 'Aquariums' : 'Aquarium'}: ${used} of ${cap} fish`;
+      ? `Your ${save.netTier ? 'aquariums are' : 'aquarium is'} full (${used} of ${cap}${h ? `, ${keptWords(h)}` : ''}). Sell or release this fish, or make room.`
+      : `${save.netTier ? 'Aquariums' : 'Aquarium'}: ${save.net.length} of ${cap} fish${h ? `, and ${keptWords(h)}` : ''}`;
     box.innerHTML = full
       ? `<button type="button" class="primary-btn" data-rv="sell" data-autofocus>Sell · ${pearlsHTML(Events.sale(Ld))}${Events.tag(Ld)}</button>
          <button type="button" class="secondary-btn" data-rv="room">Make room</button>
@@ -3823,7 +3833,7 @@
     if (!Ld || Ld.decided) return;
     endFly();
     if (act === 'keep') {
-      if (save.net.length >= netCap()) { renderRevealActions(); return; }
+      if (netUsed() >= netCap()) { renderRevealActions(); return; }
       // Legendary and Extreme catches are starred on the way in, so "Sell all" never parts with them by accident.
       const prized = RARITIES[Ld.rarity].tier >= 3 || !!Ld.v;
       const home = Tank.homeFor();
@@ -4001,7 +4011,7 @@
     const Ld = G.land;
     if (!Ld.decided) {
       // closed without choosing (should not happen): keep it if there is room, otherwise sell it
-      if (save.net.length < netCap()) { save.net.push(netRec(Ld, { fav: !!Ld.v, t: Tank.homeFor() })); Badges.note('keep'); }
+      if (netUsed() < netCap()) { save.net.push(netRec(Ld, { fav: !!Ld.v, t: Tank.homeFor() })); Badges.note('keep'); }
       else { const got = Events.sale(Ld); save.pearls += got; save.stats.earned += got; save.stats.sold += 1; Badges.note('sale', { n: 1, top: got }); }
       persist();
     }
@@ -4971,6 +4981,7 @@
     canUse: canUseMenus,
     openShop: tab => { closeModal('#m-tank'); setTimeout(() => openShop(tab), 320); },
     cap: () => netCap(),
+    held: heldForOffers,
     birth: (kids, done, from) => openBirths(kids, done, from),
   });
   // a Moonlily closing while you fish: a word, and the aquarium button glows lilac

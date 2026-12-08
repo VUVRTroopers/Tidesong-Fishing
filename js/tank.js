@@ -573,6 +573,7 @@ const Tank = (() => {
       }
     }
     prune();
+    overfull();
     // (an older version kept a lily's sprouting time in the save, which hid it after a reload)
     for (const L of lilies()) if ('sprout' in L) { delete L.sprout; dirty = true; }
     tickRubs(now);
@@ -680,7 +681,9 @@ const Tank = (() => {
   const nursery = () => (S.nursery || (S.nursery = []));
   const lilyOf = uid => lilies().find(L => L.a === uid || L.b === uid) || null;
   const lilyCount = () => api.save.moonlilies || 0;
-  const roomLeft = () => api.cap() - api.save.net.length - nursery().length;
+  const roomLeft = () => api.cap() - api.save.net.length - nursery().length - held();
+  // tank places kept for fish in your Marketplace offers (js/trade.js)
+  const held = () => (api && api.held ? api.held() | 0 : 0);
   // how happy a pair are, 0..1, over a stretch of time (or now)
   function pairH(a, b, t0, t1) {
     let h = 0;
@@ -1050,7 +1053,7 @@ const Tank = (() => {
      the lily small and grows to its size. */
   function keepKid(kid) {
     const i = nursery().indexOf(kid);
-    if (i < 0) return null;
+    if (i < 0 || api.save.net.length >= api.cap()) return null;
     nursery().splice(i, 1);
     const room = t => fishIn(t).length < TANKS[t].cap;
     const t = room(kid.t) ? kid.t : homeFor();
@@ -2903,8 +2906,8 @@ const Tank = (() => {
     $('#tank-pearls').hidden = !!GV;
     if (GV) { $('#tank-lilies').hidden = true; return; }
     $('#tank-pearls').innerHTML = pearlsHTML(api.save.pearls);
-    const n = lilyCount(), young = nursery().length, el = $('#tank-lilies');
-    el.innerHTML = `${young && (!hatch || hatch.stage === 'fade') ? `<button type="button" class="young-btn" data-young>🥚 ${young} young ${young === 1 ? 'one' : 'ones'} waiting</button>` : ''}${n || lilies().length ? `<span class="lily-chip"${tipAttr('Moonlilies: plant one beside a mated pair to raise young')}>${LILY_SVG}<b>${n}</b></span>` : ''}`;
+    const n = lilyCount(), young = nursery().length, el = $('#tank-lilies'), w = waiting().length;
+    el.innerHTML = `${w ? `<button type="button" class="young-btn lodge-btn" data-lodge>${w} ${w === 1 ? 'fish' : 'fish'} waiting at the Lodge</button>` : ''}${young && (!hatch || hatch.stage === 'fade') ? `<button type="button" class="young-btn" data-young>🥚 ${young} young ${young === 1 ? 'one' : 'ones'} waiting</button>` : ''}${n || lilies().length ? `<span class="lily-chip"${tipAttr('Moonlilies: plant one beside a mated pair to raise young')}>${LILY_SVG}<b>${n}</b></span>` : ''}`;
     el.hidden = !el.innerHTML;
   }
   /* The tank tabs: one per tank you own, with how full it is and a pearl when pearls wait on its sand
@@ -2960,10 +2963,12 @@ const Tank = (() => {
   }
   function renderBar() {
     const s = api.save, all = view === 'list' && listAll, room = tanksRoom(s.netTier), cap = TANKS[here].cap, n = fishIn(here).length;
-    if (!multi()) $('#tank-count').innerHTML = `<b>${n}</b> of ${cap} fish`;
-    else if (all) $('#tank-count').innerHTML = `<b>${s.net.length}</b> of ${room} fish in ${s.netTier + 1} tanks`;
-    else $('#tank-count').innerHTML = `<b>${n}</b> of ${cap} here <span class="wide-only">· ${s.net.length} of ${room} in all</span>`;
-    const k = all ? s.net.length / room : n / cap;
+    // (places kept for fish in your Marketplace offers count as taken: js/trade.js)
+    const H = GV ? 0 : held(), kept = H ? ` <span class="tc-kept"${tipAttr('Kept for the fish in your Marketplace offers, so they have room whether the offer is taken or comes back')}>+ ${H} kept for offers</span>` : '';
+    if (!multi()) $('#tank-count').innerHTML = `<b>${n}</b> of ${cap} fish${kept}`;
+    else if (all) $('#tank-count').innerHTML = `<b>${s.net.length}</b> of ${room} fish in ${s.netTier + 1} tanks${kept}`;
+    else $('#tank-count').innerHTML = `<b>${n}</b> of ${cap} here <span class="wide-only">· ${s.net.length} of ${room} in all</span>${kept}`;
+    const k = all || !multi() ? (s.net.length + H) / room : n / cap;
     $('#tank-capbar').style.width = Math.min(100, k * 100) + '%';
     $('#tank-cap').classList.toggle('full', k >= 1);
     const loose = (all ? s.net : fishIn(here)).filter(f => !f.fav), total = loose.reduce((a, f) => a + Events.sale(f), 0), armed = Date.now() - sellAllArmed < 3200;
@@ -3265,13 +3270,38 @@ const Tank = (() => {
             </div>
           </li>`;
   }
+  // a fish waiting at the Lodge: home (when there is room) or sold
+  function lodgeRowHTML(f, room) {
+    const sp = SPECIES[f.id], R = RARITIES[sp.rarity];
+    return `
+          <li class="fishrow lodge-row" style="--rc:${R.color}">
+            <canvas class="fr-art" data-fish="${f.id}" data-v="${f.v || 0}" aria-hidden="true"></canvas>
+            <div class="fr-main">
+              <span class="fr-name">${esc(sp.name)}${f.v ? `<em class="tag shiny">✨ ${esc(FishGL.formName(f.id, f.v))}</em>` : ''}</span>
+              <span class="fr-meta"><i class="dot"></i>${R.name} · ${kgText(f.kg)} · ${Math.round(f.cm)} cm</span>
+            </div>
+            <span class="fr-val">${pearlsHTML(Events.sale(f))}${Events.tag(f)}</span>
+            <div class="fr-act">
+              <button type="button" class="secondary-btn fr-home" data-tk="home" data-uid="${f.uid}"${room ? '' : ' disabled'} aria-label="Bring ${esc(sp.name)} home${room ? '' : ' (make room first)'}">Bring home</button>
+              <button type="button" class="sell-btn" data-tk="wsell" data-uid="${f.uid}">Sell</button>
+            </div>
+          </li>`;
+  }
+  function lodgeHTML() {
+    const W = GV ? [] : waiting();
+    if (!W.length) return '';
+    const room = canBring(), byValue = (a, b) => b.value - a.value;
+    return `<section class="tl-group tl-lodge"><div class="tl-head"><h4>Waiting at the Lodge<small>${W.length} ${W.length === 1 ? 'fish' : 'fish'}</small></h4></div>
+      <p class="tl-note">${room ? 'Back from the Marketplace with no room for them at the time. There is room now: bring them home, or sell them.' : 'Back from the Marketplace with no room in your tanks. Sell or move a fish to make room, then bring them home.'}</p>
+      <ul class="fishlist">${W.slice().sort(byValue).map(f => lodgeRowHTML(f, room)).join('')}</ul></section>`;
+  }
   function renderList() {
     const box = $('#tank-list');
     if (view !== 'list') { box.hidden = true; return; }
     const s = api.save, byValue = (a, b) => b.value - a.value;
-    let html = '';
+    let html = lodgeHTML();
     if (listAll && multi()) {
-      if (!s.net.length) html = '<p class="empty">Your tanks are empty. Fish you keep come to live here.</p>';
+      if (!s.net.length) html += '<p class="empty">Your tanks are empty. Fish you keep come to live here.</p>';
       for (const t of tanks().slice().reverse()) {
         const list = fishIn(t).sort(byValue);
         html += `<section class="tl-group"><div class="tl-head"><h4>${esc(TANKS[t].name)}<small>${list.length} of ${TANKS[t].cap}</small></h4><button type="button" class="text-btn" data-tk="visit" data-t="${t}">Visit</button></div>`;
@@ -3280,7 +3310,7 @@ const Tank = (() => {
       }
     } else {
       const list = fishIn(here).sort(byValue);
-      html = list.length ? `<ul class="fishlist">${list.map(rowHTML).join('')}</ul>`
+      html += list.length ? `<ul class="fishlist">${list.map(rowHTML).join('')}</ul>`
         : `<p class="empty">${multi() ? `No fish in the ${esc(TANKS[here].name)} yet. Move some in from your other tanks, or keep a new catch.` : 'Your tank is empty. Fish you keep come to live here.'}</p>`;
     }
     box.innerHTML = html;
@@ -3958,6 +3988,86 @@ const Tank = (() => {
     api.persist(); api.refresh();
     renderUI();
   }
+  /* ---------- waiting at the Lodge ----------
+     A fish never squeezes into a full aquarium. One coming back from the Marketplace (an offer taken down,
+     declined or out of time) or arriving in a trade when every tank is full waits at the Lodge (S.wait)
+     until you bring it home, once there is room, or sell it; it shows at the top of the list, and a
+     button in the header says it is there. Offers keep tank places for their fish (js/trade.js: held), so
+     this is rare: an offer made before they did, or one settled on another device. A save holding more
+     fish than its tanks have room for (left by a version before this) is put right the same way: the last
+     fish to arrive wait at the Lodge, and a tank over its own size, with room elsewhere, sends its last to
+     arrive to a tank with room. */
+  const waiting = () => (S.wait || (S.wait = []));
+  let lodgeNew = [], lodgeT = 0;
+  function toLodge(rec, why = 'full') {
+    rec.seen = false;
+    waiting().push(rec);
+    dirty = true;
+    lodgeNew.push({ rec, why });
+    clearTimeout(lodgeT);
+    lodgeT = setTimeout(sayLodge, 1200);
+  }
+  function sayLodge() {
+    const L = lodgeNew;
+    lodgeNew = [];
+    if (!L.length || !api || GV) return;
+    const tanksAre = api.save.netTier ? 'aquariums are' : 'aquarium is', one = L.length === 1 ? `your ${SPECIES[L[0].rec.id].name}` : `${L.length} of your fish`;
+    const wait = L.length === 1 ? 'waits' : 'wait', them = L.length === 1 ? 'it' : 'them';
+    api.toast(L.some(x => x.why === 'over')
+      ? `Your ${tanksAre} holding more fish than there is room for, so ${one} ${wait} at the Lodge. Make room, then bring ${them} home from the aquarium's list.`
+      : `Your ${tanksAre} full, so ${one} ${wait} at the Lodge. Make room, then bring ${them} home from the aquarium's list.`, '#ffcf8c', 6000);
+    api.persist(); api.refresh();
+    if (isOpen) { tabSig = ''; renderUI(); }
+  }
+  // room to bring one home: a place not kept for an offer
+  const canBring = () => api.save.net.length + held() < api.cap();
+  function bringHome(uid) {
+    const W = waiting(), i = W.findIndex(r => r.uid === uid);
+    if (i < 0) return;
+    if (!canBring()) { play('deny'); api.toast('No room yet: sell a fish, or move one to make room, then bring it home.', '#ff8c7c', 3400); return; }
+    const rec = W.splice(i, 1)[0];
+    admitFish(rec);
+    play('equip');
+    api.toast(`Your ${SPECIES[rec.id].name} is home, in the ${TANKS[tankOf(rec)].name}.`, '#9fe3b0', 2800);
+    api.persist(); api.refresh();
+    renderUI();
+  }
+  function sellWaiting(uid) {
+    const s = api.save, W = waiting(), i = W.findIndex(r => r.uid === uid);
+    if (i < 0) return;
+    const rec = W.splice(i, 1)[0], got = Events.sale(rec);
+    s.pearls += got; s.stats.sold += 1; s.stats.earned += got;
+    if (s.caught[rec.id]) s.caught[rec.id].sold = (s.caught[rec.id].sold || 0) + 1;
+    badge('sale', { n: 1, top: got });
+    play('coin', 1);
+    api.flashWallet();
+    dirty = true;
+    api.persist(); api.refresh();
+    renderUI();
+  }
+  // more fish than the tanks hold (from before fish waited at the Lodge): put right
+  function overfull() {
+    if (GV || !api || !S) return;
+    const s = api.save, cap = api.cap(), free = r => !lilyOf(r.uid);
+    let moved = false;
+    while (s.net.length > cap) {
+      // the last to arrive (the list is in the order they came), from a tank over its size if there is one
+      const last = s.net.slice().reverse(), r = last.find(f => free(f) && fishIn(tankOf(f)).length > TANKS[tankOf(f)].cap) || last.find(free);
+      const rec = r && partFish(r.uid);
+      if (!rec) break;
+      toLodge(rec, 'over');
+    }
+    for (const t of tanks()) {
+      while (fishIn(t).length > TANKS[t].cap) {
+        const to = tanks().slice().reverse().find(u => fishIn(u).length < TANKS[u].cap), r = fishIn(t).reverse().find(free);
+        if (to === undefined || !r) break;
+        relocate(r, to);
+        moved = true;
+      }
+    }
+    if (moved) { affC.clear(); compDirty = true; dirty = true; if (isOpen) { tabSig = ''; renderUI(); } }
+  }
+
   /* ---------- trading (js/trade.js) ----------
      A fish offered in a trade leaves the aquarium at once (it waits in the Lodge until the trade is
      done or taken back), its friendships and any mate with it, like one sold; one that arrives (bought,
@@ -3977,6 +4087,10 @@ const Tank = (() => {
     return rec;
   }
   function admitFish(rec) {
+    // (every tank full: it waits at the Lodge rather than squeezing in over the top)
+    if (api.save.net.length >= api.cap()) { toLodge(rec); return null; }
+    // (never two fish of one number)
+    if (!Number.isFinite(rec.uid) || api.save.net.some(r => r.uid === rec.uid)) rec.uid = api.save.uid++;
     const n = api.save.netTier, room = t => fishIn(t).length < TANKS[t].cap;
     rec.t = Number.isInteger(rec.t) && rec.t >= 0 && rec.t <= n && room(rec.t) ? rec.t : homeFor();
     rec.seen = false;
@@ -4041,6 +4155,8 @@ const Tank = (() => {
       visitTank(t, null, -1);
       return;
     }
+    if (b.dataset.tk === 'home') { bringHome(+b.dataset.uid); return; }
+    if (b.dataset.tk === 'wsell') { sellWaiting(+b.dataset.uid); return; }
     const uid = +b.dataset.uid, rec = fishRec(uid);
     if (!rec) return;
     if (b.dataset.tk === 'fav') { rec.fav = !rec.fav; play('equip'); api.persist(); UIFX.morph($('#m-tank .card'), renderUI); }
@@ -4193,7 +4309,7 @@ const Tank = (() => {
     if (!api || isOpen || GV) return false;
     const real = api, gs = guestSave(snap), g = Object.create(real);
     Object.defineProperty(g, 'save', { get: () => gs });
-    Object.assign(g, { persist() {}, note() {}, refresh() {}, birth() {}, cap: () => tanksRoom(gs.netTier), canUse: () => true });
+    Object.assign(g, { persist() {}, note() {}, refresh() {}, birth() {}, cap: () => tanksRoom(gs.netTier), held: () => 0, canUse: () => true });
     GV = { real, hooks, name: hooks.name, P: pending(), young: nursery().slice() };
     api = g; S = gs.tank;
     swapClean();
@@ -4514,6 +4630,7 @@ const Tank = (() => {
     out.lilies = lilies().filter(L => L.res && !L.res.shown).length;
     out.young = nursery().length;
     out.gifts = (S.gifts || []).length;
+    out.waiting = waiting().length;
     S.sands = S.sands || {}; S.acc = S.acc || {}; S.fedAt = S.fedAt || {};
     for (const t of tanks()) {
       let n = sandOf(t).length, v = 0;
@@ -4681,6 +4798,14 @@ const Tank = (() => {
     $('#breed-intro').addEventListener('click', onIntro);
     // young waiting for a decision (a card closed with "Later", or a hatch while the tank was shut)
     $('#tank-lilies').addEventListener('click', e => {
+      // fish waiting at the Lodge: the list, with them at the top
+      if (e.target.closest('[data-lodge]')) {
+        play('click');
+        if (view === 'list') { $('#tank-list').scrollTop = 0; return; }
+        view = 'list'; listAll = multi(); sel = null; staggerList = true;
+        UIFX.swap($('#m-tank .card'), $('#tank-stage'), renderUI, 1);
+        return;
+      }
       if (!e.target.closest('[data-young]') || hatch || !nursery().length) return;
       play('click');
       api.birth(nursery().slice(), () => { renderHead(); cardSig = ''; renderCard(true); }, e.target.closest('[data-young]'));
@@ -4719,6 +4844,8 @@ const Tank = (() => {
     receiveGift,
     // trading (js/trade.js)
     tradeBlock, partFish, admitFish, takeDecos,
+    // fish waiting at the Lodge for room
+    waiting: () => (GV || !S ? [] : waiting().slice()), bringHome, sellWaiting,
     takeNews: () => (GV ? null : takeNews()),
     visit: visitFriend, shareSnap, friendFed,
     get visiting() { return !!GV; },

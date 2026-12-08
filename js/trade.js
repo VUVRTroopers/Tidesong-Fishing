@@ -182,7 +182,26 @@ const Trade = (() => {
   const decoCount = id => ((S().tank && S().tank.decos) || []).filter(d => d.id === id).length;
   const ownsGear = (s, id) => (S().owned[s] || []).includes(id);
   const level = () => (api.level ? api.level() : 1);
-  const room = () => api.cap() - S().net.length - Tank.nursery().length;
+  /* Tank places kept for your offers. A fish you offer leaves its tank, but its place stays kept for it
+     while the offer is open (and so do places for the fish an offer asks for): however the offer ends,
+     taken (the fish it asks for arrive) or not (its own fish come back), they have somewhere to swim, and a
+     catch kept meanwhile can't take their room. Each offer keeps the larger of the two; an offer you are
+     accepting whose answer hasn't come keeps the same for its two sides. */
+  const fishOf = xs => (xs || []).filter(it => it.k === 'f').length;
+  const asksFish = xs => (xs || []).filter(it => it.k === 'fs').length;
+  function held(except) {
+    const T = st();
+    let n = 0;
+    for (const id in T.mine) {
+      if (id === except) continue;
+      const m = T.mine[id], e = m.ed;
+      n += Math.max(fishOf(m.give) + (e ? fishOf(e.add) : 0), asksFish(m.want), e ? asksFish(e.want) : 0);
+    }
+    for (const id in T.pend) { const p = T.pend[id]; if (p.st === 'try') n += Math.max(fishOf(p.pay), fishOf(p.give)); }
+    return n;
+  }
+  // room for more fish (young waiting in the nursery, and places kept for offers but `except`, count as taken)
+  const room = except => api.cap() - S().net.length - Tank.nursery().length - held(except);
   // the best piece of a kind you have (what goes on when the one you used is traded away)
   function bestGear(kind) {
     const own = S().owned[kind] || [];
@@ -263,9 +282,12 @@ const Trade = (() => {
       }
       case 'd': for (let k = 0; k < it.n; k++) Tank.addDecor(it.id); break;
       case 'f': {
-        const r = keep.f && keep.f[it.u];
-        if (r && !s.net.some(x => x.uid === r.uid)) Tank.admitFish(Object.assign({}, r));
-        else if (SPECIES[it.i]) Tank.admitFish(newRec(it, null));
+        // (into a tank with room: its place was kept; should there be none, it waits at the Lodge, js/tank.js)
+        const r = keep.f && keep.f[it.u], same = x => r && x.uid === r.uid, there = r && (s.net.find(same) || Tank.waiting().find(same));
+        if (r && !there) Tank.admitFish(Object.assign({}, r));
+        // (back already, it isn't back twice; a different fish with its number, from a save since replaced,
+        // leaves it a new number)
+        else if (SPECIES[it.i] && (!r || there.id !== r.id || there.kg !== r.kg)) Tank.admitFish(newRec(it, null));
         break;
       }
     }
@@ -346,8 +368,9 @@ const Trade = (() => {
     if (lack(give, before).length) return 'lack';
     for (const it of want) if (it.k === 'g') { const g = gearOf(it.s, it.id); if (!g || g.tier === 0 || ownsGear(it.s, it.id)) return 'owned'; if (g.level && level() < g.level) return 'level'; }
     for (const it of give) if (it.k === 'g') { const g = gearOf(it.s, it.id); if (!g || g.tier === 0) return 'starter'; }
-    const fishOut = give.filter(it => it.k === 'f').length - before.filter(it => it.k === 'f').length, fishIn = want.filter(it => it.k === 'fs').length;
-    if (fishIn > room() + fishOut) return 'room';
+    // (the fish it gives take their kept places with them; those it asks for need room of their own)
+    const fishOut = fishOf(give) - fishOf(before), fishIn = asksFish(want);
+    if (fishIn > room(editing) + fishOut) return 'room';
     if (!editing && slotsUsed() >= SLOTS) return 'slots';
     if (!DAYS.includes(draft.d)) return 'days';
     return '';
@@ -515,8 +538,10 @@ const Trade = (() => {
     if (!pay) return 'pick';
     const orig = counterOf(d), extra = orig ? orig.give : [];
     if (lack(pay, extra).length) return 'lack';
-    const inFish = (d.give || []).filter(it => it.k === 'f').length, outFish = pay.filter(it => it.k === 'f').length + (orig ? orig.give.filter(it => it.k === 'f').length : 0);
-    if (inFish > room() + outFish) return 'room';
+    // (an offer of yours it answers is taken down first: its kept places are freed and its fish come home
+    // into them; then the fish you send make way for those it gives)
+    const back = orig ? fishOf(orig.give) + (orig.ed ? fishOf(orig.ed.add) : 0) : 0;
+    if (fishOf(d.give) > room(orig ? orig.id : undefined) - back + fishOf(pay)) return 'room';
     for (const it of d.give || []) if (it.k === 'g') { const g = gearOf(it.s, it.id); if (g && g.level && level() < g.level) return 'level'; }
     return '';
   }
@@ -880,6 +905,7 @@ const Trade = (() => {
     worth, total, worthIn, totalIn, dupe, DUP, rough, describe, words, weight, formName, estimate, sane,
     // your things
     stock, lack, fits, choices, fishItem, getSaveFish, room, level, ownsGear, gearOf, decoCount,
+    held: except => (api ? held(except) : 0),
     // offers
     make, edit, cancel, accept, decline, blocker, payFor, counterOf, check, minus, expired, ends, key,
     get why() { return api ? why() : 'loading'; },

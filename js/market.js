@@ -308,7 +308,7 @@ const Market = (() => {
   const WHY = {
     gone: 'This offer is no longer open.', expired: 'This offer has ended.', own: 'This is your own offer.', notyours: 'This offer is meant for someone else.',
     pick: 'Choose a fish of yours for each fish it asks for.', lack: 'You don’t have everything it asks for.',
-    room: 'Your tanks don’t have room for the fish it gives. Sell, release or move a fish, or get another tank.',
+    room: 'Your tanks don’t have room for the fish that would come to you (places kept for fish in your other offers count as taken). Sell, release or move a fish, or get another tank.',
     level: 'An heirloom piece in it needs a higher fishing level than yours.', signin: 'Sign in to trade.', cloud: 'Trading needs the cloud.',
     sync: 'Your save is getting in step with the cloud. Try again in a moment.', loading: 'The Marketplace is still opening.', visiting: 'Come home from your friend’s aquarium first.',
     taken: 'Someone else accepted it first.', changed: 'Its maker has just changed it. Take another look.', origtaken: 'Your own offer was accepted by someone else just now, so this counter-offer can’t be.',

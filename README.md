@@ -1895,6 +1895,19 @@ decorations with each other. It has four lists, **Board** (offers open to everyo
   worth in Moonpearls instead; an offer marks it **You have one** and counts it at half before you
   accept. (Passing gear to someone who has it can't turn it back into its full price, which the
   Market never pays.)
+- **Fish keep their places.** A fish you offer leaves its tank, but its place stays kept for it while
+  the offer is open, and so does a place for each fish an offer asks for (whichever is more): however
+  the offer ends, its fish have somewhere to swim. A new catch or a young one can't take a kept place,
+  so catching while an offer is up never leaves the tanks past their size when it comes back. The HUD's
+  count includes kept places (*18/18* with 16 fish and two kept), the catch card says so (*full (18 of
+  18, 2 places kept for your Marketplace offers)*), and the aquarium's count reads *16 of 18 fish + 2
+  kept for offers*.
+- **Waiting at the Lodge.** No fish is ever squeezed into a full aquarium. One that comes back or
+  arrives with no room (an offer from before places were kept, or one settled on another device) waits
+  at the Lodge instead: a button in the aquarium's header says so, and it sits at the top of the list
+  with **Bring home** (once there is room) and **Sell**. A save left with more fish than its tanks hold
+  by the old bug is put right when it loads: the last fish to arrive wait at the Lodge, and a tank past
+  its own size with room elsewhere sends its last to arrive to a tank with room.
 - **Scuffed gear goes as it is.** It is marked **Scuffed** wherever it appears and is worth its price
   less the cost of repairing it. It arrives scuffed, and comes back scuffed if the offer doesn't go
   through. An offer that asks for a piece as new can't be paid with a scuffed one until it has been
