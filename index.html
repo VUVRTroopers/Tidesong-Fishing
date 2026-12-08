@@ -294,11 +294,15 @@
   .wheel .wheel-item {
     position: absolute; left: calc(var(--size) / -2); top: calc(var(--size) / -2); width: var(--size); height: var(--size); border-radius: 50% !important;
     transform: rotate(var(--ang)) translateY(var(--r)) rotate(calc(-1 * var(--ang)));
-    opacity: 0; transition: scale 0.18s var(--ease), filter 0.18s ease, color 0.18s ease;
+    opacity: 0; transition: scale 0.18s var(--ease), translate 0.18s var(--ease), filter 0.18s ease, color 0.18s ease;
   }
-  .wheel-item:hover { scale: 1.08; color: #fff; }
-  button.wheel-item.glass:active { transform: rotate(var(--ang)) translateY(var(--r)) rotate(calc(-1 * var(--ang))); scale: 0.94; }
-  .wheel-item.chosen { animation: none !important; opacity: 1; scale: 1.14; filter: brightness(1.35) drop-shadow(0 0 12px rgba(232, 196, 108, 0.7)); transition: scale 0.16s cubic-bezier(.3, 1.6, .5, 1), filter 0.16s ease, opacity 0.24s ease 0.1s; }
+  /* (an item's transform origin is the hub, so `scale` alone would slide it along its spoke as well as grow
+     it: on hover, 12-16px outward, off a pointer resting near its inner edge, which then unhovers it and it
+     slides back under the pointer, over and over. `translate` takes that slide back out, by the same
+     fraction of the item's offset from the hub (--fx, --fy), so it grows and shrinks where it is.) */
+  .wheel-item:hover { scale: 1.08; translate: calc(var(--fx, 0px) * -0.08) calc(var(--fy, 0px) * -0.08); color: #fff; }
+  button.wheel-item.glass:active { transform: rotate(var(--ang)) translateY(var(--r)) rotate(calc(-1 * var(--ang))); scale: 0.94; translate: calc(var(--fx, 0px) * 0.06) calc(var(--fy, 0px) * 0.06); }
+  .wheel-item.chosen { animation: none !important; opacity: 1; scale: 1.14; translate: calc(var(--fx, 0px) * -0.14) calc(var(--fy, 0px) * -0.14); filter: brightness(1.35) drop-shadow(0 0 12px rgba(232, 196, 108, 0.7)); transition: scale 0.16s cubic-bezier(.3, 1.6, .5, 1), translate 0.16s cubic-bezier(.3, 1.6, .5, 1), filter 0.16s ease, opacity 0.24s ease 0.1s; }
   .wheel-item .wi-label {
     position: absolute; left: calc(50% + var(--lx, 0px)); top: calc(50% + var(--ly, 0px)); transform: translate(var(--tx, -50%), var(--ty, 0%));
     font-size: 12.5px; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap; color: var(--ink); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);

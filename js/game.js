@@ -1371,6 +1371,8 @@
       st.setProperty('--lx', `${(-s * d).toFixed(1)}px`); st.setProperty('--ly', `${(c * d).toFixed(1)}px`);
       st.setProperty('--tx', `${(-50 - 50 * s).toFixed(1)}%`); st.setProperty('--ty', `${(-50 * (1 - c)).toFixed(1)}%`);
       st.setProperty('--ox', s.toFixed(3)); st.setProperty('--oy', (-c).toFixed(3));
+      // where it sits from the hub (its hover and press grow it about its own centre, not the hub's)
+      st.setProperty('--fx', `${(-s * R).toFixed(1)}px`); st.setProperty('--fy', `${(c * R).toFixed(1)}px`);
       // the far corner of its name, for the size of the disc
       const lab = it.querySelector('.wi-label');
       if (lab) {
