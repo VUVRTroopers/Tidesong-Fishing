@@ -24,6 +24,7 @@ const Profile = (() => {
   const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const ICO = {
     tank: svg('<rect x="3" y="6.5" width="18" height="13" rx="2.4"/><path d="M3 11c3 2 6-2 9 0s6-2 9 0"/><circle cx="15.5" cy="15.5" r="1"/>'),
+    trade: svg('<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>'),
     gift: svg('<rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 7.5h18V10H3zM12 7.5V20"/><path d="M12 7.5c-1.5-3.5-5.5-4-5.5-1.6 0 1.6 3 1.6 5.5 1.6zM12 7.5c1.5-3.5 5.5-4 5.5-1.6 0 1.6-3 1.6-5.5 1.6z"/>'),
     food: svg('<path d="M7 10h10l-1.4 8.2a2 2 0 0 1-2 1.8h-3.2a2 2 0 0 1-2-1.8z"/><path d="M9 7c.6-1.5 1.6-2.3 3-2.3s2.4.8 3 2.3"/><circle cx="12" cy="14" r=".8"/>'),
     heart: svg('<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>'),
@@ -59,6 +60,7 @@ const Profile = (() => {
       const d = await Social.anglerData(w.code, fresh);
       if (t !== token || w !== who) return;
       w.shelf = d.shelf; w.gone = !d.shelf;
+      if (!w.uid && d.shelf && typeof d.shelf.uid === 'string' && d.shelf.uid) w.uid = d.shelf.uid;
       if (d.entry !== undefined) w.entry = d.entry; else if (w.entry === undefined) w.err = true;
       if (d.shelf && Board.nameOk(d.shelf.name)) w.name = d.shelf.name;
     } catch (e) {
@@ -119,6 +121,7 @@ const Profile = (() => {
           <span class="an-visit-text"><b>Visit their aquarium</b><small>${fish ? `Look round their ${fmt(fish)} fish, and feed them while you're there` : 'Look round, and feed their fish while you\'re there'}</small></span></button>
         <span class="an-side">
           <button type="button" class="secondary-btn an-btn" data-an="gift">${ICO.gift}<span>Send a gift</span></button>
+          ${who.uid && Sync.uid && who.uid !== Sync.uid && typeof Market !== 'undefined' ? `<button type="button" class="secondary-btn an-btn" data-an="trade">${ICO.trade}<span>Offer a trade</span></button>` : ''}
           ${f ? '' : `<button type="button" class="primary-btn an-btn" data-an="add">${ICO.plus}<span>Add friend</span></button>`}
         </span></div>`;
     } else if (who.gone) acts = `<p class="an-msg">${esc(who.name)}'s aquarium isn't open to visitors any more.</p>`;
@@ -244,6 +247,13 @@ const Profile = (() => {
       api.play('click');
       api.closeModal('#m-angler');
       Social.visit(code, b, { gift: act === 'gift' });
+      return;
+    }
+    if (act === 'trade') {
+      api.play('click');
+      const to = { to: who.uid, tn: who.name, code: who.code };
+      api.closeModal('#m-angler');
+      setTimeout(() => Social.market(b, { compose: to }), 260);
       return;
     }
     if (act === 'add') {

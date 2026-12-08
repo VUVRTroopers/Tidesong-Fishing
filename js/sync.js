@@ -190,6 +190,77 @@ const Sync = (() => {
             count: async key => (await F.getCountFromServer(col(key))).data().count,
           };
         })(),
+        /* Trading (js/trade.js): trades/{uid}_{slot}, an angler's offers (twenty at most), open to everyone
+           or meant for one angler (firestore.rules says who may do what to one, and when). Each step that
+           depends on what an offer is now (taking it, changing it, taking it down, collecting) is a
+           transaction, so two anglers can never both take one. What decides anything is read from the
+           cloud itself, never from what this device last saw (find, get); what is only shown may be. */
+        trades: (() => {
+          const col = F.collection(db, 'trades'), ref = id => F.doc(db, 'trades', id);
+          const ms = v => (v && v.toMillis ? v.toMillis() : 0);
+          const out = s => { const d = s.data(); return Object.assign({ id: s.id }, d, { c: ms(d.c), at: ms(d.at) }); };
+          const tx = fn => F.runTransaction(db, t => fn(t));
+          const Q = { board: () => F.query(col, F.where('to', '==', ''), F.where('st', '==', 'open'), F.limit(300)),
+            to: uid => F.query(col, F.where('to', '==', uid)), f: uid => F.query(col, F.where('f', '==', uid)), by: uid => F.query(col, F.where('by', '==', uid)) };
+          return {
+            // a new offer in a slot of its maker's: 'ok', or 'used' if the slot is in use in the cloud
+            create: (id, data) => tx(async t => {
+              if ((await t.get(ref(id))).exists()) return 'used';
+              t.set(ref(id), Object.assign({}, data, { c: F.serverTimestamp() }));
+              return 'ok';
+            }),
+            get: async id => { const s = await F.getDocFromServer(ref(id)); return s.exists() ? out(s) : null; },
+            // every offer of one angler's (f), meant for them (to) or taken by them (by), from the cloud
+            find: async (k, uid) => (await F.getDocsFromServer(Q[k](uid))).docs.map(out),
+            // the same, as it is now and as it changes (from this device's copy too, so only for showing)
+            listen: (k, uid, cb, onErr) => F.onSnapshot(Q[k](uid), snap => cb(snap.docs.map(out), snap.metadata.fromCache), onErr),
+            // an open offer, still at version ver, changed: { ok } or { ok: false, doc } (doc: as it is now)
+            edit: (id, n, ver, patch, renew) => tx(async t => {
+              const s = await t.get(ref(id)), d = s.exists() ? out(s) : null;
+              if (!d || d.n !== n || d.st !== 'open' || d.ver !== ver) return { ok: false, doc: d };
+              t.update(ref(id), Object.assign({}, patch, { ver: ver + 1 }, renew ? { c: F.serverTimestamp() } : {}));
+              return { ok: true };
+            }),
+            take: (id, n, ver, patch) => tx(async t => {
+              const s = await t.get(ref(id)), d = s.exists() ? out(s) : null;
+              if (!d || d.n !== n || d.st !== 'open' || d.ver !== ver) return { ok: false, doc: d };
+              t.update(ref(id), Object.assign({}, patch, { at: F.serverTimestamp() }));
+              return { ok: true };
+            }),
+            decline: (id, n, cr) => tx(async t => {
+              const s = await t.get(ref(id)), d = s.exists() ? out(s) : null;
+              if (!d || d.n !== n || d.st !== 'open') return { ok: false, doc: d };
+              t.update(ref(id), cr ? { st: 'declined', cr } : { st: 'declined' });
+              return { ok: true };
+            }),
+            // taken down by its maker: { ok } (gone, whether now or before), or { ok: false, doc } if taken
+            cancel: (id, n) => tx(async t => {
+              const s = await t.get(ref(id)), d = s.exists() ? out(s) : null;
+              if (!d || d.n !== n) return { ok: true, gone: true };
+              if (d.st === 'taken' || d.st === 'done') return { ok: false, doc: d };
+              t.delete(ref(id));
+              return { ok: true };
+            }),
+            // its maker has collected: done, or cleared away if the taker has theirs too
+            claim: (id, n) => tx(async t => {
+              const s = await t.get(ref(id)), d = s.exists() ? out(s) : null;
+              if (!d || d.n !== n) return 'gone';
+              if (d.st !== 'taken') return d.st;
+              if (d.bg) { t.delete(ref(id)); return 'cleared'; }
+              t.update(ref(id), { st: 'done' });
+              return 'done';
+            }),
+            // the taker has what it gave: marked, or cleared away if its maker has collected already
+            got: (id, n) => tx(async t => {
+              const s = await t.get(ref(id)), d = s.exists() ? out(s) : null;
+              if (!d || d.n !== n) return 'gone';
+              if (d.st === 'done') { t.delete(ref(id)); return 'cleared'; }
+              if (d.st === 'taken' && !d.bg) t.update(ref(id), { bg: true });
+              return 'marked';
+            }),
+            drop: id => F.deleteDoc(ref(id)),
+          };
+        })(),
         board: (() => {
           const col = F.collection(db, 'board'), fp = path => new F.FieldPath(...path.split('.'));
           return {
@@ -575,6 +646,8 @@ const Sync = (() => {
     push: () => (enabled() ? ready().then(b => b.push || null) : Promise.resolve(null)),
     // the weekly tournaments (js/events.js), the same way
     cups: () => (enabled() ? ready().then(b => b.cups || null) : Promise.resolve(null)),
+    // trade offers (js/trade.js), the same way
+    trades: () => (enabled() ? ready().then(b => b.trades || null) : Promise.resolve(null)),
     beforeSignOut: f => outHooks.push(f),
     // the project, for a public read without Firebase loaded (the key notifications are signed with)
     project: { id: CONFIG.projectId, key: CONFIG.apiKey },
@@ -593,6 +666,9 @@ const Sync = (() => {
     onSaved: f => savedSubs.add(f),
     // this device's save is in the cloud as it stands: in step with it, and nothing changed since
     get clean() { return !!user && inStep && !booting && !Sync.frozen && !meta.dirty; },
+    // signed in, and this device's save is the account's latest (it may have changes still to send):
+    // safe to make changes that the cloud must agree with (js/trade.js)
+    get steady() { return !!user && inStep && !booting && !Sync.frozen; },
     get signedIn() { return !!(user || meta.uid); },
   };
 })();

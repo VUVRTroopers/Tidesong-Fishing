@@ -9,12 +9,15 @@
    meta/pushKey, which nobody else can read (firestore.rules); the public half goes to meta/push, where
    the game reads it to subscribe a device. Until then the game doesn't offer notifications at all.
 
+   Afterwards the Lodge Marketplace's caretaker (tidy.mjs) clears away offers nobody will come back for.
+
    The repository is public, and so are this job's logs: they hold counts only, never a name, an
    account or an address. DRY=1 decides without sending or writing anything. */
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore, Timestamp, FieldValue, FieldPath } from 'firebase-admin/firestore';
 import webpush from 'web-push';
 import { run } from './run.mjs';
+import { tidyTrades } from './tidy.mjs';
 
 const SA = process.env.FIREBASE_SERVICE_ACCOUNT;
 if (!SA) {
@@ -27,5 +30,9 @@ try { cred = cert(JSON.parse(SA)); } catch (e) {
   process.exit(1);
 }
 initializeApp({ credential: cred });
-run({ db: getFirestore(), webpush, Timestamp, FieldValue, FieldPath, dry: !!process.env.DRY })
-  .then(() => process.exit(0), e => { console.log(`::error::${e && e.code ? `Firestore: ${e.code}` : 'The sender failed'}`); process.exit(1); });
+const db = getFirestore(), dry = !!process.env.DRY;
+// (then the Marketplace's caretaker, tidy.mjs, whether or not sending went well)
+const fail = what => e => { console.log(`::error::${e && e.code ? `Firestore: ${e.code}` : `The ${what} failed`}`); return false; };
+const sent = await run({ db, webpush, Timestamp, FieldValue, FieldPath, dry }).then(() => true, fail('sender'));
+const tidied = await tidyTrades({ db, Timestamp, dry }).then(() => true, fail('Marketplace caretaker'));
+process.exit(sent && tidied ? 0 : 1);

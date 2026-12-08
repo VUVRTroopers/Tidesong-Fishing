@@ -4,8 +4,9 @@
    - your fish are hungry (a tank's meal has worn off);
    - your Moonpearls are ready (a tank's sand is full, so its fish have paused);
    - new life (a Moonlily has closed and left a young one; one that faded is never announced);
-   - your friends stopped by (fed your fish, sent you gifts, added you): one note that sums them all up,
-     however many came, at most every few hours.
+   - your friends stopped by (fed your fish, sent you gifts, added you), or there is news in the Lodge
+     Marketplace (an offer sent to you, one of yours accepted or declined): one note that sums them all
+     up, however many, at most every few hours.
    Never at night (10 pm to 8 am where you are, unless you turn that off), a few a day at most, and
    nothing while you are playing. Each kind can be turned off in the Settings.
 
@@ -32,16 +33,16 @@ const Notify = (() => {
     ['hungry', 'Hungry fish', 'When a tank’s fish could use a meal'],
     ['pearls', 'Moonpearls ready', 'When a tank’s sand is full of pearls to gather'],
     ['lily', 'New life', 'When a Moonlily closes and a young one is waiting'],
-    ['social', 'Friends and gifts', 'When friends feed your fish, send gifts or add you'],
+    ['social', 'Friends, gifts and trades', 'When friends feed your fish, send gifts or add you, and news of your trades'],
   ];
   const INVITE = { max: 3, gap: 3 * DAY, no: 2 };
   // the moments worth asking at (Badges' events), and what to say
-  const MOMENT = { meal: 'care', plant: 'lily', sweep: 'pearls', giftsent: 'social', shared: 'social', friend: 'social' };
+  const MOMENT = { meal: 'care', plant: 'lily', sweep: 'pearls', giftsent: 'social', shared: 'social', friend: 'social', trade: 'social' };
   const ASK = {
     care: ['Know when they’re hungry', 'Get a quiet word when your fish need feeding, so their mood (and their pearls) never slips.'],
     lily: ['Be there when it closes', 'Your Moonlily blooms for six hours. Hear the moment it closes and a young one arrives.'],
     pearls: ['Never leave pearls in the sand', 'When the sand is full, your fish stop making pearls. Hear when it’s time to gather them.'],
-    social: ['Hear from your friends', 'One quiet note when friends feed your fish or send you gifts, however many stop by.'],
+    social: ['Hear from your friends', 'One quiet note when friends feed your fish, send you gifts or answer your trades, however many stop by.'],
   };
   const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 8"/></svg>';
   const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 16.6V11a5.8 5.8 0 0 1 11.6 0v5.6l1.6 1.9H4.6z"/><path d="M10 20.4a2.1 2.1 0 0 0 4 0"/><path d="M12 3.2v2"/></svg>';

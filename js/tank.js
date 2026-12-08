@@ -3958,6 +3958,44 @@ const Tank = (() => {
     api.persist(); api.refresh();
     renderUI();
   }
+  /* ---------- trading (js/trade.js) ----------
+     A fish offered in a trade leaves the aquarium at once (it waits in the Lodge until the trade is
+     done or taken back), its friendships and any mate with it, like one sold; one that arrives (bought,
+     or back from an offer) drops into a tank with room, as a new catch does. A fish whose Moonlily is
+     still in bloom stays until the lily closes. */
+  function tradeBlock(uid) { const L = lilyOf(uid); return L && !L.res ? 'lily' : ''; }
+  function partFish(uid) {
+    const s = api.save, i = s.net.findIndex(f => f.uid === uid);
+    if (i < 0 || tradeBlock(uid)) return null;
+    const rec = s.net.splice(i, 1)[0];
+    forget(uid);
+    if (S.acc) delete S.acc[uid];
+    const f = fish.find(x => x.uid === uid);
+    if (f) { if (f.int) endInt(f.int); if (sel === f) sel = null; fish = fish.filter(x => x !== f); }
+    affC.clear(); compDirty = true; dirty = true;
+    if (isOpen && sc) { tabSig = ''; renderUI(); }
+    return rec;
+  }
+  function admitFish(rec) {
+    const n = api.save.netTier, room = t => fishIn(t).length < TANKS[t].cap;
+    rec.t = Number.isInteger(rec.t) && rec.t >= 0 && rec.t <= n && room(rec.t) ? rec.t : homeFor();
+    rec.seen = false;
+    api.save.net.push(rec);
+    affC.clear(); compDirty = true; dirty = true;
+    if (isOpen && sc) { syncFish(null); tabSig = ''; renderUI(); }
+    return rec;
+  }
+  // decorations of one kind leaving (one in the storeroom first, then from the tanks)
+  function takeDecos(id, n) {
+    const out = [], D = S.decos || [];
+    for (let k = 0; k < n; k++) {
+      const mine = D.filter(d => d.id === id), d = mine.find(q => q.t < 0) || mine[mine.length - 1];
+      if (!d) break;
+      D.splice(D.indexOf(d), 1); out.push(d);
+    }
+    if (out.length) decoChanged([...new Set(out.map(d => d.t).filter(t => t >= 0))]);
+    return out;
+  }
   function sellAll() {
     const s = api.save, scope = view === 'list' && listAll ? s.net : fishIn(here);
     if (Date.now() - sellAllArmed < 3200) { sellAllArmed = 0; sellFish(scope.filter(f => !f.fav).map(f => f.uid)); return; }
@@ -4679,6 +4717,8 @@ const Tank = (() => {
       return true;
     },
     receiveGift,
+    // trading (js/trade.js)
+    tradeBlock, partFish, admitFish, takeDecos,
     takeNews: () => (GV ? null : takeNews()),
     visit: visitFriend, shareSnap, friendFed,
     get visiting() { return !!GV; },

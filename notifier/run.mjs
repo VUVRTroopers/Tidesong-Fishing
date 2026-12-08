@@ -3,7 +3,7 @@
 import { decide } from './logic.mjs';
 
 const SUBJECT = 'https://vuvrtroopers.github.io/tidesong-fishing/';
-const CODE = /^[A-HJ-NP-Z2-9]{6}$/, DEV = /^[a-z0-9]{1,24}$/;
+const CODE = /^[A-HJ-NP-Z2-9]{6}$/, DEV = /^[a-z0-9]{1,24}$/, UID = /^[A-Za-z0-9]{6,64}$/;
 // the browsers' own push services: an address anywhere else is never sent to
 export const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com)\//;
 
@@ -39,10 +39,30 @@ export async function run({ db, webpush, Timestamp, FieldValue, FieldPath, dry =
     return snap.docs.map(d => { const x = d.data(); return { id: d.id, kind: x.kind, name: x.name, tank: x.tank, at: ms(x.at) }; });
   }
 
+  // news in the Lodge Marketplace, as notes: offers sent to them still open (a counter-offer among them),
+  // and offers of theirs taken (not yet collected) or declined. Never more than that it happened, and who.
+  async function tradesFor(uid) {
+    if (!UID.test(uid)) return [];
+    const now = Date.now(), col = db.collection('trades');
+    const [to, f] = await Promise.all([col.where('to', '==', uid).get(), col.where('f', '==', uid).get()]);
+    const out = [];
+    for (const s of to.docs) {
+      const d = s.data(), c = ms(d.c);
+      if (d.st === 'open' && c && now < c + ([1, 3, 7].includes(d.d) ? d.d : 1) * 864e5) out.push({ id: `t-${s.id}-${d.n}`, kind: d.re ? 'counter' : 'offer', name: d.fn, at: c });
+    }
+    for (const s of f.docs) {
+      const d = s.data();
+      if (d.st === 'taken') out.push({ id: `s-${s.id}-${d.n}`, kind: 'sold', name: d.bn, at: ms(d.at) });
+      else if (d.st === 'declined' && !d.cr) out.push({ id: `d-${s.id}-${d.n}`, kind: 'declined', name: d.tn, at: ms(s.updateTime) || ms(d.c) });
+    }
+    return out;
+  }
+
   async function one(ref, vapid) {
     stats.looked++;
     const pre = (await ref.get()).data() || {};
-    const notes = await notesFor(ref.id, pre.code);
+    const [aq, tr] = await Promise.all([notesFor(ref.id, pre.code), tradesFor(ref.id).catch(() => [])]);
+    const notes = aq.concat(tr);
     // decided and written down together (the game may be writing a new plan at the same moment), sent after
     const r = await db.runTransaction(async t => {
       const s = await t.get(ref);

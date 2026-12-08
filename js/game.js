@@ -4790,6 +4790,25 @@
     friendFed: n => { friendFedN += n; updateHUD(); },
   });
 
+  // trading with other anglers (js/trade.js), and the Lodge's Marketplace where it is done (js/market.js)
+  Trade.init({
+    getSave: () => save,
+    persist,
+    refresh: () => updateHUD(),
+    flashWallet,
+    level: () => levelFromXp(save.xp).level,
+    cap: () => netCap(),
+    toast,
+    play: (name, ...a) => Sound.play(name, ...a),
+    note: (kind, v) => { Badges.note(kind, v); Notify.moment(kind); },
+  });
+  Market.init({
+    getSave: () => save,
+    toast, openModal, closeModal, fmt,
+    play: (name, ...a) => Sound.play(name, ...a),
+    openTank: (o = {}) => Tank.open({ check: true, ...o }),
+  });
+
   // your avatar, beside your name wherever other anglers see it (js/avatars.js): the Your angler sheet
   Avatars.init({
     getSave: () => save,
@@ -4920,6 +4939,7 @@
       setTimeout(() => {
         if (o) Tank.open(o);
         else if (w === 'lodge') Social.open(null, 'friends');
+        else if (w === 'market') Social.market(null, {});
       }, open.length ? 340 : 0);
       return;
     }

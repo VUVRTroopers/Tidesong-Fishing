@@ -187,3 +187,36 @@ test('hungry as they left: a reminder only once they have been away a while, and
   const L = decide(base({ seen: NOON - 10 * M, plan: [{ k: 'lily', key: 'lily:q', at: NOON - M, t: 1, pair: 'Koi', out: 'twins' }] }), [], NOON);
   assert.equal(L.sends[0].payload.title, 'New life in your aquarium');
 });
+
+test('the Marketplace: one piece of news, said plainly, and it opens the Marketplace', () => {
+  const T = _text.socialText;
+  const o = (kind, name, i = 0) => ({ id: `${kind}${i}`, kind, name, at: NOON - 20 * M });
+  assert.deepEqual(T([o('offer', 'Mira')]), { title: 'Mira sent you a trade offer', body: 'See what they’re offering in the Lodge Marketplace.', go: 'market' });
+  assert.equal(T([o('offer', 'Mira'), o('offer', 'Jun', 1), o('offer', 'Mira', 2)]).title, '3 trade offers are waiting for you');
+  assert.equal(T([o('offer', 'Mira'), o('offer', 'Jun', 1)]).body, 'From Mira and Jun. See them in the Lodge Marketplace.');
+  assert.equal(T([o('counter', 'Ada')]).title, 'Ada sent you a counter-offer');
+  assert.deepEqual(T([o('sold', 'Jun')]), { title: 'Jun accepted your offer', body: 'Your trade is done. Come and collect what they paid.', go: 'market' });
+  assert.equal(T([o('declined', 'Ada')]).body, 'Everything in it comes back to you.');
+  // several kinds: one sentence
+  const mix = T([o('offer', 'Mira'), o('sold', 'Jun')]);
+  assert.equal(mix.title, 'News from the Marketplace');
+  assert.equal(mix.body, 'Mira sent you a trade offer, and Jun accepted your offer.');
+  assert.equal(mix.go, 'market');
+  // with friends' notes too: the Lodge
+  const all = T([o('fed', 'Mira'), o('declined', 'Jun')].map(x => Object.assign(x, { tank: 0 })));
+  assert.equal(all.title, 'News from the Lodge');
+  assert.equal(all.body, 'Mira fed your fish, and Jun declined your offer.');
+  assert.equal(all.go, 'lodge');
+  // (a name is only ever a name)
+  assert.equal(T([o('offer', '<b>Mira</b>\n')]).title, 'bMira/b sent you a trade offer');
+});
+
+test('trade news is sent like friends\' notes: once, and turned off with them', () => {
+  const notes = [{ id: 't-a_0-x', kind: 'offer', name: 'Mira', at: NOON - 30 * M }];
+  const r = decide(base({ quiet: false }), notes, NOON);
+  assert.equal(r.sends.length, 1);
+  assert.equal(r.sends[0].payload.tag, 'social');
+  assert.equal(r.sends[0].payload.go, 'market');
+  assert.equal(decide(Object.assign(base({ quiet: false }), r.set), notes, NOON + 4 * H).sends.length, 0);
+  assert.equal(decide(base({ quiet: false, kinds: { social: false } }), notes, NOON).sends.length, 0);
+});

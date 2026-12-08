@@ -48,7 +48,7 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - [The daily tides](#the-daily-tides)
 - [Weekly events](#weekly-events)
 - [Badges and the scrapbook](#badges-and-the-scrapbook)
-- [The Anglers' Lodge: friends and leaderboards](#the-anglers-lodge-friends-and-leaderboards)
+- [The Anglers' Lodge: friends, trading and leaderboards](#the-anglers-lodge-friends-trading-and-leaderboards)
 - [Graphics](#graphics)
 - [Sound](#sound)
 - [Starting up](#starting-up)
@@ -106,7 +106,7 @@ the helm, and nudges it.
 | Screen shake | The jolt of the view when a big fish breaks the water |
 | Vibration | Off, Soft (the default) or Strong: the buzz in your hand at the game's moments (below). Choosing a strength plays a sample. Greyed out where the device or browser can't vibrate |
 | Sound | Music and the sounds of the water |
-| Notifications | On or off for this device, and then each kind on its own (hungry fish, Moonpearls ready, new life, friends and gifts) and **Quiet at night** (see [Notifications](#notifications)). Shown once the sender is set up |
+| Notifications | On or off for this device, and then each kind on its own (hungry fish, Moonpearls ready, new life, friends, gifts and trades) and **Quiet at night** (see [Notifications](#notifications)). Shown once the sender is set up |
 | Send problem reports | On (the default): if something goes wrong, a short note goes to the cloud so it can be fixed (see [Problem reports](#problem-reports)). Off: nothing is sent |
 | Problems on this device | How many problems this device has noted, and **Copy** to put them on the clipboard, to send by hand |
 
@@ -1561,11 +1561,13 @@ treasures, friendships, streaks, the best single sale). `got` holds each badge's
 credit from before the scrapbook), and `fresh` holds the badges not yet seen. `game.js`, `shop.js` and
 `tank.js` report those moments through `Badges.note()`. Every save checks for newly earned badges.
 
-## The Anglers' Lodge: friends and leaderboards
+## The Anglers' Lodge: friends, trading and leaderboards
 
-**Lodge** on the wheel opens the Anglers' Lodge, with two pages along its top: **Friends** (your
-aquarium's link, your visitors' book and your friends) and **Leaderboards**. It opens on Friends when
-there is something new in the visitors' book, and otherwise on the page you were last on.
+**Lodge** on the wheel opens the Anglers' Lodge, with four pages along its top: **Friends** (your
+aquarium's link, your visitors' book and your friends), the **Marketplace** (trading with other
+anglers, see [below](#the-marketplace-trading-with-other-anglers)), **Events** and **Leaderboards**.
+It opens on Friends when there is something new in the visitors' book, on the Marketplace when an
+offer or a finished trade is waiting for you, and otherwise on the page you were last on.
 
 ### Your angler: name and avatar
 
@@ -1811,6 +1813,79 @@ are marked **friend** on the lists, and tapping anyone's name opens their card (
 Publish). No indexes need adding: each board orders by a single field, which Firestore indexes on its
 own. Until the rules are published, the boards say they can't be reached, entries aren't saved, and
 aquariums can't be opened to visitors or visited.
+
+### The Marketplace: trading with other anglers
+
+![The board, searchable and filtered; and a bundle of fish and a Moonlily on offer, with what each side is worth](docs/screenshots/marketplace.jpg)
+
+The Lodge's **Marketplace** is where anglers trade fish, Moonpearls, bait, Moonlilies, gear and
+decorations with each other. It has four lists, **Board** (offers open to everyone), **For you**
+(offers and counter-offers sent to you), **Your offers** and **History**, and a **New offer** button.
+
+- **Making an offer.** **New offer** asks who it is for (everyone, on the board, or one friend; a
+  friend's card has **Offer a trade**, which starts one addressed to them), what you give, what you
+  ask for in return, how long it stays open (a day, three days or a week) and a note if you like. Up
+  to eight things on each side, so a bundle of fish can go in one offer. You can give fish from any
+  tank, Moonpearls, bait, Moonlilies, gear (not the starter pieces) and decorations, and ask for the
+  same. A fish you ask for can be a particular fish in a friend's aquarium, or one you describe: a
+  kind and/or a rarity, and ordinary, any shimmer or one shimmer form in particular (a player hunting
+  a Jade Clownfish can ask for exactly that, and offer a premium for it), as many as you like. An
+  offer to a friend can ask for nothing: it is a gift.
+- **What everything is worth, always in view.** Every thing shows its value in Moonpearls: a fish what
+  the Market pays for it (shimmer and all), bait, gear, Moonlilies and decorations what they cost in
+  the shop; a fish described rather than named is marked ≈ (what one like it usually sells for). An
+  offer shows both sides' totals and a balance between them: *An even trade* (within 5%), *You come
+  out 2,168 ahead*, or *You give 400 more than you get*. Each card on the board says what it comes to
+  for you, and the composer shows the balance as you build an offer.
+- **Set aside, never lost.** What an offer gives leaves your aquarium, wallet or tackle box as you post
+  it and waits in the Lodge. If you take it down, it runs out or the friend declines it, everything
+  comes back (each fish just as it was, gear back on the rod if it was there). Accepting pays at once
+  and what the offer gives is yours at once; its maker is paid as soon as their game next looks
+  (straight away, if it is open). Two anglers can never both take one offer: the second is told
+  someone accepted it first, and keeps everything. A piece of gear you already own brings its price
+  instead.
+- **Accepting.** For each fish an offer asks for you choose which of yours to send (it starts with the
+  least valuable that fits, so a prized fish is never sent by mistake). If you can't accept, it says
+  why: not enough Moonpearls, no fish that fits, no room in your tanks, an heirloom piece above your
+  level. **Accept trade**, **Decline** and **Take it down** each ask for a second tap.
+- **Counter-offers.** **Counter-offer** opens the composer with the offer turned round, ready to
+  change. Sending it declines the offer it answers; its maker finds it in For you, marked
+  *Counter-offer*, and accepting it takes down their original first (giving its things back).
+- **Changing yours.** **Change it** edits what an offer gives and asks for, who it is for and its note
+  (anyone looking at the older version is told it has changed); **Renew time** starts its time again.
+  History keeps your latest 60 trades and offers that came back, with **Post it again**.
+- **Searching the board:** by fish, gear, bait or angler's name; **Selling fish** or **Buying fish**;
+  by rarity; **✨ Shimmering**; **Friends**; sorted by Newest, Ending soon, Most valuable or Best for you.
+- **Told when it matters.** The Lodge's button glows, For you and History show what's new, and while
+  you are away a notification says so (*Mira sent you a trade offer*, *Jun accepted your offer*, see
+  [Notifications](#notifications)).
+- **Keeping the cloud tidy.** Twenty offers out at a time per angler (each has one of twenty places in
+  the cloud, so the limit is the cloud's, not only the game's). Every offer has an end. The
+  notification sender clears away offers a day after they run out, declined ones after two weeks,
+  finished trades once both anglers have theirs (or after two months), and a taken offer whose maker
+  never came back after four months. Nothing is lost by this: an offer that has gone
+  from the cloud comes back to its maker.
+
+**How it's kept fair**
+
+- An offer is a document, `trades/{uid}_{0–19}`. `firestore.rules` lets only its maker post it, change
+  it (each change raises its version, so accepting an out-of-date copy fails) or take it down while
+  it is open. Anyone (or just the friend it is for) may accept it once, before it runs out, and only
+  by paying exactly what it asks: the very same things, and for each fish asked for, a fish of that
+  kind, rarity and shimmer form, or the very fish named. Each angler then marks their side done, and
+  whichever finishes last clears it away. Every step that depends on what an offer is now is a
+  transaction (`js/sync.js`).
+- Firestore weighs at most 1,000 expressions a request, and an offer can hold eight fish for eight, so
+  the rules look only at each thing's kind and hold strictly to the exchange; measured in the emulator,
+  the largest offer costs about 640 to post, 680 to change and 800 to accept. The game looks at every
+  offer in full as it reads it (`Trade.sane`): one with anything amiss is left out, never shown and
+  never taken, and a fish is checked again as it arrives in an aquarium.
+- Each step that could be cut short (a closed tab, a dropped connection) is written into the save
+  before it starts, so the next look finishes it. Saves, here as everywhere in the game, are the
+  players' own, so a determined cheat with a modified game could offer things they never earned: what
+  the rules guarantee is the exchange itself.
+
+**Setting it up in Firebase:** publish the updated `firestore.rules`. No indexes need adding.
 
 ## Graphics
 
@@ -2120,6 +2195,10 @@ js/
   board.js          The leaderboards: your entry from the save, sending it up, the boards and their page
   social.js         The Anglers' Lodge: your showcase and link, visiting friends, the visitors' book, friends
   profile.js        A friend's card: their figures beside yours, their badges, a window onto their aquarium
+  trade.js          Trading: offers and what they're worth, setting things aside, accepting, counter-offers,
+                    getting paid, giving back, and looking over every offer the cloud hands over (Trade.sane)
+  market.js         The Lodge's Marketplace: the board and its search, For you, your offers, history, an offer,
+                    the composer and its picker
   notify.js         Notifications: the invitation, the Settings, this device's push address and the aquarium's plan
   stickers.js       Tank stickers, given between friends: the catalogue and their die-cut art
   shop.js           The Driftwood Market: bait, gear, aquariums and decorations
@@ -2137,7 +2216,8 @@ sw.js               The service worker: the game's files kept for offline play, 
 icons/              The app icon (any, maskable, Apple), the notification badge, the favicon and the install screenshots
 notifier/           The notification sender, run by GitHub Actions (.github/workflows/notify.yml): what is due,
                     what to say (logic.mjs, tested in test.mjs) and sending it by Web Push (run.mjs, send.mjs);
-                    then the tournaments' referee (referee.mjs, tested in test-referee.mjs; judge.mjs)
+                    then the tournaments' referee (referee.mjs, tested in test-referee.mjs; judge.mjs) and
+                    the Marketplace's caretaker, clearing old offers (tidy.mjs, tested in test-run.mjs)
 visit/
   index.html        The page a friend's aquarium link points to: its own preview, then on to the game
 docs/
@@ -2280,8 +2360,8 @@ sign-in window) is picked up when the page comes back.
 
 ### Keeping the cloud honest
 
-The cloud's rules (`firestore.rules`) let each player write only their own save, board entry and cup
-entries, but anyone with the site's Firebase settings (which every web page has to hand out) could
+The cloud's rules (`firestore.rules`) let each player write only their own save, board entry, cup
+entries and trade offers, but anyone with the site's Firebase settings (which every web page has to hand out) could
 write those with a script instead of the game. **App Check** closes that door: every request to the
 cloud carries a short-lived token showing it comes from the game on its own site, issued after an
 invisible reCAPTCHA Enterprise check (no puzzles), and once enforcement is on the cloud refuses
@@ -2363,6 +2443,7 @@ needs them: one quiet notification at a time, a few a day at most, never at nigh
 | A tank's sand fills with Moonpearls (its fish pause until gathered) | **Your Moonpearls are ready** · About 1,240 Moonpearls are waiting to be gathered. | That tank |
 | A Moonlily closes and leaves a young one | **New life in your aquarium** · Your Koi pair's Moonlily has closed, and a young one is waiting to meet you. | That tank |
 | Friends feed your fish, send gifts or add you | **Your friends stopped by** · Zoe fed your fish, and Mira, Jun and 10 others sent you 12 gifts. | The Lodge (or the gift box, for gifts alone) |
+| A trade offer or counter-offer arrives, or yours is accepted or declined | **Mira sent you a trade offer** · See what they're offering in the Lodge Marketplace. (**Jun accepted your offer** · Your trade is done. Come and collect what they paid.) | The Marketplace |
 
 - **One, not twelve.** Friends' visits are summed up in a single notification that says it all
   ("12 gifts are waiting for you · From Mira, Jun and 10 others"), sent a few minutes after the first
@@ -2391,7 +2472,7 @@ moment once, three days apart, three times at most, and never again after two "N
 Notifications come with an account, so a player who isn't signed in is offered **Sign in to turn on**
 (and asked straight after); on iPhone and iPad, where they come from the Home Screen app (iOS 16.4
 and later), **Show me how** opens the guide to adding it. Settings › **Notifications** turns them on
-or off for the device, and each kind (hungry fish, Moonpearls, new life, friends and gifts) and the
+or off for the device, and each kind (hungry fish, Moonpearls, new life, friends, gifts and trades) and the
 quiet night on its own; blocked in the browser, it says how to allow them.
 
 **How it works**
@@ -2411,7 +2492,10 @@ quiet night on its own; blocked in the browser, it says how to allow them.
   rule above, tested in `test.mjs`), and sends it by Web Push (encrypted for the device, signed with
   the game's own key), only to the browsers' push services, forgetting a device whose address has
   gone. Its log says how many, never who. The same job then runs the tournaments' referee
-  (`judge.mjs`, see [Tournaments](#tournaments)), with the same secret.
+  (`judge.mjs`, see [Tournaments](#tournaments)) and the Marketplace's caretaker (`tidy.mjs`, see
+  [The Marketplace](#the-marketplace-trading-with-other-anglers)), with the same secret. Trade news
+  (an offer or counter-offer for a player, theirs accepted or declined) is read from the offers
+  themselves and summed up with friends' notes, in the same single notification.
 - The signing key is made the first time the sender runs and kept in Firestore (`meta/pushKey`, which
   only the sender can read; its public half, `meta/push`, is what the game subscribes with). Until
   then the game doesn't offer notifications at all.
@@ -2429,7 +2513,7 @@ quiet night on its own; blocked in the browser, it says how to allow them.
 GitHub may start a scheduled run a few minutes late at busy times, which only means a notification
 comes a little later; and it pauses scheduled runs in a repository with no activity for 60 days (a
 commit, or **Run workflow**, starts them again). The sender works on Firebase's free plan.
-`node --test test.mjs test-run.mjs` in `notifier/` runs its tests; `DRY=1 node send.mjs` decides
+`node --test test.mjs test-run.mjs test-referee.mjs` in `notifier/` runs its tests; `DRY=1 node send.mjs` decides
 without sending or writing.
 
 ## Problem reports

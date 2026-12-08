@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import webpushReal from 'web-push';
 import { run } from './run.mjs';
+import { tidyTrades, stale, TIDY } from './tidy.mjs';
 
 /* ---------- a stand-in for firebase-admin's Firestore: just what run.mjs uses ---------- */
 const DEL = Symbol('delete');
@@ -32,6 +33,7 @@ function store(init = {}) {
       get: async () => snap(path, docs.get(path)),
       set: async d => { docs.set(path, clone(d)); },
       update: async (...a) => apply(path, pairs(a)),
+      delete: async () => { docs.delete(path); },
     };
   }
   const db = {
@@ -39,12 +41,18 @@ function store(init = {}) {
     doc: path => ref(path),
     collection: path => {
       const list = () => [...docs.keys()].filter(k => k.startsWith(path + '/') && k.split('/').length === path.split('/').length + 1);
-      const q = (f = () => true, n = 1e9) => ({ limit: m => q(f, m), get: async () => ({ docs: list().filter(k => f(docs.get(k))).slice(0, n).map(k => snap(k, docs.get(k))) }) });
-      return Object.assign(q(), { where: (field, op, v) => { assert.equal(op, '<='); return q(d => d[field] instanceof Ts && d[field].toMillis() <= v.toMillis()); } });
+      const val = x => (x instanceof Ts ? x.toMillis() : x);
+      const test = (d, field, op, v) => (op === '==' ? d[field] === v : (d[field] instanceof Ts) && (op === '<=' ? val(d[field]) <= val(v) : op === '<' ? val(d[field]) < val(v) : assert.fail(op)));
+      const q = (f = () => true, n = 1e9) => ({
+        limit: m => q(f, m),
+        where: (field, op, v) => q(d => f(d) && test(d, field, op, v), n),
+        get: async () => ({ docs: list().filter(k => f(docs.get(k))).slice(0, n).map(k => snap(k, docs.get(k))) }),
+      });
+      return q();
     },
     runTransaction: async fn => {
       const writes = [];
-      const t = { get: r => r.get(), update: (r, d) => writes.push(() => apply(r.path, Object.entries(d))), set: (r, d) => writes.push(() => docs.set(r.path, clone(d))) };
+      const t = { get: r => r.get(), update: (r, d) => writes.push(() => apply(r.path, Object.entries(d))), set: (r, d) => writes.push(() => docs.set(r.path, clone(d))), delete: r => writes.push(() => docs.delete(r.path)) };
       const out = await fn(t);
       writes.forEach(w => w());
       return out;
@@ -174,4 +182,67 @@ test('only the browsers\' own push services are ever sent to', async () => {
   const wp = pusher();
   await run(Object.assign(env(db, wp), { hosts: PUSH_HOSTS }));
   assert.equal(wp.got.length, 0);
+});
+
+/* ---------- the Lodge Marketplace ---------- */
+const DAY = 864e5;
+const offer = (o = {}) => Object.assign({ v: 1, f: 'uidAlice01', fn: 'Mira', to: '', tn: '', by: '', st: 'open', n: 'abcdefgh1', ver: 0, d: 3, give: [{ k: 'p', n: 10 }], want: [{ k: 'p', n: 20 }], gv: 10, wv: 20 }, o);
+
+test('trade news reaches the angler it is for, and no one else', async () => {
+  const now = Date.now(), at = Ts.fromMillis(now - 30 * 60e3);
+  const db = store({
+    'push/uidAlice01': { v: 1, tz: 'UTC', quiet: false, next: Ts.fromMillis(now - 1000), subs: { phone: device('https://push.example/a') } },
+    'push/uidBobby01': { v: 1, tz: 'UTC', quiet: false, next: Ts.fromMillis(now - 1000), subs: { phone: device('https://push.example/b') } },
+    // for Alice: an offer from Jun (open); one of hers Ada accepted; one ran out (nothing to say)
+    'trades/uidJunJun01_0': offer({ f: 'uidJunJun01', fn: 'Jun', to: 'uidAlice01', tn: 'Mira', c: at }),
+    'trades/uidAlice01_0': offer({ st: 'taken', by: 'uidAdaAda01', bn: 'Ada', c: at, at }),
+    'trades/uidAlice01_1': offer({ c: Ts.fromMillis(now - 5 * DAY) }),
+    // on the board for everyone: news to nobody
+    'trades/uidBobby01_3': offer({ f: 'uidBobby01', fn: 'Pike', c: at }),
+  });
+  const wp = pusher();
+  await run(env(db, wp));
+  const a = wp.got.find(g => g.endpoint === 'https://push.example/a');
+  assert.equal(wp.got.length, 1);
+  assert.equal(a.payload.title, 'News from the Marketplace');
+  assert.equal(a.payload.body, 'Jun sent you a trade offer, and Ada accepted your offer.');
+  assert.equal(a.payload.go, 'market');
+  // and not again
+  for (const k of ['push/uidAlice01', 'push/uidBobby01']) db.docs.get(k).next = Ts.fromMillis(now - 1000);
+  const wp2 = pusher();
+  await run(env(db, wp2));
+  assert.equal(wp2.got.length, 0);
+});
+
+test('the caretaker clears what nobody will come back for, and nothing else', async () => {
+  const now = Date.now(), ago = d => Ts.fromMillis(now - d * DAY);
+  const docs = {
+    'trades/a_0': offer({ c: ago(0.5) }),                                       // new
+    'trades/a_1': offer({ c: ago(3.5) }),                                       // ran out half a day ago: not yet
+    'trades/a_2': offer({ c: ago(4.5) }),                                       // ran out a day and a half ago
+    'trades/a_3': offer({ c: ago(2), d: 7 }),                                    // still open
+    'trades/a_4': offer({ st: 'declined', c: ago(10) }),                         // declined, not long ago
+    'trades/a_5': offer({ st: 'declined', c: ago(15) }),
+    'trades/a_6': offer({ st: 'done', bg: true, c: ago(5), at: ago(2) }),        // both finished
+    'trades/a_7': offer({ st: 'done', bg: false, c: ago(5), at: ago(2) }),       // the taker hasn't marked it
+    'trades/a_8': offer({ st: 'done', bg: false, c: ago(70), at: ago(61) }),
+    'trades/a_9': offer({ st: 'taken', bg: true, c: ago(40), at: ago(30) }),     // its maker hasn't collected
+    'trades/a_10': offer({ st: 'taken', bg: false, c: ago(130), at: ago(121) }),
+  };
+  const db = store(docs);
+  const logs = [];
+  const st = await tidyTrades({ db, Timestamp: Ts, log: m => logs.push(m), now });
+  const left = [...db.docs.keys()].filter(k => k.startsWith('trades/')).sort();
+  assert.deepEqual(left, ['trades/a_0', 'trades/a_1', 'trades/a_3', 'trades/a_4', 'trades/a_7', 'trades/a_9']);
+  assert.deepEqual([st.expired, st.ended, st.done, st.abandoned], [1, 1, 2, 1]);
+  // (counts only in the log)
+  assert.ok(!/a_\d|uid/.test(logs.join(' ')));
+  // a dry run clears nothing
+  const db2 = store(docs);
+  await tidyTrades({ db: db2, Timestamp: Ts, log: () => {}, now, dry: true });
+  assert.equal([...db2.docs.keys()].length, Object.keys(docs).length);
+  // and the rules for it hold at the edges
+  assert.equal(stale(offer({ c: now - (3 * DAY + TIDY.OPEN) + 1000 }), now), '');
+  assert.equal(stale(offer({ c: now - (3 * DAY + TIDY.OPEN) - 1000 }), now), 'expired');
+  assert.equal(stale({ st: 'open' }, now), '');
 });

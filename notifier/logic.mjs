@@ -100,8 +100,21 @@ function careText(items) {
   return { title, body, go: `tank:${Number.isInteger(top.t) ? top.t : 0}` };
 }
 
-/* ---------- friends: fed your fish, sent you a gift, added you ---------- */
+/* ---------- friends: fed your fish, sent you a gift, added you; the Marketplace: an offer for you, a
+   counter-offer, one of yours accepted or declined ---------- */
+const TRADE_KINDS = ['offer', 'counter', 'sold', 'declined'];
+function tradeText(notes, by) {
+  const n = k => notes.filter(x => x.kind === k).length;
+  const offers = by('offer'), counters = by('counter'), buyers = by('sold'), no = by('declined');
+  const c = [];
+  if (offers.length) c.push([people(offers), n('offer') === 1 ? 'sent you a trade offer' : `sent you ${n('offer')} trade offers`]);
+  if (counters.length) c.push([people(counters), n('counter') === 1 ? 'answered your offer with a counter-offer' : `sent you ${n('counter')} counter-offers`]);
+  if (buyers.length) c.push([people(buyers), n('sold') === 1 ? 'accepted your offer' : `accepted ${n('sold')} of your offers`]);
+  if (no.length) c.push([people(no), n('declined') === 1 ? 'declined your offer' : `declined ${n('declined')} of your offers`]);
+  return c;
+}
 function socialText(notes) {
+  if (notes.some(x => TRADE_KINDS.includes(x.kind))) return marketText(notes);
   const by = kind => {
     const seen = new Set(), names = [];
     for (const n of notes) if (n.kind === kind) { const nm = clean(n.name) || 'A friend'; if (!seen.has(nm)) { seen.add(nm); names.push(nm); } }
@@ -132,6 +145,34 @@ function socialText(notes) {
     body = friends.length === 1 ? 'Visit their aquarium any time from the Anglers’ Lodge.' : `${people(friends)}. Visit their aquariums from the Anglers’ Lodge.`;
   }
   return { title, body, go: gifts && kinds === 1 ? 'gifts' : 'lodge' };
+}
+// news from the Marketplace (with anything friends did besides, in the same sentence)
+function marketText(notes) {
+  const by = kind => {
+    const seen = new Set(), names = [];
+    for (const x of notes) if (x.kind === kind) { const nm = clean(x.name) || 'An angler'; if (!seen.has(nm)) { seen.add(nm); names.push(nm); } }
+    return names;
+  };
+  const trade = tradeText(notes, by), others = notes.filter(x => !TRADE_KINDS.includes(x.kind));
+  const one = trade.length === 1 && !others.length, n = k => notes.filter(x => x.kind === k).length;
+  if (one) {
+    const k = TRADE_KINDS.find(x => n(x)), who = by(k), single = who.length === 1 && n(k) === 1;
+    const T = {
+      offer: single ? [`${who[0]} sent you a trade offer`, 'See what they’re offering in the Lodge Marketplace.'] : [`${n(k)} trade offers are waiting for you`, `From ${people(who)}. See them in the Lodge Marketplace.`],
+      counter: single ? [`${who[0]} sent you a counter-offer`, 'They’ve answered your offer with one of their own.'] : [`${n(k)} counter-offers are waiting for you`, `From ${people(who)}, in the Lodge Marketplace.`],
+      sold: single ? [`${who[0]} accepted your offer`, 'Your trade is done. Come and collect what they paid.'] : [`${n(k)} of your offers were accepted`, `By ${people(who)}. Come and collect what they paid.`],
+      declined: single ? [`${who[0]} declined your offer`, 'Everything in it comes back to you.'] : [`${n(k)} of your offers were declined`, `By ${people(who)}. Everything in them comes back to you.`],
+    }[k];
+    return { title: T[0], body: T[1], go: 'market' };
+  }
+  // (more than one kind of news: one sentence that says it all)
+  const fed = by('fed'), givers = by('gift'), friends = by('friend'), gifts = n('gift');
+  const c = [];
+  if (fed.length) c.push([people(fed), 'fed your fish']);
+  if (gifts) c.push([people(givers), `sent you ${gifts === 1 ? 'a gift' : `${gifts} gifts`}`]);
+  if (friends.length) c.push([people(friends), 'added you as a friend']);
+  c.push(...trade);
+  return { title: others.length ? 'News from the Lodge' : 'News from the Marketplace', body: sentence(c.map(x => `${x[0]} ${x[1]}`)), go: others.length ? 'lodge' : 'market' };
 }
 
 /* ---------- time ---------- */
@@ -193,7 +234,7 @@ export function decide(doc, notes, now, jitter = 0.5) {
 
   // friends' notes: any not yet told of starts one, which then tells of all of them. (A note is known by
   // its name and its time: a friend's note for a tank keeps its name, and each meal renews it.)
-  const fresh = notes.filter(n => now - n.at < CFG.NOTE_AGE && ['fed', 'gift', 'friend'].includes(n.kind));
+  const fresh = notes.filter(n => now - n.at < CFG.NOTE_AGE && ['fed', 'gift', 'friend', ...TRADE_KINDS].includes(n.kind));
   const told = new Set(doc.nn || []), nk = n => `${n.id}@${n.at}`;
   const untold = kinds.social ? fresh.filter(n => !told.has(nk(n))) : [];
   let social = false;
@@ -234,4 +275,4 @@ export function decide(doc, notes, now, jitter = 0.5) {
   return out;
 }
 
-export const _text = { careText, socialText, people, sentence };
+export const _text = { careText, socialText, marketText, people, sentence };

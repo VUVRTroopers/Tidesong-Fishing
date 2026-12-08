@@ -217,14 +217,16 @@ const Social = (() => {
   // new notes glow on the Lodge (and so on the helm), and on the Friends tab inside it
   // (or a new avatar, earned with a badge and not yet seen: moonlight)
   function dot() {
-    const b = $('#btn-board'), n = unseen(), w = Avatars.waiting();
+    const b = $('#btn-board'), n = unseen(), w = Avatars.waiting(), tr = typeof Trade !== 'undefined' ? Trade.unseen() : 0;
     if (b) {
-      b.classList.toggle('notify', n > 0 || w > 0);
-      if (n) b.dataset.glow = 'friend'; else if (w) b.dataset.glow = 'avatar'; else delete b.dataset.glow;
-      b.setAttribute('aria-label', `Anglers' Lodge${n ? `: ${n} new ${n === 1 ? 'note' : 'notes'} in your visitors' book` : w ? `: ${w === 1 ? 'a new avatar' : `${w} new avatars`} to see` : ''}`);
+      b.classList.toggle('notify', n > 0 || w > 0 || tr > 0);
+      if (n) b.dataset.glow = 'friend'; else if (tr) b.dataset.glow = 'trade'; else if (w) b.dataset.glow = 'avatar'; else delete b.dataset.glow;
+      b.setAttribute('aria-label', `Anglers' Lodge${n ? `: ${n} new ${n === 1 ? 'note' : 'notes'} in your visitors' book` : tr ? `: ${tr === 1 ? 'news' : `${tr} pieces of news`} in the Marketplace` : w ? `: ${w === 1 ? 'a new avatar' : `${w} new avatars`} to see` : ''}`);
     }
     const t = document.querySelector('#lodge-pages [data-page="friends"]');
     if (t) t.classList.toggle('has-new', n > 0 || w > 0);
+    const tm = document.querySelector('#lodge-pages [data-page="market"]');
+    if (tm) tm.classList.toggle('has-new', tr > 0);
     if (typeof Festival !== 'undefined') Festival.dot();
     if (isOpen() && page === 'friends') { const me = $('#lodge-friends .fr-me'); if (me && me.classList.contains('waiting') !== w > 0) renderFriends(); }
     const ab = document.querySelector('#lb-me .lb-avbtn');
@@ -489,7 +491,7 @@ const Social = (() => {
   const isOpen = () => { const m = $('#m-board'); return !!m && !m.hidden && !m.classList.contains('closing'); };
   function open(from, pg) {
     if (api.canUse && !api.canUse()) return;
-    page = pg || (unseen() || Avatars.waiting() ? 'friends' : page);
+    page = pg || (unseen() || Avatars.waiting() ? 'friends' : typeof Trade !== 'undefined' && Trade.unseen() ? 'market' : page);
     removeArmed = null; codeErr = '';
     renderPages();
     showPage(false);
@@ -500,21 +502,24 @@ const Social = (() => {
   function closeLodge() { if (isOpen()) api.closeModal('#m-board'); }
   function renderPages() {
     const nav = $('#lodge-pages');
-    nav.innerHTML = [['friends', 'Friends', FR_ICO], ['events', 'Events', EV_ICO], ['boards', 'Leaderboards', BOARD_ICO]].map(([id, name, ico]) =>
-      `<button type="button" class="lodge-page-btn${id === page ? ' on' : ''}" role="tab" aria-selected="${id === page}" data-page="${id}">${ico}<span>${name}</span><i class="lp-dot" aria-hidden="true"></i></button>`).join('');
+    nav.innerHTML = [['friends', 'Friends', FR_ICO, 'Friends'], ['market', 'Marketplace', MK_ICO, 'Market'], ['events', 'Events', EV_ICO, 'Events'], ['boards', 'Leaderboards', BOARD_ICO, 'Boards']].map(([id, name, ico, short]) =>
+      `<button type="button" class="lodge-page-btn${id === page ? ' on' : ''}" role="tab" aria-selected="${id === page}" data-page="${id}">${ico}<span class="lp-long">${name}</span><span class="lp-short" aria-hidden="true">${short}</span><i class="lp-dot" aria-hidden="true"></i></button>`).join('');
     dot();
   }
-  const ORDER = ['friends', 'events', 'boards'];
-  let shownPage = null;
+  const ORDER = ['friends', 'market', 'events', 'boards'];
+  let shownPage = null, mkView = null;
   function showPage(anim) {
-    const fr = $('#lodge-friends'), bd = $('#lodge-boards'), ev = $('#lodge-events');
+    const fr = $('#lodge-friends'), bd = $('#lodge-boards'), ev = $('#lodge-events'), mk = $('#lodge-market');
     const apply = () => {
-      fr.hidden = page !== 'friends'; bd.hidden = page !== 'boards'; ev.hidden = page !== 'events';
+      fr.hidden = page !== 'friends'; bd.hidden = page !== 'boards'; ev.hidden = page !== 'events'; mk.hidden = page !== 'market';
       $('#board-title').textContent = "Anglers' Lodge";
       $('#lodge-sub').textContent = page === 'friends' ? "Visit your friends' aquariums, and see who has been to yours."
+        : page === 'market' ? 'Trade fish, Moonpearls, bait, Moonlilies, gear and decorations with other anglers.'
         : page === 'events' ? "This week's event, its tasks and tournaments, and the weeks to come." : 'How your fishing measures up, against anglers everywhere or just your friends.';
       if (page !== 'events') Festival.hide();
-      if (page === 'friends') renderFriends(); else if (page === 'events') Festival.show(ev); else Board.show();
+      if (page !== 'market' && typeof Market !== 'undefined') Market.hide();
+      if (page === 'friends') renderFriends(); else if (page === 'events') Festival.show(ev); else if (page === 'market') Market.show(mk, mkView || {}); else Board.show();
+      mkView = null;
     };
     const dir = ORDER.indexOf(page) >= ORDER.indexOf(shownPage || 'friends') ? 1 : -1;
     shownPage = page;
@@ -526,6 +531,7 @@ const Social = (() => {
 
   const FR_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5c2.2-3.6 6.6-4.4 9.6-1.4L16 8.5v8l-3.4-2.6c-3 3-7.4 2.2-9.6-1.4z"/><circle cx="6.8" cy="11.8" r=".8"/><path d="M17.6 6.3c.8-1 2.6-.9 3 .6.5 1.7-2.3 3.4-3 3.8-.7-.4-3.5-2.1-3-3.8.4-1.5 2.2-1.6 3-.6z"/></svg>';
   const EV_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M12 11.6l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/></svg>';
+  const MK_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 5.5 5h13L20 10.5"/><path d="M4 10.5c0 1.4 1.1 2.5 2.7 2.5s2.6-1.1 2.6-2.5c0 1.4 1.1 2.5 2.7 2.5s2.6-1.1 2.6-2.5c0 1.4 1.1 2.5 2.7 2.5S20 11.9 20 10.5"/><path d="M5.5 13v6.5h13V13M10 19.5v-4h4v4"/></svg>';
   const BOARD_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5h7v4.2a3.5 3.5 0 0 1-7 0z"/><path d="M8.5 6H6a2.6 2.6 0 0 0 2.7 3.6M15.5 6H18a2.6 2.6 0 0 1-2.7 3.6M12 12.2v2.3"/><path d="M3.5 20.5v-4h5v4M8.5 20.5v-6h7v6M15.5 20.5v-3h5v3"/></svg>';
   const BOWL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z" fill="currentColor" opacity=".22"/><path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z"/><circle cx="8.5" cy="8.6" r="1.2"/><circle cx="12.4" cy="7.4" r="1.3"/><circle cx="15.8" cy="9" r="1.1"/></svg>';
   const GIFT = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 7.5h18V10H3zM12 7.5V20"/><path d="M12 7.5c-1.5-3.5-5.5-4-5.5-1.6 0 1.6 3 1.6 5.5 1.6zM12 7.5c1.5-3.5 5.5-4 5.5-1.6 0 1.6-3 1.6-5.5 1.6z"/></svg>';
@@ -677,6 +683,11 @@ const Social = (() => {
     friend: code => (api ? st().friends.find(x => x.code === code) || null : null),
     fedAt: code => (api ? Math.max(0, ...Object.values(st().fed[code] || {})) : 0),
     goto: pg => { if (!isOpen() || pg === page) return; page = pg; renderPages(); showPage(true); },
+    // the Marketplace, at one of its lists (or the composer): opening the Lodge if it is shut
+    market: (from, o = {}) => {
+      if (isOpen()) { if (page === 'market') { Market.show($('#lodge-market'), o); return; } mkView = o; page = 'market'; renderPages(); showPage(true); return; }
+      mkView = o; open(from, 'market');
+    },
     // your name or avatar changed (the Your angler sheet): the Friends page shows it
     refresh: () => { if (isOpen() && page === 'friends') renderFriends(); },
     isOpen: () => isOpen() && page === 'friends',
