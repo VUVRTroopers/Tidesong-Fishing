@@ -104,7 +104,7 @@ which is kept with your progress):
 | Frame rate | 60 or 30 a second (30 skips every other screen refresh, to save battery) |
 | Sharpness | Full, or Lower (the picture drawn at one pixel per screen point, the GPU scene at 0.8, and Frostveil's aurora from a small texture): smoother on older phones |
 | Lighter scenery | The thinner snow, the every-other-frame sky and the small aurora texture that the frame-rate governor otherwise uses only when it has to |
-| Reduce motion | Exactly two things, as on a device set to reduce motion (off follows the device): the menus (every sheet and card, the wheel, the sign-in card) fade and settle in place instead of moving, and a catch makes the classic leap instead of the hoist and TA-DA. Nothing else changes: the fight, its meter and timing, the bite, the glows and nudges, and the screen shake (which has its own switch) are the same for everyone |
+| Reduce motion | Exactly three things, as on a device set to reduce motion (off follows the device): the menus (every sheet and card, the wheel, the sign-in card) fade and settle in place instead of moving, a catch makes the classic leap instead of the hoist and TA-DA, and a perfect catch bursts the gentler way it does on a touch screen (see [The perfect catch](#the-perfect-catch)). Nothing else changes: the fight, its meter and timing, the bite, the glows and nudges, and the screen shake (which has its own switch) are the same for everyone |
 | Screen shake | The jolt of the view when a big fish breaks the water |
 | Vibration | Off, Soft (the default) or Strong: the buzz in your hand at the game's moments (below). Choosing a strength plays a sample. Greyed out where the device or browser can't vibrate |
 | Sound | Music and the sounds of the water |
@@ -256,6 +256,14 @@ or anywhere else hints at it.
   too, and the chord climbs the water's scale with it. A miss ends it.
 - **Armed.** Each time the float settles with Heirloom gear on, a ring of gold spreads from it for
   each Heirloom piece, so you know the moment is there to be taken.
+- **Gentler in the hand.** On a touch screen (or with Reduce motion on) the burst is softer, since a
+  phone is held close and the game fills it. The ring is the same, but the tap brings a soft swell of
+  gold at the float instead of a white flash, a single ring spreading out instead of two, and half as
+  many sparks, dimmer. The "Perfect" stamp eases in rather than popping, the bite mark fades away
+  rather than vanishing, and the view never jolts: not at the tap, not as the fish bursts out, not at
+  an Extreme fish's TA-DA. The TA-DA is quieter (its flash at under half strength, fewer sparks, no
+  white wash over the screen), and the catch card and the dimming behind it fade in over about half a
+  second instead of a third. With a mouse or a keyboard it is all as above.
 
 How long the moment lasts depends on the fish's rarity and on how much Heirloom gear is on. Each piece
 adds its rank (Heirloom I adds 1, II adds 2, III adds 3), so the three slots stack from 1 to 9: an

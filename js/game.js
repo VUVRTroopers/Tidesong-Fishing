@@ -630,6 +630,16 @@
     lesson: { win: 1500, scale: 0.16, max: 3 },
   };
   const SNAP_SQ = 0.5; // the ring lies on the water, seen from the shore
+  /* Gentler in the hand. On a touch screen (a phone or a tablet, held close, the whole of it in view),
+     and with motion reduced, the perfect catch keeps its ring exactly as it is but lands softly: at the
+     tap a slow swell of gold instead of a flash, one ring spreading instead of two, half the sparks and
+     dimmer, the "Perfect" stamp easing in without a bounce, the bite mark fading instead of vanishing,
+     no jolt of the view (at the tap or as the fish breaks out), a lighter haul on the rod, and a quieter
+     TA-DA (a smaller bloom, and no white wash over the screen) as the fish comes up. SNAP_SOFT: how. */
+  const SNAP_SOFT = { flash: 0.36, flashR: 0.12, flashDur: 0.36, flashRise: 0.06, ringA: 0.7, ringW: 0.6, ringDur: 0.6, reach: 1.25, sparks: 9, sparkA: 0.6, tada: 0.45 };
+  const coarsePointer = window.matchMedia ? matchMedia('(pointer: coarse)') : { matches: false };
+  // ev: the tap that made the catch (a finger is gentle wherever it is)
+  const snapSoft = ev => !!(ev && (ev.pointerType === 'touch' || ev.pointerType === 'pen')) || coarsePointer.matches || UIFX.reduced();
   const heirGear = () => [Gear.ROD[save.equip.rod], Gear.BOB[save.equip.bobber], Gear.LINE[save.equip.line]].filter(g => g && g.heir);
   // how many Heirloom rungs the equipped gear adds up to (0: none, and no perfect catch)
   function heirRungs() {
@@ -667,7 +677,7 @@
     const when = ev && ev.timeStamp > 0 ? ev.timeStamp : performance.now();
     const allow = (ev && (ev.pointerType === 'touch' || ev.pointerType === 'pen') ? SNAP.touch : 0) + (settings.fps === 30 ? SNAP.slow : 0);
     const dt = when - S.at - allow;
-    if (when >= S.at && dt <= S.win) perfectCatch(S, Math.max(0, dt));
+    if (when >= S.at && dt <= S.win) perfectCatch(S, Math.max(0, dt), snapSoft(ev));
     else closeSnap(S, true);
   }
   function closeSnap(S, late) {
@@ -680,25 +690,26 @@
     if (!late) st.quiet = (st.quiet | 0) + 1;
     G.timeScale = 1;
   }
-  function perfectCatch(S, dt) {
+  function perfectCatch(S, dt, soft) {
     const st = snapState();
-    S.state = 'hit'; S.endAt = performance.now(); S.dt = dt;
+    S.state = 'hit'; S.endAt = performance.now(); S.dt = dt; S.soft = !!soft;
     st.n += 1; st.run += 1; st.best = Math.max(st.best, st.run);
     if (S.lesson) st.learned = 1;
     S.run = st.run;
     G.timeScale = 1;
     // a beat of stillness as the line cracks taut, then the haul
     G.hitStop = 0.09;
-    G.biteFx = null;
+    // (the bite mark goes: at once, or in the hand fading in a moment; see drawBiteMark)
+    if (soft && G.biteFx) G.biteFx.fade = performance.now(); else G.biteFx = null;
     G.entry = bobPos();
     setPrompt('');
     ui.prompt.classList.remove('alert');
     Sound.play('snap', st.run);
     buzz('snap');
-    shake(3);
+    if (!soft) shake(3);
     // sparks thrown off the ring as it bursts
     const b = bobPos();
-    S.sparks.push(...snapSparks(b, snapRadius(S, b).r, persp(b.y), L.m));
+    S.sparks.push(...snapSparks(b, snapRadius(S, b).r, persp(b.y), L.m, soft ? SNAP_SOFT.sparks : 18));
     Badges.note('perfect', { rarity: G.hooked.rarity, run: st.run });
     landFish(st.run);
   }
@@ -826,6 +837,7 @@
       rt0: G.rt || 0, // when it was caught, in real time (see fastForward)
       dir: from.x > W * 0.5 ? -1 : 1, // (the leap: toward the middle)
       snap,
+      soft: !!(snap && G.snap && G.snap.soft), // (a perfect catch made gently: see SNAP_SOFT)
     };
     if (!snap || G.staged) hideReel('won');
     setPhase('landing');
@@ -837,7 +849,7 @@
     } else {
       // the heave (see "The catch" below): the rod hauls back and the line snaps taut
       Sound.play('heave', fish.size);
-      G.flexV += L.m * (snap ? 3.2 : 2.2);
+      G.flexV += L.m * (snap ? (G.land.soft ? 2.5 : 3.2) : 2.2);
       // (snatched at the bite: no boil under the water first, it is yanked straight out)
       if (snap) G.pt = HOIST.burst * 0.65;
     }
@@ -2204,7 +2216,9 @@
   const ffOf = Ld => (!Ld.shown || Ld.fly) ? (Ld.ff || 1) : 1;
 
   function startTada(Ld, tier) {
-    const P = hoistPose(), cfg = TADA[tier], col = RARITIES[Ld.rarity].color;
+    const P = hoistPose(), col = RARITIES[Ld.rarity].color;
+    // (after a perfect catch made gently: a smaller bloom, fewer sparks, and no white wash; see SNAP_SOFT)
+    const cfg = Ld.soft ? { ...TADA[tier], flash: TADA[tier].flash * SNAP_SOFT.tada, sparks: Math.round(TADA[tier].sparks * 0.6), wash: 0 } : TADA[tier];
     const T = Ld.tada = { at: G.t, rt: 0, cfg, tier, x: P.c.x, y: P.c.y, len: P.len, env: 0, sparks: [] };
     for (let i = 0; i < cfg.sparks; i++) {
       // (from a ring around it, so the fish itself stays clear)
@@ -2219,7 +2233,7 @@
     // the music of the catch starts here, its chord landing as the card arrives
     Sound.play('landed', Ld.rarity, true);
     buzz('tada', tier);
-    if (tier >= 4) shake(4);
+    if (tier >= 4 && !Ld.soft) shake(4);
   }
   // how strongly the moment shows: it swells in, holds, and fades (in seconds as you see them)
   function tadaEnv(T) {
@@ -2273,7 +2287,7 @@
     ripple(p.x, p.y, 3, 2.2 + tier * 0.2);
     Sound.play('burst', Ld.size ?? 0.4, tier);
     buzz('burst', tier);
-    shake(Math.min(7, 1.2 + (Ld.size ?? 0.4) * 2.5 + tier * 0.9));
+    if (!Ld.soft) shake(Math.min(7, 1.2 + (Ld.size ?? 0.4) * 2.5 + tier * 0.9));
     G.flexV -= L.m * 1.4;
   }
 
@@ -2596,7 +2610,7 @@
         if (k < 1) FishArt.sparkle(ctx, sp.x, sp.y, sp.r * (1 - k * 0.5), sp.col, (1 - k) * (0.6 + 0.4 * Math.sin(sp.t * 30 + sp.r)));
       }
       const fk = tau / 0.14;
-      if (fk < 1) { ctx.fillStyle = `rgba(255,255,255,${0.18 * c.flash * (1 - fk)})`; ctx.fillRect(0, 0, W, H); }
+      if (fk < 1 && c.wash !== 0) { ctx.fillStyle = `rgba(255,255,255,${0.18 * c.flash * (1 - fk)})`; ctx.fillRect(0, 0, W, H); }
     }
     ctx.restore();
   }
@@ -2678,7 +2692,7 @@
       if (S.lesson) snapLesson(S, b, R, age);
       paintSnapOpen(ctx, b, R, age, s);
     } else if (S.state === 'hit') {
-      paintSnapHit(ctx, b, R, since, s, S.sparks, fdt, L.m);
+      paintSnapHit(ctx, b, R, since, s, S.sparks, fdt, L.m, S.soft);
       snapStamp(S, b, since);
     } else {
       // missed: the ring sinks into the bobber and goes
@@ -2718,21 +2732,29 @@
     }
     c.restore();
   }
-  // in time: a flash, the ring bursting outward, and the sparks thrown off it (moved on by fdt; m: the scene's size)
-  function paintSnapHit(c, b, R, since, s, sparks, fdt, m) {
+  // in time: a flash, the ring bursting outward, and the sparks thrown off it (moved on by fdt; m: the scene's
+  // size); soft: gently, in the hand (see SNAP_SOFT)
+  function paintSnapHit(c, b, R, since, s, sparks, fdt, m, soft) {
+    const Q = soft ? SNAP_SOFT : null;
     c.save();
     c.globalCompositeOperation = 'lighter';
-    if (since < 0.24) {
-      const fr = m * 0.16 * (0.65 + 0.35 * s) * (0.7 + since * 2.4), fa = 0.8 * Math.pow(1 - since / 0.24, 1.5);
-      const g = c.createRadialGradient(b.x, b.y, 0, b.x, b.y, fr);
-      g.addColorStop(0, `rgba(255,250,228,${fa.toFixed(3)})`); g.addColorStop(0.35, `rgba(255,214,130,${(fa * 0.5).toFixed(3)})`); g.addColorStop(1, 'rgba(255,200,110,0)');
-      c.fillStyle = g; c.beginPath(); c.arc(b.x, b.y, fr, 0, TAU); c.fill();
+    const fDur = Q ? Q.flashDur : 0.24;
+    if (since < fDur) {
+      // (in the hand it swells in over a few frames and ebbs slowly, rather than striking at once)
+      const fr = m * (Q ? Q.flashR : 0.16) * (0.65 + 0.35 * s) * (0.7 + since * (Q ? 1.1 : 2.4));
+      const fa = (Q ? Q.flash * easeOut(Math.min(1, since / Q.flashRise)) : 0.8) * Math.pow(1 - since / fDur, Q ? 2 : 1.5);
+      if (fa > 0.004) {
+        const g = c.createRadialGradient(b.x, b.y, 0, b.x, b.y, fr);
+        g.addColorStop(0, `rgba(255,250,228,${fa.toFixed(3)})`); g.addColorStop(0.35, `rgba(255,214,130,${(fa * 0.5).toFixed(3)})`); g.addColorStop(1, 'rgba(255,200,110,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(b.x, b.y, fr, 0, TAU); c.fill();
+      }
     }
-    for (const [d, sc] of [[0, 1], [0.07, 0.7]]) {
+    const rings = Q ? [[0, 1]] : [[0, 1], [0.07, 0.7]], rDur = Q ? Q.ringDur : 0.5;
+    for (const [d, sc] of rings) {
       const t = since - d;
-      if (t < 0 || t > 0.5) continue;
-      const k = t / 0.5;
-      snapRing(c, b, lerp(R.r, R.r0 * 1.5 * sc + R.rt, easeOut(k)), '255,226,150', Math.pow(1 - k, 1.6) * 0.9, (3.4 * (1 - k) + 0.6) * (0.8 + 0.2 * s));
+      if (t < 0 || t > rDur) continue;
+      const k = t / rDur;
+      snapRing(c, b, lerp(R.r, R.r0 * (Q ? Q.reach : 1.5) * sc + R.rt, easeOut(k)), '255,226,150', Math.pow(1 - k, 1.6) * (Q ? Q.ringA : 0.9), (3.4 * (1 - k) + 0.6) * (0.8 + 0.2 * s) * (Q ? Q.ringW : 1));
     }
     c.lineCap = 'round';
     for (const p of sparks) {
@@ -2740,17 +2762,17 @@
       if (p.t >= p.life) continue;
       p.vy += m * 0.9 * fdt; p.vx *= 1 - 2.2 * fdt; p.vy *= 1 - 1.2 * fdt;
       p.x += p.vx * fdt; p.y += p.vy * fdt;
-      const a = 1 - p.t / p.life;
+      const a = (1 - p.t / p.life) * (Q ? Q.sparkA : 1);
       c.strokeStyle = `rgba(255,${Math.round(205 + 40 * a)},${Math.round(120 + 90 * a)},${a.toFixed(3)})`; c.lineWidth = p.r * (0.5 + 0.5 * a);
       c.beginPath(); c.moveTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); c.lineTo(p.x, p.y); c.stroke();
     }
     c.restore();
   }
   // the sparks for a burst at b, ring size r (s: how near; m: the scene's size)
-  function snapSparks(b, r, s, m) {
+  function snapSparks(b, r, s, m, n = 18) {
     const out = [];
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * TAU + rand(-0.12, 0.12), v = rand(0.6, 1.3) * m * 0.32 * (0.6 + 0.4 * s);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + rand(-0.12, 0.12), v = rand(0.6, 1.3) * m * 0.32 * (0.6 + 0.4 * s);
       out.push({ x: b.x + Math.cos(a) * r, y: b.y + Math.sin(a) * r * SNAP_SQ, vx: Math.cos(a) * v, vy: Math.sin(a) * v * SNAP_SQ - m * 0.12, t: 0, life: rand(0.35, 0.7), r: rand(1.2, 2.6) * (0.7 + 0.3 * s) });
     }
     return out;
@@ -2761,14 +2783,16 @@
     const size = Math.round(clamp(L.m * 0.056, 26, 42));
     const dir = b.x >= rodTip().x ? 1 : -1; // (off to the side, away from the rod the fish flies to)
     const x = clamp(b.x + dir * L.m * 0.1, size * 3, W - size * 3), y = b.y - L.m * 0.11 - L.m * 0.035 * t;
-    paintStamp(ctx, x, y, size, t, S.run);
+    paintStamp(ctx, x, y, size, t, S.run, S.soft);
   }
-  function paintStamp(c, x, y, size, t, runN) {
+  // soft: in the hand, it eases in without a bounce, and its glow is lower (see SNAP_SOFT)
+  function paintStamp(c, x, y, size, t, runN, soft) {
     if (t > SNAP_FX.hit) return;
-    const pop = easeOutBack(clamp(t / 0.22, 0, 1)), a = t < 1 ? 1 : 1 - (t - 1) / (SNAP_FX.hit - 1);
+    const pop = soft ? easeOut(clamp(t / 0.3, 0, 1)) : easeOutBack(clamp(t / 0.22, 0, 1)), a = t < 1 ? 1 : 1 - (t - 1) / (SNAP_FX.hit - 1);
+    const sc = soft ? 0.82 + 0.18 * pop : 0.55 + 0.45 * pop;
     c.save();
-    c.translate(x, y); c.rotate(-0.07); c.scale(0.55 + 0.45 * pop, 0.55 + 0.45 * pop);
-    c.globalAlpha = clamp(a, 0, 1) * Math.min(1, t / 0.06);
+    c.translate(x, y); c.rotate(-0.07); c.scale(sc, sc);
+    c.globalAlpha = clamp(a, 0, 1) * Math.min(1, t / (soft ? 0.16 : 0.06));
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.font = `italic 500 ${size}px Fraunces, 'Iowan Old Style', Georgia, serif`;
     const word = 'Perfect', w = c.measureText(word).width;
@@ -2777,7 +2801,7 @@
     const g = c.createLinearGradient(0, -size * 0.55, 0, size * 0.5);
     g.addColorStop(0, '#fff6d6'); g.addColorStop(0.5, '#ffd27a'); g.addColorStop(1, '#e09a3c');
     c.lineJoin = 'round';
-    c.shadowColor = 'rgba(255,190,90,0.75)'; c.shadowBlur = size * 0.5;
+    c.shadowColor = soft ? 'rgba(255,190,90,0.4)' : 'rgba(255,190,90,0.75)'; c.shadowBlur = size * (soft ? 0.35 : 0.5);
     c.strokeStyle = 'rgba(70,34,8,0.6)'; c.lineWidth = Math.max(2.5, size * 0.11);
     c.strokeText(word, ox, 0);
     c.shadowBlur = 0;
@@ -2984,12 +3008,14 @@
     if (P.hit) {
       const Rh = R(clamp((HD.tap - HD.bite) / HD.close, 0, 1));
       if (!D.sparks.length && P.ht < 0.1) {
-        D.sparks = snapSparks(B, Rh.r, s, m);
+        D.sparks = snapSparks(B, Rh.r, s, m, snapSoft() ? SNAP_SOFT.sparks : 18);
         if (D.loops === 0 && !$('#m-heir').hidden) Sound.play('snap', 1);
       }
       if (P.ht < SNAP_FX.hit) {
-        paintSnapHit(x, B, Rh, P.ht, s, D.sparks, fdt, m);
-        paintStamp(x, B.x + m * 0.12, B.y - m * 0.12 - m * 0.035 * P.ht, Math.round(m * 0.058), P.ht, 1);
+        // (gently on a touch screen, as the lake itself does it there)
+        const soft = snapSoft();
+        paintSnapHit(x, B, Rh, P.ht, s, D.sparks, fdt, m, soft);
+        paintStamp(x, B.x + m * 0.12, B.y - m * 0.12 - m * 0.035 * P.ht, Math.round(m * 0.058), P.ht, 1, soft);
       }
     }
     // water in the air
@@ -3068,9 +3094,15 @@
     const r0 = Math.max(15, L.m * 0.027);
     if (G.phase === 'bite' || !B.home) { const b = bobPos(); B.home = { x: b.x, y: b.y - L.m * 0.1 }; }
     let x = B.home.x, y = B.home.y, s = 1, rot = 0, alpha = 1, fly = 0;
-    if (age < BITE.fly0) {
+    // (a perfect catch made in the hand: it fades where it is, swelling a touch, rather than vanishing)
+    if (B.fade != null) {
+      const f = (performance.now() - B.fade) / 140; // (in real time: the moment's beat of stillness doesn't hold it)
+      if (f >= 1) { G.biteFx = null; return; }
+      alpha = 1 - easeOut(f); s = 1 + 0.12 * f;
+    }
+    if (age < BITE.fly0 || B.fade != null) {
       const k = clamp(age / BITE.pop, 0, 1);
-      s = easeOutBack(k);
+      s *= easeOutBack(k);
       rot = -0.2 * Math.cos(age * 17) * Math.exp(-age * 7);
       y += (1 - easeOut(k)) * r0 * 0.5 + Math.sin(age * 7.5) * r0 * 0.04;
     } else {
@@ -3505,7 +3537,9 @@
     return null;
   }
   const GROW = 'cubic-bezier(.18, .9, .22, 1.04)';
-  function growFrom(m, o) {
+  // soft: the card and the dimming behind it come in slowly (a catch card on a phone fills the screen, and
+  // after a perfect catch made in the hand it should arrive as gently as the catch did; see SNAP_SOFT)
+  function growFrom(m, o, soft) {
     const card = m.querySelector('.card');
     if (!card || !o || UIFX.reduced() || !card.animate) return;
     const r = card.getBoundingClientRect();
@@ -3513,10 +3547,10 @@
     const dx = o.x - (r.left + r.width / 2), dy = o.y - (r.top + r.height / 2), s = clamp(56 / Math.max(r.width, r.height), 0.06, 0.4);
     card.animate([
       { transform: `translate(${dx}px, ${dy}px) scale(${s})`, opacity: 0, borderRadius: '40px' },
-      { opacity: 1, offset: 0.35 },
+      { opacity: 1, offset: soft ? 0.62 : 0.35 },
       { transform: 'none', opacity: 1, borderRadius: getComputedStyle(card).borderRadius },
-    ], { duration: 460, easing: GROW });
-    const bd = m.animate ? m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' }) : null;
+    ], { duration: soft ? 560 : 460, easing: GROW });
+    const bd = m.animate ? m.animate([{ opacity: 0 }, { opacity: 1 }], soft ? { duration: 560, easing: 'ease-in-out' } : { duration: 300, easing: 'ease-out' }) : null;
     void bd;
   }
   function shrinkTo(m, o) {
@@ -3535,7 +3569,7 @@
     return true;
   }
   const modalStack = [];
-  function openModal(sel, from) {
+  function openModal(sel, from, soft) {
     const m = typeof sel === 'string' ? $(sel) : sel;
     closeWheel(null, true);
     clearTimeout(m._closeT);
@@ -3551,7 +3585,7 @@
     m.style.zIndex = String(20 + modalStack.length);
     m.hidden = false;
     m.classList.toggle('grown', !!m._origin && !UIFX.reduced());
-    growFrom(m, m._origin);
+    growFrom(m, m._origin, soft);
     requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add('open')));
     const focusEl = m.querySelector('[data-autofocus]') || m.querySelector('button');
     if (focusEl) setTimeout(() => focusEl.focus({ preventScroll: true }), 60);
@@ -3673,7 +3707,7 @@
       else setTimeout(() => birthHatch(st), BIRTH.hatch * 1000 + 2500);
     }
     // a catch's card grows from where the fish hung on the line (a young one's from its seed-pearl)
-    openModal('#m-reveal', mode === 'catch' && G.land ? onScreen(G.land.openAt || G.land.from) : birth ? from : undefined);
+    openModal('#m-reveal', mode === 'catch' && G.land ? onScreen(G.land.openAt || G.land.from) : birth ? from : undefined, mode === 'catch' && !!G.land && G.land.soft);
   }
 
   /* ---------- a young one's card ----------
