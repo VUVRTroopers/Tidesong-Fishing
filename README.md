@@ -709,6 +709,53 @@ outrun it.
   <img src="docs/screenshots/bobbers.jpg" alt="Every bobber by tier, floating on the water with reflections" width="49%">
 </p>
 
+### Gear wear
+
+Now and then, losing a fish scuffs a piece of your gear. A scuffed piece keeps four fifths of its
+boost: a Tier IV rod's band drops from +10% to +8%, and a scuffed Tier V piece works like a Tier IV
+one. A short note tells you when it happens ("Oh no! Your Split Cane got scuffed losing that one."). In
+the Market, the piece's card is marked **Scuffed**, shows the boost it has now and has a **Repair**
+button, and its tab carries a small amber dot. Repairing costs a fifth of the piece's price and makes
+it as good as new. Lose another fish while a piece is scuffed and it may break: it is gone, and the
+best piece you have left of that kind goes on in its place.
+
+- **Only a lost fish can do it, and only to one piece.** Each piece you have on takes its chance, in
+  a random order, and the first one hurt ends it. Heirloom pieces and the starter kit never wear.
+
+  | Fish lost | Each piece scuffs | A scuffed piece breaks |
+  | --- | --- | --- |
+  | Common | 1 in 100 | 1 in 20 |
+  | Rare | 1 in 67 | 1 in 13 |
+  | Epic | 1 in 50 | 1 in 10 |
+  | Legendary | 1 in 33 | 1 in 7 |
+  | Extreme | 1 in 25 | 1 in 5 |
+
+  When the line itself gives way (a fight that went on until the line tired, which the game shows
+  as "The line gave way…"), the line's odds are half as much again, and never more than one in four.
+- **Repairs:** 50 for Tier I, 150 for Tier II, 400 for Tier III, 1,000 for Tier IV and 2,400 for
+  Tier V (an event's sale on gear applies).
+- **Trading:** a scuffed piece goes as it is, marked Scuffed, and is worth its price less the cost of
+  repairing it (a scuffed Tier I rod is worth 200). Buying one scuffed and repairing it costs the
+  same as buying it new, so neither condition is a bargain.
+
+The odds were chosen in the career simulation, over 30-day careers, with each player's fights and
+losses taken from the game's own fight model (who loses what, at each tier). Commons and Rares are
+almost never lost; nearly every loss is an Epic or harder fish fought with gear too light for it.
+
+| Player, 30 days | Fishing | Fish lost | Scuffs | Breaks | Spent on repairs and replacements | Heirloom I |
+| --- | --- | --- | --- | --- | --- | --- |
+| Casual, repairs straight away | 15 h | 88 | 6 (one per 2½ h) | 0 | 1.8% of earnings | half a day later |
+| Casual, repairs now and then | 15 h | 88 | 7 | 2 | 4.3% | 1½ days later |
+| Casual, never repairs | 15 h | 88 | 6 | 5 | 8.4% | 2½ days later |
+| Steady, repairs straight away | 30 h | 24 | 2 (one per 15 h) | 0 | 0.1% | under half a day later |
+| Steady, never repairs | 30 h | 24 | 2 | 1 | 1.1% | a third of a day later |
+| Focused | 60 h | 1 | 0 | 0 | 0 | no change |
+
+Higher odds were tried too: at 3% a casual player saw a scuff every 1½ hours, and at 5% nearly every
+hour, which turned wear from an event into a tax on the players who already lose the most. At these
+odds a scuff is a surprise, repairing straight away is always cheaper than ignoring it, and a break
+happens only to a piece that was left scuffed.
+
 ## The aquarium
 
 Fish you keep live in your aquariums, opened from the **Aquarium** button under the place name (a
@@ -1842,12 +1889,17 @@ decorations with each other. It has four lists, **Board** (offers open to everyo
   comes back (each fish just as it was, gear back on the rod if it was there). Accepting pays at once
   and what the offer gives is yours at once; its maker is paid as soon as their game next looks
   (straight away, if it is open). Two anglers can never both take one offer: the second is told
-  someone accepted it first, and keeps everything. A piece of gear you already own brings its price
+  someone accepted it first, and keeps everything. A piece of gear you already own brings its worth
   instead.
+- **Scuffed gear goes as it is.** It is marked **Scuffed** wherever it appears and is worth its price
+  less the cost of repairing it. It arrives scuffed, and comes back scuffed if the offer doesn't go
+  through. An offer that asks for a piece as new can't be paid with a scuffed one until it has been
+  repaired (the Lodge says so), and one that asks for it scuffed can't be paid with a repaired one.
 - **Accepting.** For each fish an offer asks for you choose which of yours to send (it starts with the
   least valuable that fits, so a prized fish is never sent by mistake). If you can't accept, it says
   why: not enough Moonpearls, no fish that fits, no room in your tanks, an heirloom piece above your
-  level. **Accept trade**, **Decline** and **Take it down** each ask for a second tap.
+  level, a piece of yours that needs repairing first. **Accept trade**, **Decline** and **Take it
+  down** each ask for a second tap.
 - **Counter-offers.** **Counter-offer** opens the composer with the offer turned round, ready to
   change. Sending it declines the offer it answers; its maker finds it in For you, marked
   *Counter-offer*, and accepting it takes down their original first (giving its things back).
@@ -2576,6 +2628,8 @@ In the browser console:
 | `Tidesong.say('Hello')` | Shows a message (a toast), to see how one lands, stacks and leaves; a colour such as `'#ff9a8a'` and a time in ms may follow |
 | `Tidesong.__bite()` | While waiting, the fish bites now (with Heirloom gear, the perfect catch's moment opens); `Tidesong.__bite(3000)` holds the moment open 3 seconds |
 | `Tidesong.__snap()` | The perfect catch: Heirloom ranks on, the moment's state, the run and lesson, and the window for each rarity |
+| `Tidesong.__scuff('rods')` | Scuffs the rod you have on (or `'bobbers'`, `'lines'`); with nothing, lists what is scuffed |
+| `Tidesong.__lose()` | During a fight, the fish gets away on the next step; `Tidesong.__lose(true)` with the line giving way |
 | `Tidesong.glimpse()` | The fish on the line (or the next one) shows itself as soon as it can, whatever its rarity |
 | `Tidesong.aim()` | The next cast comes down on something floating in this water; `Tidesong.aim(0.6, 0.3)` aims it at a point (across, and down from the horizon) |
 | `Tidesong.addXp(500)` | Grants XP |

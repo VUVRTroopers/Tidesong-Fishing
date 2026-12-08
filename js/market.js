@@ -107,13 +107,13 @@ const Market = (() => {
   // (a particular fish asked for is one of yours, or one of theirs, by which side you are on)
   function row(it, extra = '', cls = '', whose = 'Their') {
     const D = Trade.describe(it), est = it.k === 'fs' && !it.u;
-    return `<li class="mk-row k-${it.k}${D.rarity ? ` r-${D.rarity}` : ''} ${cls}">${art(it)}<span class="mk-row-main"><b>${esc(D.name)}${D.shimmer ? `<em class="tag shiny">✨ ${esc(D.shimmer)}</em>` : ''}</b><small>${D.one ? `${whose} fish · ` : ''}${esc(D.sub)}</small></span><span class="mk-val">${est ? '<i>≈</i>' : ''}${pearls(Trade.worth(it))}</span>${extra}</li>`;
+    return `<li class="mk-row k-${it.k}${D.rarity ? ` r-${D.rarity}` : ''}${D.scuffed ? ' scuffed' : ''} ${cls}">${art(it)}<span class="mk-row-main"><b>${esc(D.name)}${D.shimmer ? `<em class="tag shiny">✨ ${esc(D.shimmer)}</em>` : ''}${D.scuffed ? '<em class="tag scuffed">Scuffed</em>' : ''}</b><small>${D.one ? `${whose} fish · ` : ''}${esc(D.sub)}</small></span><span class="mk-val">${est ? '<i>≈</i>' : ''}${pearls(Trade.worth(it))}</span>${extra}</li>`;
   }
   // the same, small, for a card in a list
   function chip(it) {
     const D = Trade.describe(it);
     const name = it.k === 'p' ? fmt(it.n) : it.k === 'fs' && D.any ? D.name.replace(/^Any /, 'Any ') : D.name;
-    return `<li class="mk-chip k-${it.k}${D.rarity ? ` r-${D.rarity}` : ''}">${art(it, 'sm')}<span>${esc(name)}</span>${D.shimmer ? '<em aria-label="shimmering">✨</em>' : ''}</li>`;
+    return `<li class="mk-chip k-${it.k}${D.rarity ? ` r-${D.rarity}` : ''}${D.scuffed ? ' scuffed' : ''}">${art(it, 'sm')}<span>${esc(name)}</span>${D.shimmer ? '<em aria-label="shimmering">✨</em>' : ''}${D.scuffed ? '<em class="scuff" aria-label="scuffed">Scuffed</em>' : ''}</li>`;
   }
   // who comes out ahead, and by how much: get is what you'd have, give what you'd hand over
   function scale(get, give, est, mine) {
@@ -337,8 +337,7 @@ const Market = (() => {
       if (b === 'pick') {
         // (no fish of yours fits one it asks for: said with anything else you are short of)
         // (a fish that fits is said beside the fish asked for; here, anything else you are short of)
-        const L = Trade.lack(d.want.filter(w => w.k !== 'fs'));
-        warn = L.length ? `You’re short of ${Trade.words(L)}.` : '';
+        warn = shortWords(Trade.lack(d.want.filter(w => w.k !== 'fs')));
       } else if (b === 'lack') warn = shortfall(d) || WHY.lack;
       else if (b) warn = WHY[b] || '';
       const can = !b && !Trade.why;
@@ -373,8 +372,13 @@ const Market = (() => {
   function shortfall(d) {
     const pay = Trade.payFor(d, picks);
     if (!pay) return '';
-    const L = Trade.lack(pay);
-    return L.length ? `You’re short of ${Trade.words(L.map(it => (it.k === 'f' ? Object.assign({}, it, { gone: 0 }) : it)))}${L.some(it => it.lily) ? ' (a fish of yours with its Moonlily in bloom stays with its mate)' : ''}.` : '';
+    return shortWords(Trade.lack(pay));
+  }
+  function shortWords(L) {
+    const worn = L.filter(it => it.k === 'g' && (it.worn || it.fixed)), rest = L.filter(it => !worn.includes(it)), out = [];
+    if (rest.length) out.push(`You’re short of ${Trade.words(rest.map(it => (it.k === 'f' ? Object.assign({}, it, { gone: 0 }) : it)))}${rest.some(it => it.lily) ? ' (a fish of yours with its Moonlily in bloom stays with its mate)' : ''}.`);
+    for (const it of worn) out.push(it.worn ? `Your ${Trade.describe(it).name} is scuffed: repair it at the Market to send it.` : `This asks for your ${Trade.describe(it).name} as it was, scuffed, and it has been repaired since.`);
+    return out.join(' ');
   }
   // for a fish it asks for: which of yours to send
   function fishChoice(w, i) {
@@ -510,8 +514,8 @@ const Market = (() => {
     if (pickCat === 'g') {
       if (!S.gear.length) return '<p class="fr-empty">You have no gear to trade: starter pieces stay with you. Gear from the Market can be traded.</p>';
       return `<ul class="mk-plist">${S.gear.map(x => {
-        const it = { k: 'g', s: x.s, id: x.g.id }, on2 = !!inDraft(q => q.k === 'g' && q.id === x.g.id && q.s === x.s);
-        return `<li><button type="button" class="mk-prow${on2 ? ' on' : ''}" data-mk="pgear" data-s="${x.s}" data-id="${esc(x.g.id)}" aria-pressed="${on2}"${!on2 && full() ? ' aria-disabled="true"' : ''}>${art(it)}<span class="mk-row-main"><b>${esc(x.g.name)}${x.on ? '<em class="tag">In use</em>' : ''}</b><small>${esc(Trade.describe(it).sub)}${x.on ? ' · your best other piece goes on instead' : ''}</small></span><span class="mk-val">${pearls(Trade.worth(it))}</span>${tick(on2)}</button></li>`;
+        const it = x.sc ? { k: 'g', s: x.s, id: x.g.id, sc: 1 } : { k: 'g', s: x.s, id: x.g.id }, on2 = !!inDraft(q => q.k === 'g' && q.id === x.g.id && q.s === x.s);
+        return `<li><button type="button" class="mk-prow${on2 ? ' on' : ''}" data-mk="pgear" data-s="${x.s}" data-id="${esc(x.g.id)}"${x.sc ? ' data-sc="1"' : ''} aria-pressed="${on2}"${!on2 && full() ? ' aria-disabled="true"' : ''}>${art(it)}<span class="mk-row-main"><b>${esc(x.g.name)}${x.on ? '<em class="tag">In use</em>' : ''}${x.sc ? '<em class="tag scuffed">Scuffed</em>' : ''}</b><small>${esc(Trade.describe(it).sub)}${x.on ? ' · your best other piece goes on instead' : ''}</small></span><span class="mk-val">${pearls(Trade.worth(it))}</span>${tick(on2)}</button></li>`;
       }).join('')}</ul>`;
     }
     if (pickCat === 'd') {
@@ -771,7 +775,7 @@ const Market = (() => {
       case 'done': api.play('click'); go('compose'); return;
       case 'cat': pickCat = b.dataset.cat; pickQ = ''; api.play('click'); root.querySelectorAll('[data-mk="cat"]').forEach(x => { x.classList.toggle('on', x.dataset.cat === pickCat); x.setAttribute('aria-pressed', x.dataset.cat === pickCat); }); swapPick(); return;
       case 'pfish': { const u = +b.dataset.u, r = Trade.getSaveFish(u); if (!r) return; toggle('give', it => it.k === 'f' && it.u === u, () => Trade.fishItem(r)); api.play('click'); swapPick(); return; }
-      case 'pgear': { const s = b.dataset.s, id = b.dataset.id; toggle(pickSide, it => it.k === 'g' && it.s === s && it.id === id, () => ({ k: 'g', s, id })); api.play('click'); swapPick(); return; }
+      case 'pgear': { const s = b.dataset.s, id = b.dataset.id, sc = pickSide === 'give' && !!b.dataset.sc; toggle(pickSide, it => it.k === 'g' && it.s === s && it.id === id, () => (sc ? { k: 'g', s, id, sc: 1 } : { k: 'g', s, id })); api.play('click'); swapPick(); return; }
       case 'pstep': {
         const k = b.dataset.k, id = b.dataset.id, L = draft[pickSide], c = L.find(q => q.k === k && (k === 'l' || q.id === id)), n = (c ? c.n : 0) + +b.dataset.by;
         const S = Trade.stock(), have = pickSide === 'give' ? (k === 'b' ? S.bait[id] : k === 'l' ? S.lilies : S.decos[id] || 0) : 1e9;

@@ -889,6 +889,29 @@ const Sound = (() => {
       pluck(midi(tr(b)), { t: rand(0.04, 0.06), gain: 0.046, dur: 0.9, wet: 0.18 });
     },
 
+    /* A piece of gear scuffed by a fish that got away: a short gritty scrape and two dull knocks. */
+    scuff() {
+      noise({ t: 0.02, type: 'bandpass', f: 2800, f1: 900, fTime: 0.2, q: 1.8, a: 0.006, d: 0.22, gain: 0.04, pan: 0.15, wet: 0.08 });
+      wood(midi(52), { t: 0.06, gain: 0.04, dur: 0.24 });
+      wood(midi(48), { t: 0.19, gain: 0.032, dur: 0.32 });
+    },
+
+    /* A scuffed piece giving way: a splintering crack, a falling twang and a low thud. */
+    crack() {
+      noise({ type: 'highpass', f: 3200, q: 0.8, a: 0.001, d: 0.05, gain: 0.08, wet: 0.05 });
+      noise({ t: 0.01, type: 'bandpass', f: 2000, f1: 380, fTime: 0.32, q: 1.3, a: 0.002, d: 0.38, gain: 0.05, pan: -0.1, wet: 0.1 });
+      osc(330, { t: 0.02, a: 0.002, d: 0.42, glide: 150, glideTime: 0.3, gain: 0.03, lp: 1600, wet: 0.12 });
+      osc(110, { t: 0.05, a: 0.003, d: 0.26, glide: 58, glideTime: 0.2, gain: 0.07, lp: 360, wet: 0.08 });
+      wood(midi(43), { t: 0.14, gain: 0.04, dur: 0.42 });
+    },
+
+    /* Gear repaired at the Market: a few turns of a tightening ratchet and a bright chime. */
+    repair() {
+      for (let i = 0; i < 4; i++) wood(midi(tr(84 - (i % 2) * 2)), { t: i * 0.055, gain: 0.022 - i * 0.002, dur: 0.05, wet: 0.05 });
+      bell(midi(tr(88)), { t: 0.26, gain: 0.032, dur: 1.5, partials: GLASS, wet: 0.3 });
+      pluck(midi(tr(76)), { t: 0.26, gain: 0.04, dur: 1.0, bright: 0.3, wet: 0.2 });
+    },
+
     deny() {
       const [a, b] = [[57, 53], [55, 52], [57, 52], [59, 55]][pickV('deny', 4)];
       wood(midi(a), { gain: 0.042, dur: 0.3 });

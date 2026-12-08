@@ -73,8 +73,9 @@ const Trade = (() => {
   }
 
   /* ================= Things, and what they are worth =================
-     An item: { k: 'p', n } Moonpearls; { k: 'b', id, n } bait; { k: 'l', n } Moonlilies; { k: 'g', s, id }
-     a piece of gear (s: rods, bobbers or lines); { k: 'd', id, n } decorations; { k: 'f', ... } a fish,
+     An item: { k: 'p', n } Moonpearls; { k: 'b', id, n } bait; { k: 'l', n } Moonlilies; { k: 'g', s, id, sc? }
+     a piece of gear (s: rods, bobbers or lines; sc: 1 when it is scuffed, and worth its price less the cost of
+     repairing it, Gear.WEAR); { k: 'd', id, n } decorations; { k: 'f', ... } a fish,
      all of it; { k: 'fs', i, r, sh, u?, kg?, cm? } a fish asked for. Each is worth what the Market asks
      for it (a fish: what it sells for), so both sides of an offer can be weighed in Moonpearls. */
   const RAR = id => (SPECIES[id] || {}).rarity || 'common';
@@ -101,7 +102,7 @@ const Trade = (() => {
       case 'p': return it.n;
       case 'b': return BAITS[it.id] ? Math.round(BAITS[it.id].price / BAITS[it.id].pack * it.n) : 0;
       case 'l': return LILY.price * it.n;
-      case 'g': { const g = gearOf(it.s, it.id); return g ? g.price : 0; }
+      case 'g': { const g = gearOf(it.s, it.id); return g ? g.price - (it.sc ? Gear.repairPrice(g) : 0) : 0; }
       case 'd': return Deco.DEF[it.id] ? Deco.DEF[it.id].price * it.n : 0;
       case 'f': return SPECIES[it.i] ? fishValue(it.i, it.kg, it.cm, it.v | 0) : 0;
       case 'fs': return estimate(it);
@@ -119,7 +120,7 @@ const Trade = (() => {
       case 'p': return { name: `${fmt(it.n)} Moonpearl${it.n === 1 ? '' : 's'}`, sub: 'Moonpearls' };
       case 'b': { const B = BAITS[it.id]; return { name: `${B ? B.name : 'Bait'} ×${it.n}`, sub: 'Bait' }; }
       case 'l': return { name: it.n === 1 ? 'A Moonlily' : `${it.n} Moonlilies`, sub: 'For a mated pair' };
-      case 'g': { const g = gearOf(it.s, it.id); return { name: g ? g.name : 'Gear', sub: g ? `${Gear.TIERS[g.tier].name} ${KIND[it.s]}` : '' }; }
+      case 'g': { const g = gearOf(it.s, it.id); return { name: g ? g.name : 'Gear', sub: g ? `${Gear.TIERS[g.tier].name} ${KIND[it.s]}${it.sc ? ' · scuffed' : ''}` : '', scuffed: !!it.sc }; }
       case 'd': { const D = Deco.DEF[it.id]; return { name: `${D ? D.name : 'Decoration'}${it.n > 1 ? ` ×${it.n}` : ''}`, sub: 'Decoration' }; }
       case 'f': {
         const sp = SPECIES[it.i], bits = [weight(it.kg), `${it.cm} cm`];
@@ -188,7 +189,7 @@ const Trade = (() => {
     const s = S(), decos = {};
     for (const d of (s.tank && s.tank.decos) || []) if (Deco.DEF[d.id]) decos[d.id] = (decos[d.id] || 0) + 1;
     const gear = [];
-    for (const kind of ['rods', 'bobbers', 'lines']) for (const g of Gear.CATALOG[kind]) if (g.tier > 0 && ownsGear(kind, g.id)) gear.push({ s: kind, g, on: s.equip[Gear.SLOT[kind]] === g.id });
+    for (const kind of ['rods', 'bobbers', 'lines']) for (const g of Gear.CATALOG[kind]) if (g.tier > 0 && ownsGear(kind, g.id)) gear.push({ s: kind, g, on: s.equip[Gear.SLOT[kind]] === g.id, sc: Gear.isScuffed(s, kind, g.id) });
     return { pearls: s.pearls || 0, bait: Object.assign({ worm: 0, shrimp: 0, roe: 0 }, s.bait), lilies: s.moonlilies || 0, gear, decos, fish: s.net.slice() };
   }
   // the same things added up (fish by their number)
@@ -196,7 +197,7 @@ const Trade = (() => {
     const t = { p: 0, b: {}, l: 0, g: new Set(), d: {}, f: new Set() };
     for (const it of xs || []) {
       if (it.k === 'p') t.p += it.n; else if (it.k === 'b') t.b[it.id] = (t.b[it.id] || 0) + it.n; else if (it.k === 'l') t.l += it.n;
-      else if (it.k === 'g') t.g.add(`${it.s}:${it.id}`); else if (it.k === 'd') t.d[it.id] = (t.d[it.id] || 0) + it.n; else if (it.k === 'f') t.f.add(it.u);
+      else if (it.k === 'g') t.g.add(`${it.s}:${it.id}:${it.sc ? 1 : 0}`); else if (it.k === 'd') t.d[it.id] = (t.d[it.id] || 0) + it.n; else if (it.k === 'f') t.f.add(it.u);
     }
     return t;
   }
@@ -207,7 +208,14 @@ const Trade = (() => {
     if (need.p > (s.pearls || 0) + plus.p) out.push({ k: 'p', n: need.p - (s.pearls || 0) - plus.p });
     for (const id in need.b) { const have = (s.bait[id] || 0) + (plus.b[id] || 0); if (need.b[id] > have) out.push({ k: 'b', id, n: need.b[id] - have }); }
     if (need.l > (s.moonlilies || 0) + plus.l) out.push({ k: 'l', n: need.l - (s.moonlilies || 0) - plus.l });
-    for (const g of need.g) { const [k, id] = g.split(':'); if (!ownsGear(k, id) && !plus.g.has(g)) out.push({ k: 'g', s: k, id }); }
+    for (const g of need.g) {
+      if (plus.g.has(g)) continue;
+      const [k, id, c] = g.split(':'), it = c === '1' ? { k: 'g', s: k, id, sc: 1 } : { k: 'g', s: k, id };
+      // (a piece goes as it is: a scuffed one can't go as new until it is repaired, and one asked for
+      // scuffed is one you have scuffed)
+      if (!ownsGear(k, id)) out.push(it);
+      else if (Gear.isScuffed(s, k, id) !== !!it.sc) out.push(Object.assign(it, it.sc ? { fixed: 1 } : { worn: 1 }));
+    }
     for (const id in need.d) { const have = decoCount(id) + (plus.d[id] || 0); if (need.d[id] > have) out.push({ k: 'd', id, n: need.d[id] - have }); }
     for (const it of xs || []) if (it.k === 'f' && !plus.f.has(it.u)) {
       const r = s.net.find(x => x.uid === it.u);
@@ -226,6 +234,7 @@ const Trade = (() => {
       case 'g': {
         const own = s.owned[it.s] || [], i = own.indexOf(it.id), slot = Gear.SLOT[it.s];
         if (i >= 0) own.splice(i, 1);
+        Gear.setScuffed(s, it.s, it.id, false);
         if (s.equip[slot] === it.id) { keep.g[it.id] = 1; s.equip[slot] = bestGear(it.s); }
         break;
       }
@@ -242,7 +251,7 @@ const Trade = (() => {
       case 'b': s.bait[it.id] = (s.bait[it.id] || 0) + it.n; break;
       case 'l': s.moonlilies = (s.moonlilies || 0) + it.n; break;
       case 'g': {
-        if (!ownsGear(it.s, it.id)) s.owned[it.s].push(it.id);
+        if (!ownsGear(it.s, it.id)) { s.owned[it.s].push(it.id); Gear.setScuffed(s, it.s, it.id, !!it.sc); }
         if (keep.g && keep.g[it.id]) s.equip[Gear.SLOT[it.s]] = it.id;
         break;
       }
@@ -255,7 +264,8 @@ const Trade = (() => {
       }
     }
   }
-  // things from another angler arriving: a piece of gear you have already brings its price instead
+  // things from another angler arriving: a piece of gear you have already brings its worth instead (its
+  // price, less a repair if it came scuffed); a scuffed one stays scuffed until you repair it
   function receive(xs, from) {
     const s = S(), notes = [];
     for (const it of xs) switch (it.k) {
@@ -265,8 +275,9 @@ const Trade = (() => {
       case 'g': {
         const g = gearOf(it.s, it.id);
         if (!g) break;
-        if (ownsGear(it.s, it.id)) { s.pearls = (s.pearls || 0) + g.price; notes.push(`You had ${g.name} already, so its price came instead.`); break; }
+        if (ownsGear(it.s, it.id)) { s.pearls = (s.pearls || 0) + worth(it); notes.push(`You had ${g.name} already, so its worth came instead.`); break; }
         s.owned[it.s].push(it.id);
+        if (it.sc && Gear.wears(g)) { Gear.setScuffed(s, it.s, it.id, true); notes.push(`${g.name} came scuffed: repair it at the Market.`); }
         const slot = Gear.SLOT[it.s], cur = gearOf(it.s, s.equip[slot]);
         if ((!cur || g.tier > cur.tier) && (!g.level || level() >= g.level)) s.equip[slot] = it.id;
         break;
@@ -388,7 +399,7 @@ const Trade = (() => {
     if (a.p > b.p) out.push({ k: 'p', n: a.p - b.p });
     for (const id in a.b) if (a.b[id] > (b.b[id] || 0)) out.push({ k: 'b', id, n: a.b[id] - (b.b[id] || 0) });
     if (a.l > b.l) out.push({ k: 'l', n: a.l - b.l });
-    for (const it of A) if (it.k === 'g' && !b.g.has(`${it.s}:${it.id}`)) out.push(it);
+    for (const it of A) if (it.k === 'g' && !b.g.has(`${it.s}:${it.id}:${it.sc ? 1 : 0}`)) out.push(it);
     for (const id in a.d) if (a.d[id] > (b.d[id] || 0)) out.push({ k: 'd', id, n: a.d[id] - (b.d[id] || 0) });
     for (const it of A) if (it.k === 'f' && !b.f.has(it.u)) out.push(it);
     return out;
@@ -720,7 +731,7 @@ const Trade = (() => {
       case 'p': return whole(it.n, 1e8);
       case 'b': return ['worm', 'shrimp', 'roe'].includes(it.id) && whole(it.n, 999);
       case 'l': return whole(it.n, 99);
-      case 'g': return ['rods', 'bobbers', 'lines'].includes(it.s) && isWord(it.id);
+      case 'g': return ['rods', 'bobbers', 'lines'].includes(it.s) && isWord(it.id) && (it.sc === undefined || it.sc === 1);
       case 'd': return isWord(it.id) && whole(it.n, 40);
     }
     return false;

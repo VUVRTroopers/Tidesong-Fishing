@@ -152,6 +152,38 @@ const Gear = (() => {
   const PERK_SHORT = { rods: 'Band', bobbers: 'Fill', lines: 'Drain' };
   const perkShort = (kind, pct) => `${PERK_SHORT[kind]} ${kind === 'lines' ? '−' : '+'}${pctText(pct)}`;
 
+  /* ================= Wear =================
+     A fish that gets away can scuff a piece of the gear in use, and one lost while a piece is scuffed may
+     break it. Every piece in use takes its own chance (scuff, or brk once scuffed), a bigger fish's more
+     (by), the line half as much again when it gave way in a long fight (snap), never above `cap`; no more
+     than one piece is hurt by one fish. A scuffed piece keeps `keep` of its boost until it is repaired at
+     the Market for `repair` of its price, good as new; one traded away goes for its price less that.
+     Starter and Heirloom pieces never wear.
+     Set in the career simulation (README, "Gear wear"): fish that get away are nearly all Epic or rarer,
+     fought with gear below them, so a struggling angler (15 hours over a month) sees a scuff about every
+     two and a half hours of fishing and spends under 2% of what they earn on repairs; a steady one about
+     once in fifteen hours; a practised one hardly ever. Left unrepaired, a scuffed piece usually breaks
+     within a few more lost fish. */
+  const WEAR = {
+    scuff: 0.02, brk: 0.10, snap: 1.5, cap: 0.25,
+    by: { common: 0.5, rare: 0.75, epic: 1, legendary: 1.5, extreme: 2 },
+    keep: 0.8, repair: 0.2,
+  };
+  const wears = g => !!g && g.tier > 0 && !g.heir;
+  const repairPrice = g => (wears(g) ? Math.round((g.price * WEAR.repair) / 10) * 10 : 0);
+  // a piece's boost as it stands, scuffed or not
+  const pctOf = (g, scuffed) => (g ? g.pct * (scuffed && wears(g) ? WEAR.keep : 1) : 0);
+  const perkOf = (kind, g, scuffed) => (g && g.pct ? perkFor(kind, pctOf(g, scuffed)) : null);
+  // which of a save's pieces are scuffed: save.scuffed = { rods: [ids], bobbers: [ids], lines: [ids] }
+  const scuffList = (s, kind) => (s && s.scuffed && Array.isArray(s.scuffed[kind]) ? s.scuffed[kind] : []);
+  const isScuffed = (s, kind, id) => scuffList(s, kind).includes(id);
+  function setScuffed(s, kind, id, on) {
+    if (!s.scuffed || typeof s.scuffed !== 'object') s.scuffed = { rods: [], bobbers: [], lines: [] };
+    const L = scuffList(s, kind).filter(x => x !== id);
+    if (on) L.push(id);
+    s.scuffed[kind] = L;
+  }
+
   /* ================= Rods =================
      tier: the rung on the ladder above. Price, level and boost all come from it. */
   const RODS = [
@@ -1352,6 +1384,6 @@ const Gear = (() => {
     }
   }
 
-  return { THEMES, TIERS, TOP_LEVEL, PERK_KEY, perkText, perkShort, RODS, BOBBERS, LINES, ROD, BOB, LINE, CATALOG, SLOT, STUDIO, paintRod, paintBobber, bobberFX, paintLine, paintBait, preview,
+  return { THEMES, TIERS, TOP_LEVEL, PERK_KEY, perkText, perkShort, WEAR, wears, repairPrice, pctOf, perkOf, isScuffed, setScuffed, scuffList, RODS, BOBBERS, LINES, ROD, BOB, LINE, CATALOG, SLOT, STUDIO, paintRod, paintBobber, bobberFX, paintLine, paintBait, preview,
     art: { rg, lgr, halo, starPath, twinkle, flower, mix, mixStops, shading, toner, rgbOf, STUDIO } };
 })();

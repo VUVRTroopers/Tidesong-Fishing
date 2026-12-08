@@ -62,13 +62,14 @@ const Shop = (() => {
   }
   /* On a phone the market's header is pinned (its height, when it is); and a gear section opens scrolled
      to your next upgrade, the tier after the gear you're using, so buying the next rod is the same few
-     taps every time. Scrolling up shows your kit and the tiers before. */
+     taps every time (or, while the piece you're using is scuffed, to that piece and its Repair button).
+     Scrolling up shows your kit and the tiers before. */
   const phone = () => window.matchMedia('(max-width: 600px)').matches;
   function pinned() { const h = $('#m-shop .sheet-head'); return h && getComputedStyle(h).position === 'sticky' ? h.offsetHeight : 0; }
   function nextUp() {
     if (!phone() || !Gear.SLOT[tab]) return;
     const s = api.save, cur = Gear.CATALOG[tab].find(g => g.id === s.equip[Gear.SLOT[tab]]) || Gear.CATALOG[tab][0];
-    const n = cur.tier + 1;
+    const n = cur.tier + (Gear.isScuffed(s, tab, cur.id) ? 0 : 1);
     requestAnimationFrame(() => {
       const sec = document.getElementById(`tier-${tab}-${n}`), card = $('#shop-panel').closest('.card');
       if (!sec || !card) return;
@@ -82,9 +83,12 @@ const Shop = (() => {
   /* ---------- render ---------- */
   function markTabs() {
     document.querySelectorAll('#shop-tabs .tab').forEach(b => {
-      const on = b.dataset.tab === tab;
+      const on = b.dataset.tab === tab, worn = !!Gear.CATALOG[b.dataset.tab] && Gear.scuffList(api.save, b.dataset.tab).length > 0;
       b.setAttribute('aria-selected', on ? 'true' : 'false');
       b.classList.toggle('on', on);
+      // (a gear tab with a scuffed piece in it carries a small amber dot)
+      b.classList.toggle('worn', worn);
+      b.setAttribute('aria-label', `${TABS.find(t => t.id === b.dataset.tab).label}${worn ? ', something to repair' : ''}`);
     });
     const tabEl = document.querySelector(`#shop-tabs [data-tab="${tab}"]`);
     if (tabEl && tabEl.scrollIntoView) tabEl.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: UIFX.reduced() ? 'auto' : 'smooth' });
@@ -156,19 +160,27 @@ const Shop = (() => {
       return `<li${t.n === 6 ? ' class="heir-start"' : ''}><button type="button" class="pip ${state}${t.heir ? ' heir' : ''}${owned.has(t.n) ? ' owned' : ''}${locked ? ' locked' : ''}" data-action="jump" data-tier="${t.n}" aria-label="${label}"${t.n === cur.tier ? ' aria-current="true"' : ''}>
         <i>${t.n ? t.mark : '•'}</i><span>${t.n ? `<em>${kind === 'lines' ? '−' : '+'}</em>${pct(t.pct)}` : '0%'}</span></button></li>`;
     }).join('');
-    const nouns = { rods: 'rod', bobbers: 'bobber', lines: 'line' };
+    const nouns = { rods: 'rod', bobbers: 'bobber', lines: 'line' }, worn = Gear.isScuffed(s, kind, cur.id), perk = Gear.perkOf(kind, cur, worn);
     return `
-      <div class="kit">
+      <div class="kit${worn ? ' worn' : ''}">
         <p class="kit-now"><span class="kit-label">Your ${nouns[kind]}</span><b>${esc(cur.name)}</b>
-          <span class="kit-perk${cur.heir ? ' heir' : ''}">${T[cur.tier].name}${cur.perk ? ` · ${Gear.perkText(cur.perk)}` : ' · no boost yet'}</span></p>
+          <span class="kit-perk${cur.heir ? ' heir' : ''}${worn ? ' worn' : ''}">${T[cur.tier].name}${perk ? ` · ${Gear.perkText(perk)}` : ' · no boost yet'}</span>${worn ? `<span class="scuff-tag">Scuffed</span>${repairBtn(kind, cur, true)}` : ''}</p>
         <ol class="tier-track" style="--fill:${cur.tier / (T.length - 1)}">${pips}</ol>
         <p class="kit-all">Your whole kit in a fight: <b>band +${pct((P.band - 1) * 100)}</b> · <b>fill +${pct((P.fill - 1) * 100)}</b> · <b>drain −${pct((1 - P.drain) * 100)}</b></p>
       </div>`;
   }
 
+  /* Repairing a scuffed piece: a fifth of its price (Gear.WEAR), and it is good as new. */
+  const repairCost = g => cost('gear', Gear.repairPrice(g));
+  function repairBtn(kind, g, small) {
+    const c = repairCost(g), afford = api.save.pearls >= c;
+    return `<button type="button" class="repair-btn${small ? ' small' : ''}" data-action="repair" data-kind="${kind}" data-id="${g.id}" aria-label="Repair ${g.name} for ${fmt(c)} Moonpearls" ${afford ? '' : 'disabled'}${afford ? '' : ` title="Need ${fmt(c - api.save.pearls)} more"`}>${WRENCH}<span class="rb-l">Repair ·</span><span class="rb-p">${priceHTML('gear', Gear.repairPrice(g))}</span></button>`;
+  }
+  const WRENCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.3 5.3L4 17l3 3 5.4-5.4a4 4 0 0 0 5.3-5.3l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>';
+
   function gearCard(kind, g) {
     const s = api.save, slot = Gear.SLOT[kind], level = api.level();
-    const owned = s.owned[kind].includes(g.id), on = s.equip[slot] === g.id;
+    const owned = s.owned[kind].includes(g.id), on = s.equip[slot] === g.id, worn = owned && Gear.isScuffed(s, kind, g.id);
     const locked = !owned && g.level && level < g.level;
     const afford = s.pearls >= cost('gear', g.price);
     let foot;
@@ -176,16 +188,18 @@ const Shop = (() => {
     else if (owned) foot = `<button type="button" class="secondary-btn" data-action="equip" data-kind="${kind}" data-id="${g.id}">Equip</button>`;
     else if (locked) foot = `<span class="lock-pill">${LOCK}Opens at level ${g.level}</span>`;
     else foot = `<button type="button" class="buy-btn" data-action="buy-gear" data-kind="${kind}" data-id="${g.id}" ${afford ? '' : 'disabled'}>Buy · ${priceHTML('gear', g.price)}</button>${afford ? '' : `<span class="need">Need ${pearls(cost('gear', g.price) - s.pearls)} more</span>`}`;
+    if (worn) foot += repairBtn(kind, g);
+    const now = Gear.pctOf(g, worn);
     return `
-        <article class="item gear${on ? ' on' : ''}${owned ? '' : ' unowned'}${g.heir ? ' heirloom' : ''}">
-          <div class="art-wrap">
+        <article class="item gear${on ? ' on' : ''}${owned ? '' : ' unowned'}${g.heir ? ' heirloom' : ''}${worn ? ' worn' : ''}">
+          <div class="art-wrap${worn ? ' worn' : ''}">
             <canvas class="item-art gear-art ${kind}" data-gear="${kind}" data-id="${g.id}" aria-hidden="true"></canvas>
             <span class="theme-tag">${themeName(g.theme)}</span>
-            ${g.pct ? `<span class="boost-tag${g.heir ? ' heir' : ''}">${Gear.perkShort(kind, g.pct)}</span>` : ''}
+            ${g.pct ? `<span class="boost-tag${g.heir ? ' heir' : ''}${worn ? ' worn' : ''}">${Gear.perkShort(kind, now)}</span>` : ''}
           </div>
           <div class="item-body">
-            <h4>${esc(g.name)}${g.heir ? '<span class="heir-tag">Heirloom</span>' : ''}</h4>
-            <p>${esc(g.blurb)}</p>
+            <h4>${esc(g.name)}${g.heir ? '<span class="heir-tag">Heirloom</span>' : ''}${worn ? '<span class="scuff-tag">Scuffed</span>' : ''}</h4>
+            ${worn ? `<p class="scuff-line">${Gear.perkShort(kind, now)} instead of ${Gear.perkShort(kind, g.pct).replace(/^\S+ /, '')}. Repair it before it breaks.</p>` : `<p>${esc(g.blurb)}</p>`}
           </div>
           <div class="item-foot">${foot}</div>
         </article>`;
@@ -430,6 +444,16 @@ const Shop = (() => {
         s.equip[Gear.SLOT[b.dataset.kind]] = id;
         api.play('equip');
         break;
+      case 'repair': {
+        const kind = b.dataset.kind, g = Gear.CATALOG[kind] && Gear.CATALOG[kind].find(x => x.id === id);
+        if (!g || !Gear.isScuffed(s, kind, id)) return;
+        if (!spend(repairCost(g))) return;
+        Gear.setScuffed(s, kind, id, false);
+        s.stats.repaired = (s.stats.repaired || 0) + 1;
+        api.play('repair');
+        api.toast(`${g.name} is good as new. ${Gear.perkText(g.perk)}.`, '#9fe3b0', 3400);
+        break;
+      }
       case 'buy-tank': {
         const next = TANKS[s.netTier + 1];
         if (!next || !spend(cost('tank', next.price))) return;

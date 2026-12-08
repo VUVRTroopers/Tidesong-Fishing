@@ -70,6 +70,7 @@
     tank: { last: 0, sands: {}, bonds: {}, mates: {}, acc: {}, fedAt: {}, at: 0, decos: [] },
     bait: { worm: 3, shrimp: 0, roe: 0 },
     owned: { rods: ['willow'], bobbers: ['classic'], lines: ['mono'] },
+    scuffed: { rods: [], bobbers: [], lines: [] }, // gear scuffed when a fish got away (see Gear.WEAR), until repaired
     equip: { rod: 'willow', bobber: 'classic', line: 'mono', bait: null },
     stats: { sold: 0, earned: 0, released: 0, bred: 0 },
     records: { heaviest: null, longest: null, priciest: null, rarest: null },
@@ -98,6 +99,13 @@
     if (!s.tank.mates || typeof s.tank.mates !== 'object') s.tank.mates = {};
     if (!s.tank.acc || typeof s.tank.acc !== 'object') s.tank.acc = {};
     for (const k of ['rods', 'bobbers', 'lines']) if (!Array.isArray(s.owned[k])) s.owned[k] = fresh().owned[k];
+    // scuffed gear: pieces you still have that can wear, each once
+    {
+      const sc = s.scuffed && typeof s.scuffed === 'object' ? s.scuffed : {};
+      s.scuffed = {};
+      for (const k of ['rods', 'bobbers', 'lines']) s.scuffed[k] = (Array.isArray(sc[k]) ? sc[k] : [])
+        .filter((id, i, a) => a.indexOf(id) === i && s.owned[k].includes(id) && Gear.wears(Gear.CATALOG[k].find(g => g.id === id)));
+    }
     if (!d.v) {
       // A save from before the market opened: earlier catches are sold on the player's behalf.
       let gift = 0;
@@ -174,13 +182,15 @@
   const netCap = () => tanksRoom(save.netTier);
   const activeBait = () => (save.equip.bait && save.bait[save.equip.bait] > 0 ? save.equip.bait : null);
   /* What the equipped gear does for the fight, from each piece's tier: the rod widens the band, the line
-     slows the drain, the bobber speeds the fill. heir marks slots holding an Heirloom, which get a gilded reel. */
+     slows the drain, the bobber speeds the fill (a scuffed piece a little less: Gear.WEAR). heir marks slots
+     holding an Heirloom, which get a gilded reel. */
   function gearPerks() {
     const rod = Gear.ROD[save.equip.rod], line = Gear.LINE[save.equip.line], bob = Gear.BOB[save.equip.bobber];
+    const perk = (kind, g) => Gear.perkOf(kind, g, g && Gear.isScuffed(save, kind, g.id)) || {};
     return {
-      band: (rod && rod.perk && rod.perk.band) || 1,
-      drain: (line && line.perk && line.perk.drain) || 1,
-      fill: (bob && bob.perk && bob.perk.fill) || 1,
+      band: perk('rods', rod).band || 1,
+      drain: perk('lines', line).drain || 1,
+      fill: perk('bobbers', bob).fill || 1,
       heir: { rod: !!(rod && rod.heir), line: !!(line && line.heir), bobber: !!(bob && bob.heir) },
     };
   }
@@ -814,6 +824,8 @@
   }
 
   function escapeFish() {
+    // (a fish lost while the line was tiring: the line gave way)
+    const snapped = !!(G.reel && G.reel.strain > 0), hurt = wearOnLoss(G.hooked.rarity, snapped);
     Sound.stopReel('lost');
     Badges.note('escape');
     if (FS) FS.bolt = FS.a + rand(-0.5, 0.5);
@@ -825,7 +837,56 @@
     G.bob.fy = (p.y - L.horizon) / (H - L.horizon);
     hideReel('lost');
     setPhase('escaped');
-    setPrompt('It got away…');
+    setPrompt(snapped ? 'The line gave way…' : 'It got away…');
+    if (hurt) setTimeout(() => wearNews(hurt), 850);
+  }
+
+  /* ================= Wear =================
+     A fish that gets away may scuff a piece of the gear in use, or break one already scuffed (the odds are
+     Gear.WEAR's). Each piece in use takes its chance in turn, in no set order, and only one is hurt. A
+     broken piece is gone; the best piece of its kind you have left goes on in its place. */
+  const KINDS_SLOTS = [['rods', 'rod'], ['bobbers', 'bobber'], ['lines', 'line']];
+  function wearOnLoss(rarity, snapped) {
+    const W = Gear.WEAR, m = W.by[rarity] || 1;
+    for (const [kind, slot] of KINDS_SLOTS.slice().sort(() => Math.random() - 0.5)) {
+      const g = Gear.CATALOG[kind].find(x => x.id === save.equip[slot]);
+      if (!Gear.wears(g)) continue;
+      const k = m * (kind === 'lines' && snapped ? W.snap : 1);
+      if (Gear.isScuffed(save, kind, g.id)) { if (Math.random() < Math.min(W.cap, W.brk * k)) return breakGear(kind, g); }
+      else if (Math.random() < Math.min(W.cap, W.scuff * k)) {
+        Gear.setScuffed(save, kind, g.id, true);
+        save.stats.scuffed = (save.stats.scuffed || 0) + 1;
+        persist();
+        return { kind, g };
+      }
+    }
+    return null;
+  }
+  // the best piece of a kind you have and can use (unscuffed before scuffed, on the same tier)
+  function bestOf(kind) {
+    const lv = lvl().level, own = save.owned[kind];
+    const list = Gear.CATALOG[kind].filter(g => own.includes(g.id) && (!g.level || lv >= g.level))
+      .sort((a, b) => b.tier - a.tier || Gear.isScuffed(save, kind, a.id) - Gear.isScuffed(save, kind, b.id));
+    return list[0] || Gear.CATALOG[kind][0];
+  }
+  function breakGear(kind, g) {
+    save.owned[kind] = save.owned[kind].filter(id => id !== g.id);
+    Gear.setScuffed(save, kind, g.id, false);
+    const next = bestOf(kind);
+    if (!save.owned[kind].includes(next.id)) save.owned[kind].push(next.id);
+    save.equip[Gear.SLOT[kind]] = next.id;
+    save.stats.broken = (save.stats.broken || 0) + 1;
+    persist();
+    return { kind, g, broke: true, next };
+  }
+  function wearNews(w) {
+    if (w.broke) {
+      Sound.play('crack');
+      toast(`Oh no! Your scuffed ${w.g.name} broke. ${w.next.name} goes on in its place.`, '#ff8a7a', 6000);
+    } else {
+      Sound.play('scuff');
+      toast(`Oh no! Your ${w.g.name} got scuffed losing that one. Repair it at the Market.`, '#ffb46b', 5200);
+    }
   }
 
 
@@ -5094,7 +5155,16 @@
     // the perfect catch: the fish bites now (while waiting), and how the moment went
     __bite(ms) { if (G.phase !== 'waiting') return 'Not waiting for a bite'; bite(); if (ms && G.snap) G.snap.win = ms; return G.snap ? `Bite: ${Math.round(G.snap.win)} ms${G.snap.lesson ? ' (the lesson)' : ''}` : 'Bite (no Heirloom gear)'; },
     __snap() { const S = G.snap; return { rungs: heirRungs(), state: S && S.state, win: S && Math.round(S.win), lesson: S && S.lesson, run: S && S.run, save: save.snap && { ...save.snap }, windows: Object.fromEntries(Object.keys(SNAP.win).map(r => [r, Math.round(snapWindow(r, Math.max(1, heirRungs())))])) }; },
-    __lose() { if (G.reel) { G.reel.progress = REEL_ESCAPE - 0.01; G.reel.el = Math.max(G.reel.el, REEL_GRACE + 0.1); } },
+    // gear wear (Gear.WEAR): scuff the piece in use of a kind ('rods', 'bobbers' or 'lines'); with none, what is scuffed
+    __scuff(kind) {
+      if (kind) {
+        const g = Gear.CATALOG[kind] && Gear.CATALOG[kind].find(x => x.id === save.equip[Gear.SLOT[kind]]);
+        if (!Gear.wears(g)) return 'That piece never wears';
+        Gear.setScuffed(save, kind, g.id, true); persist();
+      }
+      return JSON.parse(JSON.stringify(save.scuffed));
+    },
+    __lose(snap) { if (G.reel) { if (snap) { G.reel.el = Math.max(G.reel.el, REEL_STRAIN.after + 40); G.reel.stall = REEL_STRAIN.stall + 40; } G.reel.progress = REEL_ESCAPE - 0.01; G.reel.el = Math.max(G.reel.el, REEL_GRACE + 0.1); } },
     __glimpse() { const R = G.reel; return R && R.glimpse && { want: R.glimpse.want, done: R.glimpse.done, why: R.glimpse.armed && R.glimpse.armed.why, at: R.glimpse.armed && +R.glimpse.armed.at.toFixed(1) }; },
     __breach() { return G.breach && { t: +G.breach.t.toFixed(3), k: +breachAt(G.breach).k.toFixed(3), len: Math.round(G.breach.len), hgt: Math.round(G.breach.hgt) }; },
     glimpse() { G.forceGlimpse = true; if (G.reel && G.reel.glimpse) Object.assign(G.reel.glimpse, { want: true, done: false, armed: null }); return 'The fish will show itself in this fight (or the next)'; },
