@@ -1246,7 +1246,9 @@ needs a sign-in (without one, your best still counts for your tasks, and the toa
 
 **The referee.** Each angler's game writes its own entry, so the cloud's rules can check an entry's
 shape but not that its fish was ever caught. A referee looks over last week's, this week's and next
-week's cups every quarter of an hour (with the notifications: `notifier/referee.mjs`), using the game's
+week's cups every hour, and every quarter of an hour from two hours before a cup closes until an hour
+after, when the final standings are read (with the notifications: `notifier/referee.mjs`,
+`notifier/chores.mjs`), using the game's
 own calendar and fish (it loads `js/data.js`, `js/events-data.js` and `js/events.js` as they are):
 
 - **Taken off:** an entry no fish caught in that cup could make: a kind the cup isn't for, a fish
@@ -2271,7 +2273,8 @@ icons/              The app icon (any, maskable, Apple), the notification badge,
 notifier/           The notification sender, run by GitHub Actions (.github/workflows/notify.yml): what is due,
                     what to say (logic.mjs, tested in test.mjs) and sending it by Web Push (run.mjs, send.mjs);
                     then the tournaments' referee (referee.mjs, tested in test-referee.mjs; judge.mjs) and
-                    the Marketplace's caretaker, clearing old offers (tidy.mjs, tested in test-run.mjs)
+                    the Marketplace's caretaker, clearing old offers (tidy.mjs, tested in test-run.mjs), each
+                    run only as often as it needs (chores.mjs, tested in test-chores.mjs)
 visit/
   index.html        The page a friend's aquarium link points to: its own preview, then on to the game
 docs/
@@ -2542,12 +2545,18 @@ quiet night on its own; blocked in the browser, it says how to allow them.
   sender remembers each note it has told of by its name and its time, so a friend who comes back and
   feeds the same tank tomorrow is told of again.
 - **The sender** (`notifier/`) is a small Node program that GitHub Actions runs every quarter of an
-  hour (`.github/workflows/notify.yml`). It reads what is due, decides what to say (`logic.mjs`, every
+  hour (`.github/workflows/notify.yml`), started by an outside timer ([step 5](#notifications) below;
+  GitHub's own schedule is the fallback). It reads what is due, decides what to say (`logic.mjs`, every
   rule above, tested in `test.mjs`), and sends it by Web Push (encrypted for the device, signed with
   the game's own key), only to the browsers' push services, forgetting a device whose address has
   gone. Its log says how many, never who. The same job then runs the tournaments' referee
   (`judge.mjs`, see [Tournaments](#tournaments)) and the Marketplace's caretaker (`tidy.mjs`, see
-  [The Marketplace](#the-marketplace-trading-with-other-anglers)), with the same secret. Trade news
+  [The Marketplace](#the-marketplace-trading-with-other-anglers)), with the same secret. Those two read
+  far more each time than the sender does (every older offer, every entry in three weeks' cups), so
+  they run only as often as they need (`chores.mjs`): the caretaker every six hours, the referee every
+  hour and every quarter of an hour around a cup's close, which costs them about a quarter and a
+  twenty-fourth of the reads they would make every quarter of an hour. When each last ran is kept in
+  `meta/chores`. Trade news
   (an offer or counter-offer for a player, theirs accepted or declined) is read from the offers
   themselves and summed up with friends' notes, in the same single notification.
 - The signing key is made the first time the sender runs and kept in Firestore (`meta/pushKey`, which
@@ -2562,12 +2571,41 @@ quiet night on its own; blocked in the browser, it says how to allow them.
    name `FIREBASE_SERVICE_ACCOUNT`, and paste the whole JSON file as the value.
 3. Publish the latest `firestore.rules` (Firebase console › Firestore › Rules, paste, **Publish**).
 4. Actions › **Notifications** › **Run workflow**, once: it makes the key. A few minutes later the
-   game offers notifications. From then on it runs by itself every 15 minutes.
+   game offers notifications. From then on GitHub's own schedule runs it.
+5. **Keep it on time with an outside timer.** GitHub's schedule asks for a run every 15 minutes, but
+   in practice GitHub starts it only every few hours (5 to 13 hours apart in December 2026), so a
+   trade offer or a friend's visit could be told hours late. A free timer service that starts the job
+   every 15 minutes fixes that:
+   1. **A key for the timer.** GitHub › your picture › Settings › Developer settings › Personal access
+      tokens › **Fine-grained tokens** › **Generate new token**. Name it "Tidesong notifications
+      timer", choose the longest expiry offered, and under **Repository access** choose **Only select
+      repositories** and this repository. Under **Permissions**, set **Actions** to **Read and write**
+      and leave everything else as it is. Generate it and copy it (it starts `github_pat_`); GitHub
+      shows it only once.
+   2. **The timer.** Make a free account at [cron-job.org](https://cron-job.org) and create a cron job:
+      - URL: `https://api.github.com/repos/VUVRTroopers/tidesong-fishing/actions/workflows/notify.yml/dispatches`
+      - Schedule: every 15 minutes
+      - Request method **POST**, with these headers: `Authorization` = `Bearer ` and the token;
+        `Accept` = `application/vnd.github+json`; `X-GitHub-Api-Version` = `2022-11-28`;
+        `Content-Type` = `application/json`. Request body: `{"ref":"main"}`
+      - Turn on the email for failed runs.
+   3. **Keeping it switched on.** A second cron job, once a day: the same headers, method **PUT**, no
+      body, URL `https://api.github.com/repos/VUVRTroopers/tidesong-fishing/actions/workflows/notify.yml/enable`.
+      GitHub switches the job off in a public repository after 60 days without a commit, and this
+      switches it back on (it does nothing while it is on).
+   4. **Check it.** The first job's test run should answer **204**, and a minute later Actions shows a
+      Notifications run started by `workflow_dispatch`.
 
-GitHub may start a scheduled run a few minutes late at busy times, which only means a notification
-comes a little later; and it pauses scheduled runs in a repository with no activity for 60 days (a
-commit, or **Run workflow**, starts them again). The sender works on Firebase's free plan.
-`node --test test.mjs test-run.mjs test-referee.mjs` in `notifier/` runs its tests; `DRY=1 node send.mjs` decides
+   The token can only work this repository's Actions (start, cancel, switch on or off and delete its
+   runs, and read their logs, which are public anyway). It can't change the code, read the secret or
+   touch the game's data. If it is ever exposed, delete it in GitHub's settings and make another. When
+   it expires the timer's runs fail (the email says so) and notifications fall back to GitHub's
+   schedule until a new token is pasted into both jobs. Runs never overlap, however they are started
+   (the workflow takes them one at a time), and each takes about 20 seconds of Actions time, which is
+   free for a public repository.
+
+The sender works on Firebase's free plan.
+`node --test test.mjs test-run.mjs test-chores.mjs test-referee.mjs` in `notifier/` runs its tests; `DRY=1 node send.mjs` decides
 without sending or writing.
 
 ## Problem reports

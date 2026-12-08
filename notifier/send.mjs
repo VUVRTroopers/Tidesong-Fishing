@@ -9,7 +9,8 @@
    meta/pushKey, which nobody else can read (firestore.rules); the public half goes to meta/push, where
    the game reads it to subscribe a device. Until then the game doesn't offer notifications at all.
 
-   Afterwards the Lodge Marketplace's caretaker (tidy.mjs) clears away offers nobody will come back for.
+   Afterwards the Lodge Marketplace's caretaker (tidy.mjs) clears away offers nobody will come back for,
+   every six hours (chores.mjs: it reads every older offer, so it doesn't run every quarter of an hour).
 
    The repository is public, and so are this job's logs: they hold counts only, never a name, an
    account or an address. DRY=1 decides without sending or writing anything. */
@@ -18,6 +19,7 @@ import { getFirestore, Timestamp, FieldValue, FieldPath } from 'firebase-admin/f
 import webpush from 'web-push';
 import { run } from './run.mjs';
 import { tidyTrades } from './tidy.mjs';
+import { CHORES, due, done } from './chores.mjs';
 
 const SA = process.env.FIREBASE_SERVICE_ACCOUNT;
 if (!SA) {
@@ -34,5 +36,10 @@ const db = getFirestore(), dry = !!process.env.DRY;
 // (then the Marketplace's caretaker, tidy.mjs, whether or not sending went well)
 const fail = what => e => { console.log(`::error::${e && e.code ? `Firestore: ${e.code}` : `The ${what} failed`}`); return false; };
 const sent = await run({ db, webpush, Timestamp, FieldValue, FieldPath, dry }).then(() => true, fail('sender'));
-const tidied = await tidyTrades({ db, Timestamp, dry }).then(() => true, fail('Marketplace caretaker'));
+let tidied = true;
+if (dry || await due(db, 'tidy', CHORES.tidy)) {
+  const at = Date.now();
+  tidied = await tidyTrades({ db, Timestamp, dry }).then(() => true, fail('Marketplace caretaker'));
+  if (tidied && !dry) await done(db, Timestamp, 'tidy', at).catch(() => {});
+} else console.log('Marketplace: tidied within the last six hours; it looks again later.');
 process.exit(sent && tidied ? 0 : 1);

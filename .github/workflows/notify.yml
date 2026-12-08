@@ -1,7 +1,10 @@
 # Tidesong's notifications: every quarter of an hour, send what is due (notifier/send.mjs); then the
 # tournaments' referee looks over the cups (notifier/judge.mjs, README, Tournaments).
 # Needs the FIREBASE_SERVICE_ACCOUNT secret (README, Notifications); until it is added, each run just
-# says so and stops. GitHub may run a scheduled job a little late at busy times, which is fine here.
+# says so and stops. GitHub runs the schedule only every few hours in practice, so an outside timer
+# starts this job every 15 minutes through workflow_dispatch (README, Notifications, step 5); the
+# schedule stays as the fallback. The referee and the Marketplace's caretaker run only when due
+# (notifier/chores.mjs).
 name: Notifications
 
 on:
@@ -48,7 +51,7 @@ jobs:
       - if: env.READY == 'true'
         run: npm ci --no-audit --no-fund
       - if: env.READY == 'true'
-        run: node --test test.mjs test-run.mjs
+        run: node --test test.mjs test-run.mjs test-chores.mjs
       - if: env.READY == 'true'
         run: node send.mjs
         env:
