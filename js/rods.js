@@ -446,10 +446,135 @@ const RodArt = (() => {
   }
 
   /* Bake the rod's albedo (and glow, if it has any) at three levels of detail. */
-  function bake(S, R) {
+  /* ================= Wear =================
+     A scuffed rod (Gear.WEAR) is drawn the worse for wear until it is repaired. Its finish is grimed and
+     sun-bleached, scratched, and chipped through to what is under it (WEAR_MAT: primer under paint, raw
+     wood under bark or varnish, white fractures in ice and glass, crumb under crust). On top of that every
+     rod has its own damage (WORN):
+       tip      'splinter': the tip is broken short, fibres splaying out and the tip-top slipped crooked
+       droop    its tip ornament has come loose and hangs by a thread, swaying
+       flicker  whatever glows on it gutters low, slowly (never a flash)
+       crack    u of a break, splinters standing out of it, bound up with `bind` (tape, silver duct tape,
+                a sticking plaster, ribbon, a leather strap, twine, rope or string)
+       seam     [u0, u1] of a split running along the grain
+       guide    which guide is bent over       thread   which guide's wrap has come unwound, an end hanging
+       knob     'gone' or 'loose' on the reel  arm      a bent crank arm      rust   rust on the reel
+       bites    [u, side, size]: chewed or bitten out of the edge (the dog's stick, the baguette...)
+       drop     which of its decorations has come loose; brown: they are wilting
+       crumbs   u where crumbs keep falling     barnacles, tufts, untied, melt: one rod's own touch */
+  const WEAR_MAT = {
+    graphite: { under: '#a49e96' }, pearl: { under: '#bdb6ac' }, obsidian: { under: '#8a8078' },
+    wood: { under: '#ecd2a0', split: '#2e1c10' }, bamboo: { under: '#f2deae', split: '#3e2a14' },
+    bark: { under: '#d6b886', split: '#22140a' }, drift: { under: '#f0e6d0', split: '#3a3430' },
+    fur: { under: '#c9ab98', split: '#4a3428' }, bone: { under: '#fff3d2', split: '#2e1e14' },
+    ice: { under: '#ffffff', split: '#ffffff', bright: 1 }, glass: { under: '#f4faff', split: '#ffffff', bright: 1 },
+    candy: { under: '#ffffff', split: '#fff4f4', bright: 1 }, crust: { under: '#f8e6b8', split: '#4a2a0e' },
+    macaron: { under: '#fff0d8', split: '#b08050' }, stem: { under: '#cfe0a8', split: '#2a3a14' },
+  };
+  const WORN = {
+    birch: { tip: 'splinter', crack: 0.64, bind: 'twine', thread: 1, knob: 'gone' },
+    mariner: { tip: 'splinter', crack: 0.57, bind: 'silver', guide: 2, arm: 1, rust: 1 },
+    splitcane: { tip: 'splinter', crack: 0.71, bind: 'twine', seam: [0.4, 0.66], thread: 4, knob: 'loose' },
+    dragonbone: { droop: 1, flicker: 1, crack: 0.6, bind: 'strap', guide: 1, rust: 1 },
+    fetch: { tip: 'splinter', bites: [[0.5, 1, 0.55], [0.535, -1, 0.45], [0.74, 1, 0.5], [0.86, -1, 0.42]], knob: 'gone', thread: 3 },
+    tabby: { droop: 1, crack: 0.68, bind: 'plaster', knob: 'loose', tufts: 1 },
+    kingfisher: { droop: 1, flicker: 1, crack: 0.58, bind: 'tape', guide: 4, thread: 2 },
+    driftwood: { tip: 'splinter', crack: 0.63, bind: 'rope', guide: 2, knob: 'gone', seam: [0.3, 0.5] },
+    coral: { tip: 'splinter', crack: 0.6, bind: 'tape', barnacles: 1, rust: 1 },
+    surf: { tip: 'splinter', bites: [[0.09, 1, 0.5], [0.13, -1, 0.36]], crack: 0.67, bind: 'silver', arm: 1 },
+    alpine: { tip: 'splinter', crack: 0.62, bind: 'twine', guide: 3, seam: [0.7, 0.86], thread: 0 },
+    evergreen: { droop: 1, crack: 0.55, bind: 'twine', drop: 2, brown: 1 },
+    glacier: { droop: 1, flicker: 1, crack: 0.6, drop: 1, melt: 1 },
+    sakura: { droop: 1, crack: 0.69, bind: 'ribbon', drop: 4, brown: 1 },
+    wisteria: { droop: 1, crack: 0.6, bind: 'tape', drop: 2, brown: 1 },
+    ribbon: { tip: 'splinter', untied: 1, crack: 0.63, bind: 'plaster', guide: 3 },
+    twilight: { droop: 1, flicker: 1, crack: 0.62, bind: 'tape', guide: 2 },
+    aurora: { tip: 'splinter', flicker: 1, crack: 0.57, bind: 'silver', thread: 2 },
+    nebula: { droop: 1, flicker: 1, crack: 0.66, bind: 'tape', guide: 4 },
+    starforged: { droop: 1, flicker: 1, crack: 0.6, bind: 'tape', knob: 'loose' },
+    candycane: { bites: [[0.72, -1, 0.5]], crack: 0.5, bind: 'plaster', guide: 3 },
+    baguette: { bites: [[0.8, 1, 0.7], [0.84, -1, 0.5]], crumbs: 0.8, crack: 0.55, bind: 'string' },
+    patisserie: { bites: [[0.42, 1, 0.6]], crumbs: 0.42, crack: 0.64, bind: 'ribbon', knob: 'gone' },
+  };
+  function wearOf(S, R) {
+    const Mt = WEAR_MAT[R.mat] || {}, mid = stopsAt(R.cols.blank, 0.5);
+    const pale = mid[0] * 0.3 + mid[1] * 0.59 + mid[2] * 0.11 > 0.62;
+    let seed = 0;
+    for (const ch of S.id) seed = (seed * 31 + ch.charCodeAt(0)) % 997;
+    return Object.assign({
+      seed: seed * 0.37,
+      under: col4(Mt.under || (pale ? '#6e655c' : '#e4ddd0')),
+      split: col4(Mt.split || (pale ? '#3a3430' : '#16120f')),
+      scratch: pale && !Mt.bright ? [0.42, 0.39, 0.36, 1] : [0.95, 0.93, 0.89, 1],
+      chip: 0.6, grime: R.mat === 'crust' || R.mat === 'macaron' ? 0.22 : 0.5,
+    }, WORN[S.id] || {});
+  }
+  /* Wear on one texel, after its own material. */
+  function WEARTEX(c, o, e, R, reg, W) {
+    const x = c.x, y = c.y, sd = W.seed;
+    // sun and water have drained the colour
+    const l = o[0] * 0.3 + o[1] * 0.59 + o[2] * 0.11;
+    blend(o, [l * 1.04, l, l * 0.9], 0.28);
+    // grime, thickest where the hands go and in the hollows
+    const g = fbm(x * 0.7 + sd, y * 4.5 + 2.7, 3) - 0.46 + (reg <= 1 ? 0.2 : 0) + (1 - c.z) * 0.12;
+    if (g > 0) mul(o, 1 - Math.min(W.grime, g * 1.25));
+    // the metal fittings tarnish
+    if (reg >= 2 && reg <= 5 && R.rings) {
+      const tn = fbm(x * 2 + sd, y * 8, 2);
+      if (tn > 0.52) blend(o, [0.42, 0.33, 0.2], Math.min(0.7, (tn - 0.52) * 2));
+    }
+    // the finish chipped through in patches; a grip picked into hollows
+    const ch = fbm(x * 0.42 + 31 + sd, y * 2.6 - 11 + x * 0.1, 3);
+    if (reg >= 6) {
+      if (ch > W.chip) {
+        const k = sstep(W.chip, W.chip + 0.02, ch);
+        blend(o, W.under, 0.92 * k);
+        if (e) mul(e, 1 - k * 0.85);
+      } else if (ch > W.chip - 0.028) mul(o, 0.68);
+    } else if (reg === 1 && ch > W.chip + 0.02) mul(o, 0.55);
+    // scratches: fine streaks along the rod, a few across it
+    const s1 = ridge(x * 0.16 + sd, y * 15 + Math.sin(x * 0.3 + sd) * 0.6);
+    if (s1 > 0.962) blend(o, W.scratch, ((s1 - 0.962) / 0.038) * 0.8);
+    const s2 = ridge(x * 0.9 + y * 5 + sd, (x - y * 2.2) * 0.35);
+    if (s2 > 0.985 && reg >= 5) blend(o, W.scratch, 0.55);
+    // a split running along the grain
+    if (W.seam && c.u > W.seam[0] && c.u < W.seam[1]) {
+      const f = (c.u - W.seam[0]) / (W.seam[1] - W.seam[0]), wid = 0.05 * Math.sin(Math.PI * f) * (0.5 + c.r);
+      const yy = y + 0.12 * c.r - (vnoise(x * 0.7, sd) - 0.5) * 0.3 * c.r;
+      if (Math.abs(yy) < wid) put(o, W.split); else if (Math.abs(yy) < wid + 0.03) mul(o, 0.7);
+    }
+    // the break: a jagged split across the rod, and cracks running from it along the rod
+    if (W.crack) {
+      const dx = x - W.crack * ASPECT;
+      if (dx > -3 && dx < 3) {
+        const j = (vnoise(y * 7 + sd, 1.3) - 0.5) * 0.5;
+        if (Math.abs(dx - j) < 0.07) put(o, W.split);
+        const lane = fract(y * 3.1 + vnoise(x * 0.8, sd) * 0.6), fade = 1 - Math.abs(dx) / 3;
+        if (Math.abs(lane - 0.5) < 0.05 * fade) blend(o, W.split, 0.85 * fade);
+      }
+    }
+  }
+  /* Bitten or chewed out of the edge: true where the rod is gone; round the hole, the insides show. */
+  function BITE(c, o, W) {
+    // measured as seen (s across the silhouette), in butt widths, so a bite is a clear notch in the edge
+    const py = c.s * c.r * 0.5;
+    for (const [bu, side, size] of W.bites) {
+      const rad = size * c.r * 0.9, dx = c.x - bu * ASPECT, dy = py - side * (c.r * 0.5 + rad * 0.35), d = Math.hypot(dx, dy);
+      if (d > rad * 1.4) continue;
+      const dd = d / (1 + 0.1 * Math.sin(Math.atan2(dy, dx) * 9 + W.seed));
+      if (dd < rad) return true;
+      if (dd < rad * 1.25) blend(o, W.under, 0.9 * (1 - (dd - rad) / (rad * 0.25)));
+    }
+    return false;
+  }
+
+  function bake(S, R) { const it = bakeSteps(S, R); let r; while (!(r = it.next()).done); return r.value; }
+  // the bake, a few columns at a time (so it can be spread over frames)
+  function* bakeSteps(S, R) {
     const U = Math.round(U0 * R.uMax), V = V0;
     const alb = new ImageData(U, V), A = alb.data;
     const em = R.emits ? new ImageData(U, V) : null, E = em && em.data;
+    const Wt = R.worn, hole = Wt && Wt.bites ? new ImageData(U, V) : null, HD = hole && hole.data;
     const SV = new Float32Array(V), ZV = new Float32Array(V), TH = new Float32Array(V);
     for (let ri = 0; ri < V; ri++) {
       const s = clamp(((ri + 0.5) / V * 2 - 1) * SPAN, -1, 1);
@@ -481,6 +606,7 @@ const RodArt = (() => {
       if (c.wrap) WRAP(c, o, R);
     };
     for (let ci = 0; ci < U; ci++) {
+      if ((ci & 7) === 7) yield;
       const u = ((ci + 0.5) / U) * R.uMax, r = shapeAt(Math.min(u, 1), R, R.tipR0), reg = regionOf(u);
       c.u = u; c.r = r; c.k = blankK(u); c.ph = PH ? PH[ci] : 0;
       c.wrap = null;
@@ -498,6 +624,10 @@ const RodArt = (() => {
         o[3] = 1; e[0] = e[1] = e[2] = 0;
         fn(c, o, e, R);
         const i = (ri * U + ci) * 4;
+        if (Wt) {
+          WEARTEX(c, o, E ? e : null, R, reg, Wt);
+          if (HD && BITE(c, o, Wt)) HD[i + 3] = 255;
+        }
         A[i] = o[0] * 255; A[i + 1] = o[1] * 255; A[i + 2] = o[2] * 255; A[i + 3] = o[3] * 255;
         if (E) { E[i] = e[0] * 255; E[i + 1] = e[1] * 255; E[i + 2] = e[2] * 255; E[i + 3] = 255; }
       }
@@ -514,14 +644,28 @@ const RodArt = (() => {
       }
       return out;
     };
-    return { alb: levels(alb), emit: em ? levels(em) : null, U, V };
+    return { alb: levels(alb), emit: em ? levels(em) : null, hole: hole ? levels(hole) : null, U, V };
   }
 
   const models = {};
-  function model(S) {
-    let R = models[S.id];
-    if (!R) { R = derive(S); R.tex = bake(S, R); models[S.id] = R; }
+  function model(S, worn) {
+    const key = worn ? S.id + '~worn' : S.id;
+    let R = models[key];
+    if (!R) { R = derive(S); if (worn) R.worn = wearOf(S, R); R.tex = bake(S, R); models[key] = R; }
     return R;
+  }
+  // a rod that scuffs mid-session (as a fish gets away) keeps its old look for a few frames while the worn
+  // texture bakes a slice at a time, so the scuff never stalls the splash (a phone takes a few hundred ms to bake one)
+  const baking = {};
+  function modelFor(S, worn, spread) {
+    if (!worn || !spread || models[S.id + '~worn'] || !models[S.id]) return model(S, worn);
+    let B = baking[S.id];
+    if (!B) { const R = derive(S); R.worn = wearOf(S, R); B = baking[S.id] = { R, it: bakeSteps(S, R) }; }
+    const t0 = performance.now();
+    let r;
+    while (!(r = B.it.next()).done) if (performance.now() - t0 > 4) return models[S.id];
+    B.R.tex = r.value; models[S.id + '~worn'] = B.R; delete baking[S.id];
+    return B.R;
   }
 
   /* ================= Lighting atlas =================
@@ -777,10 +921,16 @@ const RodArt = (() => {
         if (x1 <= x0) continue;
         const um = (P[i].u + P[i + 1].u) / 2;
         const pulse = R.mat === 'ice' ? 0.55 + 0.45 * Math.sin(t * 1.6 - um * 9) : R.skin.includes('runes') ? 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(t * 3 - um * 22), 2) : 0.6 + 0.4 * Math.sin(t * 1.2 - um * 7);
-        x.globalAlpha = clamp(pulse, 0, 1);
+        x.globalAlpha = clamp(pulse, 0, 1) * (R.worn ? 0.4 : 1);
         x.drawImage(E, x0 * k, 0, (x1 - x0) * k, E.height, x0, 0, x1 - x0, Vs);
       }
       x.globalAlpha = 1;
+    }
+    // bitten out of the edge
+    if (T.hole) {
+      const Hm = T.hole[lv];
+      x.globalCompositeOperation = 'destination-out';
+      x.drawImage(Hm, 0, 0, Hm.width, Hm.height, 0, 0, Ws, Vs);
     }
     x.globalCompositeOperation = 'source-over';
     // map the lit strip onto the rod, inside its silhouette
@@ -909,7 +1059,10 @@ const RodArt = (() => {
     const { M, w0 } = D;
     return GK.map((k, i) => {
       const p = sampleAt(M, k), R = Math.max(1.5, w0 * (0.36 - 0.04 * i)), off = p.w / 2 + R * 0.75 + R;
-      return { k, p, R, x: p.x - p.nx * off, y: p.y - p.ny * off, two: i < 4 };
+      const g = { k, p, R, x: p.x - p.nx * off, y: p.y - p.ny * off, two: i < 4, bent: 0 };
+      // a worn rod's bent guide: knocked over toward the tip
+      if (D.W && D.W.guide === i) { g.bent = 0.8; g.x += p.tx * R * 1.4 + p.nx * R * 0.55; g.y += p.ty * R * 1.4 + p.ny * R * 0.55; }
+      return g;
     });
   }
   function guideLegs(D, G, tone, S) {
@@ -933,7 +1086,7 @@ const RodArt = (() => {
   function guideRings(D, G, half, tone, S) {
     const { ctx, sh } = D, gcol = col4(S.guide);
     for (const g of G) {
-      const ang = Math.atan2(g.p.ty, g.p.tx), rx = g.R * 0.42, ry = g.R, tr = Math.max(0.8, g.R * 0.3);
+      const ang = Math.atan2(g.p.ty, g.p.tx) + g.bent, rx = g.R * 0.42, ry = g.R, tr = Math.max(0.8, g.R * 0.3);
       const a0 = half ? -Math.PI / 2 : Math.PI / 2, a1 = a0 + Math.PI;
       const lx = sh.lx, ly = sh.ly;
       ctx.strokeStyle = 'rgba(8,8,10,0.55)'; ctx.lineWidth = tr + 1.1;
@@ -960,12 +1113,16 @@ const RodArt = (() => {
     ctx.lineTo(end.x, end.y);
     ctx.stroke();
   }
-  function tipTop(D, tone, S) {
-    const { ctx, end, w0, t, sh } = D, r = Math.max(1.3, Math.min(end.w * 0.62, w0 * 0.15)), x = end.x + end.tx * r * 0.3, y = end.y + end.ty * r * 0.3;
+  function tipTop(D, tone, S, slipped) {
+    const { ctx, end, w0, t, sh } = D, r = Math.max(1.3, Math.min(end.w * 0.62, w0 * 0.15));
+    // on a broken tip it has slipped down the rod and sits crooked
+    const at = slipped ? sampleAt(D.M, 0.962) : end, x = at.x + end.tx * r * 0.3, y = at.y + end.ty * r * 0.3;
+    const ring = () => { ctx.beginPath(); if (slipped) ctx.ellipse(x, y, r * 1.15, r * 0.6, Math.atan2(end.ty, end.tx) + 0.9, 0, TAU); else ctx.arc(x, y, r, 0, TAU); };
     ctx.strokeStyle = 'rgba(8,8,10,0.5)'; ctx.lineWidth = Math.max(0.9, r * 0.5) + 0.8;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    ring(); ctx.stroke();
     ctx.strokeStyle = tone(S.guide); ctx.lineWidth = Math.max(0.9, r * 0.5);
-    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    ring(); ctx.stroke();
+    if (slipped) return;
     // the glint where the line ties off
     const g = 0.12 + 0.88 * Math.pow(Math.max(0, Math.sin(t * 1.9 + 1.3)), 6);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -1166,25 +1323,85 @@ const RodArt = (() => {
     return (per[key] = L);
   }
   function drawReel(D, S, rx, ry, rr, spin, lineCol, tone) {
-    const { ctx, sh, sc, Lt } = D, L = reelLayers(S, rr, sc, sh, tone, lineCol, Lt), n = L.under.width / sc;
+    const { ctx, sh, sc, Lt } = D, W = D.W, L = reelLayers(S, rr, sc, sh, tone, lineCol, Lt), n = L.under.width / sc;
+    // a worn reel sits a little off true and wobbles as it turns
+    if (W) { rx += Math.sin(spin) * rr * 0.05; ry += Math.cos(spin * 1.3) * rr * 0.03; }
     ctx.drawImage(L.under, rx - n / 2, ry - n / 2, n, n);
     if (L.face) { ctx.save(); ctx.translate(rx, ry); ctx.rotate(spin); ctx.drawImage(L.face, -n / 2, -n / 2, n, n); ctx.restore(); }
     ctx.drawImage(L.over, rx - n / 2, ry - n / 2, n, n);
+    if (W) reelWear(D, rx, ry, rr, spin);
     // crank arm, counterweight and a knob that stands out toward us
     const ca = Math.cos(spin), sa = Math.sin(spin), hx = rx + ca * rr * L.arm, hy = ry + sa * rr * L.arm;
+    const ax = rx - ca * rr * 0.28, ay = ry - sa * rr * 0.28;
+    // a bent arm kinks halfway out
+    const bent = W && W.arm, mx = (ax + hx) / 2 - sa * rr * 0.16, my = (ay + hy) / 2 + ca * rr * 0.16;
+    const arm = (ox, oy) => { ctx.beginPath(); ctx.moveTo(ax + ox, ay + oy); if (bent) ctx.lineTo(mx + ox, my + oy); ctx.lineTo(hx + ox, hy + oy); ctx.stroke(); };
     ctx.lineCap = 'round';
-    ctx.fillStyle = tone('#2a2826'); ctx.beginPath(); ctx.arc(rx - ca * rr * 0.28, ry - sa * rr * 0.28, rr * 0.13, 0, TAU); ctx.fill();
+    ctx.fillStyle = tone('#2a2826'); ctx.beginPath(); ctx.arc(ax, ay, rr * 0.13, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = Math.max(2.2, rr * 0.17);
-    ctx.beginPath(); ctx.moveTo(rx - ca * rr * 0.28, ry - sa * rr * 0.28); ctx.lineTo(hx, hy); ctx.stroke();
+    arm(0, 0);
     ctx.strokeStyle = lgr(ctx, rx + sh.lx * rr * 0.1, ry + sh.ly * rr * 0.1, rx - sh.lx * rr * 0.1, ry - sh.ly * rr * 0.1, [[0, tone(S.reel ? S.reel[0] : '#d8d4cc')], [1, tone(S.reel ? S.reel[2] : '#4a4640')]]);
     ctx.lineWidth = Math.max(1.5, rr * 0.11);
-    ctx.beginPath(); ctx.moveTo(rx - ca * rr * 0.28, ry - sa * rr * 0.28); ctx.lineTo(hx, hy); ctx.stroke();
+    arm(0, 0);
     ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = Math.max(0.7, rr * 0.05);
-    ctx.beginPath(); ctx.moveTo(rx + sh.lx * rr * 0.05, ry + sh.ly * rr * 0.05); ctx.lineTo(hx + sh.lx * rr * 0.05, hy + sh.ly * rr * 0.05); ctx.stroke();
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.arc(hx - sh.lx * rr * 0.1, hy - sh.ly * rr * 0.1 + rr * 0.05, rr * 0.27, 0, TAU); ctx.fill();
-    ctx.fillStyle = rg(ctx, hx + sh.lx * rr * 0.1, hy + sh.ly * rr * 0.1, 0, rr * 0.3, [[0, tone('#ffffff')], [0.3, tone(S.knob)], [1, tone(shadeHex(S.knob, 0.55))]]);
-    ctx.beginPath(); ctx.arc(hx, hy, rr * 0.23, 0, TAU); ctx.fill();
+    arm(sh.lx * rr * 0.05, sh.ly * rr * 0.05);
+    if (W && W.knob === 'gone') {
+      // the knob has come off: a bare stub and its screw
+      ctx.fillStyle = tone('#3a3632'); ctx.beginPath(); ctx.arc(hx, hy, rr * 0.11, 0, TAU); ctx.fill();
+      ctx.strokeStyle = tone('#b8b2a8'); ctx.lineWidth = Math.max(0.6, rr * 0.04);
+      ctx.beginPath(); ctx.arc(hx, hy, rr * 0.07, 0, TAU); ctx.stroke();
+      return;
+    }
+    // a loose knob hangs off its pin
+    const kx = W && W.knob === 'loose' ? hx + rr * 0.08 : hx, ky = W && W.knob === 'loose' ? hy + rr * 0.2 : hy;
+    if (kx !== hx) { ctx.strokeStyle = tone('#8a8478'); ctx.lineWidth = Math.max(0.8, rr * 0.06); ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(kx, ky); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.arc(kx - sh.lx * rr * 0.1, ky - sh.ly * rr * 0.1 + rr * 0.05, rr * 0.27, 0, TAU); ctx.fill();
+    ctx.fillStyle = rg(ctx, kx + sh.lx * rr * 0.1, ky + sh.ly * rr * 0.1, 0, rr * 0.3, [[0, tone('#ffffff')], [0.3, tone(S.knob)], [1, tone(shadeHex(S.knob, 0.55))]]);
+    ctx.beginPath();
+    if (kx !== hx) ctx.ellipse(kx, ky, rr * 0.23, rr * 0.17, 0.7, 0, TAU); else ctx.arc(kx, ky, rr * 0.23, 0, TAU);
+    ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 0.8; ctx.stroke();
+  }
+  /* A worn reel: rust and grime round the rim, a dent, and scratches across the face. */
+  function reelWear(D, rx, ry, rr, spin) {
+    const { ctx, W } = D, sd = W.seed;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(rx, ry, rr * 0.99, 0, TAU); ctx.clip();
+    const rust = W.rust ? 1 : 0.55;
+    for (let i = 0; i < 5; i++) {
+      const a = sd * 3 + i * 1.7, d = rr * (0.7 + hash1(i + sd) * 0.24), bx = rx + Math.cos(a) * d, by = ry + Math.sin(a) * d, s = rr * (0.16 + hash1(i * 3 + sd) * 0.16);
+      ctx.fillStyle = rg(ctx, bx, by, 0, s, [[0, `rgba(112,58,22,${0.8 * rust})`], [0.55, `rgba(150,86,38,${0.5 * rust})`], [1, 'rgba(150,86,38,0)']]);
+      ctx.beginPath(); ctx.arc(bx, by, s, 0, TAU); ctx.fill();
+    }
+    // a dent knocked into the rim
+    const da = sd * 5;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = Math.max(1, rr * 0.14);
+    ctx.beginPath(); ctx.arc(rx, ry, rr * 0.86, da, da + 0.55); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = Math.max(0.5, rr * 0.05);
+    ctx.beginPath(); ctx.arc(rx, ry, rr * 0.76, da + 0.05, da + 0.5); ctx.stroke();
+    // scratches across the face, turning with it
+    ctx.translate(rx, ry); ctx.rotate(spin);
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = Math.max(0.5, rr * 0.035);
+    for (let i = 0; i < 3; i++) {
+      const a = sd + i * 2.2, c = Math.cos(a), s = Math.sin(a), o = (hash1(i * 9 + sd) - 0.5) * rr;
+      ctx.beginPath(); ctx.moveTo(-s * o - c * rr * 0.55, c * o - s * rr * 0.55); ctx.lineTo(-s * o + c * rr * 0.4, c * o + s * rr * 0.4); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  /* A worn line has tangled at the reel: loops of it standing off the spool, one sagging. */
+  function reelTangle(D, rx, ry, rr, col) {
+    const { ctx, t } = D;
+    ctx.save();
+    ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.6, rr * 0.06); ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const a = 1.0 + i * 0.6 + Math.sin(t * 0.8 + i) * 0.05, d = rr * (0.86 + (i % 2) * 0.12);
+      ctx.beginPath(); ctx.ellipse(rx + Math.cos(a) * d, ry + Math.sin(a) * d, rr * (0.34 + 0.12 * (i % 2)), rr * 0.17, a + (i % 2 ? 0.7 : -0.7), 0, TAU); ctx.stroke();
+    }
+    const sw = Math.sin(t * 1.1) * rr * 0.15;
+    ctx.beginPath(); ctx.moveTo(rx + rr * 0.55, ry + rr * 0.75);
+    ctx.bezierCurveTo(rx + rr * 0.95 + sw, ry + rr * 2.2, rx - rr * 0.45 + sw, ry + rr * 2.3, rx - rr * 0.25, ry + rr * 0.88); ctx.stroke();
+    ctx.restore();
   }
 
   /* ================= Decor that stands off the blank ================= */
@@ -1192,9 +1409,9 @@ const RodArt = (() => {
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(L * 0.45, -W, L, 0); ctx.quadraticCurveTo(L * 0.5, W * 0.9, 0, 0);
   }
-  function blossom(ctx, x, y, s, rot, tone, petal = '#ffd0de', centre = '#ffd56a') {
+  function blossom(ctx, x, y, s, rot, tone, petal = '#ffd0de', centre = '#ffd56a', gone = 0) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 5 - gone; i++) {
       ctx.save(); ctx.rotate((i / 5) * TAU);
       ctx.fillStyle = rg(ctx, 0, 0, s * 0.1, s, [[0, tone('#ff9ab8')], [0.45, tone(petal)], [1, tone(liftHex(petal, 0.5))]]);
       ctx.beginPath(); ctx.moveTo(0, 0);
@@ -1211,10 +1428,20 @@ const RodArt = (() => {
   }
   const DECOR = {
     blossoms(D) {
-      const { ctx, M, w0, tone, t } = D;
+      const { ctx, M, w0, tone, t, W } = D;
       for (let i = 0; i < 9; i++) {
         const p = sampleAt(M, 0.33 + i * 0.072), side = i % 2 ? 1 : -1;
-        blossom(ctx, p.x + p.nx * p.w * 0.45 * side, p.y + p.ny * p.w * 0.45 * side, Math.max(2.6, w0 * (0.42 - i * 0.015)), i * 0.7 + Math.sin(t * 0.8 + i) * 0.05, tone, i % 3 ? '#ffc9d9' : '#ffe3ec');
+        let x = p.x + p.nx * p.w * 0.45 * side, y = p.y + p.ny * p.w * 0.45 * side, rot = i * 0.7 + Math.sin(t * 0.8 + i) * 0.05;
+        if (W && i === W.drop) {
+          // come loose: it hangs by a thread, turning slowly
+          const sw = Math.sin(t * 1.2 + i) * w0 * 0.3, L = w0 * 1.6;
+          ctx.strokeStyle = 'rgba(240,232,226,0.75)'; ctx.lineWidth = Math.max(0.5, w0 * 0.045);
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x, y + L * 0.6, x + sw, y + L); ctx.stroke();
+          x += sw; y += L; rot = 2.4 + Math.sin(t * 0.9) * 0.3;
+        }
+        const petal = i % 3 ? '#ffc9d9' : '#ffe3ec';
+        // a worn rod's blossoms are browning and have lost petals
+        blossom(ctx, x, y, Math.max(2.6, w0 * (0.42 - i * 0.015)), rot, tone, W ? mixHex(petal, '#c9a088', 0.4) : petal, undefined, W ? [0, 2, 1][i % 3] : 0);
       }
     },
     leaves(D) {
@@ -1244,9 +1471,12 @@ const RodArt = (() => {
     boughs(D) {
       const { ctx, M, w0, tone } = D;
       ctx.lineCap = 'round';
+      const W = D.W;
       for (let i = 0; i < 6; i++) {
         const p = sampleAt(M, 0.33 + i * 0.105), side = i % 2 ? 1 : -1, len = Math.max(8, w0 * 1.7) * (1 - i * 0.07);
-        const dx = p.tx * 0.75 + p.nx * side * 0.66, dy = p.ty * 0.75 + p.ny * side * 0.66, dl = Math.hypot(dx, dy);
+        // a worn rod's boughs are browning and thin, and one has snapped and hangs down
+        const brown = W && i % 2 === 1, hangs = W && i === W.drop;
+        const dx = hangs ? p.tx * 0.2 + Math.sin(D.t * 0.9) * 0.1 : p.tx * 0.75 + p.nx * side * 0.66, dy = hangs ? 1 : p.ty * 0.75 + p.ny * side * 0.66, dl = Math.hypot(dx, dy);
         const ux = dx / dl, uy = dy / dl, sx = p.x + p.nx * side * p.w * 0.3, sy = p.y + p.ny * side * p.w * 0.3;
         ctx.strokeStyle = tone('#5a3a22'); ctx.lineWidth = Math.max(0.8, p.w * 0.14);
         ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + ux * len, sy + uy * len); ctx.stroke();
@@ -1254,12 +1484,13 @@ const RodArt = (() => {
         for (let j = 1; j <= 7; j++) {
           const u = j / 7.4, bx = sx + ux * len * u, by = sy + uy * len * u, nl = len * 0.36 * (1 - u * 0.45);
           for (const d of [-1, 1]) {
+            if (W && (j + i + (d > 0 ? 1 : 0)) % 3 === 0) continue;
             const ax = ux * 0.55 - uy * d * 0.84, ay = uy * 0.55 + ux * d * 0.84;
-            ctx.strokeStyle = tone(d * side > 0 ? (j % 2 ? '#3f7f46' : '#5a9a52') : (j % 2 ? '#24502c' : '#2f6a3a'));
+            ctx.strokeStyle = tone(brown || hangs ? (d * side > 0 ? (j % 2 ? '#9a7038' : '#b08a4a') : (j % 2 ? '#6a4a24' : '#7e5a30')) : d * side > 0 ? (j % 2 ? '#3f7f46' : '#5a9a52') : (j % 2 ? '#24502c' : '#2f6a3a'));
             ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + ax * nl, by + ay * nl); ctx.stroke();
           }
         }
-        if (i % 2 === 0) for (const [ox, oy] of [[0, 0], [0.9, 0.5], [0.2, 1]]) {
+        if (i % 2 === 0 && !(W && (hangs || i === 4))) for (const [ox, oy] of [[0, 0], [0.9, 0.5], [0.2, 1]]) {
           const bx = sx + ux * len * 0.2 + ox * p.w * 0.32, by = sy + uy * len * 0.2 + oy * p.w * 0.32, r = Math.max(1.2, p.w * 0.2);
           ctx.fillStyle = rg(ctx, bx - r * 0.3, by - r * 0.3, 0, r * 1.2, [[0, tone('#ff6070')], [1, tone('#8a1424')]]); ctx.beginPath(); ctx.arc(bx, by, r, 0, TAU); ctx.fill();
           ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.beginPath(); ctx.arc(bx - r * 0.35, by - r * 0.35, r * 0.3, 0, TAU); ctx.fill();
@@ -1268,23 +1499,37 @@ const RodArt = (() => {
     },
     wisteria(D) {
       const { ctx, M, w0, tone, t } = D;
+      const W = D.W;
       for (let i = 0; i < 5; i++) {
-        const p = sampleAt(M, 0.36 + i * 0.125), L = Math.max(12, w0 * 2.5) * (1 - i * 0.1), sway = Math.sin(t * 1.1 + i * 1.3) * 0.16;
+        const p = sampleAt(M, 0.36 + i * 0.125), L = Math.max(12, w0 * 2.5) * (1 - i * 0.1) * (W && i === W.drop ? 1.4 : 1), sway = Math.sin(t * 1.1 + i * 1.3) * 0.16;
         const x0 = p.x + p.w * 0.15, y0 = p.y + p.w * 0.35;
         ctx.fillStyle = tone('#5f9a52');
         for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x0 + d * p.w * 0.55, y0 - p.w * 0.05, Math.max(2, p.w * 0.5), Math.max(1, p.w * 0.22), d * 0.5, 0, TAU); ctx.fill(); }
         for (let j = 0; j < 11; j++) {
+          if (W && j % 3 === 1) continue;
           const u = j / 10, a = sway * u, fx = x0 + Math.sin(a) * L * u + Math.sin(j * 2.4) * p.w * 0.2 * (1 - u), fy = y0 + Math.cos(a) * L * u;
           const r = Math.max(1.1, w0 * 0.2) * (1 - u * 0.55);
-          ctx.fillStyle = rg(ctx, fx - r * 0.35, fy - r * 0.35, 0, r * 1.3, [[0, tone(mixHex('#c8a6f0', '#ffffff', 0.4 + u * 0.4))], [1, tone(mixHex('#7a4ac0', '#d8c6f6', u * 0.7))]]);
+          const c0 = mixHex('#c8a6f0', '#ffffff', 0.4 + u * 0.4), c1 = mixHex('#7a4ac0', '#d8c6f6', u * 0.7);
+          ctx.fillStyle = rg(ctx, fx - r * 0.35, fy - r * 0.35, 0, r * 1.3, [[0, tone(W ? mixHex(c0, '#b89a80', 0.45) : c0)], [1, tone(W ? mixHex(c1, '#8a6a50', 0.45) : c1)]]);
           ctx.beginPath(); ctx.arc(fx, fy, r, 0, TAU); ctx.fill();
         }
       }
     },
     bow(D) {
-      const { ctx, M, w0, tone, sh } = D, p = sampleAt(M, 0.3), c = ctx;
-      c.save(); c.translate(p.x + p.nx * p.w * 0.2, p.y + p.ny * p.w * 0.2); c.rotate(Math.atan2(p.ny, p.nx) + Math.PI / 2);
+      const { ctx, M, w0, tone, sh, W, t } = D, p = sampleAt(M, 0.3), c = ctx, loose = W && W.untied;
+      c.save(); c.translate(p.x + p.nx * p.w * 0.2, p.y + p.ny * p.w * 0.2); c.rotate(Math.atan2(p.ny, p.nx) + Math.PI / 2 + (loose ? 0.55 + Math.sin(t * 1.1) * 0.06 : 0));
+      if (loose) c.translate(0, w0 * 0.3);
       for (const d of [-1, 1]) {
+        if (loose && d > 0) {
+          // this loop has come undone: a long tail of ribbon hanging loose, swaying
+          const sw = Math.sin(t * 1.3) * w0 * 0.35;
+          c.fillStyle = lgr(c, 0, 0, w0 * 0.8, w0 * 3, [[0, tone('#ffc2dc')], [0.5, tone('#ff8fbc')], [1, tone('#e0609a')]]);
+          c.beginPath(); c.moveTo(0, -w0 * 0.1);
+          c.bezierCurveTo(w0 * 1.0, w0 * 0.3, w0 * 0.1 + sw, w0 * 1.7, w0 * 0.75 + sw, w0 * 3.0);
+          c.lineTo(w0 * 0.42 + sw, w0 * 3.15); c.lineTo(w0 * 0.4 + sw, w0 * 2.9);
+          c.bezierCurveTo(-w0 * 0.15 + sw, w0 * 1.7, w0 * 0.6, w0 * 0.45, 0, w0 * 0.2); c.closePath(); c.fill();
+          continue;
+        }
         c.fillStyle = lgr(c, d * w0 * 0.2, -w0 * 0.6, d * w0 * 1.6, w0 * 0.3, [[0, tone('#ff7fb0')], [0.45, tone('#ffc2dc')], [1, tone('#e8609a')]]);
         c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(d * w0 * 0.6, -w0 * 1.0, d * w0 * 1.8, -w0 * 0.5, d * w0 * 1.5, w0 * 0.15); c.bezierCurveTo(d * w0 * 1.2, w0 * 0.45, d * w0 * 0.4, w0 * 0.3, 0, 0); c.fill();
         c.strokeStyle = tone('#d04a86'); c.lineWidth = Math.max(0.6, w0 * 0.06);
@@ -1298,9 +1543,17 @@ const RodArt = (() => {
     },
     icicles(D) {
       const { ctx, M, w0, t } = D;
+      const Wr = D.W;
       for (let i = 0; i < 6; i++) {
+        if (Wr && i === Wr.drop) continue;
         const k = 0.34 + i * 0.105 + hash1(i * 3) * 0.03, p = sampleAt(M, k), side = p.ny < 0 ? -1 : 1;
-        const ax = p.x + p.nx * p.w * 0.46 * side, ay = p.y + p.ny * p.w * 0.46 * side, L = w0 * (0.7 + hash1(i * 5) * 0.9) * (1 - i * 0.08), W = Math.max(1, p.w * 0.36);
+        // a worn rod's icicles have snapped off to stubs, and drip
+        const ax = p.x + p.nx * p.w * 0.46 * side, ay = p.y + p.ny * p.w * 0.46 * side, L = w0 * (0.7 + hash1(i * 5) * 0.9) * (1 - i * 0.08) * (Wr ? 0.4 : 1), W = Math.max(1, p.w * 0.36);
+        if (Wr) {
+          const ph = fract(t * 0.3 + hash1(i * 11)), r = Math.max(0.7, w0 * 0.07);
+          ctx.fillStyle = `rgba(220,242,255,${0.8 * (1 - ph)})`;
+          ctx.beginPath(); ctx.arc(ax + W * 0.1, ay + L + ph * ph * w0 * 3.5, r, 0, TAU); ctx.fill();
+        }
         const g = ctx.createLinearGradient(ax - W, ay, ax + W, ay);
         g.addColorStop(0, 'rgba(160,210,245,0.8)'); g.addColorStop(0.45, 'rgba(240,252,255,0.92)'); g.addColorStop(1, 'rgba(120,180,225,0.75)');
         ctx.fillStyle = g;
@@ -1554,10 +1807,172 @@ const RodArt = (() => {
   };
   const GLOW_TIPS = new Set(['spark', 'star', 'rose', 'trident', 'blackhole', 'moon', 'snowcap']);
 
+  /* ================= Worn: what stands off a scuffed rod ================= */
+  // a sliver of the rod's insides from (x, y), pointing along (dx, dy)
+  function sliver(ctx, x, y, dx, dy, L, W, col, dark) {
+    const nx = -dy, ny = dx;
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(x + nx * W, y + ny * W); ctx.lineTo(x + dx * L, y + dy * L); ctx.lineTo(x - nx * W, y - ny * W); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = dark; ctx.lineWidth = Math.max(0.4, W * 0.5);
+    ctx.beginPath(); ctx.moveTo(x - nx * W, y - ny * W); ctx.lineTo(x + dx * L, y + dy * L); ctx.stroke();
+  }
+  // splinters standing out of the rod's edges between u0 and u1 (fwd: all pointing toward the tip)
+  function splinters(D, u0, u1, n, reach, fwd) {
+    const { ctx, M, w0, tone, W } = D, sd = W.seed;
+    const col = tone(css(W.under)), dark = tone(css(W.split.map((v, i) => (i < 3 ? v * 0.85 : v))));
+    for (let i = 0; i < n; i++) {
+      const k = u0 + (u1 - u0) * hash1(i * 13 + sd), p = sampleAt(M, k), side = i % 2 ? 1 : -1;
+      const a = 0.3 + hash1(i * 7 + sd) * 0.6, f = fwd || i % 3 ? 1 : -1;
+      const dx = p.tx * Math.cos(a) * f + p.nx * Math.sin(a) * side, dy = p.ty * Math.cos(a) * f + p.ny * Math.sin(a) * side;
+      const L = w0 * reach * (0.5 + hash1(i * 5 + sd)), wd = Math.max(0.45, p.w * 0.13);
+      sliver(ctx, p.x + p.nx * p.w * 0.42 * side, p.y + p.ny * p.w * 0.42 * side, dx, dy, L, wd, col, dark);
+    }
+  }
+  // what a break is bound up with: light, mid and shadow
+  const BIND = {
+    tape: ['#f3ead2', '#d8ccae', '#a4977a'], silver: ['#f0f3f6', '#b4bcc4', '#66707c'], plaster: ['#fad8b8', '#e8b48c', '#b4825e'],
+    ribbon: ['#ffd8e6', '#ff9ec0', '#c45a86'], strap: ['#e8bc8a', '#b07844', '#5a3418'],
+    twine: ['#e6d3a6', '#b89c6a', '#6a5232'], rope: ['#ece0c2', '#bca880', '#6a5c44'], string: ['#fdf8ee', '#d8d0c0', '#86806f'],
+  };
+  const TWISTED = new Set(['twine', 'rope', 'string']);
+  /* The break: splinters standing out of it and whatever it was bound up with. */
+  function breakAt(D) {
+    const { ctx, M, w0, tone, t, W } = D;
+    // (bread doesn't splinter; it just breaks)
+    if (D.R.mat !== 'crust') splinters(D, W.crack - 0.012, W.crack + 0.014, 5, 0.8, false);
+    const B = BIND[W.bind];
+    if (!B) return;
+    const tw = TWISTED.has(W.bind), span = (w0 * (tw ? 1.25 : 1.6)) / M.L, u0 = W.crack - span * 0.35, u1 = u0 + span;
+    const mid = sampleAt(M, (u0 + u1) / 2), side = mid.ny > 0 ? 1 : -1;
+    if (tw) {
+      // turns of twine round the rod, a knot underneath and two ends hanging
+      const n = 6;
+      for (let i = 0; i < n; i++) {
+        const q = sampleAt(M, u0 + ((i + 0.5) / n) * (u1 - u0)), h = q.w * 0.58, sl = q.w * 0.28;
+        const x0 = q.x + q.nx * h + q.tx * sl, y0 = q.y + q.ny * h + q.ty * sl, x1 = q.x - q.nx * h - q.tx * sl, y1 = q.y - q.ny * h - q.ty * sl;
+        ctx.strokeStyle = tone(B[2]); ctx.lineWidth = Math.max(1, w0 * 0.15) + 0.7;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.strokeStyle = lgr(ctx, x0, y0, x1, y1, [[0, tone(B[0])], [0.55, tone(B[1])], [1, tone(B[2])]]); ctx.lineWidth = Math.max(0.8, w0 * 0.15);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      }
+      const kx = mid.x + mid.nx * mid.w * 0.58 * side, ky = mid.y + mid.ny * mid.w * 0.58 * side, kr = Math.max(1, w0 * 0.17);
+      ctx.fillStyle = rg(ctx, kx - kr * 0.3, ky - kr * 0.3, 0, kr * 1.2, [[0, tone(B[0])], [1, tone(B[2])]]);
+      ctx.beginPath(); ctx.arc(kx, ky, kr, 0, TAU); ctx.fill();
+      ctx.lineWidth = Math.max(0.7, w0 * 0.1); ctx.lineCap = 'round';
+      for (const j of [0, 1]) {
+        const L = w0 * (0.9 + j * 0.55), sw = Math.sin(t * 1.3 + j * 2 + W.seed) * w0 * 0.18, ex = kx + sw + (j ? 1 : -1) * w0 * 0.25;
+        ctx.strokeStyle = tone(B[1]);
+        ctx.beginPath(); ctx.moveTo(kx, ky); ctx.bezierCurveTo(kx + (j ? 0.2 : -0.2) * w0, ky + L * 0.4, ex, ky + L * 0.6, ex, ky + L); ctx.stroke();
+      }
+      return;
+    }
+    // tape: two slanted, overlapping turns a little wider than the rod, and its end peeling up
+    for (let i = 0; i < 2; i++) {
+      const k0 = u0 + i * (u1 - u0) * 0.4, k1 = k0 + (u1 - u0) * 0.6, q0 = sampleAt(M, k0), q1 = sampleAt(M, k1);
+      const h0 = q0.w * 0.6, h1 = q1.w * 0.6, sl = q0.w * 0.2 * (i ? -1 : 1);
+      ctx.fillStyle = lgr(ctx, mid.x + mid.nx * h0, mid.y + mid.ny * h0, mid.x - mid.nx * h0, mid.y - mid.ny * h0, [[0, tone(B[0])], [0.5, tone(B[1])], [1, tone(B[2])]]);
+      ctx.beginPath();
+      ctx.moveTo(q0.x + q0.nx * h0 + q0.tx * sl, q0.y + q0.ny * h0 + q0.ty * sl);
+      ctx.lineTo(q1.x + q1.nx * h1 + q1.tx * sl, q1.y + q1.ny * h1 + q1.ty * sl);
+      ctx.lineTo(q1.x - q1.nx * h1 - q1.tx * sl, q1.y - q1.ny * h1 - q1.ty * sl);
+      ctx.lineTo(q0.x - q0.nx * h0 - q0.tx * sl, q0.y - q0.ny * h0 - q0.ty * sl);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = Math.max(0.5, w0 * 0.04);
+      ctx.beginPath(); ctx.moveTo(q1.x + q1.nx * h1 + q1.tx * sl, q1.y + q1.ny * h1 + q1.ty * sl); ctx.lineTo(q1.x - q1.nx * h1 - q1.tx * sl, q1.y - q1.ny * h1 - q1.ty * sl); ctx.stroke();
+    }
+    if (W.bind === 'plaster') {
+      // a sticking plaster: a darker pad in the middle, pricked with holes
+      const a = sampleAt(M, u0 + (u1 - u0) * 0.32), b = sampleAt(M, u0 + (u1 - u0) * 0.68), h = mid.w * 0.4;
+      ctx.fillStyle = tone(B[2]);
+      ctx.beginPath(); ctx.moveTo(a.x + a.nx * h, a.y + a.ny * h); ctx.lineTo(b.x + b.nx * h, b.y + b.ny * h); ctx.lineTo(b.x - b.nx * h, b.y - b.ny * h); ctx.lineTo(a.x - a.nx * h, a.y - a.ny * h); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(90,50,30,0.45)';
+      for (let i = 0; i < 4; i++) { const q = sampleAt(M, u0 + (u1 - u0) * (0.12 + i * 0.25)), r = Math.max(0.4, w0 * 0.035); ctx.beginPath(); ctx.arc(q.x + q.nx * mid.w * 0.48, q.y + q.ny * mid.w * 0.48, r, 0, TAU); ctx.fill(); }
+    }
+    // the end of it, peeling away from the rod
+    const e = sampleAt(M, u1), ex = e.x + e.nx * e.w * 0.6 * side, ey = e.y + e.ny * e.w * 0.6 * side, fl = w0 * (0.55 + 0.04 * Math.sin(t * 1.6 + W.seed));
+    const fx = ex + (e.nx * side * 0.75 + e.tx * 0.65) * fl, fy = ey + (e.ny * side * 0.75 + e.ty * 0.65) * fl;
+    ctx.fillStyle = tone(B[2]);
+    ctx.beginPath(); ctx.moveTo(ex - e.tx * w0 * 0.3, ey - e.ty * w0 * 0.3); ctx.quadraticCurveTo(ex + e.nx * side * fl * 0.2, ey + e.ny * side * fl * 0.2, fx, fy); ctx.lineTo(ex + e.tx * w0 * 0.25, ey + e.ty * w0 * 0.25); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = tone(B[0]);
+    ctx.beginPath(); ctx.moveTo(ex, ey); ctx.quadraticCurveTo(ex + e.nx * side * fl * 0.35 + e.tx * fl * 0.2, ey + e.ny * side * fl * 0.35 + e.ty * fl * 0.2, fx, fy); ctx.lineTo(ex + e.tx * w0 * 0.25, ey + e.ty * w0 * 0.25); ctx.closePath(); ctx.fill();
+  }
+  /* A guide's wrap come unwound: an end of thread hanging from it. */
+  function looseThread(D) {
+    const { ctx, M, w0, t, W, R, tone } = D, p = sampleAt(M, GK[W.thread] - 0.014), side = p.ny > 0 ? 1 : -1;
+    const x0 = p.x + p.nx * p.w * 0.5 * side, y0 = p.y + p.ny * p.w * 0.5 * side, L = w0 * 1.9, sw = Math.sin(t * 1.1 + W.seed) * w0 * 0.3;
+    ctx.strokeStyle = tone(css(R.cols.wrap)); ctx.lineWidth = Math.max(0.6, w0 * 0.08); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.bezierCurveTo(x0 + w0 * 0.4, y0 + L * 0.25, x0 + sw - w0 * 0.25, y0 + L * 0.65, x0 + sw + w0 * 0.1, y0 + L); ctx.stroke();
+    // and a turn of it standing loose off the rod
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, p.w * 0.75, p.w * 0.22, Math.atan2(p.ny, p.nx), 0, TAU); ctx.stroke();
+  }
+  /* The tip broken short: fibres splaying from it, splinters down its sides, the tip-top slipped. */
+  function splinterTip(D, tone, S) {
+    const { ctx, end, w0, W } = D;
+    splinters(D, 0.945, 0.995, 6, 0.8, true);
+    const col = tone(css(W.under)), dark = tone(css(W.split));
+    const base = Math.atan2(end.ty, end.tx);
+    for (let i = 0; i < 4; i++) {
+      const a = base + (i - 1.5) * 0.34 + (hash1(i + W.seed) - 0.5) * 0.2, L = w0 * (0.45 + hash1(i * 3 + W.seed) * 0.45);
+      sliver(ctx, end.x, end.y, Math.cos(a), Math.sin(a), L, Math.max(0.45, end.w * 0.3), col, dark);
+    }
+    tipTop(D, tone, S, true);
+  }
+  /* A tip ornament come loose: it hangs from the tip by a thread and sways. k dims what glows. */
+  function hang(D, k, draw) {
+    const { ctx, end, w0, t, W } = D;
+    let d = Math.PI / 2 - Math.atan2(end.ty, end.tx);
+    while (d > Math.PI) d -= TAU;
+    while (d < -Math.PI) d += TAU;
+    const a = d * 0.6 + Math.sin(t * 1.3 + W.seed) * 0.09, drop = w0 * 0.5;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(236,230,218,0.75)'; ctx.lineWidth = Math.max(0.5, w0 * 0.05);
+    ctx.beginPath(); ctx.moveTo(end.x, end.y); ctx.lineTo(end.x, end.y + drop); ctx.stroke();
+    ctx.translate(end.x, end.y + drop); ctx.rotate(a); ctx.translate(-end.x, -end.y);
+    ctx.globalAlpha *= k;
+    draw();
+    ctx.restore();
+  }
+  /* One rod's own touches: barnacles on the coral rod, the tabby's fur tufting out. */
+  function wornBody(D) {
+    const { ctx, M, w0, tone, W, R } = D;
+    if (W.barnacles) for (let i = 0; i < 5; i++) {
+      const k = 0.33 + i * 0.034 + hash1(i * 3) * 0.012, p = sampleAt(M, k), side = p.ny > 0 ? 1 : -1, s = Math.max(1.2, w0 * (0.15 + hash1(i * 7) * 0.09));
+      const bx = p.x + p.nx * p.w * 0.42 * side, by = p.y + p.ny * p.w * 0.42 * side;
+      ctx.fillStyle = rg(ctx, bx - s * 0.3, by - s * 0.3, 0, s * 1.2, [[0, tone('#f4f0e6')], [0.7, tone('#c8c0b0')], [1, tone('#8a8276')]]);
+      ctx.beginPath(); ctx.arc(bx, by, s, 0, TAU); ctx.fill();
+      ctx.fillStyle = tone('#4a4640'); ctx.beginPath(); ctx.arc(bx, by, s * 0.36, 0, TAU); ctx.fill();
+    }
+    if (W.tufts) {
+      ctx.lineCap = 'round'; ctx.lineWidth = Math.max(0.5, w0 * 0.055);
+      for (let i = 0; i < 11; i++) {
+        const k = 0.31 + i * 0.058, p = sampleAt(M, k), side = i % 2 ? 1 : -1, L = w0 * (0.28 + hash1(i * 5) * 0.28);
+        const bx = p.x + p.nx * p.w * 0.45 * side, by = p.y + p.ny * p.w * 0.45 * side, a0 = Math.atan2(p.ny * side, p.nx * side);
+        ctx.strokeStyle = tone(css(stopsAt(R.cols.blank, blankK(k)), 1));
+        for (let j = -1; j <= 1; j++) {
+          const a = a0 + j * 0.4 + (hash1(i * 3 + j) - 0.5) * 0.5;
+          ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a) * L, by + Math.sin(a) * L); ctx.stroke();
+        }
+      }
+    }
+  }
+  /* Crumbs dropping off where a rod was bitten. */
+  function crumbs(D) {
+    const { ctx, M, w0, t, W, tone } = D;
+    const p = sampleAt(M, W.crumbs), side = p.ny > 0 ? 1 : -1, bx = p.x + p.nx * p.w * 0.4 * side, by = p.y + p.ny * p.w * 0.4 * side;
+    ctx.fillStyle = tone(css(W.under));
+    for (let i = 0; i < 6; i++) {
+      const ph = fract(t * (0.2 + hash1(i * 7) * 0.12) + hash1(i * 3)), s = Math.max(0.7, w0 * (0.07 + hash1(i) * 0.06));
+      const x = bx + (hash1(i * 5) - 0.5) * w0 * 0.9 + Math.sin(ph * 6 + i) * w0 * 0.08, y = by + ph * ph * w0 * 5;
+      ctx.globalAlpha = (1 - ph) * 0.9;
+      ctx.fillRect(x - s, y - s * 0.8, s * 2, s * 1.6);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   /* ================= The rod ================= */
   function paint(ctx, S, base, tip, bend, t, m, spin = 0, o = {}) {
     const Ls = o.light || STUDIO, RL = rodLight(Ls), tone = toner(shading(Ls));
-    const R = model(S), th = S.thick || 1;
+    const R = modelFor(S, !!o.worn, o.spread), W = R.worn || null, th = S.thick || 1;
     const w0 = Math.max(6, m * 0.02) * th, w1 = Math.max(1.3, m * 0.0032) * (th > 1 ? th * 2 : 1);
     const tipR = R.tipR || clamp(w1 / w0, 0.08, 0.6);
     const B = ctx.getTransform(), sc = Math.hypot(B.a, B.b) || 1;
@@ -1566,13 +1981,20 @@ const RodArt = (() => {
     // the rod's key light on screen, for the guides, reel and ornaments
     const tcx = -M.ny, tcy = M.nx, wlx = RL.Ln * M.nx + RL.Lu * tcx, wly = RL.Ln * M.ny + RL.Lu * tcy, wl = Math.hypot(wlx, wly) || 1;
     const sh = { ...shading(Ls), lx: wlx / wl, ly: wly / wl, key: RL.key, rim: RL.rim };
-    const D = { ctx, S, R, M, t, m, w0, w1, sh, tone, sc, Lt: RL, end };
+    const D = { ctx, S, R, M, t, m, w0, w1, sh, tone, sc, Lt: RL, end, W };
+    // what glows on a worn rod gutters low, slowly
+    const flick = W && W.flicker ? 0.55 + 0.25 * Math.sin(t * 0.9 + W.seed) + 0.12 * Math.sin(t * 2.3 + 1) : 1;
+    const orn = glow => {
+      const st = S.tipStyle;
+      if (!st || !TIPS[st] || GLOW_TIPS.has(st) !== glow) return;
+      if (W && W.droop) hang(D, glow ? flick : 1, () => TIPS[st](D)); else TIPS[st](D);
+    };
     const L = Gear.LINE[o.line];
     const lineCol = L ? (L.color || 'rgba(255,255,255,0.8)') : null;
     ctx.save();
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
 
-    if (R.aura) aura(D, R.aura);
+    if (R.aura) aura(D, W ? { ...R.aura, k: (R.aura.k || 1) * 0.5 * flick } : R.aura);
 
     // the reel hangs under the seat on its foot; the foot and the guide legs go under the blank
     const rp = sampleAt(M, 0.236), rr = Math.max(9, m * 0.028), off = rp.w / 2 + rr * (th > 1 ? 1.25 : 1.05);
@@ -1590,19 +2012,24 @@ const RodArt = (() => {
     drawBlank(ctx, B, S, R, M, RL, t, sc, w0);
     ctx.lineCap = 'round';
 
+    if (W) wornBody(D);
     for (const d of R.standoff) DECOR[d](D);
-    if (S.tipStyle && TIPS[S.tipStyle] && !GLOW_TIPS.has(S.tipStyle)) TIPS[S.tipStyle](D);
+    orn(false);
+    if (W && W.crack) breakAt(D);
+    if (W && W.thread != null) looseThread(D);
 
     guideRings(D, G, false, tone, S);
     drawReel(D, S, rx, ry, rr, spin, lineCol, tone);
+    if (o.lineWorn && lineCol) reelTangle(D, rx, ry, rr, lineCol);
     const g0 = G[0], da = Math.atan2(g0.y - ry, g0.x - rx);
     threadLine(D, G, { x: rx + Math.cos(da) * rr * 0.78, y: ry + Math.sin(da) * rr * 0.78 }, lineCol || 'rgba(246,244,236,0.6)');
     guideRings(D, G, true, tone, S);
-    tipTop(D, tone, S);
+    if (W && W.tip === 'splinter') splinterTip(D, tone, S); else tipTop(D, tone, S);
 
     if (R.specks) specks(D);
-    if (S.tipStyle && TIPS[S.tipStyle] && GLOW_TIPS.has(S.tipStyle)) TIPS[S.tipStyle](D);
-    if (R.motes) motes(D, R.motes);
+    orn(true);
+    if (R.motes) motes(D, W ? { ...R.motes, n: Math.ceil(R.motes.n * 0.5) } : R.motes);
+    if (W && W.crumbs) crumbs(D);
     ctx.restore();
   }
 

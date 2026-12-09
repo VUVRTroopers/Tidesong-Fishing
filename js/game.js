@@ -338,6 +338,8 @@
     };
   }
   const bobR = () => Math.max(5, L.m * 0.012);
+  // a scuffed piece in use is drawn the worse for wear (rods.js and gear.js) until it is repaired
+  const worn = kind => Gear.isScuffed(save, kind, save.equip[Gear.SLOT[kind]]);
   function bobPos() { return { x: G.bob.fx * W, y: L.horizon + G.bob.fy * (H - L.horizon) }; }
   /* The idle bobber hangs from the rod tip on a damped pendulum (see physics()). */
   function dangle(tip) { const len = L.m * 0.075; return { x: tip.x + Math.sin(G.pend.a) * len, y: tip.y + Math.cos(G.pend.a) * len }; }
@@ -1777,7 +1779,7 @@
     Scenes.drawFront(ctx, L, G.t);
     // out of the water the fish is near, in front of the shore; the rod in the hands is nearer still
     if (landing) { drawTada(false); drawHoistAir(); drawTada(true); }
-    Gear.paintRod(ctx, save.equip.rod, L.rodBase, rodTip(), G.rodBend, G.t, L.m, G.spin, { light: lit, line: save.equip.line });
+    Gear.paintRod(ctx, save.equip.rod, L.rodBase, rodTip(), G.rodBend, G.t, L.m, G.spin, { light: lit, line: save.equip.line, worn: worn('rods'), lineWorn: worn('lines'), spread: true });
     Scenes.drawAir(ctx, L, G.t);
     Flourish.draw(ctx, 'front', L, G.t);
     if (G.biteFx) drawBiteMark();
@@ -1887,8 +1889,8 @@
   }
 
   const bobTop = () => ((Gear.BOB[save.equip.bobber] || {}).top || 2) * bobR();
-  const drawBobber = (x, y, inWater, dip, s = 1) => Gear.bobberFX(ctx, save.equip.bobber, x, y, bobR() * s, G.t, { inWater, dip, light: lit, dpr: DPR, refl: (Scenes.palette(save.loc) || {}).refl ?? 0.5 });
-  const line = (a, b, sag) => Gear.paintLine(ctx, save.equip.line, a, b, sag, L.m, G.t, { light: lit, sway: Math.sin(G.t * 0.7) * L.m * 0.006 * Math.min(1, Math.abs(sag) / (L.m * 0.02) + 0.3) });
+  const drawBobber = (x, y, inWater, dip, s = 1) => Gear.bobberFX(ctx, save.equip.bobber, x, y, bobR() * s, G.t, { inWater, dip, light: lit, dpr: DPR, refl: (Scenes.palette(save.loc) || {}).refl ?? 0.5, worn: worn('bobbers') });
+  const line = (a, b, sag) => Gear.paintLine(ctx, save.equip.line, a, b, sag, L.m, G.t, { light: lit, sway: Math.sin(G.t * 0.7) * L.m * 0.006 * Math.min(1, Math.abs(sag) / (L.m * 0.02) + 0.3), worn: worn('lines') });
 
   function drawBaitGlow(p) {
     const bait = activeBait();
@@ -2954,8 +2956,8 @@
   function heirPaint(x, D, P, t, T, k, fdt) {
     const B = P.B, rb = P.rb, m = HDP.m, bobId = save.equip.bobber, lineId = save.equip.line, tip = P.rod.tip;
     const top = ((Gear.BOB[bobId] || {}).top || 2) * rb, refl = (Scenes.palette(save.loc) || {}).refl ?? 0.5;
-    const line = (a, b, sag) => Gear.paintLine(x, lineId, a, b, sag, m, T, { light: lit, sway: Math.sin(T * 0.7) * m * 0.006 });
-    const float = (fx, fy, inWater, dip) => Gear.bobberFX(x, bobId, fx, fy, rb, T, { inWater, dip, light: lit, dpr: k, refl });
+    const line = (a, b, sag) => Gear.paintLine(x, lineId, a, b, sag, m, T, { light: lit, sway: Math.sin(T * 0.7) * m * 0.006, worn: worn('lines') });
+    const float = (fx, fy, inWater, dip) => Gear.bobberFX(x, bobId, fx, fy, rb, T, { inWater, dip, light: lit, dpr: k, refl, worn: worn('bobbers') });
     if (!P.hit) {
       // the line down to the float, slack while it waits and drawn down with it at the bite
       line(tip, { x: P.bob.x, y: P.bob.y - (t > HD.bite ? -P.dip * 0.4 : top - P.dip * 0.5) }, t > HD.bite ? 0 : m * 0.05);
@@ -2994,7 +2996,7 @@
         x.restore();
       }
     }
-    Gear.paintRod(x, save.equip.rod, HDP.base, tip, P.rod.bend, T, HDP.mr, P.rod.spin, { light: lit, line: lineId });
+    Gear.paintRod(x, save.equip.rod, HDP.base, tip, P.rod.bend, T, HDP.mr, P.rod.spin, { light: lit, line: lineId, worn: worn('rods'), lineWorn: worn('lines') });
     // the brass medallion springing up over the float at the bite, until the tap
     if (t > HD.bite && !P.hit) {
       const age = t - HD.bite, r0 = Math.max(15, m * 0.027), kk = clamp(age / BITE.pop, 0, 1);

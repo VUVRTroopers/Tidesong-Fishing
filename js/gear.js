@@ -970,10 +970,175 @@ const Gear = (() => {
     return (matCache[id] = Object.assign({ scale: 0, bend: 0, caust: 0, sweep: B.heir ? 0.32 : 0, rim: [0.9, 0.95, 1] }, MATS[BOB_KIND[id] || 'plastic']));
   }
 
+  /* ================= Worn bobbers =================
+     A scuffed bobber (Gear.WEAR) floats the worse for wear until it is repaired: it lists to one side and
+     sits low in the water, waterlogged; its finish is dulled, grimed toward the waterline and scratched,
+     and chipped through to what it is made of (CHIP_OF). Each has its own knocks (BOB_WORN), in its own
+     units (r) about its anchor, v up being negative:
+       tilt   how far it lists              squash   gone soft (the beach ball)
+       notch  [u, v, size] a chunk knocked off       bite   [u, v, size] a bite taken out of it
+       chips  [u, v, size] where the finish is off   crack  [[u, v], ...] a crack running across it
+       plaster / tape  [u, v, turn, length] holding it together      cross  [u, v] two plasters, crossed
+       patch  [u, v, size] a round puncture patch    tear   [u, v, size] torn paper, a flap hanging
+       petals which of the daisy's petals have dropped          star   [u, v] a crack spreading in glass
+       glow   what glows on it gutters low (slowly; never a flash)    sink   how low it sits (0.24 r) */
+  const CHIP_OF = { plastic: '#f6f2ea', wood: '#e8d2a2', matte: '#dcd4c8', paper: '#f2e4c4', metal: '#86848c', pearl: '#cfc8bc', glass: '#ffffff', sugar: '#f6e2b8' };
+  const BOB_WORN = {
+    quill: { tilt: 0.2, notch: [[0.32, -0.15, 0.22]], chips: [[0.12, -0.45, 0.18], [-0.12, -1.9, 0.16]], crack: [[0.05, -2.3], [-0.06, -1.6], [0.07, -0.9]], tape: [0, -1.25, 0.2, 1.15] },
+    lantern: { tilt: 0.16, glow: 1, tear: [0.22, -0.85, 0.42], tape: [-0.3, -1.25, -0.45, 0.85], chips: [] },
+    gilded: { tilt: 0.2, glow: 1, chips: [[0.42, -0.75, 0.22], [-0.5, -0.2, 0.2]], crack: [[-0.65, -0.95], [-0.35, -0.7], [-0.15, -0.8]], tape: [0.15, -0.3, -0.3, 1.2] },
+    duck: { tilt: 0.22, notch: [[-1.22, -0.4, 0.22]], chips: [[-0.6, -0.2, 0.2], [0.15, 0.15, 0.16]], cross: [0.55, -1.15] },
+    kitten: { tilt: 0.2, notch: [[0.98, -1.02, 0.2]], chips: [[-0.7, -0.1, 0.18]], cross: [0.7, -0.5] },
+    frenchie: { tilt: 0.18, notch: [[0.78, -1.62, 0.22]], chips: [[0.5, -0.2, 0.15]], plaster: [-0.28, -0.95, -0.5, 0.9] },
+    koi: { tilt: 0.15, notch: [[-1.95, -0.35, 0.32]], chips: [[0.2, -0.35, 0.2], [0.6, -0.05, 0.16]], plaster: [0.1, -0.32, 0.6, 0.85] },
+    frog: { tilt: 0.2, notch: [[0.28, -1.22, 0.18]], chips: [[0.6, 0.15, 0.16]], cross: [-0.6, -0.1] },
+    beachball: { tilt: 0.1, squash: 0.82, patch: [0.35, -0.55, 0.32], creases: 1 },
+    seashell: { tilt: 0.18, notch: [[-0.92, -0.8, 0.26], [0.58, -1.18, 0.2]], chips: [[-0.3, -0.4, 0.18]], crack: [[0, 0.1], [0.15, -0.55], [0.04, -1.05]] },
+    lifebuoy: { tilt: 0.18, chips: [[-0.8, -0.65, 0.2], [-0.3, 0.6, 0.18]], tape: [1.0, -0.15, 1.57, 0.9], crack: [[-0.95, 0.35], [-0.7, 0.2], [-0.62, 0.45]] },
+    pineapple: { tilt: 0.22, notch: [[0.22, -2.0, 0.26]], chips: [[-0.3, -0.4, 0.2], [0.4, 0.1, 0.18]], plaster: [0.15, -0.55, 0.5, 0.9] },
+    daisy: { tilt: 0.12, petals: [3, 10], brown: 0.32, sink: 0.06 },
+    lily: { tilt: 0.2, notch: [[0.18, -1.75, 0.22], [0.92, 0.05, 0.2]], chips: [[-0.35, -0.8, 0.18]], brown: 0.5 },
+    heart: { tilt: 0.15, crack: [[0, -0.86], [0.13, -0.55], [-0.1, -0.25], [0.1, 0.05], [0, 0.38]], plaster: [0, -0.4, -0.5, 1.1], chips: [[-0.75, -0.9, 0.15]] },
+    butterfly: { tilt: 0.2, notch: [[-1.05, -1.45, 0.28]], plaster: [0.6, -1.1, 0.7, 0.8] },
+    pinecone: { tilt: 0.2, notch: [[0.58, -0.9, 0.2], [-0.62, -0.1, 0.18]], chips: [[0.1, -1.2, 0.16]], plaster: [-0.05, -0.6, 0.3, 0.9] },
+    peak: { tilt: 0.12, notch: [[0.78, -0.6, 0.25]], crack: [[0.05, -1.6], [-0.1, -1.0], [0.1, -0.5]], chips: [[-0.5, -0.5, 0.18]] },
+    globe: { tilt: 0.18, glow: 1, star: [0.32, -1.3], tape: [-0.1, -1.0, -0.6, 1.2] },
+    pearl: { tilt: 0.15, glow: 1, notch: [[-0.98, -0.5, 0.22]], chips: [[0.5, -0.6, 0.22], [-0.4, 0.2, 0.18]], crack: [[-0.6, -0.9], [-0.2, -0.6], [0.1, -0.75]] },
+    planet: { tilt: 0.15, notch: [[1.45, -0.85, 0.3]], crack: [[-0.3, -1.0], [0, -0.6], [0.3, -0.3]], plaster: [-0.2, -0.5, 0.4, 0.8] },
+    saucer: { tilt: 0.3, glow: 1, chips: [[-0.7, -0.35, 0.2], [0.6, -0.4, 0.16]], crack: [[0.1, -1.1], [0.2, -0.8], [0.05, -0.65]], tape: [0.9, -0.45, -0.3, 0.7] },
+    comet: { tilt: 0.15, glow: 1, notch: [[-1.6, -0.6, 0.3]], star: [0.1, -0.45], plaster: [0.1, -0.4, -0.6, 0.8] },
+    star: { tilt: 0.15, glow: 1, notch: [[1.15, -0.95, 0.36]], crack: [[0, -0.55], [0.35, -0.75], [0.6, -0.85]], chips: [[-0.6, -0.1, 0.2]], plaster: [-0.3, -0.4, -0.6, 0.9] },
+    cupcake: { tilt: 0.18, notch: [[0.1, -1.62, 0.34]], bite: [[0.88, -0.75, 0.38]], chips: [[-0.3, 0.1, 0.16]] },
+    donut: { tilt: 0.1, bite: [[1.18, -0.3, 0.46]], chips: [[-0.6, -0.3, 0.16]], sink: 0.12 },
+    macaron: { tilt: 0.15, bite: [[-1.02, -0.45, 0.4]], crack: [[-0.5, -0.75], [0, -0.6], [0.4, -0.72]] },
+  };
+  // a hash of a bobber's id, so its scratches are its own
+  const seedOf = id => { let n = 0; for (const ch of id) n = (n * 31 + ch.charCodeAt(0)) % 997; return n; };
+  function blobPath(ctx, cx, cy, R, seed, n = 7) {
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * TAU, h = Math.sin((i % n + 1) * 12.9898 + seed * 78.233) * 43758.5453, k = 0.7 + (h - Math.floor(h)) * 0.5;
+      if (i) ctx.lineTo(cx + Math.cos(a) * R * k, cy + Math.sin(a) * R * k); else ctx.moveTo(cx + Math.cos(a) * R * k, cy + Math.sin(a) * R * k);
+    }
+    ctx.closePath();
+  }
+  function bitePath(ctx, cx, cy, R) {
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) { const a = (i / 40) * TAU, q = R * (1 + 0.13 * Math.cos(a * 7)); if (i) ctx.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); else ctx.moveTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); }
+    ctx.closePath();
+  }
+  // a sticking plaster: a strip with rounded ends, a pad in the middle and its little holes
+  function plasterAt(ctx, x, y, rot, len, r) {
+    const L = len * r, Wd = r * 0.36;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    rrect(ctx, -L / 2, -Wd / 2, L, Wd, Wd * 0.45); ctx.fillStyle = '#f2c9a4'; ctx.fill();
+    ctx.strokeStyle = 'rgba(120,70,40,0.5)'; ctx.lineWidth = Math.max(0.5, r * 0.045); ctx.stroke();
+    rrect(ctx, -L * 0.17, -Wd * 0.36, L * 0.34, Wd * 0.72, Wd * 0.2); ctx.fillStyle = '#e2a87e'; ctx.fill();
+    ctx.fillStyle = 'rgba(120,70,40,0.45)';
+    for (const sx of [-0.36, -0.27, 0.27, 0.36]) for (const sy of [-0.17, 0.17]) { ctx.beginPath(); ctx.arc(sx * L, sy * Wd, Math.max(0.3, r * 0.028), 0, TAU); ctx.fill(); }
+    ctx.restore();
+  }
+  // a strip of grey tape, torn off at both ends
+  function tapeAt(ctx, x, y, rot, len, r) {
+    const L = len * r, Wd = r * 0.4;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.beginPath(); ctx.moveTo(-L / 2, -Wd / 2); ctx.lineTo(L / 2, -Wd / 2);
+    for (let i = 1; i <= 4; i++) ctx.lineTo(L / 2 + (i % 2 ? -1 : 1) * r * 0.07, -Wd / 2 + (i / 4) * Wd);
+    ctx.lineTo(-L / 2, Wd / 2);
+    for (let i = 3; i >= 0; i--) ctx.lineTo(-L / 2 + (i % 2 ? 1 : -1) * r * 0.07, -Wd / 2 + (i / 4) * Wd);
+    ctx.closePath();
+    ctx.fillStyle = lgr(ctx, 0, -Wd / 2, 0, Wd / 2, [[0, '#e6eaee'], [0.5, '#b6bec6'], [1, '#8a939c']]); ctx.fill();
+    ctx.strokeStyle = 'rgba(40,46,54,0.35)'; ctx.lineWidth = Math.max(0.5, r * 0.035); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    for (const f of [-0.25, 0.1, 0.32]) { ctx.beginPath(); ctx.moveTo(f * L, -Wd / 2); ctx.lineTo(f * L + r * 0.08, Wd / 2); ctx.stroke(); }
+    ctx.restore();
+  }
+  /* Paint a bobber's wear over it (in its own tilted frame): chunks knocked off and bites taken out, then on
+     what is left a dull film, grime at the waterline, chips, scratches and cracks, then its repairs. */
+  function wearBobber(ctx, id, x, y, r, t) {
+    const W = BOB_WORN[id] || { tilt: 0.15 }, kind = BOB_KIND[id] || 'plastic', chipCol = CHIP_OF[kind], sd = seedOf(id);
+    const X = u => x + u * r, Y = v => y + v * r;
+    ctx.save();
+    // what has been knocked off or bitten away
+    ctx.globalCompositeOperation = 'destination-out';
+    for (const [u, v, z] of W.notch || []) { blobPath(ctx, X(u), Y(v), z * r, sd + u * 7); ctx.fill(); }
+    for (const [u, v, z] of W.bite || []) { bitePath(ctx, X(u), Y(v), z * r); ctx.fill(); }
+    if (W.petals) {
+      ctx.save(); ctx.translate(x, y + r * 0.2); ctx.scale(1, 0.55); ctx.rotate(t * 0.15);
+      for (const i of W.petals) { const a = (i / 14) * TAU; ctx.beginPath(); ctx.ellipse(Math.cos(a) * r * 0.98, Math.sin(a) * r * 0.98, r * 0.6, r * 0.2, a, 0, TAU); ctx.fill(); }
+      ctx.restore();
+    }
+    ctx.globalCompositeOperation = 'source-atop';
+    // the insides show round a bite
+    for (const [u, v, z] of W.bite || []) { bitePath(ctx, X(u), Y(v), z * r * 1.18); ctx.lineWidth = r * 0.16; ctx.strokeStyle = chipCol; ctx.stroke(); }
+    // a dull film, browning, and grime toward the waterline
+    ctx.fillStyle = 'rgba(150,140,124,0.2)'; ctx.fillRect(x - r * 3, y - r * 4.2, r * 6, r * 6);
+    if (W.brown) { ctx.fillStyle = rg(ctx, x, y - r * 0.6, r * 0.4, r * 1.9, [[0, 'rgba(150,110,60,0)'], [1, `rgba(150,110,60,${W.brown})`]]); ctx.fillRect(x - r * 3, y - r * 4.2, r * 6, r * 6); }
+    ctx.fillStyle = lgr(ctx, 0, y - r * 0.9, 0, y + r * 0.6, [[0, 'rgba(52,62,34,0)'], [1, 'rgba(52,62,34,0.55)']]); ctx.fillRect(x - r * 3, y - r * 0.9, r * 6, r * 2);
+    // chips through the finish, each with a dark lip
+    (W.chips || []).forEach(([u, v, z], i) => {
+      blobPath(ctx, X(u), Y(v), z * r, sd + i * 3.1);
+      ctx.fillStyle = chipCol; ctx.fill();
+      ctx.strokeStyle = 'rgba(40,28,20,0.35)'; ctx.lineWidth = Math.max(0.5, r * 0.04); ctx.stroke();
+      if (kind === 'metal') { ctx.fillStyle = rg(ctx, X(u), Y(v), 0, z * r * 1.6, [[0, 'rgba(150,80,30,0.7)'], [1, 'rgba(150,80,30,0)']]); ctx.beginPath(); ctx.arc(X(u), Y(v), z * r * 1.6, 0, TAU); ctx.fill(); }
+    });
+    // scratches
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = Math.max(0.5, r * 0.04); ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const h = k => { const q = Math.sin((i * 4 + k + 1) * 12.9898 + sd * 78.233) * 43758.5453; return q - Math.floor(q); };
+      const cx = X((h(0) - 0.5) * 1.4), cy = Y(-0.2 - h(1) * 1.2), a = h(2) * Math.PI, L = r * (0.3 + h(3) * 0.4);
+      ctx.beginPath(); ctx.moveTo(cx - Math.cos(a) * L / 2, cy - Math.sin(a) * L / 2); ctx.lineTo(cx + Math.cos(a) * L / 2, cy + Math.sin(a) * L / 2); ctx.stroke();
+    }
+    // cracks
+    const crackLine = (pts, col, wd) => {
+      ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.lineJoin = 'miter';
+      ctx.beginPath(); pts.forEach(([u, v], i) => (i ? ctx.lineTo(X(u), Y(v)) : ctx.moveTo(X(u), Y(v)))); ctx.stroke();
+    };
+    if (W.crack) { crackLine(W.crack, 'rgba(255,255,255,0.35)', Math.max(0.8, r * 0.12)); crackLine(W.crack, 'rgba(34,22,16,0.8)', Math.max(0.6, r * 0.06)); }
+    if (W.star) {
+      const [u, v] = W.star;
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(0.5, r * 0.045);
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05 + sd, L = r * (0.35 + ((i * 37) % 5) * 0.08);
+        ctx.beginPath(); ctx.moveTo(X(u), Y(v)); ctx.lineTo(X(u) + Math.cos(a) * L * 0.55, Y(v) + Math.sin(a) * L * 0.55 + r * 0.05); ctx.lineTo(X(u) + Math.cos(a + 0.12) * L, Y(v) + Math.sin(a + 0.12) * L); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(X(u), Y(v), r * 0.18, 0, TAU); ctx.stroke();
+    }
+    if (W.tear) {
+      // torn paper: a dark rip, and a flap of it hanging down
+      const [u, v, z] = W.tear, R = z * r;
+      ctx.fillStyle = 'rgba(70,40,20,0.85)';
+      ctx.beginPath(); ctx.moveTo(X(u) - R, Y(v)); ctx.lineTo(X(u) - R * 0.4, Y(v) - R * 0.5); ctx.lineTo(X(u) + R * 0.1, Y(v) - R * 0.2); ctx.lineTo(X(u) + R * 0.7, Y(v) - R * 0.6); ctx.lineTo(X(u) + R, Y(v)); ctx.lineTo(X(u) + R * 0.3, Y(v) + R * 0.3); ctx.closePath(); ctx.fill();
+    }
+    if (W.creases) {
+      ctx.strokeStyle = 'rgba(60,20,20,0.35)'; ctx.lineWidth = Math.max(0.6, r * 0.06);
+      for (const [a, b, c2, d] of [[-0.7, -0.9, -0.2, -0.4], [0.1, -1.1, 0.6, -0.8], [-0.5, -0.1, 0.2, 0.0]]) { ctx.beginPath(); ctx.moveTo(X(a), Y(b)); ctx.quadraticCurveTo(X((a + c2) / 2), Y((b + d) / 2 - 0.15), X(c2), Y(d)); ctx.stroke(); }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // repairs
+    if (W.tear) {
+      const [u, v, z] = W.tear, R = z * r;
+      ctx.fillStyle = '#f0d8a8';
+      ctx.beginPath(); ctx.moveTo(X(u) - R * 0.4, Y(v)); ctx.lineTo(X(u) + R * 0.5, Y(v)); ctx.lineTo(X(u) + R * 0.2, Y(v) + R * 1.1); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,70,30,0.5)'; ctx.lineWidth = Math.max(0.5, r * 0.04); ctx.stroke();
+    }
+    if (W.patch) {
+      const [u, v, z] = W.patch;
+      ctx.fillStyle = rg(ctx, X(u) - z * r * 0.3, Y(v) - z * r * 0.3, 0, z * r * 1.2, [[0, '#7a7672'], [1, '#3e3b38']]);
+      ctx.beginPath(); ctx.arc(X(u), Y(v), z * r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = Math.max(0.5, r * 0.04); ctx.setLineDash([r * 0.08, r * 0.08]);
+      ctx.beginPath(); ctx.arc(X(u), Y(v), z * r * 0.75, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (W.tape) tapeAt(ctx, X(W.tape[0]), Y(W.tape[1]), W.tape[2], W.tape[3], r);
+    if (W.plaster) plasterAt(ctx, X(W.plaster[0]), Y(W.plaster[1]), W.plaster[2], W.plaster[3], r);
+    if (W.cross) for (const a of [0.75, -0.75]) plasterAt(ctx, X(W.cross[0]), Y(W.cross[1]), a, 0.95, r);
+    ctx.restore();
+  }
+
   /* Paint a bobber into its own canvas and light it. Returns the sprite and where the bobber's anchor sits.
      Engines are kept per use (the lake, the shop) so their canvases are not resized back and forth. */
   const sprites = {};
-  function bobSprite(id, r, t, Lt, dpr, use) {
+  function bobSprite(id, r, t, Lt, dpr, use, worn) {
     let Sp = sprites[use];
     if (!Sp) {
       const mk = () => { const c = document.createElement('canvas'); return { c, x: c.getContext('2d') }; };
@@ -986,7 +1151,16 @@ const Gear = (() => {
     px.setTransform(dpr, 0, 0, dpr, 0, 0);
     px.clearRect(0, 0, w, h);
     px.lineCap = 'butt';
+    const Wb = worn ? BOB_WORN[id] || { tilt: 0.15 } : null;
+    if (Wb) {
+      // a worn bobber lists (rocking a little) about its waterline, and the beach ball has gone soft
+      const pv = ay + r * 0.3;
+      px.save(); px.translate(ax, pv); px.rotate(Wb.tilt + Math.sin(t * 1.1) * 0.03);
+      if (Wb.squash) px.scale(1 + (1 - Wb.squash) * 0.4, Wb.squash);
+      px.translate(-ax, -pv);
+    }
     (BOB_DRAW[id] || BOB_DRAW.classic)(px, ax, ay, r, t);
+    if (Wb) { wearBobber(px, id, ax, ay, r, t); px.restore(); }
     const out = Sp.eng ? Sp.eng.light(Sp.paint.c, bobMat(id), t, Lt, { rad: Math.max(2, r * dpr * 0.42) }) : Sp.paint.c;
     const lx = Sp.lit.x;
     lx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1000,10 +1174,13 @@ const Gear = (() => {
      and a meniscus lip and contact shadow sit where it meets the surface.
      o: { inWater, dip, light, water (rgb 0–1), refl (reflection strength), dpr, use ('scene' | 'shop') } */
   function bobberFX(ctx, id, x, y, r, t, o = {}) {
-    const inWater = !!o.inWater, dip = o.dip || 0, Lt = o.light || STUDIO, dpr = o.dpr || 1;
-    const cy = y + (inWater ? dip - r * 0.25 : 0);
-    const glow = BOB_GLOW[id];
-    const G = bobSprite(id, r, t, Lt, dpr, o.use || 'scene');
+    const inWater = !!o.inWater, dip = o.dip || 0, Lt = o.light || STUDIO, dpr = o.dpr || 1, worn = !!o.worn && wears(BOB[id]);
+    // a worn bobber is waterlogged and sits low
+    const cy = y + (inWater ? dip - r * 0.25 + (worn ? r * ((BOB_WORN[id] || {}).sink ?? 0.24) : 0) : 0);
+    const glow0 = BOB_GLOW[id];
+    // and what glows on it gutters, slowly
+    const glow = glow0 && worn ? tt => { const g = glow0(tt); return [g[0], g[1] * 0.85, g[2] * (0.4 + 0.2 * Math.sin(tt * 0.9 + 1))]; } : glow0;
+    const G = bobSprite(id, r, t, Lt, dpr, o.use || 'scene', worn);
     const img = G.Sp.lit.c, left = x - G.ax, top = cy - G.ay;
     if (!inWater) {
       if (glow) { const [c, sz, a] = glow(t); halo(ctx, x, cy - r * 0.6, r * sz, c, a); }
@@ -1114,12 +1291,42 @@ const Gear = (() => {
     return out;
   }
 
-  /* o: { light, sway (sideways drift of the slack, px) } */
+  /* A worn line (Gear.WEAR) is drawn the worse for wear until it is repaired: dulled, kinked where it
+     has been crushed, its fibres fraying out, a bird's nest of a tangle near the rod (and a smaller one
+     further down), and whatever is on it knocked about: beads and gems gone, a chain link broken open,
+     its flowers wilting, its sprigs browning, its glow and sparkle guttering. */
+  const KINKS = [[0.44, 0.52], [0.7, 0.75]];
+  function tangleAt(ctx, p, R, w, t, seed, sway) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + R * 0.15, R * 0.75, R * 0.5, 0, 0, TAU); ctx.fill();
+    ctx.lineWidth = Math.max(0.6, w * 0.6); ctx.lineCap = 'round';
+    for (let j = 0; j < 7; j++) {
+      const h = q => { const v = Math.sin((j * 5 + q + 1) * 12.9898 + seed * 78.233) * 43758.5453; return v - Math.floor(v); };
+      const cx = p.x + (h(0) - 0.5) * R * 0.9, cy = p.y + (h(1) - 0.3) * R * 0.8 + Math.sin(t * 0.9 + j) * R * 0.04;
+      ctx.beginPath(); ctx.ellipse(cx, cy, R * (0.35 + h(2) * 0.4), R * (0.18 + h(3) * 0.25), h(4) * Math.PI, 0, TAU); ctx.stroke();
+    }
+    // a loose loop hanging out of it
+    ctx.beginPath(); ctx.moveTo(p.x - R * 0.2, p.y + R * 0.2);
+    ctx.bezierCurveTo(p.x - R * 0.6 + sway, p.y + R * 1.6, p.x + R * 0.7 + sway, p.y + R * 1.7, p.x + R * 0.3, p.y + R * 0.3); ctx.stroke();
+    ctx.restore();
+  }
+
+  /* o: { light, sway (sideways drift of the slack, px), worn } */
   function paintLine(ctx, id, a, b, sag, m, t, o = {}) {
-    const S = LINE[id] || LINE.mono;
+    const S = LINE[id] || LINE.mono, worn = !!o.worn && wears(S), seed = worn ? seedOf(S.id) : 0;
     const sh = shading(o.light || STUDIO);
     const base = Math.max(1, m * 0.0016), w = base * (S.width || 1);
     let pts = sampleLine(a, b, sag, 48, o.sway || 0);
+    if (worn) {
+      // kinks where it has been crushed: short zigzags across the line
+      pts = pts.map((p, i) => {
+        const k = i / (pts.length - 1), z = KINKS.find(([k0, k1]) => k > k0 && k < k1);
+        if (!z || i === 0 || i === pts.length - 1) return p;
+        const q = pts[i + 1], o2 = pts[i - 1], dx = q.x - o2.x, dy = q.y - o2.y, l = Math.hypot(dx, dy) || 1;
+        const off = (i % 2 ? 1 : -1) * Math.max(1.6, w * 2.2) * Math.sin(Math.PI * (k - z[0]) / (z[1] - z[0]));
+        return { x: p.x - (dy / l) * off, y: p.y + (dx / l) * off, s: p.s };
+      });
+    }
     if (S.wavy) {
       pts = pts.map((p, i) => {
         if (i === 0 || i === pts.length - 1) return p;
@@ -1133,6 +1340,7 @@ const Gear = (() => {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     if (S.glow) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      if (worn) ctx.globalAlpha = 0.4 + 0.2 * Math.sin(t * 0.9 + 1);
       path(); ctx.strokeStyle = S.glow; ctx.lineWidth = w * 4.5; ctx.stroke();
       ctx.restore();
     }
@@ -1152,11 +1360,14 @@ const Gear = (() => {
       }
       ctx.strokeStyle = g;
     } else ctx.strokeStyle = S.color;
+    const lineStyle = ctx.strokeStyle;
     for (let c = 0; c < chunks; c++) {
       sub(Math.round(c * per), Math.round((c + 1) * per));
       ctx.lineWidth = w * (1.2 - 0.4 * ((c + 0.5) / chunks));
       ctx.stroke();
     }
+    // worn: dulled toward a weathered grey
+    if (worn) { path(); ctx.strokeStyle = 'rgba(150,140,124,0.38)'; ctx.lineWidth = w; ctx.stroke(); }
     // lit as a round cord: the lake's ambient light, a shaded underside and a sheen along the top
     const dimA = sh.dim * (S.glow ? 0.4 : 0.85);
     if (dimA > 0.02) { path(); ctx.strokeStyle = `rgba(${rgbOf(sh.T)},${dimA})`; ctx.lineWidth = w; ctx.stroke(); }
@@ -1186,6 +1397,7 @@ const Gear = (() => {
         break;
       case 'beads':
         along(pts, gap * 0.6, gap * 0.3).forEach((p, i) => {
+          if (worn && i % 4 === 1) return; // lost
           const R = Math.max(1.6, base * 1.8);
           ctx.globalAlpha = S.beadAlpha || 1;
           ctx.fillStyle = rg(ctx, p.x - R * 0.35, p.y - R * 0.35, 0, R * 1.1, [[0, '#ffffff'], [0.5, S.beads[i % S.beads.length]], [1, S.beads[(i + 1) % S.beads.length]]]);
@@ -1194,18 +1406,30 @@ const Gear = (() => {
         });
         break;
       case 'flowers':
-        along(pts, gap, gap * 0.5).forEach((p, i) => flower(ctx, p.x, p.y, Math.max(2.4, base * 2.6), '#ffffff', '#ffd23f', i * 0.8));
+        along(pts, gap, gap * 0.5).forEach((p, i) => {
+          if (worn && i % 3 === 1) return;
+          // worn: wilting, and drooping off the line
+          if (worn) flower(ctx, p.x, p.y + base * 1.2, Math.max(2.1, base * 2.2), '#e2d6bc', '#b8963a', i * 0.8 + 0.6);
+          else flower(ctx, p.x, p.y, Math.max(2.4, base * 2.6), '#ffffff', '#ffd23f', i * 0.8);
+        });
         break;
       case 'sparkle': {
         const sc = S.spark || ['#d6c8ff', '#ffffff'];
-        along(pts, gap * 0.55, (t * 8) % (gap * 0.55)).forEach((p, i) => twinkle(ctx, p.x + Math.sin(i * 3.1) * base * 2, p.y + Math.cos(i * 2.3) * base * 2, Math.max(1.6, base * 1.6), Math.max(0, Math.sin(t * 3 + i * 1.7)), sc[i % 2]));
+        along(pts, gap * 0.55, (t * 8) % (gap * 0.55)).forEach((p, i) => { if (!(worn && i % 2)) twinkle(ctx, p.x + Math.sin(i * 3.1) * base * 2, p.y + Math.cos(i * 2.3) * base * 2, Math.max(1.6, base * 1.6), Math.max(0, Math.sin(t * 3 + i * 1.7)) * (worn ? 0.5 : 1), sc[i % 2]); });
         break;
       }
       case 'chain': {
         // links alternate between face-on rings and edge-on bars, with a glint now and then
-        const s = Math.max(1.7, base * 1.5);
-        along(pts, s * 1.7, 0).forEach((p, i) => {
+        const s = Math.max(1.7, base * 1.5), links = along(pts, s * 1.7, 0), broke = Math.floor(links.length * 0.56) | 1;
+        links.forEach((p, i) => {
           ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+          if (worn && i === broke) {
+            // a link broken open, the chain hanging on by a thread of it
+            ctx.strokeStyle = S.chain[1]; ctx.lineWidth = Math.max(0.9, s * 0.36); ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.ellipse(-s * 0.2, s * 0.25, s * 1.05, s * 0.6, 0.5, 0.5, Math.PI * 1.45); ctx.stroke();
+            ctx.restore();
+            return;
+          }
           if (i % 2) {
             ctx.strokeStyle = S.chain[1]; ctx.lineWidth = Math.max(1.2, s * 0.62); ctx.lineCap = 'round';
             ctx.beginPath(); ctx.moveTo(-s * 0.85, 0); ctx.lineTo(s * 0.85, 0); ctx.stroke();
@@ -1227,8 +1451,9 @@ const Gear = (() => {
           const L = Math.max(2.6, base * 2.4);
           ctx.lineCap = 'round'; ctx.lineWidth = Math.max(0.8, base * 0.55);
           for (let j = -1; j <= 1; j++) for (const d of [-1, 1]) {
+            if (worn && (i + j + d) % 3 === 0) continue;
             const a = p.a + d * (0.75 + j * 0.18) + (j - 1) * 0.12;
-            ctx.strokeStyle = (i + j) % 2 ? '#4f8f4a' : '#2c5a2c';
+            ctx.strokeStyle = worn && i % 2 ? ((i + j) % 2 ? '#9a7a42' : '#6e5230') : (i + j) % 2 ? '#4f8f4a' : '#2c5a2c';
             const ox = Math.cos(p.a) * j * L * 0.45, oy = Math.sin(p.a) * j * L * 0.45;
             ctx.beginPath(); ctx.moveTo(p.x + ox, p.y + oy); ctx.lineTo(p.x + ox + Math.cos(a) * L, p.y + oy + Math.sin(a) * L); ctx.stroke();
           }
@@ -1242,7 +1467,7 @@ const Gear = (() => {
       case 'embers': {
         // a coal-red core breathing along the braid, and sparks lifting off it
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        const heat = 0.75 + 0.25 * Math.sin(t * 2.3);
+        const heat = (0.75 + 0.25 * Math.sin(t * 2.3)) * (worn ? 0.5 + 0.12 * Math.sin(t * 0.9) : 1);
         ctx.setLineDash([w * 2.6, w * 1.5]); ctx.lineDashOffset = -t * 7; ctx.lineCap = 'round';
         path(); ctx.strokeStyle = `rgba(255,90,30,${0.32 * heat})`; ctx.lineWidth = w * 1.9; ctx.stroke();
         path(); ctx.strokeStyle = `rgba(255,${150 + 40 * heat},70,${0.95 * heat})`; ctx.lineWidth = w * 0.6; ctx.stroke();
@@ -1257,8 +1482,8 @@ const Gear = (() => {
       }
       case 'flakes':
         along(pts, gap * 0.75, gap * 0.35).forEach((p, i) => {
-          const tw = Math.max(0, Math.sin(t * 1.3 + i * 1.9)), s = Math.max(2, base * 2.1) * (0.55 + 0.45 * tw);
-          if (tw < 0.05) return;
+          const tw = Math.max(0, Math.sin(t * 1.3 + i * 1.9)) * (worn ? 0.6 : 1), s = Math.max(2, base * 2.1) * (0.55 + 0.45 * tw);
+          if (tw < 0.05 || (worn && i % 2)) return;
           ctx.strokeStyle = `rgba(255,255,255,${0.25 + 0.7 * tw})`; ctx.lineWidth = 0.8; ctx.lineCap = 'round';
           ctx.beginPath();
           for (let j = 0; j < 3; j++) { const a = (j / 3) * Math.PI + i; ctx.moveTo(p.x - Math.cos(a) * s, p.y - Math.sin(a) * s); ctx.lineTo(p.x + Math.cos(a) * s, p.y + Math.sin(a) * s); }
@@ -1268,13 +1493,15 @@ const Gear = (() => {
         break;
       case 'stars':
         along(pts, gap * 1.4, gap * 0.4).forEach((p, i) => {
+          if (worn && i % 2) return;
           const s = Math.max(2.4, base * (2.2 + (i % 3) * 0.6));
-          halo(ctx, p.x, p.y, s * 3, '170,200,255', 0.35);
+          halo(ctx, p.x, p.y, s * 3, '170,200,255', worn ? 0.16 : 0.35);
           twinkle(ctx, p.x, p.y, s * (0.85 + 0.25 * Math.sin(t * 2.4 + i)), 1, '#ffffff');
         });
         break;
       case 'gems':
         along(pts, gap * 0.7, gap * 0.35).forEach((p, i) => {
+          if (worn && i % 3 === 1) return; // a gem gone
           const s = Math.max(1.6, base * 1.4);
           ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
           ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.8, 0); ctx.lineTo(0, s); ctx.lineTo(-s * 0.8, 0); ctx.closePath(); ctx.fill();
@@ -1283,12 +1510,34 @@ const Gear = (() => {
         });
         break;
     }
-    // glints of light that run along the line as it sways
+    if (worn) {
+      const total0 = pts[pts.length - 1].s;
+      // fibres fraying out of it here and there
+      ctx.save(); ctx.strokeStyle = lineStyle; ctx.lineWidth = Math.max(0.5, w * 0.45); ctx.lineCap = 'round';
+      along(pts, Math.max(9, total0 / 14), Math.max(4, total0 / 30)).forEach((p, i) => {
+        if (i % 3 === 2) return;
+        const h = q => { const v = Math.sin((i * 3 + q + 1) * 12.9898 + seed * 78.233) * 43758.5453; return v - Math.floor(v); };
+        // one or two loose fibres, each its own way, curling a little
+        for (let j = 0; j < 1 + (h(0) > 0.5); j++) {
+          const d = h(1 + j) > 0.5 ? 1 : -1, a = p.a + d * (0.35 + h(3 + j) * 0.9) + (h(5) > 0.5 ? Math.PI : 0), L = Math.max(2.2, w * 2.6) * (0.6 + h(7 + j) * 0.8);
+          const ex = p.x + Math.cos(a) * L, ey = p.y + Math.sin(a) * L;
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.quadraticCurveTo(p.x + Math.cos(a + d * 0.5) * L * 0.6, p.y + Math.sin(a + d * 0.5) * L * 0.6, ex, ey); ctx.stroke();
+        }
+      });
+      // a bird's nest of a tangle near the rod, and a smaller one further down
+      ctx.strokeStyle = lineStyle;
+      const R = Math.max(3.6, m * 0.012), sw = (o.sway || 0) * 0.4;
+      tangleAt(ctx, pts[Math.round(pts.length * 0.3)], R, w, t, seed, sw);
+      tangleAt(ctx, pts[Math.round(pts.length * 0.62)], R * 0.6, w, t, seed + 3, sw);
+      ctx.restore();
+    }
+    // glints of light that run along the line as it sways (dull on a worn line)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     const total = pts[pts.length - 1].s;
-    for (const [sp, ph, amp] of [[0.21, 0, 0.6], [0.13, 0.55, 0.4]]) {
+    for (const [sp, ph, amp0] of [[0.21, 0, 0.6], [0.13, 0.55, 0.4]]) {
+      const amp = worn ? amp0 * 0.3 : amp0;
       const c0 = (((t * sp + ph) % 1.3) - 0.15) * total, gl = Math.max(14, total * 0.07);
       for (let i = 1; i < pts.length; i++) {
         const d = (pts[i].s - c0) / gl;
@@ -1358,7 +1607,7 @@ const Gear = (() => {
   }
 
   /* ================= Market previews ================= */
-  function preview(canvas, kind, id, t, dpr) {
+  function preview(canvas, kind, id, t, dpr, worn = false) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
@@ -1367,7 +1616,7 @@ const Gear = (() => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     if (kind === 'rods') {
-      paintRod(ctx, id, { x: w * 0.05, y: h * 0.86 }, { x: w * 0.86, y: h * 0.3 }, 0.12, t, h * 4.2, t * 0.6);
+      paintRod(ctx, id, { x: w * 0.05, y: h * 0.86 }, { x: w * 0.86, y: h * 0.3 }, 0.12, t, h * 4.2, t * 0.6, { worn });
     } else if (kind === 'bobbers') {
       const wl = h * 0.74;
       const g = ctx.createLinearGradient(0, wl, 0, h);
@@ -1375,9 +1624,9 @@ const Gear = (() => {
       ctx.fillStyle = g; ctx.fillRect(0, wl, w, h - wl);
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(0, wl, w, 1);
       const r = Math.min(w * 0.1, h * 0.17);
-      bobberFX(ctx, id, w / 2, wl - r * 0.3, r, t, { inWater: true, dip: Math.sin(t * 2.2) * r * 0.12, dpr, use: 'shop', refl: 0.6 });
+      bobberFX(ctx, id, w / 2, wl - r * 0.3, r, t, { inWater: true, dip: Math.sin(t * 2.2) * r * 0.12, dpr, use: 'shop', refl: 0.6, worn });
     } else if (kind === 'lines') {
-      paintLine(ctx, id, { x: w * 0.06, y: h * 0.18 }, { x: w * 0.92, y: h * 0.52 }, h * 0.25, h * 3.4, t, { sway: Math.sin(t * 0.8) * h * 0.03 });
+      paintLine(ctx, id, { x: w * 0.06, y: h * 0.18 }, { x: w * 0.92, y: h * 0.52 }, h * 0.25, h * 3.4, t, { sway: Math.sin(t * 0.8) * h * 0.03, worn });
       bobberFX(ctx, 'classic', w * 0.92, h * 0.52 + h * 0.065 * 2.1, h * 0.065, t, { dpr, use: 'shop' });
     } else if (kind === 'bait') {
       paintBait(ctx, id, w / 2, h / 2, Math.min(w, h) * 0.9, t);

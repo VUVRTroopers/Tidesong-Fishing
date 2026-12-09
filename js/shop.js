@@ -193,7 +193,7 @@ const Shop = (() => {
     return `
         <article class="item gear${on ? ' on' : ''}${owned ? '' : ' unowned'}${g.heir ? ' heirloom' : ''}${worn ? ' worn' : ''}">
           <div class="art-wrap${worn ? ' worn' : ''}">
-            <canvas class="item-art gear-art ${kind}" data-gear="${kind}" data-id="${g.id}" aria-hidden="true"></canvas>
+            <canvas class="item-art gear-art ${kind}" data-gear="${kind}" data-id="${g.id}"${worn ? ' data-worn="1"' : ''} aria-hidden="true"></canvas>
             <span class="theme-tag">${themeName(g.theme)}</span>
             ${g.pct ? `<span class="boost-tag${g.heir ? ' heir' : ''}${worn ? ' worn' : ''}">${Gear.perkShort(kind, now)}</span>` : ''}
           </div>
@@ -363,7 +363,7 @@ const Shop = (() => {
       } else if (c.dataset.bait !== undefined) {
         Gear.preview(c, 'bait', c.dataset.bait || null, t, dpr);
       } else if (c.dataset.gear) {
-        Gear.preview(c, c.dataset.gear, c.dataset.id, t, dpr);
+        Gear.preview(c, c.dataset.gear, c.dataset.id, t, dpr, !!c.dataset.worn);
       } else if (c.dataset.tank) {
         Tank.preview(c, c.dataset.tank, t);
       } else if (c.dataset.deco) {

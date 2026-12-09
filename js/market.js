@@ -78,7 +78,7 @@ const Market = (() => {
       case 'p': return `<span class="${c} pearls" aria-hidden="true"><span class="pearl"></span></span>`;
       case 'b': return `<canvas class="${c} bait" data-bait="${esc(it.id)}" aria-hidden="true"></canvas>`;
       case 'l': return `<canvas class="${c} lily" data-lily="1" aria-hidden="true"></canvas>`;
-      case 'g': return `<canvas class="${c} gear" data-gear="${esc(it.s)}" data-id="${esc(it.id)}" aria-hidden="true"></canvas>`;
+      case 'g': return `<canvas class="${c} gear" data-gear="${esc(it.s)}" data-id="${esc(it.id)}"${it.sc ? ' data-worn="1"' : ''} aria-hidden="true"></canvas>`;
       case 'd': return `<canvas class="${c} deco" data-deco="${esc(it.id)}" aria-hidden="true"></canvas>`;
     }
     return '';
@@ -96,7 +96,7 @@ const Market = (() => {
           c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
           c.getContext('2d').drawImage(FishGL.render(c.dataset.fish, 0.6, w * dpr, h * dpr, { still: true, fit: 0.96, v: +(c.dataset.v || 0) }), 0, 0);
         } else if (c.dataset.bait) Gear.preview(c, 'bait', c.dataset.bait, 0.8, dpr);
-        else if (c.dataset.gear) Gear.preview(c, c.dataset.gear, c.dataset.id, 1.1, dpr);
+        else if (c.dataset.gear) Gear.preview(c, c.dataset.gear, c.dataset.id, 1.1, dpr, !!c.dataset.worn);
         else if (c.dataset.deco) Deco.preview(c, c.dataset.deco, 0.8);
         else if (c.dataset.lily) Tank.lilyPreview(c, 1.4);
         c.dataset.done = '1';

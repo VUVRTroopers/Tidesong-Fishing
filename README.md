@@ -785,6 +785,53 @@ hour, which turned wear from an event into a tax on the players who already lose
 odds a scuff is a surprise, repairing straight away is always cheaper than ignoring it, and a break
 happens only to a piece that was left scuffed.
 
+#### What scuffed gear looks like
+
+A scuffed piece looks the worse for wear until it is repaired: on the water while you fish with it,
+and on its card in the Market and the Lodge Marketplace. Every piece has its own damage, fitting what
+it is made of.
+
+<p align="center">
+  <img src="docs/screenshots/worn-gear.jpg" alt="Two rods, lines and bobbers on the water, new on the left and scuffed on the right" width="80%">
+</p>
+
+- **Rods.**
+  - **The finish:** it is chipped down to the material under it, scratched and grimy, and metal
+    fittings tarnish.
+  - **Breaks:** some rods have a splintered tip, with the tip ring slipped askew. Others have a cracked
+    blank, bound up with whatever suits the rod: tape, twine, string, ribbon, a strap or a sticking
+    plaster.
+  - **Ornaments:** they come loose. Blossoms hang by a thread, boughs brown and drop needles and
+    berries, the bow comes untied, icicles snap off and drip, and charms droop.
+  - **Particular rods:** the Fetch Stick is chewed, the baguette has a bite out of it (with crumbs),
+    and rods that glow flicker.
+  - **Guides:** on some rods a guide is bent, or a wrap's thread has come unwound.
+  - **The reel:** it wobbles as it turns, and it is scratched and dented. On some rods it is also
+    rusted, has a bent arm, or has a handle knob that is missing or hanging loose.
+- **Bobbers.**
+  - **In the water:** it sits low and lists to one side, rocking.
+  - **The surface:** it is chipped, cracked, dented or dulled, according to its material, and patched
+    up with plasters and tape.
+  - **Particular bobbers:** the donut has a bite out of it, the daisy has lost petals, and the beach
+    ball has gone soft and creased.
+  - **Glow:** a bobber that glows gutters.
+- **Lines.**
+  - **The line itself:** it is dull, with two kinks where it was crushed and frayed fibres along its
+    length.
+  - **Tangles:** there are two tangles on the line, and loose loops spill off the reel's spool.
+  - **Decorations:** beads and gems are missing, flowers wilt, one link of the chain is broken open,
+    embers burn low, sparkles thin out, and glowing lines gutter.
+
+**When it shows and what it costs:**
+
+- **The moment it shows:** as soon as the piece is scuffed, as the fish gets away.
+- **Repairing:** brings the new look back.
+- **Pieces that never wear:** Heirloom pieces and the starter kit never look worn.
+- **Frame cost:** on a desktop, worn gear adds about 1 ms per frame (in software rendering).
+- **Texture bake:** a scuffed rod's texture is baked once, about 80 ms on a desktop. When a rod scuffs
+  mid-session, its texture bakes a slice per frame (4 ms at most) and the worn look arrives a few
+  frames later, so the escape splash never stalls.
+
 ## The aquarium
 
 Fish you keep live in your aquariums, opened from the **Aquarium** button under the place name (a
@@ -2710,7 +2757,7 @@ In the browser console:
 | `Tidesong.say('Hello')` | Shows a message (a toast), to see how one lands, stacks and leaves; a colour such as `'#ff9a8a'` and a time in ms may follow |
 | `Tidesong.__bite()` | While waiting, the fish bites now (with Heirloom gear, the perfect catch's moment opens); `Tidesong.__bite(3000)` holds the moment open 3 seconds |
 | `Tidesong.__snap()` | The perfect catch: Heirloom ranks on, the moment's state, the run and lesson, the window for each rarity, and in `save` the Settings switch (`off`), the bites let go by in a row (`quiet`) and whether the reminder has been seen (`told`) |
-| `Tidesong.__scuff('rods')` | Scuffs the rod you have on (or `'bobbers'`, `'lines'`); with nothing, lists what is scuffed |
+| `Tidesong.__scuff('rods')` | Scuffs the rod you have on (or `'bobbers'`, `'lines'`), which then looks worn on the water; with nothing, lists what is scuffed |
 | `Tidesong.__lose()` | During a fight, the fish gets away on the next step; `Tidesong.__lose(true)` with the line giving way |
 | `Tidesong.glimpse()` | The fish on the line (or the next one) shows itself as soon as it can, whatever its rarity |
 | `Tidesong.aim()` | The next cast comes down on something floating in this water; `Tidesong.aim(0.6, 0.3)` aims it at a point (across, and down from the horizon) |
