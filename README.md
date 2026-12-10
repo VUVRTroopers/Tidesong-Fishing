@@ -107,7 +107,7 @@ which is kept with your progress):
 | Frame rate | 60 or 30 a second (30 skips every other screen refresh, to save battery) |
 | Sharpness | Full, or Lower (the picture drawn at one pixel per screen point, the GPU scene at 0.8, and Frostveil's aurora from a small texture): smoother on older phones |
 | Lighter scenery | The thinner snow, the every-other-frame sky and the small aurora texture that the frame-rate governor otherwise uses only when it has to |
-| Reduce motion | Exactly three things, as on a device set to reduce motion (off follows the device): the menus (every sheet and card, the wheel, the sign-in card) fade and settle in place instead of moving, a catch makes the classic leap instead of the hoist and TA-DA, and a perfect catch bursts the gentler way it does on a touch screen (see [The perfect catch](#the-perfect-catch)). Nothing else changes: the fight, its meter and timing, the bite, the glows and nudges, and the screen shake (which has its own switch) are the same for everyone |
+| Reduce motion | Exactly three things, as on a device set to reduce motion (off follows the device): the menus (every sheet and card, the wheel, the sign-in card) fade and settle in place instead of moving, a catch makes the classic leap instead of the hoist and TA-DA, and a perfect catch bursts the gentler way it does on a touch screen (see [The perfect catch](#the-perfect-catch)). It also stills one more thing, in a water you may not have found yet (see [Off the map](#off-the-map-spoilers)). Nothing else changes: the fight, its meter and timing, the bite, the glows and nudges, and the screen shake (which has its own switch) are the same for everyone |
 | Screen shake | The jolt of the view when a big fish breaks the water |
 | Vibration | Off, Soft (the default) or Strong: the buzz in your hand at the game's moments (below). Choosing a strength plays a sample. Greyed out where the device or browser can't vibrate |
 | Sound | Music and the sounds of the water |
@@ -620,6 +620,13 @@ still speak of six waters. The only clue is other anglers: visit a friend who fi
 may find a fish you have never heard of swimming in their tanks. You can tap it and read its card,
 but its home is given only as "a water no map shows".
 
+**Trading before 35.** Prehistoric fish can change hands at any level. An angler below 35 can take one
+in the Lodge Marketplace, keep it in a tank, breed it, tap it and sell it like any other fish, but none
+of it counts toward badges yet. It isn't in their journal, it doesn't count as a species found (on the
+leaderboards either), and nothing they do with it before 35 counts later either: selling it, breeding
+it or its friendships. Once they reach 35, any prehistoric fish still in their tanks count like any
+other fish from then on.
+
 **When it opens.** On reaching level 35 the usual "Level 35 reached" message is followed by "New
 waters discovered: Emberfern Caldera! No map has ever shown it…", with a deep rumble, and the map
 button glows ember. Open the map and a new card rises into place out of an ember glow, shaking off a
@@ -642,7 +649,32 @@ the warm lake, hot springs steam on it, fern fronds drift, giant dragonflies cro
 pterosaurs wheel high in the dawn. The dock is dusted with ash, with chunks of obsidian, a fossil slab
 with an ammonite pressed into it, a clay pot of coals and a vine climbing its post. It sounds of low
 rumbles, bubbling vents, the buzz of dragonflies, crackling coals and far-off pterosaur cries, over a
-slow, deep chord of its own. With **Rich graphics** on, a thin warm haze lies over the far water.
+slow, deep chord of its own.
+
+**With Rich graphics on**, the volcano gets shader work of its own, as Frostveil's aurora does
+(`FS_PLUME` and `volcano()` in `js/water-gl.js`):
+
+- **The plume** is drawn by its own pass into a small texture, which the sky and the lake's
+  reflection both sample. Its billows of ash grow as they rise and lean away on the wind. They're dark
+  at the core, lit gold on the side toward the low sun, and orange underneath from the fire in the
+  crater.
+- **Lightning** flickers in the ash now and then, about once every twenty seconds: a soft violet glow
+  deep in the plume with a thin thread through it, two or three pulses and gone, mirrored in the lake.
+  With Reduce motion on there is none.
+- **The lava** glows: brighter pulses creep down it, bright enough to bloom, and the lake mirrors it.
+- **The crater** spits sparks that arc up and fall back behind the rim.
+- **Hot air wavers** in a column over the crater and low over the far water.
+- **The hot springs** shine up through the lake, a warm pool of light under each, broken into rings
+  and flecks by the waves over it.
+- A thin warm haze lies over the far water.
+
+All of this costs about as much as Frostveil's aurora. Without WebGL, the 2D painter draws the plume
+as billows of soft glow, as before.
+
+![Emberfern Caldera before and after its shader work (top), the plume with a flicker of lightning in it, and the lake mirroring the lava, with a hot spring glowing up through the water](docs/screenshots/emberfern-gl.jpg)
+
+*Top: before and after. Below: the plume, lit by a flicker of lightning, and the lake, with the lava
+mirrored in it and a hot spring glowing up through the water.*
 
 **Its rare moments** (`Tidesong.flourish('megafin')`, `'plesioneck'`, `'eruption'` or `'pterodive'`
 plays one now):
@@ -696,8 +728,8 @@ uncovers stays theirs.
 **For developers.** A water marked `secret: true` in `LOCATIONS` (`js/data.js`) stays hidden until its
 level: `SECRET_SPECIES` holds the fish found only in secret waters, `SECRET_LEVEL` the level they
 open at, `knownSpecies(level, caught)` the species the journal, scrapbook, leaderboards and
-Marketplace search may show (a secret fish you have caught counts), and `shownWaters(level)` the
-waters on the map. `save.s3` records that the welcome card has been seen (an older save past level 35
+Marketplace search may show (a secret fish you have caught counts), `heldBack(id, level)` whether a
+fish must not count toward badges yet, and `shownWaters(level)` the waters on the map. `save.s3` records that the welcome card has been seen (an older save past level 35
 gets it once). The art is in `js/fish-art3.js`, the moments in `js/flourish.js`, the scene in
 `js/scenes.js` and the dock in `js/docks.js`.
 

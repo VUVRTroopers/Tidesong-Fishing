@@ -2,9 +2,15 @@
    Draws behind the 2D canvas. Per frame:
    0. Frostveil only: the aurora, into its own texture (at the scene's own resolution at the highest
       settings, else a small one: see auroraDetail).
+      Emberfern only: the volcano's ash plume, into a small texture of its own (FS_PLUME): billows that
+      rise and spread from the crater, lit gold on the side toward the low sun, glowing orange from the
+      fire beneath, and now and then lit from inside by a flicker of volcanic lightning.
    1. scene pass: analytic dithered sky (with the aurora) + painted scenery + live sky layer, and perspective water with
       multi-frequency waves, mirrored reflections that distort more toward the foreground, ripple rings,
       a sun/moon glitter path, sky glints and horizon haze. Wind sways masked foliage.
+      Emberfern adds its plume, lava that glows and creeps down the cone (painted into the mask's green
+      channel), the crater's fire spitting sparks, heat shimmer over the crater and the far water, and
+      the hot springs shining up through the lake.
    2. bloom: bright pass at 1/4 resolution, blurred at 1/4 and 1/8.
    3. god rays from the sun or moon (screen-space light scattering at 1/4 resolution).
    4. composite with vignette and dither.
@@ -51,6 +57,10 @@ uniform vec4 uFish[${MAX_FISH}];   // per fish: x, y (uv), length (in screen hei
 uniform vec4 uFishB[${MAX_FISH}];  // per fish: opacity, tail phase, depth (0 shallow, 1 deep), tail swing
 uniform float uAurora; // strength of the aurora (Frostveil), 0 elsewhere
 uniform sampler2D uAu;  // the aurora, rendered by FS_AURORA
+uniform float uEmber;   // Emberfern's volcano (1 there, 0 elsewhere)
+uniform vec4 uVolc;     // the crater: x, y (uv), the cone's half width (uv x), unused
+uniform sampler2D uPl;  // the ash plume, rendered by FS_PLUME
+uniform vec4 uVent[3];  // hot springs in the lake: x, y (uv), glow radius (screen heights), phase
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float h1(float n) { return fract(sin(n) * 43758.5453); }
@@ -77,8 +87,57 @@ vec3 skyGrad(float y) {
   return seg(c, uSky4, uSkyOff.z, uSkyOff.w, y);
 }
 
+/* ---------- Emberfern ---------- */
+// how hard the crater's fire burns: the same slow breath as the painted glows (js/scenes.js)
+float breath() { return 0.65 + 0.2 * sin(uTime * 0.7) + 0.15 * sin(uTime * 1.9); }
+// hot air wavers: in a column over the crater, and in a band low over the warm lake
+vec2 heat(vec2 uv) {
+  vec2 dc = vec2((uv.x - uVolc.x) * uAspect, uVolc.y - uv.y);
+  float hc = exp(-pow(dc.x / (0.028 + max(dc.y, 0.0) * 0.5), 2.0)) * smoothstep(-0.012, 0.012, dc.y) * smoothstep(0.17, 0.03, dc.y);
+  float hl = exp(-abs(uHor - uv.y) / 0.022);
+  float k = hc + hl * 0.55;
+  if (k < 0.01) return vec2(0.0);
+  float ph = uv.y * uRes.y * 0.33 - uTime * 5.5;
+  return vec2(sin(ph + sin(uv.x * uRes.x * 0.045 + uTime * 1.7) * 1.6), cos(ph * 0.6 + uTime * 2.3)) * k * vec2(1.7 / uRes.x, 0.9 / uRes.y);
+}
+// sparks spat from the crater: short glowing streaks flung up on arcs, falling back behind the rim
+float sparks(vec2 uv) {
+  vec2 q = vec2((uv.x - uVolc.x) * uAspect, uVolc.y - uv.y);
+  if (abs(q.x) > 0.085 || q.y < -0.006 || q.y > 0.11) return 0.0;
+  float acc = 0.0, px = 1.0 / uRes.y;
+  for (int k = 0; k < 12; k++) {
+    float fk = float(k), life = 1.3 + h1(fk * 3.1 + 0.4) * 1.3;
+    float tt = uTime / life + h1(fk * 7.7 + 1.1), cyc = floor(tt), age = fract(tt) * life, sd = fk * 13.1 + cyc * 1.7;
+    vec2 v = vec2((h1(sd) - 0.5) * 0.07, 0.05 + h1(sd + 1.3) * 0.075);
+    vec2 pos = vec2(v.x * age, v.y * age - 0.06 * age * age), vel = vec2(v.x, v.y - 0.12 * age);
+    if (pos.y < -0.003) continue;
+    // distance to the streak: from the spark back along its path a few hundredths of a second
+    vec2 a = pos, b = pos - vel * 0.045, pa = q - a, ba = b - a;
+    float hh = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-8), 0.0, 1.0);
+    float dd = length(pa - ba * hh) / (px * 1.1);
+    acc += exp(-dd * dd) * (1.0 - hh * 0.7) * pow(1.0 - age / life, 0.6) * step(0.5, h1(sd + 2.9) + 0.25);
+  }
+  return acc;
+}
+// the volcano over the painted scenery: the plume, the glowing lava, the crater's fire and its sparks
+vec3 volcano(vec3 c, vec2 uv, vec4 mk) {
+  float br = breath();
+  vec4 pl = texture2D(uPl, vec2(uv.x, 1.0 - clamp(uv.y / uHor, 0.0, 1.0)));
+  c = c * (1.0 - pl.a) + pl.rgb * 2.0;
+  // lava (green in the mask, where the foliage is white): brighter pulses creep down it
+  float em = max(0.0, mk.g - mk.r);
+  float flow = 0.5 + 0.5 * sin(uv.y * 280.0 - uTime * 1.9 + vn(uv.x * 70.0) * 5.0);
+  c += vec3(1.0, 0.32, 0.07) * em * (0.55 + 0.7 * flow) * br * 1.25;
+  vec2 dc = (uv - uVolc.xy) * vec2(uAspect, 1.0);
+  c += vec3(1.0, 0.46, 0.16) * exp(-dot(dc, dc) / 0.00013) * br * 0.85;
+  c += vec3(1.0, 0.62, 0.28) * sparks(uv) * (0.9 + 0.5 * br);
+  return c;
+}
+
 vec3 skyAt(vec2 uv) {
-  float m = texture2D(uMask, uv).r;
+  if (uEmber > 0.0) uv += heat(uv);
+  vec4 mk = texture2D(uMask, uv);
+  float m = mk.r;
   uv.x += m * uSway * (sin(uTime * 1.15 + uv.y * 34.0) * 0.6 + sin(uTime * 0.57 + uv.y * 13.0 + uv.x * 9.0) * 0.4) * 0.0042;
   vec3 c = skyGrad(uv.y / uHor);
   float d = length((uv - uLight) * vec2(uAspect, 1.0));
@@ -87,6 +146,7 @@ vec3 skyAt(vec2 uv) {
   vec4 bg = texture2D(uBg, uv);
   // the scenery (mountains, ice) catches a faint green light from the aurora above it
   c = c * (1.0 - bg.a) + bg.rgb + bg.a * AU_LIGHT * auAmb(uv.x) * 0.07;
+  if (uEmber > 0.0) c = volcano(c, uv, mk);
   vec4 dy = texture2D(uDyn, vec2(uv.x, clamp(uv.y / uDynH, 0.0, 0.999)));
   return c * (1.0 - dy.a) + dy.rgb;
 }
@@ -189,6 +249,21 @@ void main() {
     float g2 = pow(clamp(dot(n, vec2(-0.55, 0.83)) * 0.5 + 0.5, 0.0, 1.0), 42.0);
     col += uLightCol * g2 * 0.32 * uGlint * (1.0 - d * 0.5);
     col += vec3(0.9, 0.97, 1.0) * ringLight * 0.16;
+    if (uEmber > 0.0) {
+      // the hot springs shine up through the lake: a warm pool of light under each, broken into rings and
+      // flecks by the waves over it, and a wider, fainter jade glow around that
+      float vg = 0.0;
+      for (int i = 0; i < 3; i++) {
+        vec4 v = uVent[i];
+        if (v.z <= 0.0) continue;
+        vec2 dv = (uv + n * (0.003 + 0.012 * d) - v.xy) * vec2(uAspect, 1.0 / 0.3);
+        float r2 = dot(dv, dv) / (v.z * v.z);
+        if (r2 > 30.0) continue;
+        float caus = 0.5 + 1.0 * pow(clamp(0.5 + 0.5 * sin(sqrt(r2) * 7.0 - uTime * 1.8 + facet * 6.0 + v.w), 0.0, 1.0), 2.0);
+        vg += (exp(-r2) * caus + exp(-r2 / 5.0) * 0.3) * (0.82 + 0.18 * sin(uTime * 1.7 + v.w));
+      }
+      col += vec3(1.0, 0.55, 0.22) * vg * 0.8 + vec3(0.25, 0.9, 0.66) * vg * 0.16;
+    }
     // where the water is dark (night, or deep shade) a fish shows as a faint moonlit sheen on its back
     // rather than a shadow, so the fish below can still be seen
     float dk = 1.0 - smoothstep(0.08, 0.42, dot(col, vec3(0.299, 0.587, 0.114)));
@@ -283,6 +358,78 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
+    /* Emberfern's ash plume alone, over the sky's height, into a small texture (it is soft, and costly per
+       pixel). It is worked out in the plume's own frame: across it (-1..1 at its edges) and up it on a
+       log scale, so its billows grow as they rise, as a real plume's do, while drifting up and leaning
+       away downwind. Colour in rgb (halved, premultiplied), coverage in alpha. */
+    const FS_PLUME = `
+varying vec2 vUv;
+uniform float uAspect, uTime, uHor, uBolt;
+uniform vec4 uVolc;
+uniform vec2 uSun;
+uniform vec3 uSunCol;
+float hash2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float h1(float n) { return fract(sin(n) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vec2 p) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.1; a *= 0.5; }
+  return s / 0.97;
+}
+void main() {
+  vec2 uv = vec2(vUv.x, vUv.y * uHor);
+  float h = uVolc.y - uv.y;
+  if (h < 0.0) { gl_FragColor = vec4(0.0); return; }
+  float top = max(uVolc.y, 0.05), hk = h / top;
+  // the column leans away downwind as it climbs, and spreads
+  float lean = uVolc.z * 0.5 * pow(hk, 2.2), w = 0.028 + 0.95 * h + 0.4 * h * hk;
+  float across = (uv.x - uVolc.x - lean) * uAspect / w;
+  if (abs(across) > 1.6) { gl_FragColor = vec4(0.0); return; }
+  float eta = log(1.0 + h / 0.015);
+  vec2 nq = vec2(across * 1.25, eta * 1.6 - uTime * 0.085);
+  vec2 wv = vec2(fbm(nq * 0.7 + vec2(0.0, uTime * 0.015)), fbm(nq * 0.7 + vec2(5.2, 1.3 - uTime * 0.012)));
+  vec2 wq = nq * 1.7 + (wv - 0.5) * 2.4;
+  float b = fbm(wq);
+  float edge = abs(across + (b - 0.5) * 1.0);
+  float dens = smoothstep(1.0, 0.42, edge) * smoothstep(0.3, 0.58, b + 0.2 * (1.0 - edge));
+  dens *= smoothstep(0.0, 0.008, h) * (1.0 - 0.5 * smoothstep(0.65, 1.25, hk));
+  if (dens < 0.003) { gl_FragColor = vec4(0.0); return; }
+  // lit by the low sun: billows that thin toward it catch the light, and so does the plume's sunward side
+  float sg = sign(uVolc.x - uSun.x);
+  vec2 ds = normalize(vec2(-sg * 1.0, 0.25));
+  float lit = clamp(0.3 + (b - fbm(wq + ds * 0.3)) * 4.0, 0.0, 1.0);
+  float side = clamp(0.5 - 0.5 * across * sg, 0.0, 1.0);
+  float thin = 1.0 - smoothstep(0.15, 0.85, dens);
+  vec3 sun = uSunCol * vec3(0.98, 0.64, 0.52);
+  vec3 col = vec3(0.1, 0.07, 0.09) + vec3(0.4, 0.28, 0.42) * 0.28 * clamp(hk, 0.0, 1.0)
+           + sun * lit * lit * mix(0.12, 1.05, side) + sun * thin * side * 0.5;
+  // the fire in the crater lights the plume's foot from beneath
+  float br = 0.65 + 0.2 * sin(uTime * 0.7) + 0.15 * sin(uTime * 1.9);
+  float fire = (exp(-h / 0.028) + 0.22 * exp(-h / 0.09)) * br;
+  col += vec3(1.0, 0.34, 0.09) * fire * (0.75 + 0.6 * (1.0 - lit)) * 1.25;
+  float a = clamp(dens * 1.1, 0.0, 0.97);
+  // volcanic lightning, now and then: a soft flicker deep in the ash, two or three pulses and gone
+  if (uBolt > 0.0) {
+    float per = 11.0, id = floor(uTime / per), ph = fract(uTime / per) * per - 2.5 - h1(id * 3.7) * 6.5;
+    float env = step(h1(id * 1.9 + 0.3), 0.6) * (exp(-pow(ph / 0.05, 2.0)) + 0.55 * exp(-pow((ph - 0.2) / 0.06, 2.0)) + 0.3 * exp(-pow((ph - 0.43) / 0.05, 2.0)));
+    if (env > 0.002) {
+      float hb = top * (0.16 + 0.3 * h1(id * 5.1)), ab = (h1(id * 2.3) - 0.5) * 0.8;
+      float dh = (h - hb) / (top * 0.2), da = across - ab;
+      float inner = exp(-(dh * dh + da * da) * 1.5);
+      float bx = ab + (fbm(vec2(h * 60.0, id * 3.1)) - 0.5) * 1.6;
+      float line = exp(-abs((across - bx) * w) / 0.0035) * smoothstep(1.0, 0.45, abs(dh));
+      // the flash lights the billows around it from inside; the thread itself is thin and bright
+      col += vec3(0.6, 0.55, 0.95) * env * inner * (0.25 + 0.75 * smoothstep(0.38, 0.72, b)) * 0.9
+           + vec3(0.85, 0.82, 1.0) * env * line * 1.5;
+      a = max(a, line * env * 0.75);
+    }
+  }
+  gl_FragColor = vec4(col * a * 0.5, a);
+}`;
+
     const FS_COPY = `
 varying vec2 vFb;
 uniform sampler2D uTex;
@@ -370,7 +517,7 @@ void main() {
       precision = hf && hf.precision > 0 ? 'highp' : 'mediump';
       P = {
         scene: program(FS_SCENE), bright: program(FS_BRIGHT), blur: program(FS_BLUR),
-        copy: program(FS_COPY), rays: program(FS_RAYS), final: program(FS_FINAL), au: program(FS_AURORA),
+        copy: program(FS_COPY), rays: program(FS_RAYS), final: program(FS_FINAL), au: program(FS_AURORA), plume: program(FS_PLUME),
       };
       buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -414,6 +561,8 @@ void main() {
         ea: target(W / 8, H / 8), eb: target(W / 8, H / 8), rays: target(W / 4, H / 4),
         // fine vertical rays need a few hundred columns; the curtains are smooth top to bottom
         au: target(Math.max(256, Math.min(640, W * 0.5)), 200),
+        // the plume is soft: a few hundred pixels each way is plenty
+        pl: target(Math.max(192, Math.min(560, W * 0.42)), Math.max(96, Math.min(300, H * 0.24))),
       };
     }
 
@@ -452,7 +601,7 @@ void main() {
       gl.uniform1i(pr.u(name), unit);
     }
 
-    /* o: { t, dyn (canvas), ripples: [[x,y,age,maxR] uv units], bob: [x,y,visible,radius],
+    /* o: { t, calm (reduced motion: no lightning), dyn (canvas), ripples: [[x,y,age,maxR] uv units], bob: [x,y,visible,radius],
             fish: up to MAX_FISH of [x, y, length, heading], fishB: the same fish's [opacity, tail phase, depth, tail swing] } */
     function render(o) {
       if (!ok || !meta || !fb || !curScene) return;
@@ -477,8 +626,22 @@ void main() {
           gl.uniform1f(pr.u('uAurora'), m.aurora);
         });
       }
+      if (m.ember > 0) {
+        pass(P.plume, fb.pl, pr => {
+          gl.uniform1f(pr.u('uAspect'), W / H);
+          gl.uniform1f(pr.u('uTime'), t);
+          gl.uniform1f(pr.u('uHor'), m.hor);
+          gl.uniform1f(pr.u('uBolt'), o.calm ? 0 : 1);
+          gl.uniform4fv(pr.u('uVolc'), m.volc);
+          gl.uniform2fv(pr.u('uSun'), m.light);
+          gl.uniform3fv(pr.u('uSunCol'), m.lightCol);
+        });
+      }
       pass(P.scene, fb.scene, pr => {
         bind(pr, 0, curScene.bg, 'uBg'); bind(pr, 1, tex.dyn, 'uDyn'); bind(pr, 2, curScene.mask, 'uMask'); bind(pr, 3, fb.au.t, 'uAu');
+        bind(pr, 4, fb.pl.t, 'uPl');
+        gl.uniform1f(pr.u('uEmber'), m.ember || 0);
+        if (m.ember > 0) { gl.uniform4fv(pr.u('uVolc'), m.volc); gl.uniform4fv(pr.u('uVent[0]'), m.vents); }
         gl.uniform2f(pr.u('uRes'), W, H);
         gl.uniform1f(pr.u('uAspect'), W / H);
         gl.uniform1f(pr.u('uTime'), t);

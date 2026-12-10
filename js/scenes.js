@@ -640,6 +640,11 @@ const Scenes = (() => {
         x.lineWidth = Math.max(0.8, wd); x.strokeStyle = col; x.lineJoin = 'round'; x.lineCap = 'round';
         for (const line of [lava, fork]) { x.beginPath(); line.forEach(([px, py], j) => (j ? x.lineTo(px, py) : x.moveTo(px, py))); x.stroke(); }
       }
+      // for the GPU: the lava, in the mask's green channel (foliage there is white), so it glows and flows
+      if (mk) {
+        mk.strokeStyle = 'rgb(0,255,0)'; mk.lineWidth = Math.max(1.2, L.m * 0.006); mk.lineJoin = 'round';
+        for (const line of [lava, fork]) { mk.beginPath(); line.forEach(([px, py], j) => (j ? mk.lineTo(px, py) : mk.moveTo(px, py))); mk.stroke(); }
+      }
       // the sunward flank in the dawn light, and haze gathering at the foot
       x.fillStyle = lg(x, V.x - V.w, 0, V.x + V.w * 0.2, 0, [[0, 'rgba(255,150,110,0.2)'], [1, 'rgba(255,150,110,0)']]); x.fillRect(V.x - V.w, V.y - 4, V.w * 1.2, vh + 6);
       x.fillStyle = lg(x, 0, V.y + vh * 0.45, 0, H, [[0, 'rgba(255,186,140,0)'], [1, 'rgba(255,186,140,0.3)']]); x.fillRect(V.x - V.w, V.y, V.w * 2, vh + 2);
@@ -654,6 +659,8 @@ const Scenes = (() => {
       for (let px = -4; px <= W + 4; px += 4) wall.push([px, wallY(L, px / W)]);
       const wallPath = () => { x.beginPath(); x.moveTo(-4, H + 1); for (const q of wall) x.lineTo(q[0], q[1]); x.lineTo(W + 4, H + 1); x.closePath(); };
       wallPath(); x.fillStyle = lg(x, 0, H - h * 0.1, 0, H, [[0, '#46304a'], [0.5, '#2c2032'], [1, '#1a141e']]); x.fill();
+      // (the wall hides the foot of the lava, so its glow must stop there too)
+      if (mk) { mk.fillStyle = '#000'; mk.beginPath(); mk.moveTo(-4, H + 1); for (const q of wall) mk.lineTo(q[0], q[1]); mk.lineTo(W + 4, H + 1); mk.closePath(); mk.fill(); }
       x.save(); wallPath(); x.clip();
       for (let i = 1; i < 6; i++) { const yy = H - h * 0.012 * i; x.strokeStyle = 'rgba(150,100,110,0.16)'; x.lineWidth = 1; x.beginPath(); for (let px = 0; px <= W; px += 12) x.lineTo(px, yy + Math.sin(px * 0.013 + i * 2) * h * 0.003); x.stroke(); }
       x.fillStyle = lg(x, 0, H - h * 0.03, 0, H, [[0, 'rgba(255,190,150,0)'], [1, 'rgba(255,190,150,0.28)']]); x.fillRect(0, H - h * 0.03, W, h * 0.03);
@@ -1070,8 +1077,9 @@ const Scenes = (() => {
     } else if (id === 'emberfern') {
       // the volcano's plume: billows of ash rising from the crater and leaning away on the wind, lit from
       // beneath by the fire inside it, which breathes brighter and dimmer
-      const V = cone(L), breath = 0.65 + 0.2 * Math.sin(t * 0.7) + 0.15 * Math.sin(t * 1.9), N = lite ? 10 : 18, R = V.w * 0.055;
-      glow(ctx, '255,130,60', V.x, V.y, V.w * 0.26, 0.35 * breath);
+      // (with the GPU, the plume, the lava and the crater's fire are its own: see FS_PLUME in js/water-gl.js)
+      const V = cone(L), breath = 0.65 + 0.2 * Math.sin(t * 0.7) + 0.15 * Math.sin(t * 1.9), N = glSky ? 0 : lite ? 10 : 18, R = V.w * 0.055;
+      glow(ctx, '255,130,60', V.x, V.y, V.w * 0.26, (glSky ? 0.2 : 0.35) * breath);
       const puffs = [];
       for (let i = 0; i < N; i++) puffs.push({ i, u: (t * 0.02 + i / N) % 1 });
       puffs.sort((a, b) => b.u - a.u);
@@ -1082,7 +1090,7 @@ const Scenes = (() => {
         glow(ctx, '236,146,112', px - r * 0.38, py - r * 0.3, r * 0.85, 0.2 * a);
         if (u < 0.35) glow(ctx, '255,130,60', px, py + r * 0.45, r * 1.1, 0.42 * breath * (1 - u / 0.35));
       }
-      glow(ctx, '255,200,120', V.x, V.y + 2, V.w * 0.05, 0.7 * breath);
+      if (!glSky) glow(ctx, '255,200,120', V.x, V.y + 2, V.w * 0.05, 0.7 * breath);
       // the waterfall: light running down it
       const F = fall(L), fw = Math.max(2.5, L.m * 0.007);
       ctx.fillStyle = 'rgba(255,255,255,0.5)';
@@ -1148,6 +1156,18 @@ const Scenes = (() => {
     return dyn;
   }
 
+  /* Emberfern's volcano for the GPU: the crater, and up to three hot springs in the lake (where the 2D
+     layer draws their rings and steam), each with the radius of its glow in screen heights. */
+  function emberMeta(L) {
+    const V = cone(L), wh = L.h - L.horizon, vents = new Float32Array(12);
+    const list = ((cur.parts && cur.parts.fixed) || []).filter(f => f.k === 'vent').slice(0, 3);
+    list.forEach((f, i) => {
+      const y0 = L.horizon + Math.pow(f.fy, 1.25) * wh, s = f.s * (0.35 + (y0 - L.horizon) / wh) * (L.m / 600);
+      vents.set([f.fx, y0 / L.h, (46 * s) / L.h, f.ph], i * 4);
+    });
+    return { ember: 1, volc: [V.x / L.w, V.y / L.h, V.w / L.w, 0], vents };
+  }
+
   /* Uniforms that describe the current water to the GPU renderer. */
   function glMeta(L) {
     const P = PAL[cur.id];
@@ -1163,6 +1183,7 @@ const Scenes = (() => {
       haloA: P.light.haloA, haloR: (P.light.r * L.m * P.light.halo) / L.h,
       water: [hex(P.water[0][1]), hex(P.water[1][1]), hex(P.water[P.water.length - 1][1])],
       aurora: cur.id === 'frostveil' ? 1 : 0,
+      ...(cur.id === 'emberfern' ? emberMeta(L) : { ember: 0 }),
       refl: P.refl, glint: P.glint, haze: P.gl.haze, hazeCol: hex(P.sky[P.sky.length - 1][1]), sway: P.gl.sway,
       bloomThr: P.gl.thr, bloom1: P.gl.b1, bloom2: P.gl.b2, rays: P.gl.rays, vignette: P.gl.vig,
     };

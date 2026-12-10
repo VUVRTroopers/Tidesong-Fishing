@@ -1762,7 +1762,7 @@
     if (gpu) {
       frameNo++;
       const dyn = !Scenes.lite || frameNo % 2 === 0 ? Scenes.renderDyn(L, G.t, dynScale) : null;
-      WaterGL.render({ t: G.t, dyn, ripples: rippleUniforms(), bob: bobUniform(), ...fishUniforms() });
+      WaterGL.render({ t: G.t, calm: UIFX.reduced(), dyn, ripples: rippleUniforms(), bob: bobUniform(), ...fishUniforms() });
       ctx.clearRect(0, 0, W, H);
       Scenes.drawSurface(ctx, L, G.t);
     } else {
@@ -2936,7 +2936,7 @@
       if (!gi.use(key)) gi.setScene(v.bg, v.mask, v.meta(), key);
       const S = P.shadow;
       gi.render({
-        t: T, dyn: v.dyn(T),
+        t: T, calm: UIFX.reduced(), dyn: v.dyn(T),
         ripples: P.ripples.map(r => [r.x / U.w, r.y / U.h, r.k, r.max / U.h]),
         bob: P.bob ? [P.bob.x / U.w, (P.bob.y + P.rb * 0.3) / U.h, 1, (P.rb * 1.5) / U.h] : [0, 0, 0, 0],
         fish: S ? [[S.x / U.w, S.y / U.h, S.len / U.h, S.a]] : [], fishB: S ? [[S.alpha, T * 9, 0.4, 0.5]] : [],
@@ -4264,7 +4264,7 @@
     if (gi) {
       gi.resize(v.pw, v.ph);
       if (!gi.use(v.key)) gi.setScene(v.bg, v.mask, v.meta(), v.key);
-      gi.render({ t: C.t, dyn: v.dyn(C.t) });
+      gi.render({ t: C.t, calm: UIFX.reduced(), dyn: v.dyn(C.t) });
       x.drawImage(gi.canvas, 0, 0, v.pw, v.ph);
     } else {
       x.clearRect(0, 0, v.pw, v.ph);
