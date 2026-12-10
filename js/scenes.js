@@ -93,6 +93,15 @@ const Scenes = (() => {
       gl: { haze: 0.18, sway: 0, thr: 0.86, b1: 0.38, b2: 0.32, rays: 0.3, vig: 0.28 },
       lit: { dir: [0.4, 0.5, 0.76], key: [0.94, 0.9, 0.98], amb: [0.42, 0.4, 0.58], rim: [0.6, 1, 0.92], night: 0.7 },
     },
+    // a primeval dawn inside a drowned volcano: smoky violet overhead, ember and gold down to the crater's rim,
+    // and a jade lake, warm from below
+    emberfern: {
+      sky: [[0, '#1e2342'], [0.36, '#4e3459'], [0.66, '#b04f45'], [0.88, '#f38c48'], [1, '#ffcf86']],
+      water: [[0, '#eaa06c'], [0.15, '#3d8678'], [0.55, '#134c46'], [1, '#051e1d']],
+      light: { x: 0.3, y: 0.16, r: 0.07, rgb: '255,206,150', halo: 9, haloA: 0.55 }, glint: 0.62, refl: 0.52, glintRgb: '255,214,168', dock: 0.3,
+      gl: { haze: 0.3, sway: 0.7, thr: 0.74, b1: 0.52, b2: 0.46, rays: 0.62, vig: 0.28 },
+      lit: { dir: [-0.62, 0.35, 0.7], key: [1, 0.8, 0.6], amb: [0.44, 0.44, 0.46], rim: [1, 0.66, 0.42], night: 0.25 },
+    },
   };
 
   function layout(w, h) {
@@ -214,6 +223,104 @@ const Scenes = (() => {
       mk.beginPath(); mk.ellipse(tx, ty + s * 0.08, s * 0.65, s * 0.32, 0, 0, TAU); mk.fill();
     }
   }
+
+  /* ---------- Emberfern Caldera ---------- */
+  // the smoking cone far across the caldera: its crater (x, y), half its width at the foot
+  function cone(L) {
+    const h = L.h, H = L.horizon;
+    return { x: L.w * (L.portrait ? 0.72 : 0.68), y: H - h * (L.portrait ? 0.19 : 0.25), w: Math.max(L.w * (L.portrait ? 0.46 : 0.3), h * 0.42) };
+  }
+  // the crest of the crater's far wall at u (0 left .. 1 right)
+  let efN = null;
+  function wallY(L, u) {
+    efN = efN || [noise1(87, 7), noise1(88, 23)];
+    return L.horizon - L.h * (0.034 + 0.05 * efN[0](clamp01(u)) + 0.014 * efN[1](clamp01(u))) * (L.portrait ? 0.8 : 1);
+  }
+  // where the waterfall pours over the far wall
+  const fall = L => { const u = L.portrait ? 0.4 : 0.46; return { x: u * L.w, top: wallY(L, u) + 1, bot: L.horizon }; };
+  /* A tree fern: a slim scarred trunk, a crown of long arching fronds, each lined with leaflets; lit on its
+     sunward side. mk: the GPU's sway mask (the fronds stir, the trunk stands). */
+  function treeFern(x, bx, by, s, lean, seed, mk) {
+    const rnd = seeded(seed), tx = bx + lean * s, ty = by - s;
+    x.lineCap = 'round';
+    x.strokeStyle = '#231a16'; x.lineWidth = s * 0.05;
+    x.beginPath(); x.moveTo(bx, by); x.quadraticCurveTo(bx + lean * s * 0.15, by - s * 0.55, tx, ty); x.stroke();
+    x.strokeStyle = 'rgba(255,170,110,0.25)'; x.lineWidth = s * 0.012;
+    x.beginPath(); x.moveTo(bx - s * 0.018, by); x.quadraticCurveTo(bx + lean * s * 0.15 - s * 0.018, by - s * 0.55, tx - s * 0.016, ty); x.stroke();
+    // the old frond scars, ringing the trunk
+    x.strokeStyle = 'rgba(10,6,4,0.5)'; x.lineWidth = Math.max(1, s * 0.008);
+    for (let k = 0.1; k < 0.92; k += 0.07) {
+      const px = bx + (tx - bx) * k + lean * s * 0.15 * (1 - Math.abs(k - 0.5) * 2) * 0.5, py = by + (ty - by) * k;
+      x.beginPath(); x.moveTo(px - s * 0.022, py); x.lineTo(px + s * 0.022, py - s * 0.008); x.stroke();
+    }
+    const n = 11;
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.3 + (rnd() - 0.5) * 0.12, len = s * (0.4 + rnd() * 0.16), ca = Math.cos(a);
+      const P0 = [tx, ty], P1 = [tx + ca * len * 0.55, ty + Math.sin(a) * len * 0.75], P2 = [tx + ca * len, ty + Math.sin(a) * len * 0.2 + len * 0.42 * Math.abs(ca) + len * 0.12];
+      const at = k => [P0[0] * (1 - k) * (1 - k) + 2 * P1[0] * k * (1 - k) + P2[0] * k * k, P0[1] * (1 - k) * (1 - k) + 2 * P1[1] * k * (1 - k) + P2[1] * k * k];
+      const lit = ca < 0 ? 0.3 : 0;
+      x.strokeStyle = '#1c2a1a'; x.lineWidth = Math.max(1, s * 0.01);
+      x.beginPath(); x.moveTo(...P0); x.quadraticCurveTo(...P1, ...P2); x.stroke();
+      for (let k = 0.12; k < 0.98; k += 0.05) {
+        const [px, py] = at(k), [qx, qy] = at(k + 0.02), dx = qx - px, dy = qy - py, dl = Math.hypot(dx, dy) || 1, nx = -dy / dl, ny = dx / dl, ll = s * 0.075 * (1 - k * 0.72);
+        for (const sd of [-1, 1]) {
+          x.strokeStyle = sd < 0 && lit ? `rgba(${70 + 60 * lit},${86 + 40 * lit},${46},0.95)` : '#1f3220';
+          x.lineWidth = Math.max(1, s * 0.012 * (1 - k * 0.5));
+          x.beginPath(); x.moveTo(px, py); x.lineTo(px + (nx * sd + dx / dl * 0.5) * ll, py + (ny * sd + dy / dl * 0.5) * ll); x.stroke();
+        }
+      }
+      if (mk) { mk.strokeStyle = 'rgba(255,255,255,0.9)'; mk.lineWidth = s * 0.08; mk.beginPath(); mk.moveTo(...at(0.25)); mk.quadraticCurveTo(...P1, ...P2); mk.stroke(); }
+    }
+    // a few young fronds still curled tight
+    for (let i = 0; i < 2; i++) {
+      const fx = tx + (i ? 1 : -1) * s * 0.03, fy = ty - s * 0.05;
+      x.strokeStyle = '#3a4a26'; x.lineWidth = Math.max(1, s * 0.012);
+      x.beginPath(); x.moveTo(tx, ty); x.quadraticCurveTo(fx, fy - s * 0.05, fx + (i ? 1 : -1) * s * 0.02, fy - s * 0.08); x.stroke();
+      x.beginPath(); x.arc(fx + (i ? 1 : -1) * s * 0.03, fy - s * 0.08, s * 0.014, 0, TAU); x.stroke();
+    }
+  }
+  // giant horsetails: jointed green stems with whorls at each node
+  function horsetails(x, cx, by, s, n, seed, mk) {
+    const rnd = seeded(seed);
+    for (let i = 0; i < n; i++) {
+      const bx = cx + (rnd() - 0.5) * s * 0.6, hgt = s * (0.45 + rnd() * 0.55), lean = (rnd() - 0.5) * 0.12;
+      x.strokeStyle = '#26361e'; x.lineWidth = Math.max(1.2, s * 0.022); x.lineCap = 'round';
+      x.beginPath(); x.moveTo(bx, by); x.lineTo(bx + lean * hgt, by - hgt); x.stroke();
+      for (let k = 0.12; k < 0.95; k += 0.11) {
+        const px = bx + lean * hgt * k, py = by - hgt * k, w = s * 0.07 * (1 - k * 0.6);
+        x.strokeStyle = 'rgba(30,44,24,0.9)'; x.lineWidth = Math.max(0.8, s * 0.006);
+        x.beginPath(); x.moveTo(px - w, py + w * 0.5); x.lineTo(px, py); x.lineTo(px + w, py + w * 0.5); x.stroke();
+      }
+      x.fillStyle = '#4a4a26'; x.beginPath(); x.ellipse(bx + lean * hgt, by - hgt - s * 0.02, s * 0.012, s * 0.03, lean, 0, TAU); x.fill();
+      if (mk) { mk.strokeStyle = 'rgba(255,255,255,0.5)'; mk.lineWidth = s * 0.03; mk.beginPath(); mk.moveTo(bx + lean * hgt * 0.5, by - hgt * 0.5); mk.lineTo(bx + lean * hgt, by - hgt); mk.stroke(); }
+    }
+  }
+  // a cluster of basalt columns standing in the water: hexagonal, their tops catching the dawn
+  function basalt(x, cx, base, w, hgt, seed) {
+    // columns of basalt packed side by side, each a six-sided prism: a lit face toward the sun on the left,
+    // a face toward us and one in shadow; their flat tops step up and down in a mound, cracked across
+    const rnd = seeded(seed), n = 11, cw = w / n, cols = [];
+    for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * 2 - 1; cols.push({ x: cx - w / 2 + (i + 0.5) * cw, h: hgt * (0.28 + 0.72 * Math.pow(1 - Math.abs(u) * 0.85, 1.6) * (0.72 + rnd() * 0.32)) }); }
+    for (const c of cols) {
+      const top = base - c.h, l = c.x - cw / 2, cap = cw * 0.3;
+      x.fillStyle = '#6a4650'; x.fillRect(l, top, cw * 0.3, c.h + 2);
+      x.fillStyle = '#3c2a36'; x.fillRect(l + cw * 0.3, top, cw * 0.44, c.h + 2);
+      x.fillStyle = '#1e1620'; x.fillRect(l + cw * 0.74, top, cw * 0.26 + 0.5, c.h + 2);
+      // the joints across it, each a little out of true
+      x.strokeStyle = 'rgba(10,6,10,0.55)'; x.lineWidth = 1;
+      for (let y = top + cap + c.h * (0.12 + rnd() * 0.1); y < base - 4; y += c.h * (0.16 + rnd() * 0.18)) { x.beginPath(); x.moveTo(l, y); x.lineTo(l + cw * 0.3, y + (rnd() - 0.5) * 2); x.lineTo(l + cw, y + (rnd() - 0.5) * 3); x.stroke(); }
+      x.beginPath(); x.moveTo(l, top); x.lineTo(l, base); x.stroke();
+      // the flat hexagonal top, seen from just above, lit gold at its front edge
+      x.beginPath(); x.moveTo(l, top); x.lineTo(l + cw * 0.22, top - cap * 0.5); x.lineTo(l + cw * 0.8, top - cap * 0.5); x.lineTo(l + cw, top); x.lineTo(l + cw * 0.74, top + cap * 0.35); x.lineTo(l + cw * 0.3, top + cap * 0.35); x.closePath();
+      x.fillStyle = '#8c5e5a'; x.fill();
+      x.strokeStyle = 'rgba(255,196,146,0.6)'; x.beginPath(); x.moveTo(l, top); x.lineTo(l + cw * 0.3, top + cap * 0.35); x.lineTo(l + cw * 0.74, top + cap * 0.35); x.stroke();
+    }
+    // moss and little ferns in the joints, and the dark line where the water wets them
+    x.fillStyle = 'rgba(70,100,56,0.6)';
+    for (let i = 0; i < 16; i++) { const c = cols[Math.floor(rnd() * n)]; x.beginPath(); x.ellipse(c.x + (rnd() - 0.5) * cw * 0.8, base - rnd() * c.h * 0.85, cw * 0.2, cw * 0.07, 0, 0, TAU); x.fill(); }
+    x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(cx - w / 2, base - h0(hgt), w, h0(hgt));
+  }
+  const h0 = hgt => Math.max(3, hgt * 0.04);
 
   function spire(x, cx, base, width, height, seed) {
     const rnd = seeded(seed);
@@ -479,6 +586,111 @@ const Scenes = (() => {
       x.strokeStyle = 'rgba(200,196,255,0.5)'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(outer[6][0], outer[6][1]); for (const q of outer.slice(7)) x.lineTo(q[0], q[1]); x.stroke();
       colonnade(x, W * (L.portrait ? 0.5 : 0.44), H + 1, Math.max(4, L.m * 0.011), h * 0.075, [1, 0.62, 1, 0.38, 0.8, 0.2], 7);
     },
+    emberfern(x, L, P, mk) {
+      const W = L.w, h = L.h, H = L.horizon, rnd = seeded(71);
+      stars(x, L, 46, 71, H * 0.3, 0.45);
+      const c = celestial(x, L, P, { halo: 9, haloA: 0.55, disc: '#fff0d4' });
+      // long bars of smoky cloud across the dawn, lit gold along their undersides
+      for (let i = 0; i < 6; i++) {
+        const y = H * (0.16 + i * 0.1 + rnd() * 0.04), cx = rnd() * W, w = W * (0.3 + rnd() * 0.4), hh = h * (0.007 + rnd() * 0.009);
+        x.fillStyle = lg(x, 0, y - hh * 1.6, 0, y + hh * 1.6, [[0, 'rgba(90,60,96,0)'], [0.5, `rgba(104,62,90,${(0.28 + rnd() * 0.2).toFixed(2)})`], [1, `rgba(255,172,112,${(0.32 + rnd() * 0.2).toFixed(2)})`]]);
+        x.beginPath(); x.ellipse(cx, y, w / 2, hh * 1.6, 0, 0, TAU); x.fill();
+      }
+      // the far volcano: a great dark cone, steep at the top and spreading at the foot, its sunward flank
+      // catching the dawn; gullies and ridges running down it, a broken crater lip, old flows of black rock,
+      // and a fresh ribbon of lava down the shadowed side
+      const V = cone(L), vh = H - V.y, nA = noise1(91, 16), nB = noise1(92, 44);
+      const flank = k => 1 - Math.pow(1 - clamp01(k), 1.9);
+      const prof = u => {
+        const a = Math.abs(u), q = (u + 1) / 2;
+        // the crater: the far lip seen above the near one, broken lower on the right
+        if (a < 0.085) return V.y + vh * (u < 0 ? 0.004 : 0.016) + vh * 0.012 * Math.sin((a / 0.085) * Math.PI);
+        const k = (a - 0.085) / 0.915;
+        return V.y + vh * (u < 0 ? 0 : 0.012) * (1 - k) + vh * flank(k) - (nA(q) - 0.5) * vh * 0.06 * (1 - k * 0.6) - (nB(q) - 0.5) * vh * 0.018;
+      };
+      const conePath = () => { x.beginPath(); x.moveTo(V.x - V.w, H + 1); for (let i = 0; i <= 240; i++) { const u = -1 + i / 120; x.lineTo(V.x + u * V.w, Math.min(H + 1, prof(u))); } x.lineTo(V.x + V.w, H + 1); x.closePath(); };
+      conePath(); x.fillStyle = lg(x, V.x - V.w, 0, V.x + V.w, 0, [[0, '#7e4a4c'], [0.36, '#5e3442'], [0.5, '#3e2434'], [0.62, '#2e1c2a'], [1, '#24161f']]); x.fill();
+      x.save(); conePath(); x.clip();
+      // the gullies and ridges: lines down the fall of the slope, dark in the gully, lit on the ridge's sunward edge
+      for (let i = 0; i < 34; i++) {
+        const u0 = (rnd() - 0.5) * 0.2, spread = (u0 < 0 ? -1 : 1) * (0.25 + rnd() * 0.85), s0 = rnd() * 0.25, s1 = 0.55 + rnd() * 0.45, wob = noise1(100 + i, 6);
+        const pts = [];
+        for (let j = 0; j <= 18; j++) {
+          const sg = s0 + (s1 - s0) * (j / 18), u = u0 + spread * sg + (wob(sg) - 0.5) * 0.07 * sg;
+          pts.push([V.x + u * V.w, V.y + vh * (0.02 + 0.98 * flank(sg))]);
+        }
+        const lit = (pts[pts.length - 1][0] < V.x) ? 1 : 0.35, wd = 0.8 + rnd() * 1.6;
+        x.lineWidth = wd; x.strokeStyle = `rgba(26,12,22,${(0.3 + rnd() * 0.25).toFixed(2)})`;
+        x.beginPath(); pts.forEach(([px, py], j) => (j ? x.lineTo(px, py) : x.moveTo(px, py))); x.stroke();
+        x.lineWidth = wd * 0.7; x.strokeStyle = `rgba(255,170,130,${(0.12 + 0.18 * lit * rnd()).toFixed(2)})`;
+        x.beginPath(); pts.forEach(([px, py], j) => (j ? x.lineTo(px - wd * 1.2, py) : x.moveTo(px - wd * 1.2, py))); x.stroke();
+      }
+      // old flows of black rock tonguing down the lower slopes
+      for (let i = 0; i < 5; i++) {
+        const u = (rnd() - 0.5) * 1.3, top = 0.35 + rnd() * 0.25, len = 0.3 + rnd() * 0.3, wd = V.w * (0.03 + rnd() * 0.03);
+        const cx = V.x + u * V.w, y0 = V.y + vh * flank(top), y1 = Math.min(H, V.y + vh * flank(top + len));
+        x.fillStyle = 'rgba(20,12,18,0.35)';
+        x.beginPath(); x.moveTo(cx, y0); x.quadraticCurveTo(cx + wd * 1.4 * Math.sign(u || 1), (y0 + y1) / 2, cx + wd * 0.6 + u * V.w * 0.2, y1); x.lineTo(cx - wd * 0.8 + u * V.w * 0.2, y1); x.quadraticCurveTo(cx - wd * 0.6, (y0 + y1) / 2, cx, y0); x.fill();
+      }
+      // the lava: a fresh, winding ribbon down the shadowed flank, branching near its foot, glowing
+      const lava = [], nl = noise1(97, 9);
+      for (let j = 0; j <= 30; j++) { const sg = j / 30; lava.push([V.x + V.w * (0.05 + 0.2 * sg + (nl(sg) - 0.5) * 0.09 * sg), V.y + vh * (0.025 + 0.9 * flank(sg * 0.95))]); }
+      const fork = lava.slice(19).map(([px, py], j) => [px + j * V.w * 0.006, py + j * 0.4]);
+      for (const [wd, col] of [[L.m * 0.012, 'rgba(255,90,40,0.16)'], [L.m * 0.0045, 'rgba(255,110,40,0.8)'], [L.m * 0.0016, 'rgba(255,214,140,0.85)']]) {
+        x.lineWidth = Math.max(0.8, wd); x.strokeStyle = col; x.lineJoin = 'round'; x.lineCap = 'round';
+        for (const line of [lava, fork]) { x.beginPath(); line.forEach(([px, py], j) => (j ? x.lineTo(px, py) : x.moveTo(px, py))); x.stroke(); }
+      }
+      // the sunward flank in the dawn light, and haze gathering at the foot
+      x.fillStyle = lg(x, V.x - V.w, 0, V.x + V.w * 0.2, 0, [[0, 'rgba(255,150,110,0.2)'], [1, 'rgba(255,150,110,0)']]); x.fillRect(V.x - V.w, V.y - 4, V.w * 1.2, vh + 6);
+      x.fillStyle = lg(x, 0, V.y + vh * 0.45, 0, H, [[0, 'rgba(255,186,140,0)'], [1, 'rgba(255,186,140,0.3)']]); x.fillRect(V.x - V.w, V.y, V.w * 2, vh + 2);
+      x.restore();
+      // the crater's lip catching the glow from inside
+      x.strokeStyle = 'rgba(255,170,100,0.75)'; x.lineWidth = Math.max(1, L.m * 0.0025);
+      x.beginPath(); for (let i = 0; i <= 20; i++) { const u = -0.1 + i * 0.01; const py = prof(u); i ? x.lineTo(V.x + u * V.w, py) : x.moveTo(V.x + u * V.w, py); } x.stroke();
+      x.fillStyle = rg(x, V.x, V.y, 0, V.w * 0.16, [[0, 'rgba(255,150,70,0.7)'], [0.4, 'rgba(255,110,60,0.25)'], [1, 'rgba(255,110,60,0)']]);
+      x.fillRect(V.x - V.w * 0.16, V.y - V.w * 0.16, V.w * 0.32, V.w * 0.32);
+      // the caldera's far wall: dark basalt in layers, its crest lit by the dawn
+      const wall = [];
+      for (let px = -4; px <= W + 4; px += 4) wall.push([px, wallY(L, px / W)]);
+      const wallPath = () => { x.beginPath(); x.moveTo(-4, H + 1); for (const q of wall) x.lineTo(q[0], q[1]); x.lineTo(W + 4, H + 1); x.closePath(); };
+      wallPath(); x.fillStyle = lg(x, 0, H - h * 0.1, 0, H, [[0, '#46304a'], [0.5, '#2c2032'], [1, '#1a141e']]); x.fill();
+      x.save(); wallPath(); x.clip();
+      for (let i = 1; i < 6; i++) { const yy = H - h * 0.012 * i; x.strokeStyle = 'rgba(150,100,110,0.16)'; x.lineWidth = 1; x.beginPath(); for (let px = 0; px <= W; px += 12) x.lineTo(px, yy + Math.sin(px * 0.013 + i * 2) * h * 0.003); x.stroke(); }
+      x.fillStyle = lg(x, 0, H - h * 0.03, 0, H, [[0, 'rgba(255,190,150,0)'], [1, 'rgba(255,190,150,0.28)']]); x.fillRect(0, H - h * 0.03, W, h * 0.03);
+      x.restore();
+      x.strokeStyle = lg(x, 0, 0, W, 0, [[0, 'rgba(255,186,128,0.7)'], [clamp01(c.cx / W), 'rgba(255,220,166,0.95)'], [1, 'rgba(255,160,110,0.28)']]); x.lineWidth = 1.6;
+      x.beginPath(); wall.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.stroke();
+      // cloud pouring over the low places in the rim, from the sea of cloud beyond
+      for (const u of [0.1, 0.92]) {
+        const cx = u * W, cy = wallY(L, u), cw = W * 0.06, ch = H - cy;
+        for (let k = 0; k < 5; k++) { x.fillStyle = `rgba(255,${210 + k * 6},${190 + k * 8},${(0.22 - k * 0.03).toFixed(2)})`; x.beginPath(); x.ellipse(cx + (rnd() - 0.5) * cw, cy - ch * 0.08 + k * 2, cw * (0.6 + rnd() * 0.6), ch * 0.16, 0, 0, TAU); x.fill(); }
+        x.fillStyle = lg(x, 0, cy, 0, H, [[0, 'rgba(255,226,210,0.42)'], [1, 'rgba(255,226,210,0.04)']]);
+        x.beginPath(); x.moveTo(cx - cw * 0.7, cy); x.quadraticCurveTo(cx - cw * 0.5, (cy + H) / 2, cx - cw, H); x.lineTo(cx + cw * 0.9, H); x.quadraticCurveTo(cx + cw * 0.4, (cy + H) / 2, cx + cw * 0.6, cy); x.closePath(); x.fill();
+      }
+      // the waterfall, a thread of white down the wall, with spray where it meets the lake
+      const F = fall(L), fw = Math.max(2.5, L.m * 0.007);
+      x.fillStyle = lg(x, F.x - fw, 0, F.x + fw, 0, [[0, 'rgba(230,240,240,0.35)'], [0.5, 'rgba(255,255,250,0.85)'], [1, 'rgba(220,230,235,0.35)']]);
+      x.beginPath(); x.moveTo(F.x - fw * 0.6, F.top); x.lineTo(F.x + fw * 0.6, F.top); x.lineTo(F.x + fw, F.bot); x.lineTo(F.x - fw, F.bot); x.closePath(); x.fill();
+      x.fillStyle = rg(x, F.x, F.bot, 0, fw * 6, [[0, 'rgba(255,255,250,0.55)'], [1, 'rgba(255,255,250,0)']]); x.fillRect(F.x - fw * 6, F.bot - fw * 6, fw * 12, fw * 6);
+      // the near shore on the left: a jungle of tree ferns and horsetails
+      const sw = L.portrait ? W * 0.42 : W * 0.3, st = H - h * 0.035;
+      x.beginPath(); x.moveTo(-4, H + 1); x.lineTo(-4, st - h * 0.01);
+      for (let k = 0; k <= 12; k++) { const u = k / 12; x.lineTo(u * sw, st + (u * u) * (H - st) - Math.sin(u * 9 + 1) * h * 0.006); }
+      x.lineTo(sw * 1.05, H + 1); x.closePath();
+      x.fillStyle = lg(x, 0, st, 0, H, [[0, '#1e2a1e'], [1, '#121a12']]); x.fill();
+      for (let k = 0; k < 18; k++) { const u = rnd() * 0.95; x.fillStyle = `rgba(${30 + rnd() * 20},${46 + rnd() * 24},${28},0.9)`; x.beginPath(); x.ellipse(u * sw, st + u * u * (H - st) - h * 0.006, sw * (0.04 + rnd() * 0.04), h * (0.012 + rnd() * 0.01), 0, 0, TAU); x.fill(); }
+      const fs = h * (L.portrait ? 0.22 : 0.27);
+      treeFern(x, sw * 0.12, st + h * 0.004, fs * 1.08, 0.06, 5, mk);
+      treeFern(x, sw * 0.42, st + h * 0.01, fs * 0.78, -0.08, 9, mk);
+      treeFern(x, sw * 0.7, st + h * 0.02, fs * 0.58, 0.1, 13, mk);
+      horsetails(x, sw * 0.86, H - h * 0.004, fs * 0.42, 7, 17, mk);
+      horsetails(x, sw * 0.26, st + h * 0.014, fs * 0.34, 5, 19, mk);
+      // basalt columns standing in the lake on the right
+      basalt(x, W * (L.portrait ? 0.86 : 0.88), H + 2, Math.max(40, W * (L.portrait ? 0.2 : 0.11)), h * (L.portrait ? 0.1 : 0.14), 23);
+      // steam lying low on the far water
+      x.fillStyle = lg(x, 0, H - h * 0.02, 0, H + h * 0.01, [[0, 'rgba(255,220,200,0)'], [0.6, 'rgba(255,220,200,0.2)'], [1, 'rgba(255,220,200,0)']]);
+      x.fillRect(0, H - h * 0.02, W, h * 0.03);
+    },
   };
 
   let GLB = false;
@@ -542,6 +754,15 @@ const Scenes = (() => {
       for (let i = 0; i < n(14); i++) P.list.push({ k: 'seaglow', x: rnd() * L.w, y: L.horizon + rnd() * (L.h - L.horizon) * 0.7, ph: rnd() * TAU, r: 1 + rnd() * 1.6 });
       const hues = ['120,220,190', '110,190,240', '230,200,120', '150,230,160'];
       for (let i = 0; i < 5; i++) P.fixed.push({ k: 'glassfloat', fx: 0.12 + rnd() * 0.8, fy: 0.05 + rnd() * 0.55, s: 0.7 + rnd() * 0.5, ph: rnd() * TAU, hue: hues[i % hues.length] });
+      P.fixed.sort((a, b) => a.fy - b.fy);
+    } else if (id === 'emberfern') {
+      // embers rising off the warm lake, pterosaurs wheeling high, giant dragonflies over the shallows;
+      // hot springs steaming on the water, and fern fronds adrift
+      for (let i = 0; i < n(26); i++) P.list.push({ k: 'ember', x: rnd() * L.w, y: L.horizon + rnd() * (L.h - L.horizon), vy: 12 + rnd() * 20, r: 0.8 + rnd() * 1.3, ph: rnd() * TAU, life: rnd() });
+      for (let i = 0; i < 3; i++) P.list.push({ k: 'ptero', x: rnd() * L.w, y: L.horizon * (0.2 + rnd() * 0.36), vx: (rnd() < 0.5 ? -1 : 1) * (14 + rnd() * 10), ph: rnd() * TAU, s: 0.6 + rnd() * 0.6 });
+      for (let i = 0; i < 2; i++) { const y = L.horizon + (L.h - L.horizon) * (0.1 + rnd() * 0.4), x = rnd() * L.w; P.list.push({ k: 'meganeura', x, y, tx: x, ty: y, vx: 0, vy: 0, ph: rnd() * TAU, s: 0.8 + rnd() * 0.4, wait: rnd() * 3 }); }
+      for (let i = 0; i < 3; i++) P.fixed.push({ k: 'vent', fx: 0.2 + i * 0.27 + rnd() * 0.12, fy: 0.06 + rnd() * 0.42, s: 0.7 + rnd() * 0.5, ph: rnd() * TAU });
+      for (let i = 0; i < 4; i++) P.fixed.push({ k: 'frond', fx: 0.08 + rnd() * 0.86, fy: 0.08 + rnd() * 0.6, s: 0.7 + rnd() * 0.5, ph: rnd() * TAU, rot: (rnd() - 0.5) * 1.4 });
       P.fixed.sort((a, b) => a.fy - b.fy);
     }
     return P;
@@ -607,6 +828,22 @@ const Scenes = (() => {
           p.x += Math.sin(t * 0.4 + p.ph) * 6 * dt + 3 * dt; p.y += Math.cos(t * 0.5 + p.ph) * 3 * dt;
           if (p.x > L.w + 10) p.x = -10;
           break;
+        case 'ember':
+          p.y -= p.vy * dt; p.x += (Math.sin(t * 1.3 + p.ph) * 10 + 5) * dt; p.life += dt * 0.11;
+          if (p.life > 1 || p.y < L.horizon * 0.4) { p.life = 0; p.y = L.horizon + (L.h - L.horizon) * (0.3 + Math.random() * 0.7); p.x = Math.random() * L.w; }
+          break;
+        case 'ptero':
+          p.x += p.vx * dt; p.y += Math.sin(t * 0.35 + p.ph) * 5 * dt;
+          if (p.x > L.w + 90) p.x = -90; if (p.x < -90) p.x = L.w + 90;
+          break;
+        case 'meganeura': {
+          p.wait -= dt;
+          if (p.wait <= 0) { p.tx = L.w * (0.05 + Math.random() * 0.9); p.ty = L.horizon + (L.h - L.horizon) * (0.06 + Math.random() * 0.45); p.wait = 1.4 + Math.random() * 3.6; }
+          const h = Math.min(dt, 0.05);
+          p.vx += ((p.tx - p.x) * 2.4 - p.vx * 1.8) * h; p.vy += ((p.ty - p.y) * 2.4 - p.vy * 1.8) * h;
+          p.x += p.vx * h; p.y += p.vy * h;
+          break;
+        }
       }
     }
     for (const f of P.fixed) if (f.k === 'floe') { f.fx += f.vx * dt; if (f.fx < -0.15) f.fx = 1.15; if (f.fx > 1.15) f.fx = -0.15; }
@@ -830,6 +1067,47 @@ const Scenes = (() => {
       const flash = Math.pow(Math.max(0, face), 18);
       glow(ctx, '255,236,190', lp.x, ly, lp.s * (0.35 + 1.6 * flash), 0.55 + 0.45 * flash);
       glow(ctx, '255,250,235', lp.x, ly, lp.s * 0.12, 0.9);
+    } else if (id === 'emberfern') {
+      // the volcano's plume: billows of ash rising from the crater and leaning away on the wind, lit from
+      // beneath by the fire inside it, which breathes brighter and dimmer
+      const V = cone(L), breath = 0.65 + 0.2 * Math.sin(t * 0.7) + 0.15 * Math.sin(t * 1.9), N = lite ? 10 : 18, R = V.w * 0.055;
+      glow(ctx, '255,130,60', V.x, V.y, V.w * 0.26, 0.35 * breath);
+      const puffs = [];
+      for (let i = 0; i < N; i++) puffs.push({ i, u: (t * 0.02 + i / N) % 1 });
+      puffs.sort((a, b) => b.u - a.u);
+      for (const { i, u } of puffs) {
+        const px = V.x + u * u * L.w * 0.26 + Math.sin(i * 2.1 + t * 0.3) * R * u * 1.4, py = V.y - R * 0.6 - u * (V.y - L.horizon * 0.02) * 0.95, r = R * (0.8 + u * 3.3);
+        const a = Math.min(1, u * 10) * Math.pow(1 - u, 0.9);
+        glow(ctx, '40,30,36', px, py, r * 1.5, 0.82 * a);
+        glow(ctx, '236,146,112', px - r * 0.38, py - r * 0.3, r * 0.85, 0.2 * a);
+        if (u < 0.35) glow(ctx, '255,130,60', px, py + r * 0.45, r * 1.1, 0.42 * breath * (1 - u / 0.35));
+      }
+      glow(ctx, '255,200,120', V.x, V.y + 2, V.w * 0.05, 0.7 * breath);
+      // the waterfall: light running down it
+      const F = fall(L), fw = Math.max(2.5, L.m * 0.007);
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      for (let k = 0; k < 4; k++) { const v = (t * 0.5 + k / 4) % 1, y = F.top + v * (F.bot - F.top); ctx.fillRect(F.x - fw * 0.4 - v * fw * 0.3, y, fw * 0.8 + v * fw * 0.6, Math.max(2, (F.bot - F.top) * 0.08)); }
+      glow(ctx, '255,255,250', F.x, F.bot, fw * (5 + Math.sin(t * 3) * 0.6), 0.32);
+      // pterosaurs riding the warm air: long wings held still, a slow beat now and then, a crested head
+      ctx.fillStyle = 'rgba(36,22,38,0.9)';
+      for (const p of P.list) {
+        if (p.k !== 'ptero') continue;
+        const s = p.s * (L.m / 700) * 30, dir = Math.sign(p.vx), cyc = (t * 0.2 + p.ph) % 1, flex = cyc < 0.2 ? 0.3 + Math.sin(cyc / 0.2 * TAU * 2) * 0.9 : 0.3 + Math.sin(t * 0.8 + p.ph) * 0.06;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.scale(dir, 1);
+        for (const sd of [-1, 1]) {
+          const wy = -flex * s * 0.22, tx = sd * s * 0.8, ty = -flex * s * 0.06 + s * 0.06;
+          ctx.beginPath(); ctx.moveTo(sd * s * 0.04, -s * 0.03);
+          ctx.quadraticCurveTo(sd * s * 0.18, wy - s * 0.05, sd * s * 0.32, wy - s * 0.02);
+          ctx.quadraticCurveTo(sd * s * 0.6, wy, tx, ty);
+          ctx.quadraticCurveTo(sd * s * 0.45, wy + s * 0.1, sd * s * 0.2, s * 0.04);
+          ctx.quadraticCurveTo(sd * s * 0.1, s * 0.06, 0, s * 0.04); ctx.closePath(); ctx.fill();
+        }
+        // the body, the long beak forward and the crest swept back
+        ctx.beginPath(); ctx.ellipse(0, 0, s * 0.05, s * 0.07, 0, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(s * 0.02, -s * 0.065); ctx.lineTo(s * 0.32, -s * 0.035); ctx.lineTo(s * 0.03, -s * 0.02); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(s * 0.03, -s * 0.075); ctx.lineTo(-s * 0.16, -s * 0.14); ctx.lineTo(0, -s * 0.04); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
     } else if (id === 'dragonmere') {
       for (const p of P.list) {
         if (p.k !== 'lantern') continue;
@@ -1451,6 +1729,7 @@ const Scenes = (() => {
     for (const f of P.fixed) {
       const y = L.horizon + Math.pow(f.fy, 1.25) * wh, persp = 0.35 + (y - L.horizon) / wh, x = f.fx * L.w, s = f.s * persp * (L.m / 600), d = knockDip(f, t);
       if (f.k === 'pad') out.push({ f, kind: 'leaf', x, y: y + d * 2.5 * s, rx: 22 * s, ry: 22 * s * 0.38, top: y + d * 2.5 * s, s });
+      else if (f.k === 'frond') out.push({ f, kind: 'leaf', x, y: y + d * 2.5 * s, rx: 30 * s, ry: 30 * s * 0.3, top: y + d * 2.5 * s, s });
       else if (f.k === 'floe') out.push({ f, kind: 'ice', x: x + s, y: y + 2 * s, rx: 45 * s, ry: 8 * s, top: y - 5 * s + d * 2 * s, s });
       else if (f.k === 'float') {
         const g = lnGeo(f, L, t);
@@ -1570,6 +1849,17 @@ const Scenes = (() => {
         }
       }
     }
+    if (id === 'emberfern') {
+      // the volcano's fire mirrored on the lake, a broken column of orange under it
+      const V = cone(L), breath = 0.65 + 0.2 * Math.sin(t * 0.7) + 0.15 * Math.sin(t * 1.9);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 14; i++) {
+        const k = i / 14, y = L.horizon + 2 + Math.pow(k, 1.5) * wh * 0.5, len = (4 + k * 34) * (L.m / 700) * (0.6 + 0.4 * Math.sin(t * 1.9 + i * 1.7));
+        ctx.fillStyle = `rgba(255,${120 + i * 4},70,${(0.3 * (1 - k) * breath).toFixed(3)})`;
+        ctx.fillRect(V.x - len / 2 + Math.sin(i * 7.3 + t * 1.1) * (3 + k * 14), y, len, 1 + k * 2);
+      }
+      ctx.restore();
+    }
     for (const f of P.fixed) {
       const y0 = L.horizon + Math.pow(f.fy, 1.25) * wh;
       const persp = 0.35 + (y0 - L.horizon) / wh;
@@ -1620,6 +1910,37 @@ const Scenes = (() => {
         ctx.beginPath(); ctx.moveTo(-44 * s, 2 * s); ctx.lineTo(-30 * s, -7 * s); ctx.lineTo(10 * s, -9 * s); ctx.lineTo(40 * s, -4 * s); ctx.lineTo(46 * s, 3 * s); ctx.lineTo(-20 * s, 6 * s); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#9fc3df'; ctx.beginPath(); ctx.moveTo(-44 * s, 2 * s); ctx.lineTo(46 * s, 3 * s); ctx.lineTo(30 * s, 8 * s); ctx.lineTo(-30 * s, 7 * s); ctx.closePath(); ctx.fill();
         ctx.restore();
+      } else if (f.k === 'vent') {
+        // a hot spring: a warm glow under the water, bubbles breaking in rings, steam curling up off it
+        glow(ctx, '255,170,90', x, y0, 26 * s, 0.18 + 0.06 * Math.sin(t * 2 + f.ph));
+        ctx.lineWidth = Math.max(0.8, s * 1.1);
+        for (let k = 0; k < 3; k++) {
+          const u = (t * 0.55 + k / 3 + f.ph) % 1, rx = (3 + u * 20) * s;
+          ctx.strokeStyle = `rgba(255,236,210,${(0.42 * (1 - u)).toFixed(3)})`;
+          ctx.beginPath(); ctx.ellipse(x + Math.sin(k * 2.3 + f.ph) * 4 * s, y0, rx, rx * 0.22, 0, 0, TAU); ctx.stroke();
+        }
+        for (let k = 0; k < 4; k++) {
+          const u = (t * 0.6 + k * 0.29 + f.ph * 0.7) % 1;
+          if (u < 0.2) { ctx.fillStyle = `rgba(255,250,240,${(0.7 * (1 - u / 0.2)).toFixed(3)})`; ctx.beginPath(); ctx.arc(x + Math.sin(k * 4.1 + f.ph) * 6 * s, y0 - u * 6 * s, (1 + u * 6) * s * 0.6, 0, TAU); ctx.fill(); }
+        }
+        for (let k = 0; k < (lite ? 3 : 5); k++) {
+          const u = (t * 0.12 + k / 5 + f.ph) % 1, py = y0 - u * 90 * s, px = x + Math.sin(u * 5 + t * 0.6 + k) * 10 * s * u + u * 14 * s;
+          glow(ctx, '255,238,226', px, py, (8 + u * 30) * s, 0.2 * Math.sin(u * Math.PI));
+        }
+      } else if (f.k === 'frond') {
+        // a fern frond adrift, rocking on the water, a glint of wet along its stem
+        ctx.save(); ctx.translate(x, y + Math.sin(t * 0.8 + f.ph) * 1.2); ctx.rotate(kn * 0.05); ctx.scale(1, 0.34); ctx.rotate(f.rot + Math.sin(t * 0.2 + f.ph) * 0.08);
+        const len = 30 * s;
+        ctx.fillStyle = 'rgba(10,30,26,0.35)'; ctx.beginPath(); ctx.ellipse(2, 4, len * 1.05, len * 0.32, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#5a7a34'; ctx.lineWidth = Math.max(1, s * 1.6); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-len, 0); ctx.quadraticCurveTo(0, -len * 0.12, len, 0); ctx.stroke();
+        for (let k = 0.06; k < 0.96; k += 0.07) {
+          const px = -len + k * 2 * len, py = -len * 0.12 * 4 * k * (1 - k), ll = len * 0.3 * (1 - Math.abs(k - 0.4) * 1.1);
+          ctx.strokeStyle = k % 0.14 < 0.07 ? '#6c9040' : '#4e7230'; ctx.lineWidth = Math.max(1, s * 2.4);
+          ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + ll * 0.4, py - ll); ctx.moveTo(px, py); ctx.lineTo(px + ll * 0.4, py + ll); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(255,230,180,0.35)'; ctx.lineWidth = Math.max(0.6, s * 0.6); ctx.beginPath(); ctx.moveTo(-len * 0.6, -len * 0.06); ctx.quadraticCurveTo(0, -len * 0.14, len * 0.5, -len * 0.04); ctx.stroke();
+        ctx.restore();
       } else if (f.k === 'glassfloat') {
         drawGlassFloat(ctx, f, L, t);
       } else if (f.k === 'float') {
@@ -1634,6 +1955,30 @@ const Scenes = (() => {
     // the dock you stand on, dressed for each water (js/docks.js)
     Docks.draw(ctx, L, t, id, Pal);
 
+    if (id === 'emberfern') {
+      // great fern fronds leaning in from the right, stirring in the warm air, and a young one still curled
+      const m = L.m, bx = L.w + m * 0.02, by = L.h + m * 0.02;
+      for (const [len, a0, ph] of [[0.46, -2.05, 0], [0.38, -2.4, 1.3], [0.3, -1.75, 2.1]]) {
+        const sw = Math.sin(t * 0.7 + ph) * 0.04 + Math.sin(t * 1.7 + ph * 2) * 0.012, a = a0 + sw, Lh = m * len;
+        const P1 = [bx + Math.cos(a) * Lh * 0.6, by + Math.sin(a) * Lh * 0.75], P2 = [bx + Math.cos(a) * Lh, by + Math.sin(a) * Lh * 0.45 + Lh * 0.12];
+        const at = k => [bx * (1 - k) * (1 - k) + 2 * P1[0] * k * (1 - k) + P2[0] * k * k, by * (1 - k) * (1 - k) + 2 * P1[1] * k * (1 - k) + P2[1] * k * k];
+        ctx.strokeStyle = '#142014'; ctx.lineWidth = m * 0.008; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(...P1, ...P2); ctx.stroke();
+        for (let k = 0.14; k < 0.98; k += 0.035) {
+          const [px, py] = at(k), [qx, qy] = at(k + 0.02), dx = qx - px, dy = qy - py, dl = Math.hypot(dx, dy) || 1, nx = -dy / dl, ny = dx / dl, ll = Lh * 0.13 * (1 - k * 0.7);
+          for (const sd of [-1, 1]) {
+            ctx.strokeStyle = sd < 0 ? '#1e3018' : '#172616'; ctx.lineWidth = Math.max(1.5, m * 0.009 * (1 - k * 0.5));
+            ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + (nx * sd + dx / dl * 0.6) * ll, py + (ny * sd + dy / dl * 0.6) * ll); ctx.stroke();
+          }
+          if (k > 0.3 && k < 0.8) { ctx.strokeStyle = 'rgba(255,170,100,0.18)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - nx * ll * 0.9, py - ny * ll * 0.9); ctx.stroke(); }
+        }
+      }
+      const fx = L.w - m * 0.1, fy = L.h - m * 0.2 + Math.sin(t * 0.9) * m * 0.004;
+      ctx.strokeStyle = '#2a3a1c'; ctx.lineWidth = m * 0.007;
+      ctx.beginPath(); ctx.moveTo(L.w - m * 0.08, L.h + 2); ctx.quadraticCurveTo(fx - m * 0.03, L.h - m * 0.1, fx, fy); ctx.stroke();
+      ctx.beginPath(); ctx.arc(fx + m * 0.012, fy, m * 0.012, Math.PI, Math.PI * 2.6); ctx.stroke();
+      ctx.beginPath(); ctx.arc(fx + m * 0.014, fy + m * 0.002, m * 0.005, 0, TAU); ctx.stroke();
+    }
     if (id === 'lanternfen' || id === 'mistwillow') {
       const col = id === 'lanternfen' ? '#1d1426' : '#3e6a4c';
       const rnd = seeded(id === 'lanternfen' ? 4 : 9);
@@ -1701,6 +2046,34 @@ const Scenes = (() => {
           ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(t * 2 + p.ph);
           ctx.fillStyle = 'rgba(255,170,190,0.8)'; ctx.beginPath(); ctx.ellipse(0, 0, p.r * 1.4, p.r * 0.8, 0, 0, TAU); ctx.fill();
           ctx.restore(); break;
+        case 'ember': {
+          const a = Math.sin(p.life * Math.PI) * (0.6 + 0.4 * Math.sin(t * 9 + p.ph * 5));
+          if (a < 0.05) break;
+          ctx.globalCompositeOperation = 'lighter';
+          glow(ctx, '255,130,50', p.x, p.y, p.r * 7, a * 0.4);
+          glow(ctx, '255,226,160', p.x, p.y, p.r * 1.8, a);
+          ctx.globalCompositeOperation = 'source-over';
+          break;
+        }
+        case 'meganeura': {
+          // a dragonfly as big as a crow: long banded body, four glassy wings in a blur, eyes catching the light
+          const s = p.s * (L.m / 700) * 34, ang = Math.atan2(p.vy, p.vx) * 0.25 + (p.vx < 0 ? Math.PI : 0), dir = p.vx < 0 ? -1 : 1, hover = Math.sin(t * 3 + p.ph) * s * 0.03;
+          ctx.save(); ctx.translate(p.x, p.y + hover); ctx.scale(dir, 1); ctx.rotate(dir < 0 ? ang - Math.PI : ang);
+          const flap = Math.sin(t * 40 + p.ph);
+          for (const [wx, wl, ww] of [[0.12, 0.62, 0.11], [-0.04, 0.56, 0.12]]) for (const sd of [-1, 1]) {
+            ctx.fillStyle = `rgba(220,235,240,${(0.22 + 0.1 * flap * sd).toFixed(3)})`; ctx.strokeStyle = 'rgba(80,60,50,0.35)'; ctx.lineWidth = 0.7;
+            ctx.beginPath(); ctx.ellipse(wx * s, sd * wl * s * 0.5 * (0.75 + 0.25 * flap * sd), ww * s, wl * s * 0.5, 0.15 * sd, 0, TAU); ctx.fill(); ctx.stroke();
+          }
+          ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = s * 0.05; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(s * 0.18, 0); ctx.lineTo(-s * 0.62, 0); ctx.stroke();
+          ctx.strokeStyle = 'rgba(200,150,60,0.8)'; ctx.lineWidth = s * 0.022;
+          for (let k = 0; k < 6; k++) { const x0 = -s * (0.1 + k * 0.09); ctx.beginPath(); ctx.moveTo(x0, -s * 0.02); ctx.lineTo(x0, s * 0.02); ctx.stroke(); }
+          ctx.fillStyle = '#4a3a22'; ctx.beginPath(); ctx.ellipse(s * 0.12, 0, s * 0.08, s * 0.045, 0, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#5ab0a0'; ctx.beginPath(); ctx.arc(s * 0.22, 0, s * 0.045, 0, TAU); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(s * 0.23, -s * 0.015, s * 0.014, 0, TAU); ctx.fill();
+          ctx.restore();
+          break;
+        }
       }
     }
   }
@@ -1727,6 +2100,8 @@ const Scenes = (() => {
 
   return {
     layout, ensure, update, vista, renderDyn, glMeta, lighting, pads, obstacles, knock, disturb, drawSurface,
+    // (Emberfern's volcano and crater wall, for its eruption)
+    cone, wallY,
     set lite(v) { lite = !!v; }, get lite() { return lite; },
     _cloudSprite: (seed, w) => cloudSprite(seed, w),
     _lanterns: () => (cur.parts ? cur.parts.fixed : []).filter(f => f.k === 'float').map(f => ({ id: f.ph, fx: f.fx, fy: f.fy, ...(f.b ? { ro: f.b.ro, pi: f.b.pi, yaw: f.b.yaw, vyaw: f.b.vyaw, h: f.b.h, fl: f.b.fl, gut: f.b.gut, vdx: f.b.vdx, vdy: f.b.vdy, touch: f.b.touch.size } : {}) })),

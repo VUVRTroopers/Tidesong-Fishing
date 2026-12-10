@@ -329,6 +329,18 @@ const FishGL = (() => {
     cherrysalmon: { scale: 0.2, metal: 0.4, irid: 0.18 }, mahimahi: { scale: 0.0, metal: 0.45, irid: 0.32, gloss: 0.7 },
     sockeye: { scale: 0.15, metal: 0.2 }, barreleye: { scale: 0.1, bend: 0.0, gloss: 0.78, shine: 40, detail: 1.2 },
     auroratrout: { scale: 0.2, metal: 0.45, irid: 0.42, gloss: 0.7 },
+    // Emberfern Caldera: armour reads as bone and enamel, sharks as skin, never as chrome
+    knightia: { irid: 0.24, metal: 0.5, scale: 0.3 }, dapedium: { scale: 0.0, gloss: 0.8, shine: 46, metal: 0.2, irid: 0.16, detail: 1.8 },
+    cephalaspis: { scale: 0.0, bend: 0.004, gloss: 0.5, metal: 0.12, detail: 1.8 }, climatius: { scale: 0.2, metal: 0.15 },
+    priscacara: { scale: 0.3 }, pteraspis: { scale: 0.0, bend: 0.004, gloss: 0.62, metal: 0.18, irid: 0.08, detail: 1.7 },
+    bothriolepis: { scale: 0.0, bend: 0.0, gloss: 0.5, metal: 0.1, detail: 1.8 }, stethacanthus: { scale: 0.0, gloss: 0.55, metal: 0.08, irid: 0.05 },
+    hybodus: { scale: 0.0, gloss: 0.5, metal: 0.06, irid: 0.04 }, eusthenopteron: { scale: 0.15, metal: 0.15, irid: 0.1, detail: 1.7 },
+    ammonite: { scale: 0.0, bend: 0.0, gloss: 0.82, shine: 46, metal: 0.25, irid: 0.36, detail: 1.3 },
+    helicoprion: { scale: 0.0, gloss: 0.6, metal: 0.1, irid: 0.1 }, tiktaalik: { scale: 0.1, gloss: 0.58, shine: 26, metal: 0.05, irid: 0.04, detail: 1.6 },
+    anomalocaris: { scale: 0.0, bend: 0.0, gloss: 0.72, shine: 38, metal: 0.08, irid: 0.12, detail: 1.3 }, xiphactinus: { scale: 0.3, metal: 0.6, irid: 0.22 },
+    dunkleosteus: { gloss: 0.62, shine: 30, metal: 0.3, irid: 0.06, detail: 1.9 }, ichthyosaur: { gloss: 0.74, shine: 38, metal: 0.05, irid: 0.06, detail: 1.1 },
+    plesiosaur: { bend: 0.0, gloss: 0.66, shine: 32, metal: 0.04, irid: 0.06, detail: 1.1 },
+    megalodon: { gloss: 0.56, shine: 34, metal: 0.06, irid: 0.06, back: 0.5, detail: 1.3, rim: [1.0, 0.62, 0.36] },
   });
   const mat = id => Object.assign({}, BASE[SPECIES[id].rarity], OVR[id] || {});
 

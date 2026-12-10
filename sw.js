@@ -15,7 +15,7 @@ const VERSION = 'v1';
 const CORE = `tidesong-core-${VERSION}`, FONTS = `tidesong-fonts-${VERSION}`;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
-  'js/report.js', 'js/data.js', 'js/events-data.js', 'js/deco.js', 'js/stickers.js', 'js/audio.js', 'js/voices.js', 'js/fish-art.js', 'js/fish-art2.js', 'js/fish-gl.js',
+  'js/report.js', 'js/data.js', 'js/events-data.js', 'js/deco.js', 'js/stickers.js', 'js/audio.js', 'js/voices.js', 'js/fish-art.js', 'js/fish-art2.js', 'js/fish-art3.js', 'js/fish-gl.js',
   'js/flourish.js', 'js/docks.js', 'js/scenes.js', 'js/water-gl.js', 'js/fog-gl.js', 'js/snapart.js', 'js/gear.js', 'js/rods.js', 'js/ui.js',
   'js/avatars.js', 'js/badges.js', 'js/tides.js', 'js/shop.js', 'js/tank-env.js', 'js/tank-gl.js', 'js/tank.js', 'js/haptics.js',
   'js/sync.js', 'js/board.js', 'js/social.js', 'js/trade.js', 'js/market.js', 'js/profile.js', 'js/notify.js', 'js/app.js', 'js/events.js', 'js/festival.js', 'js/game.js',

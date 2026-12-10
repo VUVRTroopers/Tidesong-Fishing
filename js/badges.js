@@ -195,14 +195,19 @@ const Badges = (() => {
   add('journal', 'Rarities', 5, 'gem', 'extreme-5', 'Dragon Tamer', 'Catch 5 Extreme fish.', 'extreme', 5, { face: 'extreme', ser: 'extreme', n: 5 });
   // (each step's id is its count, so the 58 that once meant "every species" keeps its place, and badges
   // already earned stay earned)
-  ladder('journal', 'Species', 'species', 'book', 'species', [[10, 1, 'Field Notes'], [25, 2, 'Naturalist'], [40, 3, 'Ichthyologist'], [58, 4, 'Fifty-Eight and Counting'], [100, 4, 'Marine Biologist'], [NSPECIES, 5, 'Every Fish in the Sea']],
-    n => (n === NSPECIES ? `Discover all ${n} species.` : `Discover ${n} species.`));
-  add('journal', 'The six waters', 2, 'compass', 'five-waters', 'Five Waters', 'Catch a fish in five different waters.', 'waters', 5, { ser: 'waters' });
-  add('journal', 'The six waters', 3, 'compass', 'six-waters', 'Every Water', `Catch a fish in all ${LOCATIONS.length} waters.`, 'waters', LOCATIONS.length, { ser: 'waters' });
-  const JG = { mistwillow: 2, lanternfen: 3, coralspire: 3, frostveil: 3, dragonmere: 4, sirensong: 5 };
+  // (every species of the six waters on the map is 150; the fish of a water no map shows, Emberfern
+  // Caldera, make a last step of their own, kept out of sight with that water until it opens: see shown())
+  const NSHOWN = SPECIES_ORDER.filter(id => !SECRET_SPECIES.has(id)).length;
+  ladder('journal', 'Species', 'species', 'book', 'species', [[10, 1, 'Field Notes'], [25, 2, 'Naturalist'], [40, 3, 'Ichthyologist'], [58, 4, 'Fifty-Eight and Counting'], [100, 4, 'Marine Biologist'], [NSHOWN, 5, 'Every Fish in the Sea']],
+    n => (n === NSHOWN ? `Discover ${n} species: every fish of the six waters.` : `Discover ${n} species.`));
+  add('journal', 'Species', 5, 'book', `species-${NSPECIES}`, 'Since the Dawn of Time', `Discover all ${NSPECIES} species, even those the ages forgot.`, 'species', NSPECIES, { ser: 'species', n: NSPECIES, secret: true });
+  add('journal', 'The waters', 2, 'compass', 'five-waters', 'Five Waters', 'Catch a fish in five different waters.', 'waters', 5, { ser: 'waters' });
+  add('journal', 'The waters', 3, 'compass', 'six-waters', 'Every Water', 'Catch a fish in six different waters.', 'waters', 6, { ser: 'waters' });
+  add('journal', 'The waters', 4, 'compass', 'seven-waters', 'Off the Map', 'Catch a fish in all seven waters, one of them on no map.', 'waters', 7, { ser: 'waters', secret: true });
+  const JG = { mistwillow: 2, lanternfen: 3, coralspire: 3, frostveil: 3, dragonmere: 4, sirensong: 5, emberfern: 5 };
   for (const L of LOCATIONS) {
-    add('journal', 'The six waters', JG[L.id] || 3, 'waves', `journal-${L.id}`, `${L.name.split(' ')[0]} Journal`,
-      `Discover every species that lives in ${L.name}.`, M => M[`jw.${L.id}`] || 0, LOC_SPECIES[L.id].length);
+    add('journal', 'The waters', JG[L.id] || 3, 'waves', `journal-${L.id}`, `${L.name.split(' ')[0]} Journal`,
+      `Discover every species that lives in ${L.name}.`, M => M[`jw.${L.id}`] || 0, LOC_SPECIES[L.id].length, L.secret ? { secret: true } : {});
   }
 
   // ---- Driftwood Market ----
@@ -664,11 +669,13 @@ const Badges = (() => {
   const isOpen = () => { const m = $('#m-book'); return !!m && !m.hidden && !m.classList.contains('closing'); };
   const pageOf = id => (BY[id] ? BY[id].p : 'first');
   /* The badges the scrapbook shows: all of them, except the perfect catch's (heir), which stay out of
-     sight until an Heirloom piece has been owned, or one of them has been earned. */
+     sight until an Heirloom piece has been owned, or one of them has been earned; and those of the water
+     no map shows (secret), out of sight until it opens (or one is somehow earned). */
   function shown() {
     const s = api.save, A = state();
     const open = ['rods', 'bobbers', 'lines'].some(k => (s.owned[k] || []).some(id => GEAR[k][id] && GEAR[k][id].heir)) || LIST.some(b => b.heir && A.got[b.id]);
-    return open ? LIST : LIST.filter(b => !b.heir);
+    const deep = api.level() >= SECRET_LEVEL;
+    return LIST.filter(b => (open || !b.heir) && (deep || !b.secret || A.got[b.id]));
   }
   const counts = p => { const list = shown().filter(b => b.p === p); return { got: list.filter(earned).length, n: list.length }; };
   const whenText = v => (v === 1 ? 'From your adventures before the scrapbook' : `Earned ${new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`);

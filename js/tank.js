@@ -70,6 +70,12 @@ const Tank = (() => {
     mantaray: ['m', 0.9, 'C', 'loop'], seaturtle: ['m', 0.6, 'C', 'glide'], narwhal: ['m', 1.0, 'PC', 'loop'], salamander: ['b', 0.3, 'WH', 'gulp'],
     gatecarp: ['m', 1.0, 'GP', 'leap'], molamola: ['m', 0.4, 'C', 'flash'], opah: ['m', 1.2, '', 'flash'], coelacanth: ['b', 0.45, 'HY', 'glide'],
     mermaid: ['m', 1.0, 'PCG', 'sing'],
+    // Emberfern Caldera
+    knightia: ['m', 1.3, 'S', 'flash'], dapedium: ['m', 0.8, 'F', 'nuzzle'], cephalaspis: ['b', 0.6, 'F', 'bury'], climatius: ['m', 1.2, 'S', 'dart'],
+    priscacara: ['m', 1.0, 'SC', 'dart'], pteraspis: ['m', 0.9, 'S', 'glide'], bothriolepis: ['b', 0.4, 'FW', 'bury'], stethacanthus: ['m', 0.9, 'T', 'flare'],
+    hybodus: ['b', 0.8, 'C', 'gulp'], eusthenopteron: ['m', 0.8, 'A', 'dart'], ammonite: ['m', 0.35, 'Y', 'ink'], helicoprion: ['m', 1.0, 'A', 'gulp'],
+    tiktaalik: ['b', 0.45, 'WC', 'hop'], anomalocaris: ['m', 0.8, 'C', 'spin'], xiphactinus: ['m', 1.4, 'A', 'dart'], dunkleosteus: ['b', 0.6, 'T', 'gulp'],
+    ichthyosaur: ['m', 1.4, 'PC', 'loop'], plesiosaur: ['m', 0.7, 'C', 'glide'], megalodon: ['m', 0.8, 'C', 'gulp'],
     // the festival fish (js/events-data.js)
     candybasslet: ['b', 0.8, 'YH', 'wiggle'], bluefin: ['m', 1.6, 'S', 'dart'], ranchu: ['m', 0.5, 'CP', 'nuzzle'],
     kissinggourami: ['m', 0.7, 'C', 'nuzzle'], cherrysalmon: ['m', 1.2, 'S', 'leap'], mahimahi: ['t', 1.5, 'P', 'flash'],
@@ -81,11 +87,11 @@ const Tank = (() => {
     fireflysquid: '#6ac8ff', ratfish: '#9affc8', gatecarp: '#ffc860', mermaid: '#a8fff0',
     barreleye: '#7aff9a', auroratrout: '#a8ffd8',
   };
-  const AIR = new Set(['gar', 'snakehead', 'betta', 'paradise', 'mudskipper', 'axolotl', 'bowfin', 'bichir', 'electriceel', 'arapaima', 'gourami', 'giantgourami', 'seaturtle', 'narwhal']);
+  const AIR = new Set(['gar', 'snakehead', 'betta', 'paradise', 'mudskipper', 'axolotl', 'bowfin', 'bichir', 'electriceel', 'arapaima', 'gourami', 'giantgourami', 'seaturtle', 'narwhal', 'tiktaalik', 'ichthyosaur', 'plesiosaur']);
   // bodies that do not bend as they swim (a shell, a box, a disc, a frond-covered dragon, wings seen from above)
-  const RIGID = new Set(['penguin', 'puffer', 'seahorse', 'boxfish', 'porcupinefish', 'lumpfish', 'seaturtle', 'nautilus', 'frogfish', 'molamola', 'seadragon', 'mantaray']);
+  const RIGID = new Set(['penguin', 'puffer', 'seahorse', 'boxfish', 'porcupinefish', 'lumpfish', 'seaturtle', 'nautilus', 'frogfish', 'molamola', 'seadragon', 'mantaray', 'ammonite', 'anomalocaris', 'bothriolepis', 'plesiosaur']);
   // the swift and the playful who sometimes lap the whole tank
-  const LAPS = new Set(['penguin', 'dolphin', 'dragonfish', 'swordfish', 'flyingfish', 'mantaray', 'narwhal', 'opah', 'mermaid', 'bluefin', 'mahimahi']);
+  const LAPS = new Set(['penguin', 'dolphin', 'dragonfish', 'swordfish', 'flyingfish', 'mantaray', 'narwhal', 'opah', 'mermaid', 'bluefin', 'mahimahi', 'ichthyosaur', 'megalodon']);
   const TALL = new Set(['angelfish', 'seahorse', 'penguin', 'lionfish', 'pomfret', 'butterflyfish', 'mandarin']);
   const traits = id => {
     const t = TR[id] || ['m', 1, '', 'dart'];

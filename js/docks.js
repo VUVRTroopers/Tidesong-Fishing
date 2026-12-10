@@ -9,7 +9,8 @@
    boards under snow, icicles glinting and dripping, footprints and a little candle lantern; Dragonmere's
    red lacquered boards, a stone lantern with a living flame and embers, blossom petals settling;
    Sirensong's wet, weathered planks with moonlight sliding over them, barnacles, kelp and a net of
-   softly glowing glass floats.
+   softly glowing glass floats; Emberfern's dark, ash-dusted boards with a fossil slab, chunks of
+   obsidian, a vine up the post and a clay pot of coals, sparks lifting off it.
    What never moves is painted once per size into an offscreen canvas; what lives is drawn each frame.
    scenes.js calls draw() in place of the old plain dock. */
 'use strict';
@@ -31,6 +32,7 @@ const Docks = (() => {
     coralspire: { plank: ['#d8c8ad', '#cbbb9e', '#e0d2b8', '#d2c1a4'], grain: '#8a7a60', edge: 'rgba(255,255,248,0.65)', gap: 'rgba(60,70,70,0.55)', side: '#a3927a', post: ['#8c7a62', '#c4b296', '#6a5a46'], lap: 'rgba(255,255,255,0.7)', shade: 0.95 },
     frostveil: { plank: ['#3c4a5c', '#364456', '#425166', '#394859'], grain: '#1a2432', edge: 'rgba(200,230,255,0.4)', gap: 'rgba(6,12,22,0.85)', side: '#28354a', post: ['#24303f', '#46566a', '#161e2a'], lap: 'rgba(190,240,230,0.4)', shade: 0.85 },
     dragonmere: { plank: ['#5e1c22', '#54181d', '#66222a', '#5a1a20'], grain: '#2a080c', edge: 'rgba(255,170,140,0.35)', gap: 'rgba(14,3,6,0.85)', side: '#3e1016', post: ['#3a0c12', '#7a2028', '#26070b'], lap: 'rgba(255,190,170,0.35)', shade: 0.9 },
+    emberfern: { plank: ['#5a4232', '#523c2e', '#624838', '#563f30'], grain: '#24160e', edge: 'rgba(255,190,130,0.42)', gap: 'rgba(16,8,4,0.85)', side: '#3c2a1e', post: ['#30201a', '#5a4030', '#1e140e'], lap: 'rgba(255,230,200,0.45)', shade: 0.88 },
     sirensong: { plank: ['#505a76', '#48526d', '#57627e', '#4c5672'], grain: '#1e2438', edge: 'rgba(230,220,255,0.38)', gap: 'rgba(10,10,24,0.85)', side: '#343c56', post: ['#2c3248', '#4c5674', '#1c2032'], lap: 'rgba(230,225,255,0.45)', shade: 0.88 },
   };
 
@@ -516,6 +518,83 @@ const Docks = (() => {
           ctx.beginPath(); ctx.moveTo(px - m * 0.01 + i * m * 0.008, top); ctx.quadraticCurveTo(px + m * 0.02 + sw, top + m * 0.04, px + m * 0.012 + i * m * 0.006 + sw * 2, top + m * (0.08 + i * 0.015)); ctx.stroke();
         }
       },
+    },
+  };
+
+  DRESS.emberfern = {
+    still(x, L, G) {
+      const m = G.m;
+      x.save(); G.clipDeck(x);
+      // ash drifted into the far end and along the seams
+      for (let i = 0; i < 160; i++) {
+        const u = hash(i, 1), v = Math.pow(hash(i, 2), 2.2), p = G.at(u, v), r = p.s * 0.0026 * (0.5 + hash(i, 3));
+        x.fillStyle = `rgba(${200 + 30 * hash(i, 4)},${190 + 30 * hash(i, 4)},${180 + 20 * hash(i, 4)},${(0.12 + 0.2 * (1 - v)).toFixed(3)})`;
+        x.beginPath(); x.ellipse(p.x, p.y, r * 1.6, r * 0.6, 0, 0, TAU); x.fill();
+      }
+      x.restore();
+      // a fossil slab: a flat grey stone with an ammonite pressed into it
+      const f = G.at(0.6, 0.48), fs = f.s * 0.075;
+      x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(f.x + fs * 0.1, f.y + fs * 0.12, fs * 1.25, fs * 0.42, 0, 0, TAU); x.fill();
+      x.beginPath(); x.moveTo(f.x - fs * 1.2, f.y); x.lineTo(f.x - fs * 0.7, f.y - fs * 0.4); x.lineTo(f.x + fs * 0.9, f.y - fs * 0.42); x.lineTo(f.x + fs * 1.25, f.y - fs * 0.05); x.lineTo(f.x + fs * 0.8, f.y + fs * 0.3); x.lineTo(f.x - fs * 0.9, f.y + fs * 0.28); x.closePath();
+      const fg = x.createLinearGradient(0, f.y - fs * 0.4, 0, f.y + fs * 0.3); fg.addColorStop(0, '#a49c8c'); fg.addColorStop(1, '#6e665a'); x.fillStyle = fg; x.fill();
+      x.strokeStyle = 'rgba(40,34,26,0.5)'; x.lineWidth = 1; x.stroke();
+      x.save(); x.translate(f.x, f.y - fs * 0.06); x.scale(1, 0.38);
+      x.strokeStyle = 'rgba(60,50,38,0.75)'; x.lineWidth = Math.max(0.8, fs * 0.05);
+      x.beginPath(); for (let k = 0; k <= 60; k++) { const a = k * 0.2, r = fs * 0.62 * Math.exp(-0.035 * k); k ? x.lineTo(Math.cos(a) * r, Math.sin(a) * r) : x.moveTo(Math.cos(a) * r, Math.sin(a) * r); } x.stroke();
+      x.strokeStyle = 'rgba(230,220,200,0.35)'; x.lineWidth = Math.max(0.6, fs * 0.025);
+      for (let k = 0; k < 18; k++) { const a = k * 0.35; x.beginPath(); x.moveTo(Math.cos(a) * fs * 0.4, Math.sin(a) * fs * 0.4); x.lineTo(Math.cos(a) * fs * 0.6, Math.sin(a) * fs * 0.6); x.stroke(); }
+      x.restore();
+      // chunks of obsidian, black and glassy
+      for (let i = 0; i < 3; i++) {
+        const p = G.at(0.84 + i * 0.05, 0.22 + 0.08 * i), r = p.s * (0.016 + 0.008 * hash(i, 9));
+        x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(p.x + r * 0.2, p.y + r * 0.1, r * 1.2, r * 0.4, 0, 0, TAU); x.fill();
+        x.beginPath(); x.moveTo(p.x - r, p.y); x.lineTo(p.x - r * 0.4, p.y - r * 0.9); x.lineTo(p.x + r * 0.6, p.y - r * 0.7); x.lineTo(p.x + r, p.y - r * 0.1); x.lineTo(p.x + r * 0.3, p.y + r * 0.2); x.closePath();
+        x.fillStyle = '#16121a'; x.fill();
+        x.fillStyle = 'rgba(200,190,230,0.45)'; x.beginPath(); x.moveTo(p.x - r * 0.4, p.y - r * 0.85); x.lineTo(p.x + r * 0.5, p.y - r * 0.68); x.lineTo(p.x - r * 0.1, p.y - r * 0.4); x.closePath(); x.fill();
+      }
+      // a fern frond dropped across the boards
+      const q = G.at(0.22, 0.72), ql = q.s * 0.16;
+      x.strokeStyle = '#4a6a2a'; x.lineWidth = Math.max(1, q.s * 0.004); x.lineCap = 'round';
+      x.beginPath(); x.moveTo(q.x - ql, q.y + ql * 0.06); x.quadraticCurveTo(q.x, q.y - ql * 0.08, q.x + ql, q.y); x.stroke();
+      for (let k = 0.08; k < 0.95; k += 0.07) { const px = q.x - ql + k * 2 * ql, py = q.y + ql * 0.06 - k * ql * 0.1, ll = ql * 0.22 * (1 - Math.abs(k - 0.4)); x.strokeStyle = k % 0.14 < 0.07 ? '#5e8236' : '#46682a'; x.lineWidth = Math.max(1, q.s * 0.006); x.beginPath(); x.moveTo(px, py); x.lineTo(px + ll * 0.4, py - ll * 0.35); x.moveTo(px, py); x.lineTo(px + ll * 0.4, py + ll * 0.3); x.stroke(); }
+      // a clay pot of coals by the far corner
+      const c = G.at(0.8, 0.62), cs = c.s * 0.04;
+      x.fillStyle = 'rgba(0,0,0,0.35)'; x.beginPath(); x.ellipse(c.x + cs * 0.2, c.y, cs * 1.3, cs * 0.4, 0, 0, TAU); x.fill();
+      x.beginPath(); x.moveTo(c.x - cs, c.y - cs * 1.2); x.quadraticCurveTo(c.x - cs * 1.3, c.y - cs * 0.3, c.x - cs * 0.6, c.y); x.lineTo(c.x + cs * 0.6, c.y); x.quadraticCurveTo(c.x + cs * 1.3, c.y - cs * 0.3, c.x + cs, c.y - cs * 1.2); x.closePath();
+      const cg = x.createLinearGradient(c.x - cs, 0, c.x + cs, 0); cg.addColorStop(0, '#a8643c'); cg.addColorStop(0.5, '#7a4428'); cg.addColorStop(1, '#4a2818'); x.fillStyle = cg; x.fill();
+      x.strokeStyle = 'rgba(255,220,170,0.25)'; x.lineWidth = 1; x.beginPath(); x.moveTo(c.x - cs * 1.05, c.y - cs * 0.75); x.quadraticCurveTo(c.x, c.y - cs * 0.6, c.x + cs * 1.05, c.y - cs * 0.75); x.stroke();
+      x.fillStyle = '#2a1810'; x.beginPath(); x.ellipse(c.x, c.y - cs * 1.2, cs, cs * 0.3, 0, 0, TAU); x.fill();
+      G.pot = { x: c.x, y: c.y - cs * 1.2, r: cs };
+    },
+    stillOut(x, L, G) {
+      // a vine climbing the post, with a few leaves
+      const m = G.m, px = G.w + G.fascia * 0.4, top = G.E(G.w) - m * 0.07, r = m * 0.015;
+      x.strokeStyle = '#3a5a26'; x.lineWidth = Math.max(1, m * 0.003);
+      x.beginPath(); for (let k = 0; k <= 24; k++) { const y = top + m * 0.012 + k * m * 0.004, xx = px + Math.sin(k * 0.9) * r * 1.05; k ? x.lineTo(xx, y) : x.moveTo(xx, y); } x.stroke();
+      for (let k = 0; k < 5; k++) { const y = top + m * (0.02 + k * 0.016), xx = px + (k % 2 ? 1 : -1) * r * 1.1; x.fillStyle = k % 2 ? '#5a8236' : '#4a7030'; x.beginPath(); x.ellipse(xx, y, m * 0.007, m * 0.0035, (k % 2 ? 0.5 : -0.5), 0, TAU); x.fill(); }
+    },
+    live(ctx, L, G, t, st) {
+      const m = G.m, P = G.pot;
+      if (P) {
+        // the coals breathing, and sparks lifting off them
+        const b = 0.7 + 0.18 * Math.sin(t * 3.1) + 0.12 * Math.sin(t * 7.3);
+        glowDot(ctx, P.x, P.y, P.r * 5, '255,120,50', 0.32 * b);
+        ctx.fillStyle = `rgba(255,${Math.round(120 + 60 * b)},60,${(0.85 * b).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(P.x, P.y, P.r * 0.8, P.r * 0.22, 0, 0, TAU); ctx.fill();
+        for (let k = 0; k < 4; k++) {
+          const u = (t * 0.35 + k / 4 + hash(k, 3)) % 1, sx = P.x + Math.sin(u * 6 + k) * P.r * 0.8 * u, sy = P.y - u * m * 0.14;
+          glowDot(ctx, sx, sy, P.r * 0.5, '255,190,110', 0.9 * (1 - u));
+        }
+      }
+      // embers settling on the boards, glowing a moment and going out
+      st.emb = st.emb || [];
+      if (st.emb.length < 5 && Math.random() < 0.02) st.emb.push({ u: 0.05 + Math.random() * 0.9, v: 0.15 + Math.random() * 0.8, age: 0, life: 2 + Math.random() * 3 });
+      for (const e of st.emb) {
+        e.age += st.dt;
+        const p = G.at(e.u, e.v), k = e.age / e.life, a = k < 0.1 ? k / 0.1 : Math.pow(1 - k, 2);
+        glowDot(ctx, p.x, p.y, p.s * 0.012, '255,150,60', 0.7 * a * (0.7 + 0.3 * Math.sin(t * 11 + e.u * 20)));
+      }
+      st.emb = st.emb.filter(e => e.age < e.life);
+      dragonfly(ctx, L, G, t, st);
     },
   };
 

@@ -8,7 +8,8 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - **No build step, no server, no assets.** Open `index.html` and play. Every fish, rod and lake is
   drawn in code, and every sound is synthesised with the Web Audio API.
 - **150 species** across six waters, from a pond Bluegill to a Narwhal, the elusive Dragon Fish and,
-  far out in Sirensong Cove, the Red-Headed Mermaid.
+  far out in Sirensong Cove, the Red-Headed Mermaid. Those who keep fishing may find that the map
+  doesn't show everything.
 - **WebGL water and lighting** with reflections, ripples, bloom and god rays, plus a 2D fallback for
   devices without WebGL.
 - **A market of 88 pieces of gear** in seven themes on one tier ladder. Every tier offers several
@@ -28,8 +29,9 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - **Friends' cards and boards.** Tap a friend for their card: every leaderboard figure of theirs set
   beside yours, all the badges they've earned, and a window onto their aquarium to visit or send a
   gift. The leaderboards switch between everyone and just you and your friends.
-- **180 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
-  to moon, with secrets to find (eight of them stay out of sight until you own Heirloom gear).
+- **185 badges in a scrapbook**, from the first fish to a full Moon Palace, in five grades from bronze
+  to moon, with secrets to find (eight of them stay out of sight until you own Heirloom gear, and three
+  more until later still).
 - **An avatar beside your name** wherever other anglers see you: twelve fishing pictures to choose
   from, and 22 grander ones, framed in moonlight or pearl, that stay hidden until a Moon or Pearl
   badge uncovers them.
@@ -42,6 +44,7 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - [How a catch works](#how-a-catch-works)
 - [The six waters](#the-six-waters)
 - [The fish](#the-fish)
+- [Off the map (spoilers)](#off-the-map-spoilers)
 - [The Driftwood Market](#the-driftwood-market)
 - [The aquarium](#the-aquarium)
 - [Shimmer and breeding](#shimmer-and-breeding)
@@ -598,6 +601,107 @@ Detail grows with rarity. Commons are clean and simple, rares gain fin rays and 
 gain flowing animated fins, and the Legendary and Extreme catches get the full treatment.
 
 ![The 23 newest species, lit, with their rarity auras](docs/screenshots/new-fish.jpg)
+
+## Off the map (spoilers)
+
+The game holds one more water than its map shows, and finding it is meant to be a surprise. Everything
+about it is below, folded away.
+
+<details>
+<summary>The seventh water (spoilers)</summary>
+
+![Emberfern Caldera's rare moments: the Megalodon's fin crossing the lake, an eruption, a plesiosaur's neck rising from the water, and a pterosaur skimming the surface](docs/screenshots/emberfern.jpg)
+
+**Emberfern Caldera** (level 35, primeval dawn) is a drowned volcano where time forgot to move on.
+Until you reach level 35 the game gives nothing away: its card isn't on the map (not even greyed out
+and locked, as other waters are before they open), its fish aren't in the journal (not even as
+silhouettes), and its badges aren't in the scrapbook. The species count reads 150 and the badges
+still speak of six waters. The only clue is other anglers: visit a friend who fishes there and you
+may find a fish you have never heard of swimming in their tanks. You can tap it and read its card,
+but its home is given only as "a water no map shows".
+
+**When it opens.** On reaching level 35 the usual "Level 35 reached" message is followed by "New
+waters discovered: Emberfern Caldera! No map has ever shown it…", with a deep rumble, and the map
+button glows ember. Open the map and a new card rises into place out of an ember glow, shaking off a
+blur, grey and locked; then it unlocks as every new water does, the lock springing open and the colour
+flooding in, under a "Newly opened" badge. Anglers already at level 35 or above when it arrives are
+greeted once, at their next visit, by a card of its own, **Something ancient stirs**: a volcanic dawn
+with the shapes of ancient fish gliding under the water and a great fin cutting across it, the
+species count climbing from 150 to 169, and **Show me**, which opens the map for that reveal, or
+**Later**. The day's tide card comes after it as usual. (With reduced motion on, the card simply
+appears and the count doesn't climb.)
+
+![The welcome card, Something ancient stirs, beside the map card rising in locked and then opened](docs/screenshots/emberfern-welcome.jpg)
+
+**The water.** A great dark cone stands over the lake, smoking: a plume of ash lit from below by the
+fire in its crater, which breathes brighter and dimmer, and a river of lava winding down its flank,
+mirrored in a broken orange column on the water. A thread of a waterfall pours over the far wall. On
+the near shore, a jungle of tree ferns and giant horsetails; on the right, a stand of basalt columns in
+the water, mossy on their hexagonal tops; great fern fronds lean in over the corner. Embers rise off
+the warm lake, hot springs steam on it, fern fronds drift, giant dragonflies cross the shallows and
+pterosaurs wheel high in the dawn. The dock is dusted with ash, with chunks of obsidian, a fossil slab
+with an ammonite pressed into it, a clay pot of coals and a vine climbing its post. It sounds of low
+rumbles, bubbling vents, the buzz of dragonflies, crackling coals and far-off pterosaur cries, over a
+slow, deep chord of its own. With **Rich graphics** on, a thin warm haze lies over the far water.
+
+**Its rare moments** (`Tidesong.flourish('megafin')`, `'plesioneck'`, `'eruption'` or `'pterodive'`
+plays one now):
+
+- **The fin.** A great dorsal fin rises out in the lake and cuts slowly across it, with a vast shadow
+  under the water, a wake spreading in two arms behind it and the tip of a tail sweeping after it,
+  to a low hum and the hiss of the water parting. Then it sinks away.
+- **The long neck.** Out in the haze a long neck rises from the water, curving like a swan's. The head
+  turns to look about, breathes out a puff of mist, and slips back under.
+- **The eruption.** The volcano coughs: a jet of fire from the crater, glowing rocks thrown in arcs
+  that land on its slopes and smoulder, and a billow of ash, with a boom and rocks rattling down. The
+  lake mirrors it.
+- **The diving pterosaur.** One folds its wings and dives out of the sky, skims the water with its
+  reflection racing beneath it, snatches a fish with a splash, and climbs away with it.
+
+Fish leap there too, and on arriving you are greeted by one of its own moments.
+
+**Its fish.** Nineteen species live nowhere else, and five living fossils from the other waters feel at
+home there as well, so its map card counts 24.
+
+![The 19 species of Emberfern Caldera, from the Knightia to the Megalodon](docs/screenshots/prehistoric-fish.jpg)
+
+| Rarity | Found only in Emberfern Caldera | Also there |
+| --- | --- | --- |
+| Common | Knightia (Fossil Herring), Dapedium, Cephalaspis (Shieldhead), Climatius (Spiny Shark), Priscacara (Fossil Perch), Pteraspis (Wingshield) | |
+| Rare | Bothriolepis, Stethacanthus (Anvil Shark), Hybodus, Eusthenopteron (Lobe-Finned), Ammonite | Longnose Gar, Ornate Bichir, Sturgeon |
+| Epic | Helicoprion (Buzzsaw Shark), Tiktaalik (Fishapod), Anomalocaris, Xiphactinus (Bulldog Fish) | Chambered Nautilus |
+| Legendary | **Dunkleosteus**, **Ichthyosaur** (Big-Eyed), **Plesiosaur** (Long-Necked) | Coelacanth |
+| Extreme | **Megalodon** | |
+
+The **Megalodon** is the game's third Extreme catch: 11 to 18 metres and 25 to 60 tonnes of shark,
+with its own Extreme light. Bites come at Common 43%, Rare 31%, Epic 19.5%, Legendary 5.3% and Extreme
+1.2%, so roughly one catch in 83 there is a Megalodon. They bite a little more slowly than in Sirensong
+Cove (0.85 against 0.9).
+
+**Nothing new in the economy.** A prehistoric fish sells by its rarity and its size within its species,
+like every other fish: a Megalodon for 3,500 to 7,000 Moonpearls, the same as a Dragon Fish or a
+Mermaid, and a Knightia for 8 to 18. An average bite there is worth about 171 Moonpearls against about
+145 in Sirensong Cove, so with the slower bites the caldera pays about a tenth more an hour, a step like
+those between the other waters. Every one of them has shimmer forms (three for the Legendaries and the
+Megalodon), breeds with a Moonlily, makes pearls in the aquarium and can be traded, all on the same
+terms as any other fish. A shimmering Megalodon is worth exactly what a shimmering Dragon Fish of the
+same size and form is.
+
+**Badges.** Three secret badges join the scrapbook when the water opens: **Since the Dawn of Time**
+(Moon: discover all 169 species), **Off the Map** (Pearl: catch a fish in all seven waters) and the
+**Emberfern Journal** (Moon: discover every species that lives there). **Every Fish in the Sea** still
+means the 150 species of the six waters, so nobody who earned it loses it, and the shoal avatar it
+uncovers stays theirs.
+
+**For developers.** A water marked `secret: true` in `LOCATIONS` (`js/data.js`) stays hidden until its
+level: `SECRET_SPECIES` holds the fish found only in secret waters, `SECRET_LEVEL` the level they
+open at, `knownSpecies(level, caught)` the species the journal, scrapbook, leaderboards and
+Marketplace search may show (a secret fish you have caught counts), and `shownWaters(level)` the
+waters on the map. `save.s3` records that the welcome card has been seen (an older save past level 35
+gets it once). The art is in `js/fish-art3.js`, the moments in `js/flourish.js`, the scene in
+`js/scenes.js` and the dock in `js/docks.js`.
+
+</details>
 
 ## The Driftwood Market
 
@@ -1392,7 +1496,7 @@ cover the standings, so nothing else is needed.
 
 ![The scrapbook's On the Line page, with earned medals and pencilled-in ones still to earn, and the Master Angler badge up close](docs/screenshots/scrapbook.jpg)
 
-The ribbon medal on the wheel (top right) opens the scrapbook: 180 badges on ten pages (Daily Tides,
+The ribbon medal on the wheel (top right) opens the scrapbook: 185 badges on ten pages (Daily Tides,
 First Casts, On the Line, Field Journal, Driftwood Market, Tackle Box, The Aquarium, Friends & Mates,
 Seasons and Secrets). The eight for perfect catches stay out of the book until you own an Heirloom
 piece. Earned badges are stuck onto the page as medals. The rest are pencilled in, with progress for
@@ -1520,9 +1624,9 @@ Under **Perfect catches** on the same page (8), shown once you own an Heirloom p
 | Ichthyologist | Gold | Discover 40 species. |
 | Fifty-Eight and Counting | Pearl | Discover 58 species. |
 | Marine Biologist | Pearl | Discover 100 species. |
-| Every Fish in the Sea | Moon | Discover all 150 species. |
+| Every Fish in the Sea | Moon | Discover 150 species: every fish of the six waters. |
 | Five Waters | Silver | Catch a fish in five different waters. |
-| Every Water | Gold | Catch a fish in all 6 waters. |
+| Every Water | Gold | Catch a fish in six different waters. |
 | Mistwillow Journal | Silver | Discover every species that lives in Mistwillow Pond. |
 | Lanternfen Journal | Gold | Discover every species that lives in Lanternfen Marsh. |
 | Coralspire Journal | Gold | Discover every species that lives in Coralspire Lagoon. |
@@ -1716,7 +1820,7 @@ there with the pencil), and how others see you in a row.
 | --- | --- | --- |
 | Tidesong Legend | Catch 5,000 fish | Moon |
 | The Snap | Make 500 perfect catches | Moon |
-| Every Fish in the Sea | Discover every species | Moon |
+| Every Fish in the Sea | Discover 150 species | Moon |
 | Fish Baron | Sell 2,500 fish | Moon |
 | Moonpearl Millionaire | Earn 1,000,000 Moonpearls selling fish | Moon |
 | Every Last Lure | Own every rod, bobber and line | Moon |
@@ -2321,6 +2425,7 @@ js/
   audio.js          Synthesised sound: instruments, water, creatures, spaces, ambience and the fight
   voices.js         The gear's own voices: each line's cast, each bobber's landing, each rod's reel
   fish-art.js       Procedural drawings of the first 58 species, their rarity auras and the shared painting kit
+  fish-art3.js      The seventh water's 19 species (see Off the map), painted with the same kit
   fish-art2.js      Series 2: the 92 newer species, painted with the same kit (a fish painter, fin and tail
                     shapes, patterns, eels) and their boxes, measured over a swim cycle
   fish-gl.js        WebGL lighting engine for painted sprites (fish and bobbers)

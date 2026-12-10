@@ -143,6 +143,8 @@ const Sound = (() => {
     dragonmere: { dur: 4.4, damp: 3300, pre: 0.04, build: 0.08, early: [[0.08, 0.5], [0.15, 0.3]] },
     // the cove: sound comes back off the sea stacks and the headland
     sirensong:  { dur: 3.9, damp: 4300, pre: 0.026, build: 0.06, early: [[0.13, 0.42], [0.27, 0.28], [0.41, 0.16]] },
+    // the caldera: a great bowl of rock, its walls throwing every sound back late and from all round
+    emberfern:  { dur: 4.8, damp: 3600, pre: 0.035, build: 0.12, early: [[0.18, 0.55], [0.36, 0.38], [0.58, 0.22]] },
   };
   function makeIR(sp) {
     const sr = ctx.sampleRate, len = Math.floor(sr * sp.dur), b = ctx.createBuffer(2, len, sr);
@@ -1213,6 +1215,30 @@ const Sound = (() => {
       // a dragonfly's wings: a soft papery hum that drifts across
       osc(150, { a: 0.4, hold: Math.max(0.2, dur - 1.4), d: 0.8, type: 'reed', gain: 0.012, lp: 900, vib: [32, 40], pan: -0.6, panTo: 0.6, panTime: dur, wet: 0.2 });
     },
+    ptero(pan = 0.3) {
+      // a pterosaur's cry, close overhead: a harsh, falling screech and a second, shorter one
+      for (const [t, k, len] of [[0, 1, 0.5], [0.55, 0.9, 0.32]]) {
+        const f = rand(620, 740) * k, o = { t, pan, wet: 0.45, lp: 3600 };
+        osc(f, { ...o, type: 'sawtooth', a: 0.025, hold: len * 0.3, d: len * 0.7, glide: f * 0.6, glideTime: len, gain: 0.013, vib: [28, 45] });
+        noise({ ...o, type: 'bandpass', f: f * 2.3, f1: f * 1.4, q: 4, a: 0.02, hold: len * 0.3, d: len * 0.6, gain: 0.016 });
+      }
+    },
+    eruption() {
+      // the far volcano coughing: a deep boom rolling round the caldera, and rocks rattling back down
+      noise({ kind: 'brown', type: 'lowpass', f: 220, f1: 60, fTime: 2.4, a: 0.04, hold: 0.4, d: 3, gain: 0.16, wet: 0.6 });
+      osc(42, { a: 0.05, hold: 0.5, d: 2.6, gain: 0.05, type: 'reed', lp: 160, glide: 32, glideTime: 2.5, wet: 0.4 });
+      for (let i = 0; i < 18; i++) noise({ t: 1.2 + Math.random() * 2.2, kind: 'white', type: 'bandpass', f: rand(900, 2600), q: 2, a: 0.001, d: rand(0.01, 0.03), gain: rand(0.006, 0.016), pan: rand(-0.2, 0.7), wet: 0.6 });
+    },
+    finwake(dur = 8) {
+      // the great fin cutting the water: a long, soft hiss of parted water, and something very deep beneath it
+      noise({ type: 'bandpass', f: 1500, q: 1.2, a: 1.2, hold: Math.max(0.5, dur - 3), d: 1.8, gain: 0.02, pan: -0.5, panTo: 0.5, panTime: dur, wet: 0.35 });
+      osc(38, { a: 2, hold: Math.max(0.5, dur - 4), d: 2, gain: 0.035, type: 'warm', lp: 120, vib: [0.4, 20], wet: 0.3 });
+    },
+    exhale() {
+      // a great reptile breathing out at the surface: a soft, deep huff of air and spray
+      noise({ type: 'bandpass', f: 500, f1: 900, fTime: 0.4, q: 0.6, a: 0.08, hold: 0.2, d: 0.8, gain: 0.05, wet: 0.45 });
+      osc(90, { a: 0.1, hold: 0.2, d: 0.6, gain: 0.012, type: 'reed', lp: 400, glide: 70, wet: 0.4 });
+    },
 
     travel() {
       // setting off: a rising breath of air and a gentle upward glissando
@@ -1429,6 +1455,16 @@ const Sound = (() => {
       wind: { level: 0.012, f: 650, q: 0.7 },
       events: { surf: [6, 11], shellchime: [6, 13], buoy: [11, 21], siren: [28, 52], plink: [10, 18] },
     },
+    // Emberfern Caldera: warm water lapping the rocks, hot springs hissing, the volcano grumbling deep
+    // under it all, pterosaurs crying high over the crater and a dragonfly the size of a crow whirring by
+    emberfern: {
+      key: -3,
+      chords: [[42, 49, 54, 57, 64], [38, 45, 52, 54, 61], [45, 52, 57, 59, 64], [47, 54, 59, 61, 66]], pad: 0.011,
+      water: { level: 0.045, cut: 500, laps: [0.7, 2], lap: 0.022 },
+      wind: { level: 0.008, f: 420, q: 0.8 },
+      crickets: 1,
+      events: { rumble: [18, 34], ptero: [14, 28], vent: [6, 12], buzz: [16, 30], crackle: [8, 15], plink: [9, 16] },
+    },
   };
 
   /* Ambient events: (h, t) where t is seconds from now. */
@@ -1517,6 +1553,38 @@ const Sound = (() => {
       if (Math.random() < 0.6) bell(midi(64), { ...o, t: t + rand(1.1, 1.8), gain: 0.018, dur: 3.5 });
     },
     siren(h, t) { S.siren({ t, gain: 0.45, far: true, pan: rand(-0.7, 0.7), dest: h.in, verb: h.verb }); },
+    rumble(h, t) {
+      // the volcano grumbling, deep under the water and far across the caldera
+      const dur = rand(3.5, 6), n = 40, c = new Float32Array(n), lvl = rand(0.05, 0.08);
+      for (let i = 0; i < n; i++) { const x = i / (n - 1); c[i] = Math.pow(Math.sin(Math.PI * Math.pow(x, 0.7)), 2) * (0.6 + 0.4 * Math.random()) * lvl; }
+      c[0] = 0; c[n - 1] = 0;
+      noise({ t, kind: 'brown', type: 'lowpass', f: rand(70, 110), q: 0.7, gainCurve: c, curveTime: dur, pan: rand(-0.2, 0.5), dest: h.in, verb: h.verb, wet: 0.5 });
+      osc(rand(34, 42), { t, a: dur * 0.3, hold: dur * 0.2, d: dur * 0.5, gain: 0.03, vib: [0.7, 30], dest: h.in, verb: h.verb, wet: 0.3, pan: 0.2 });
+    },
+    ptero(h, t) {
+      // a pterosaur's cry from high over the crater: harsh and falling, once or twice
+      const n = Math.random() < 0.4 ? 2 : 1, pan = rand(-0.8, 0.8), far = Math.random() < 0.5;
+      for (let i = 0; i < n; i++) {
+        const t0 = t + i * rand(0.45, 0.7), f = rand(560, 760) * (i ? 0.92 : 1), dur = rand(0.35, 0.55), o = { dest: h.in, verb: h.verb, pan, wet: far ? 0.6 : 0.4, lp: far ? 1800 : 3200 };
+        osc(f, { ...o, t: t0, type: 'sawtooth', a: 0.03, hold: dur * 0.3, d: dur * 0.7, glide: f * 0.62, glideTime: dur, gain: far ? 0.007 : 0.012, vib: [26, 40] });
+        noise({ ...o, t: t0, type: 'bandpass', f: f * 2.2, f1: f * 1.4, q: 4, a: 0.02, hold: dur * 0.3, d: dur * 0.6, gain: far ? 0.008 : 0.014 });
+      }
+    },
+    vent(h, t) {
+      // a hot spring breathing out: a hiss of steam over a run of deep bubbles
+      const pan = rand(-0.6, 0.6), dur = rand(1.6, 2.8), n = 40, c = new Float32Array(n), lvl = rand(0.01, 0.017);
+      for (let i = 0; i < n; i++) { const x = i / (n - 1); c[i] = Math.sin(Math.PI * x) * (0.7 + 0.3 * Math.random()) * lvl; }
+      c[0] = 0; c[n - 1] = 0;
+      noise({ t, type: 'highpass', f: 3200, q: 0.6, gainCurve: c, curveTime: dur, lp2: 9000, pan, dest: h.in, verb: h.verb, wet: 0.25 });
+      const k = 3 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < k; i++) bubble(rand(160, 320), { t: t + i * rand(0.08, 0.18), dur: rand(0.08, 0.16), rise: rand(1.3, 1.7), gain: rand(0.025, 0.04), pan: pan + rand(-0.1, 0.1), dest: h.in, verb: h.verb, wet: 0.3, lp: 1800 });
+    },
+    buzz(h, t) {
+      // a giant dragonfly whirring past, close by
+      const dur = rand(1.2, 2), p0 = rand(0.3, 0.9) * (Math.random() < 0.5 ? -1 : 1);
+      noise({ t, type: 'bandpass', f: rand(120, 160), q: 6, a: dur * 0.4, hold: dur * 0.1, d: dur * 0.5, gain: 0.028, pan: p0, panTo: -p0, panTime: dur, dest: h.in, verb: h.verb, wet: 0.15 });
+      osc(rand(52, 64), { t, type: 'triangle', a: dur * 0.4, hold: dur * 0.1, d: dur * 0.5, gain: 0.01, vib: [22, 60], pan: p0, panTo: -p0, panTime: dur, dest: h.in, verb: h.verb, wet: 0.1 });
+    },
     crackle(h, t) {
       // the floating lanterns' flames crackling
       const pan = rand(-0.8, 0.8), n = 5 + Math.floor(Math.random() * 10);

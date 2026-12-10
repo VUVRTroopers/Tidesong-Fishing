@@ -75,7 +75,7 @@ const Board = (() => {
   const BOARDS = [
     { k: 'xp', cat: 'angler', name: 'Level', ico: 'star', show: 'lvl', note: () => 'by experience earned' },
     { k: 'caught', cat: 'angler', name: 'Fish landed', ico: 'fish' },
-    { k: 'kinds', cat: 'angler', name: 'Species discovered', ico: 'book', note: () => `of ${IDS.length} kinds of fish` },
+    { k: 'kinds', cat: 'angler', name: 'Species discovered', ico: 'book', note: () => `of ${api ? knownSpecies(levelFromXp(api.getSave().xp).level, api.getSave().caught).length : IDS.length} kinds of fish` },
     { k: 'badges', cat: 'angler', name: 'Badges earned', ico: 'medal', note: () => `of ${Badges.count} in the scrapbook` },
     { k: 'days', cat: 'angler', name: 'Days on the water', ico: 'sun', note: () => 'days with a catch' },
     { k: 'heavy', cat: 'records', name: 'Heaviest catch', ico: 'weight', show: 'kg', id: 'heavyId' },
@@ -487,8 +487,10 @@ const Board = (() => {
       return;
     }
     let html = '<p class="lb-intro">The heaviest and the longest of every kind of fish. Pick one to see its record holders.</p>';
+    // (the fish of a water no map shows stay out of the list until it opens, or one is caught)
+    const known = new Set(knownSpecies(levelFromXp(s.xp).level, s.caught));
     for (const r of RARITY_ORDER) {
-      const ids = IDS.filter(id => SPECIES[id].rarity === r);
+      const ids = IDS.filter(id => SPECIES[id].rarity === r && known.has(id));
       html += `<section class="lb-sp-group" style="--rc:${RARITIES[r].color}"><h3><i></i>${RARITIES[r].name}<span>${ids.filter(id => s.caught[id]).length} / ${ids.length}</span></h3><div class="lb-sp-grid">`;
       for (const id of ids) {
         const rec = s.caught[id];

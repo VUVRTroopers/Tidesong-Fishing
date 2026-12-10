@@ -3438,4 +3438,9 @@
   }
 
   FishArt.plain = v => { PLAIN = !!v; };
+  // (and lends its painter to Emberfern Caldera's fish, js/fish-art3.js)
+  FishArt.kit2 = {
+    fish, edgeFin, waveFin, padFin, tailPath2, tailX, bars, stripe, ocellus, chain, pearls, squiggles, lateral, along, alongSpots, eelArt,
+    sweep, twinkle, motes, shadeFree, mid, sparkle, get plain() { return PLAIN; },
+  };
 })();

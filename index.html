@@ -227,6 +227,7 @@
   .notify[data-glow="lily"] { --glow: 226, 190, 255; }
   .notify[data-glow="tide"] { --glow: 130, 210, 240; }
   .notify[data-glow="place"] { --glow: 150, 226, 168; }
+  .notify[data-glow="ember"] { --glow: 255, 150, 84; }
   .notify[data-glow="friend"] { --glow: 255, 168, 120; }
   .notify[data-glow="avatar"] { --glow: 176, 206, 255; }
   .notify::before {
@@ -1687,6 +1688,19 @@
   }
   @keyframes unlockLight { from { opacity: 0; background-position: 0 0, 120% 0; } 18% { opacity: 1; } to { opacity: 0; background-position: 0 0, -60% 0; } }
   .place.fresh .place-act { opacity: 0; }
+  /* a water no map showed: until it opens its card is not there at all; then it rises out of the dark,
+     shaking, embers glowing at its edges, before it unlocks like any other */
+  .place.emerge { opacity: 0; transform: translateY(26px) scale(0.84); }
+  .place.emerge.emerging { animation: placeEmerge 1.35s cubic-bezier(.2, .8, .25, 1) both; }
+  @keyframes placeEmerge {
+    0% { opacity: 0; transform: translateY(26px) scale(0.84); filter: blur(8px) brightness(2); box-shadow: 0 0 0 0 rgba(255, 140, 70, 0); }
+    30% { opacity: 1; filter: blur(2px) brightness(1.5); box-shadow: 0 0 0 2px rgba(255, 150, 80, 0.75), 0 0 46px 6px rgba(255, 110, 50, 0.55); }
+    38%, 54% { transform: translate(-3px, 2px) scale(0.98) rotate(-0.6deg); }
+    46%, 62% { transform: translate(3px, -1px) scale(0.99) rotate(0.6deg); }
+    70% { transform: none; filter: none; box-shadow: 0 0 0 1px rgba(255, 150, 80, 0.5), 0 0 30px 4px rgba(255, 110, 50, 0.35); }
+    100% { opacity: 1; transform: none; filter: none; box-shadow: 0 0 0 0 rgba(255, 140, 70, 0); }
+  }
+  .place.secret .vista-badge.new { background: linear-gradient(135deg, #ffb27a, #e0663a); color: #2a1208; }
   .place-act { transition: opacity 0.5s ease 0.3s; }
   .place-body { padding: 12px 14px 14px; display: grid; gap: 11px; align-content: start; flex: 1; }
   .place-blurb { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-soft); }
@@ -2184,8 +2198,17 @@
   .wn-more .sh i { box-shadow: inset 0 0 0 1px rgba(255, 214, 140, 0.6), 0 0 12px rgba(255, 200, 120, 0.3); }
   .wn-more .li i { box-shadow: inset 0 0 0 1px rgba(210, 170, 255, 0.6); }
   .wn-more .td i { box-shadow: inset 0 0 0 1px rgba(150, 210, 240, 0.55); }
+  /* ...and Emberfern Caldera's: a volcanic dawn, ember-gold lettering */
+  .prehist .wn-art { background: linear-gradient(180deg, #1e2342 0%, #4e3459 34%, #b04f45 62%, #f38c48 80%, #ffcf86 100%); }
+  .prehist .wn-ribbon { color: #2a1208; background: linear-gradient(135deg, #ffd29a, #ff9a5a 55%, #e0663a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 18px rgba(255, 140, 70, 0.45); }
+  .prehist .wn-title { background: linear-gradient(180deg, #fff1dc 10%, #ff9a5a 95%); -webkit-background-clip: text; background-clip: text; }
+  .prehist .wn-hole b { background: linear-gradient(180deg, #fff1dc 10%, #ff8a4a 95%); -webkit-background-clip: text; background-clip: text; }
+  .prehist .wn-more .vo i { box-shadow: inset 0 0 0 1px rgba(255, 150, 90, 0.65), 0 0 12px rgba(255, 120, 60, 0.35); }
+  .prehist .wn-more .fo i { box-shadow: inset 0 0 0 1px rgba(230, 200, 150, 0.55); }
+  .prehist .wn-more .me i { box-shadow: inset 0 0 0 1px rgba(150, 190, 200, 0.55); }
   .wn-more span { display: grid; font-size: 11.5px; color: var(--ink-soft); line-height: 1.3; }
   .wn-more b { font-size: 13px; font-weight: 800; color: var(--ink); }
+  .wn-more b span { display: inline; font-size: inherit; color: inherit; }
   /* a phone: the new things are named, not described, and the card tightens around them */
   @media (max-width: 430px) {
     .wn-body { padding: 2px 16px 18px; }
@@ -4035,6 +4058,31 @@
     </div>
   </div>
 
+  <!-- Emberfern Caldera: word of a water no map showed, once, for anglers already past level 35 (preArt in js/game.js) -->
+  <div class="modal" id="m-pre" hidden role="dialog" aria-modal="true" aria-labelledby="pre-title">
+    <div class="card whatsnew prehist">
+      <div class="wn-art" aria-hidden="true"><canvas></canvas><span class="wn-ribbon">Off the map</span></div>
+      <div class="wn-body">
+        <h2 class="wn-title" id="pre-title">Something ancient stirs</h2>
+        <p class="wn-tag">The ground shook in the night. Beyond the mountains, a water no map has ever shown has opened.</p>
+        <div class="wn-tiles">
+          <div class="wn-tile"><b class="wn-num">169</b><span>species to collect</span></div>
+          <div class="wn-tile wn-hole"><b class="wn-new">7th</b><span>water to explore</span></div>
+        </div>
+        <ul class="wn-more" aria-label="What waits there">
+          <li class="vo"><i aria-hidden="true">🌋</i><span><b>Emberfern Caldera</b>Steam, ferns and fire</span></li>
+          <li class="fo"><i aria-hidden="true">🐚</i><span><b><span id="pre-n">19</span> living fossils</b>Found nowhere else</span></li>
+          <li class="me"><i aria-hidden="true">🦈</i><span><b>Something vast</b>Its fin has been seen</span></li>
+        </ul>
+        <p class="wn-hint">Those who have fished there swear the Megalodon never died out. It was only waiting.</p>
+        <div class="wn-acts">
+          <button class="primary-btn" id="pre-map" type="button" data-autofocus>Show me</button>
+          <button class="text-btn" id="pre-later" type="button">Later</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Heirloom gear: the perfect catch, shown without a word the first time one is on (heirFrame in js/game.js) -->
   <div class="modal" id="m-heir" hidden role="dialog" aria-modal="true" aria-label="Heirloom gear: tap the moment a fish bites to snatch it straight out">
     <div class="card heircard">
@@ -4109,7 +4157,7 @@ window.Splash = (() => {
   if (!el) { api.done = true; return api; }
   const MIN = 900;
   // the game's scripts and their sizes (KB, roughly): the first 70% of the bar fills by these
-  const W = { 'report.js': 11, 'data.js': 58, 'deco.js': 82, 'stickers.js': 12, 'audio.js': 106, 'voices.js': 45, 'fish-art.js': 187, 'fish-art2.js': 215, 'fish-gl.js': 31, 'flourish.js': 76, 'docks.js': 52, 'scenes.js': 85, 'water-gl.js': 25, 'fog-gl.js': 9, 'snapart.js': 2, 'gear.js': 96, 'rods.js': 95, 'ui.js': 5, 'badges.js': 66, 'tides.js': 46, 'shop.js': 27, 'tank-env.js': 150, 'tank-gl.js': 17, 'tank.js': 286, 'haptics.js': 6, 'sync.js': 33, 'board.js': 31, 'social.js': 30, 'notify.js': 16, 'app.js': 11, 'game.js': 280 };
+  const W = { 'report.js': 11, 'data.js': 58, 'deco.js': 82, 'stickers.js': 12, 'audio.js': 106, 'voices.js': 45, 'fish-art.js': 187, 'fish-art2.js': 215, 'fish-art3.js': 56, 'fish-gl.js': 31, 'flourish.js': 76, 'docks.js': 52, 'scenes.js': 85, 'water-gl.js': 25, 'fog-gl.js': 9, 'snapart.js': 2, 'gear.js': 96, 'rods.js': 95, 'ui.js': 5, 'badges.js': 66, 'tides.js': 46, 'shop.js': 27, 'tank-env.js': 150, 'tank-gl.js': 17, 'tank.js': 286, 'haptics.js': 6, 'sync.js': 33, 'board.js': 31, 'social.js': 30, 'notify.js': 16, 'app.js': 11, 'game.js': 280 };
   let total = 0;
   for (const k in W) total += W[k];
   const got = new Set(), file = u => String(u).split(/[?#]/)[0].split('/').pop();
@@ -4236,6 +4284,7 @@ window.Splash = (() => {
 <script src="js/voices.js"></script>
 <script src="js/fish-art.js"></script>
 <script src="js/fish-art2.js"></script>
+<script src="js/fish-art3.js"></script>
 <script src="js/fish-gl.js"></script>
 <script src="js/flourish.js"></script>
 <script src="js/docks.js"></script>

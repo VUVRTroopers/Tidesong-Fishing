@@ -865,6 +865,291 @@ const Flourish = (() => {
   }
 
   /* ---------- event definitions ---------- */
+  /* ---------- Emberfern Caldera's great beasts ---------- */
+  const rgbMix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`;
+
+  /* The Megalodon's fin and tail: where they are, how far out of the water. */
+  function megaPose(s) {
+    const a = s.age, D = s.dur;
+    const r = smooth((a - 0.3) / 1.6) * (1 - smooth((a - (D - 2.8)) / 1.9));
+    const rt = smooth((a - 1.3) / 1.4) * (1 - smooth((a - (D - 3.4)) / 1.6));
+    // a steady cruise, gathering way as it rises
+    const u = a / D, x = s.x0 + s.dir * s.run * (u - 0.08 * Math.sin(u * Math.PI));
+    const sw = Math.sin(a * TAU / 2.8);
+    return { r, rt, x, sw, tx: x - s.dir * s.len * 0.82 + s.dir * sw * s.len * 0.025 };
+  }
+  function megaFinPath(ctx, h, w, tail) {
+    ctx.beginPath();
+    if (!tail) {
+      ctx.moveTo(w * 0.55, 1);
+      ctx.bezierCurveTo(w * 0.45, -h * 0.5, w * 0.15, -h * 0.92, -w * 0.24, -h);
+      ctx.quadraticCurveTo(-w * 0.18, -h * 0.5, -w * 0.5, 1);
+    } else {
+      // the top lobe of the tail: a tall sickle raked far back
+      ctx.moveTo(w * 0.4, 1);
+      ctx.bezierCurveTo(w * 0.2, -h * 0.5, -w * 0.3, -h * 0.85, -w * 0.95, -h);
+      ctx.quadraticCurveTo(-w * 0.35, -h * 0.55, -w * 0.2, 1);
+    }
+    ctx.closePath();
+  }
+  function megaFin(ctx, x, wy, h, w, dir, rim, tail, t) {
+    if (h < 0.6) return;
+    ctx.save(); ctx.translate(x, wy); ctx.scale(dir, 1);
+    // its reflection, dark against the bright water
+    ctx.save(); ctx.scale(1, -0.7); ctx.globalAlpha = 0.3; megaFinPath(ctx, h, w, tail); ctx.fillStyle = '#0c1416'; ctx.fill(); ctx.restore();
+    megaFinPath(ctx, h, w, tail);
+    const g = ctx.createLinearGradient(w * 0.5, 0, -w * 0.4, -h);
+    g.addColorStop(0, '#404a4b'); g.addColorStop(0.5, '#283032'); g.addColorStop(1, '#171d1f');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.save(); ctx.clip();
+    // the low sun along one edge
+    ctx.strokeStyle = 'rgba(255,170,110,0.62)'; ctx.lineWidth = Math.max(1, w * 0.08);
+    ctx.beginPath();
+    if (!tail && rim > 0) { ctx.moveTo(w * 0.55, 1); ctx.bezierCurveTo(w * 0.45, -h * 0.5, w * 0.15, -h * 0.92, -w * 0.24, -h); }
+    else if (!tail) { ctx.moveTo(-w * 0.24, -h); ctx.quadraticCurveTo(-w * 0.18, -h * 0.5, -w * 0.5, 1); }
+    else { ctx.moveTo(w * 0.4, 1); ctx.bezierCurveTo(w * 0.2, -h * 0.5, -w * 0.3, -h * 0.85, -w * 0.95, -h); }
+    ctx.stroke();
+    // water running off it, and an old pale scar
+    ctx.fillStyle = 'rgba(200,225,230,0.16)';
+    ctx.beginPath(); ctx.ellipse(w * 0.12, -h * 0.4, w * 0.08, h * 0.35, -0.35, 0, TAU); ctx.fill();
+    if (!tail) {
+      ctx.strokeStyle = 'rgba(190,200,196,0.35)'; ctx.lineWidth = Math.max(0.7, w * 0.025);
+      ctx.beginPath(); ctx.moveTo(-w * 0.05, -h * 0.62); ctx.lineTo(w * 0.16, -h * 0.5); ctx.stroke();
+    }
+    ctx.restore();
+    // where it cuts the water: a lip of white, and the bow wave curling off its front
+    ctx.fillStyle = 'rgba(245,250,248,0.78)';
+    ctx.beginPath(); ctx.ellipse(w * 0.02, 0.5, w * 0.6, Math.max(1, w * 0.07), 0, 0, TAU); ctx.fill();
+    if (!tail) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = Math.max(1, w * 0.05); ctx.lineCap = 'round';
+      for (const sy of [-1, 1]) {
+        const k = 0.5 + 0.5 * Math.sin(t * 9 + sy);
+        ctx.beginPath(); ctx.moveTo(w * 0.56, 0.5); ctx.quadraticCurveTo(w * 0.8, sy * w * 0.04 - w * 0.03 * k, w * (0.95 + 0.08 * k), sy * w * 0.1); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  function drawMegafin(ctx, s, t) {
+    const M = megaPose(s), { len, wy, dir, flat } = s;
+    if (M.r < 0.002 && M.rt < 0.002) return;
+    const fw = len * 0.16, show = Math.max(M.r, M.rt);
+    ctx.save();
+    // the long shadow of the body under the water, from its snout to its tail
+    const bx = M.x - dir * len * 0.3, bl = len * 0.72, bh = Math.max(3, len * 0.14 * flat * 1.6);
+    ctx.save(); ctx.translate(bx, wy + bh * 0.55); ctx.scale(bl, bh);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1), sa = 0.32 * show;
+    g.addColorStop(0, `rgba(4,18,20,${sa})`); g.addColorStop(0.6, `rgba(4,18,20,${sa * 0.5})`); g.addColorStop(1, 'rgba(4,18,20,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, TAU); ctx.fill();
+    ctx.restore();
+    // the wake: two arms opening out behind the fin, little crests along them, and churned water in its track
+    const trav = Math.abs(M.x - s.x0), A = Math.min(trav + len * 0.25, len * 1.8) * Math.max(M.r, 0.4 * M.rt);
+    if (A > 3) {
+      ctx.lineCap = 'round';
+      const ox = M.x + dir * fw * 0.5;
+      for (const side of [1, -1]) {
+        const ex = ox - dir * A, ey = wy + side * A * 0.36 * flat * (side < 0 ? 0.65 : 1);
+        const gl = ctx.createLinearGradient(ox, wy, ex, ey);
+        gl.addColorStop(0, `rgba(255,238,220,${0.6 * show})`); gl.addColorStop(1, 'rgba(255,238,220,0)');
+        ctx.strokeStyle = gl; ctx.lineWidth = Math.max(1, len * 0.012);
+        ctx.beginPath(); ctx.moveTo(ox, wy + side * 0.5);
+        for (let i = 1; i <= 12; i++) { const k = i / 12; ctx.lineTo(lerp(ox, ex, k), lerp(wy, ey, k) + Math.sin(k * 9 - t * 4 + side) * len * 0.006 * k); }
+        ctx.stroke();
+        ctx.lineWidth = Math.max(0.8, len * 0.007);
+        for (let k = 0.18; k < 0.95; k += 0.16) {
+          const cx = lerp(ox, ex, k), cy = lerp(wy, ey, k), l = len * 0.05 * (1 - k * 0.5);
+          ctx.globalAlpha = 0.55 * (1 - k);
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - dir * l * 0.5, cy - side * l * flat * 0.9); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+      const gt = ctx.createLinearGradient(ox, 0, ox - dir * A * 0.85, 0);
+      gt.addColorStop(0, `rgba(235,246,240,${0.32 * show})`); gt.addColorStop(1, 'rgba(235,246,240,0)');
+      ctx.fillStyle = gt;
+      ctx.beginPath(); ctx.ellipse(ox - dir * A * 0.42, wy + 1, A * 0.44, Math.max(1.2, len * 0.03 * flat), 0, 0, TAU); ctx.fill();
+    }
+    // the tail's tip far behind, sweeping side to side, then the great fin itself
+    const swing = Math.abs(Math.cos(s.age * TAU / 2.8));
+    megaFin(ctx, M.tx, wy, len * 0.12 * M.rt * (0.88 + 0.12 * swing), fw * (0.45 + 0.4 * swing), dir, s.rim, true, t);
+    megaFin(ctx, M.x, wy, len * 0.17 * M.r, fw, dir, s.rim, false, t);
+    ctx.restore();
+  }
+
+  /* The plesiosaur: its neck as a curve from where it leaves the water to the head, rising, swaying,
+     looking back and round again, and arching forward to slide under head first. */
+  function plesioPose(s) {
+    const a = s.age, D = s.dur, n = s.n, d = s.dir;
+    const up = smooth((a - 0.5) / 2.3), down = smooth((a - (D - 3)) / 2.4), dip = smooth((a - (D - 3.6)) / 1.3);
+    const sway = Math.sin(a * 0.9) * n * 0.04, nod = Math.sin(a * 1.7) * n * 0.015;
+    const turn = smooth((a - 4.3) / 0.7) - smooth((a - 6.5) / 0.7);
+    const drop = (1 - up) * n * 1.15 + down * n * 1.25, fwd = down * n * 0.4;
+    const bx = s.x + d * fwd, by = s.wy + drop;
+    // (a swan's curve: leaning back a little from the water, then up and over to the head)
+    const p0 = [bx, by + n * 0.14], p1 = [bx - d * n * 0.1, by - n * 0.5];
+    const p2 = [bx + d * (n * 0.22 + sway + dip * n * 0.15), by - n * 1.08 + dip * n * 0.45];
+    const p3 = [bx + d * (n * 0.4 + sway + dip * n * 0.3), by - n * 0.96 + nod + dip * n * 0.78];
+    return { p0, p1, p2, p3, hx: p3[0], hy: p3[1], hd: Math.cos(turn * Math.PI), up, down, dip, drop, bx };
+  }
+  function drawPlesio(ctx, s, t) {
+    const P = plesioPose(s), { n, wy, dir } = s;
+    if (P.up < 0.002 || P.down > 0.998) return;
+    const body = rgbMix([38, 46, 42], [190, 124, 102], s.haze), lit = `rgba(255,176,124,${0.55 * (1 - s.haze)})`;
+    // the neck's outline: two edges either side of the curve, thick at the shoulders, slender at the head
+    const N = 18, front = [], back = [];
+    for (let i = 0; i <= N; i++) {
+      const k = i / N, m = 1 - k;
+      const x = m * m * m * P.p0[0] + 3 * m * m * k * P.p1[0] + 3 * m * k * k * P.p2[0] + k * k * k * P.p3[0];
+      const y = m * m * m * P.p0[1] + 3 * m * m * k * P.p1[1] + 3 * m * k * k * P.p2[1] + k * k * k * P.p3[1];
+      const dx = 3 * m * m * (P.p1[0] - P.p0[0]) + 6 * m * k * (P.p2[0] - P.p1[0]) + 3 * k * k * (P.p3[0] - P.p2[0]);
+      const dy = 3 * m * m * (P.p1[1] - P.p0[1]) + 6 * m * k * (P.p2[1] - P.p1[1]) + 3 * k * k * (P.p3[1] - P.p2[1]);
+      const l = Math.hypot(dx, dy) || 1, th = n * (0.1 - 0.065 * Math.sqrt(k));
+      // (the side it faces, and the side behind it)
+      const nx = dir * (-dy / l) * th, ny = dir * (dx / l) * th;
+      front.push([x + nx, y + ny]); back.push([x - nx, y - ny]);
+    }
+    const neck = () => { ctx.beginPath(); front.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); for (let i = N; i >= 0; i--) ctx.lineTo(back[i][0], back[i][1]); ctx.closePath(); };
+    const hump = () => { ctx.beginPath(); ctx.ellipse(P.bx - dir * n * 0.36, wy + n * 0.03 + P.drop * 0.85, n * 0.34, n * 0.12, 0, 0, TAU); };
+    const head = () => {
+      ctx.save(); ctx.translate(P.hx, P.hy);
+      ctx.scale(dir * Math.sign(P.hd || 1) * Math.max(0.3, Math.abs(P.hd)) * 1.35, 1.35); ctx.rotate(0.22 + P.dip * 0.7);
+      ctx.beginPath(); ctx.ellipse(n * 0.03, 0, n * 0.07, n * 0.045, 0, 0, TAU);
+      ctx.moveTo(n * 0.06, -n * 0.034); ctx.quadraticCurveTo(n * 0.14, -n * 0.022, n * 0.17, -n * 0.002); ctx.quadraticCurveTo(n * 0.13, n * 0.026, n * 0.05, n * 0.036); ctx.closePath();
+      ctx.restore();
+    };
+    ctx.save();
+    // its reflection in the water below
+    ctx.save(); ctx.beginPath(); ctx.rect(-1e4, wy, 2e4, 1e4); ctx.clip();
+    ctx.translate(0, 2 * wy); ctx.scale(1, -1); ctx.globalAlpha = 0.24; ctx.fillStyle = '#10181a';
+    hump(); ctx.fill(); neck(); ctx.fill(); head(); ctx.fill();
+    ctx.restore();
+    // above the water: the hump of the back, the neck, the head
+    ctx.beginPath(); ctx.rect(-1e4, -1e4, 2e4, wy + 1e4); ctx.clip();
+    ctx.fillStyle = body;
+    hump(); ctx.fill();
+    neck(); ctx.fill();
+    head(); ctx.fill();
+    // the low sun along its sunward side
+    ctx.strokeStyle = lit; ctx.lineWidth = Math.max(1, n * 0.012); ctx.lineJoin = 'round';
+    const edge = s.rim > 0 ? front : back;
+    ctx.beginPath(); edge.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+    // a glint of an eye, while it faces sideways
+    if (Math.abs(P.hd) > 0.5) {
+      const ex = P.hx + dir * Math.sign(P.hd) * n * 0.06, ey = P.hy - n * 0.006;
+      ctx.fillStyle = `rgba(255,214,150,${0.8 * (1 - s.haze)})`; ctx.beginPath(); ctx.arc(ex, ey, Math.max(0.8, n * 0.008), 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    // rings of foam where neck and back cut the water
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,240,226,0.5)'; ctx.lineWidth = Math.max(0.8, n * 0.008);
+    const vis = P.up * (1 - P.down);
+    for (const [cx, rx] of [[P.bx + dir * n * 0.01, n * 0.12], [P.bx - dir * n * 0.36, n * 0.36]]) {
+      for (let i = 0; i < 2; i++) {
+        const k = (t * 0.5 + i * 0.5) % 1;
+        ctx.globalAlpha = vis * (1 - k);
+        ctx.beginPath(); ctx.ellipse(cx, wy + 0.5, rx * (1 + k * 0.6), Math.max(1, rx * 0.12 * (1 + k * 0.6)), 0, 0, TAU); ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+    for (const m of s.puffs) glowDot(ctx, m.x, m.y, m.r * 2.4, '240,226,218', 0.4 * (1 - m.age / 2.6));
+    ctx.restore();
+  }
+
+  /* The pterosaur fishing: down out of the sky, a skim over the water, and away again. */
+  const PT = { dive: 2.5, dip: 2.66, skim: 2.95 };
+  function pteroAt(s, a) {
+    const { p, z, dir, A, C } = s;
+    const E1 = { x: p.x - dir * z * 0.62, y: p.y - z * 0.3 }, E2 = { x: p.x + dir * z * 0.5, y: p.y - z * 0.33 };
+    const q = (P0, P1, P2, k) => ({ x: (1 - k) * (1 - k) * P0.x + 2 * (1 - k) * k * P1.x + k * k * P2.x, y: (1 - k) * (1 - k) * P0.y + 2 * (1 - k) * k * P1.y + k * k * P2.y });
+    if (a < PT.dive) return q(A, { x: E1.x - dir * z * 2.2, y: E1.y + z * 0.1 }, E1, Math.pow(clamp(a / PT.dive, 0, 1), 1.3));
+    if (a < PT.skim) { const k = (a - PT.dive) / (PT.skim - PT.dive); return { x: lerp(E1.x, E2.x, k), y: lerp(E1.y, E2.y, k) + Math.sin(k * Math.PI) * z * 0.05 }; }
+    return q(E2, { x: E2.x + dir * z * 2.6, y: E2.y - z * 0.05 }, C, Math.pow(clamp((a - PT.skim) / (s.dur - PT.skim), 0, 1), 0.9));
+  }
+  function pteroPose(s) {
+    const a = s.age, P = pteroAt(s, a), Q = pteroAt(s, a + 0.03);
+    const ang = clamp(Math.atan2(Q.y - P.y, (Q.x - P.x) * s.dir), -0.75, 0.75);
+    let flap, sweep;
+    if (a < PT.dive - 0.55) { const k = a / PT.dive; flap = 0.22 + Math.sin(a * 2) * 0.04; sweep = -0.1 - 0.3 * k; }
+    else if (a < PT.skim) { const k = smooth((a - (PT.dive - 0.55)) / 0.5); flap = lerp(0.2, 0.95, k) - smooth((a - PT.dip) / 0.25) * 0.4; sweep = lerp(-0.38, 0.12, k); }
+    else { const k = a - PT.skim, amp = lerp(1, 0.55, clamp(k / 2.5, 0, 1)); flap = 0.55 * Math.cos(k * TAU * 1.8) * amp + 0.1; sweep = 0.05; }
+    const dip = Math.max(0, 1 - Math.abs(a - PT.dip) / 0.28);
+    // the beak tip: where the catch is taken from the water
+    const bx = P.x + s.dir * s.z * 0.45 * Math.cos(ang);
+    return { x: P.x, y: P.y, ang, flap, sweep, dip, bx };
+  }
+  function pteroShape(ctx, z, D, caught, t, dark) {
+    const wing = sy => {
+      // (seen from a little below and to the side: the far wing above the body, the near one spread below it)
+      const k = sy < 0 ? 1 : 0.7, tipY = -D.flap * z * 0.75 * k + sy * z * 0.3;
+      const sh = { x: z * 0.06, y: sy * z * 0.012 }, wr = { x: z * 0.02 + D.sweep * z * 0.5, y: tipY * 0.55 }, tp = { x: -z * 0.36 + D.sweep * z, y: tipY }, hip = { x: -z * 0.2, y: sy * z * 0.03 };
+      ctx.beginPath(); ctx.moveTo(sh.x, sh.y);
+      ctx.quadraticCurveTo((sh.x + wr.x) / 2 + z * 0.06, (sh.y + wr.y) / 2, wr.x, wr.y);
+      ctx.quadraticCurveTo((wr.x + tp.x) / 2 + z * 0.01, (wr.y + tp.y) / 2, tp.x, tp.y);
+      ctx.quadraticCurveTo(lerp(tp.x, hip.x, 0.5) + z * 0.04, lerp(tp.y, hip.y, 0.5), hip.x, hip.y);
+      ctx.closePath();
+      if (dark) { ctx.fill(); return; }
+      const g = ctx.createLinearGradient(sh.x, sh.y, tp.x, tp.y);
+      g.addColorStop(0, sy < 0 ? '#2a1a1c' : '#352224'); g.addColorStop(1, sy < 0 ? '#5a3430' : '#86493a');
+      ctx.fillStyle = g; ctx.fill();
+      // the sun shining through the membrane near its edge, and the long finger bone along the front
+      ctx.strokeStyle = 'rgba(255,160,110,0.45)'; ctx.lineWidth = Math.max(1, z * 0.012);
+      ctx.beginPath(); ctx.moveTo(tp.x, tp.y); ctx.quadraticCurveTo(lerp(tp.x, hip.x, 0.5) + z * 0.07, lerp(tp.y, hip.y, 0.5), hip.x, hip.y); ctx.stroke();
+      ctx.strokeStyle = '#1a1214'; ctx.lineWidth = Math.max(1.2, z * 0.022); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.quadraticCurveTo((sh.x + wr.x) / 2 + z * 0.06, (sh.y + wr.y) / 2, wr.x, wr.y); ctx.quadraticCurveTo((wr.x + tp.x) / 2 + z * 0.01, (wr.y + tp.y) / 2, tp.x, tp.y); ctx.stroke();
+    };
+    const fill = c => { if (!dark) ctx.fillStyle = c; };
+    wing(-1);
+    // legs trailing (let down over the water), a short tail
+    if (!dark) { ctx.strokeStyle = '#1e1618'; ctx.lineCap = 'round'; }
+    ctx.lineWidth = Math.max(1, z * 0.014);
+    const leg = D.dip > 0 || D.flap > 0.6 ? 0.05 : 0.02;
+    for (const o of [0, 0.015]) { ctx.beginPath(); ctx.moveTo(-z * 0.1, z * 0.03); ctx.lineTo(-z * (0.24 + o), z * (leg + 0.03 + o)); ctx.stroke(); }
+    // the body and neck
+    fill('#2b1f21');
+    ctx.beginPath(); ctx.ellipse(-z * 0.01, 0, z * 0.13, z * 0.05, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(z * 0.08, -z * 0.03); ctx.quadraticCurveTo(z * 0.17, -z * 0.06, z * 0.21, -z * 0.04); ctx.lineTo(z * 0.2, -z * 0.015); ctx.quadraticCurveTo(z * 0.15, -z * 0.01, z * 0.08, z * 0.02); ctx.fill();
+    // the head: a long beak, dipping to take the fish, and a crest swept back
+    ctx.save(); ctx.translate(z * 0.2, -z * 0.03); ctx.rotate(D.dip * 0.55);
+    fill('#7d3527');
+    ctx.beginPath(); ctx.moveTo(z * 0.0, -z * 0.02); ctx.lineTo(-z * 0.17, -z * 0.12); ctx.quadraticCurveTo(-z * 0.08, -z * 0.04, -z * 0.02, z * 0.005); ctx.fill();
+    fill('#2f2224');
+    ctx.beginPath(); ctx.ellipse(0, 0, z * 0.04, z * 0.024, 0, 0, TAU); ctx.fill();
+    fill('#3d2c28');
+    ctx.beginPath(); ctx.moveTo(z * 0.02, -z * 0.02); ctx.lineTo(z * 0.27, z * 0.01); ctx.lineTo(z * 0.02, z * 0.014); ctx.closePath(); ctx.fill();
+    if (!dark) {
+      ctx.strokeStyle = 'rgba(255,170,120,0.5)'; ctx.lineWidth = Math.max(0.8, z * 0.006);
+      ctx.beginPath(); ctx.moveTo(z * 0.0, -z * 0.022); ctx.lineTo(-z * 0.17, -z * 0.12); ctx.stroke();
+      ctx.fillStyle = '#ffcf8a'; ctx.beginPath(); ctx.arc(z * 0.012, -z * 0.006, Math.max(0.9, z * 0.007), 0, TAU); ctx.fill();
+    }
+    // the catch, flicking in the beak
+    if (caught) {
+      ctx.save(); ctx.translate(z * 0.2, z * 0.02); ctx.rotate(1.25 + Math.sin(t * 16) * 0.35);
+      fill('#c9d6d8');
+      ctx.beginPath(); ctx.ellipse(z * 0.04, 0, z * 0.05, z * 0.014, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(z * 0.085, 0); ctx.lineTo(z * 0.115, -z * 0.016); ctx.lineTo(z * 0.115, z * 0.016); ctx.fill();
+      if (!dark) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.ellipse(z * 0.04, -z * 0.005, z * 0.03, z * 0.004, 0, 0, TAU); ctx.fill(); }
+      ctx.restore();
+    }
+    ctx.restore();
+    wing(1);
+  }
+  function drawPterodive(ctx, L, s, t) {
+    const D = pteroPose(s), z = s.z, caught = s.age > PT.dip;
+    ctx.save();
+    // its reflection, while it is low over the water
+    const hgt = s.p.y - D.y, near = 1 - clamp(hgt / (z * 1.4), 0, 1);
+    if (near > 0) {
+      ctx.save(); ctx.beginPath(); ctx.rect(-1e4, s.p.y, 2e4, 1e4); ctx.clip();
+      ctx.globalAlpha = 0.3 * near; ctx.fillStyle = ctx.strokeStyle = '#140c0e';
+      ctx.translate(D.x, 2 * s.p.y - D.y); ctx.scale(s.dir, -1); ctx.rotate(D.ang);
+      pteroShape(ctx, z, D, caught, t, true);
+      ctx.restore();
+    }
+    ctx.translate(D.x, D.y); ctx.scale(s.dir, 1); ctx.rotate(D.ang);
+    pteroShape(ctx, z, D, caught, t, false);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(225,240,245,0.85)';
+    for (const d of s.drops) { ctx.beginPath(); ctx.arc(d.x, d.y, Math.max(1, z * 0.008), 0, TAU); ctx.fill(); }
+  }
+
   const DEF = {
     fishjump: {
       layer: 'water',
@@ -1270,6 +1555,162 @@ const Flourish = (() => {
         ctx.restore();
       },
     },
+
+    /* ---------- Emberfern Caldera ---------- */
+
+    /* The Megalodon: a great dark fin rising out of the lake and cutting slowly across it, a wake spreading
+       behind it, the tip of a tail sweeping far behind that and a long shadow under the water between
+       them, before it all sinks out of sight again. */
+    megafin: {
+      layer: 'water',
+      start(L) {
+        const p = waterSpot(L, 0.15, 0.32), kk = persp(L, p.y), len = L.m * 0.44 * kk;
+        // it swims toward whichever side gives it the longer run
+        const dir = p.x < L.w * 0.5 ? 1 : -1, run = Math.min(L.w * 0.55, dir > 0 ? L.w - p.x : p.x);
+        const lt = api.light(L);
+        return { x0: p.x, wy: p.y, kk, len, dir, run, rim: (lt.x - p.x) * dir >= 0 ? 1 : -1, flat: 0.18 + waterDepth(L, p.y) * 0.35, dur: 12 };
+      },
+      tick(s) {
+        if (s.age > 0.4 && !s.a) { s.a = 1; api.ripple(s.x0, s.wy, 2, 1.2 * s.kk); api.play('finwake', s.dur - 1.5); }
+        const M = megaPose(s);
+        if (s.age > s.dur - 2.6 && !s.b) { s.b = 1; api.play('plop', 0.8); api.ripple(M.x, s.wy, 3, 1.3 * s.kk); }
+        if (s.age > s.dur - 1.9 && !s.c) { s.c = 1; api.ripple(M.tx, s.wy, 2, 0.9 * s.kk); }
+      },
+      draw(ctx, L, s, t) { drawMegafin(ctx, s, t); },
+    },
+
+    /* A plesiosaur: far out on the lake, a long neck rises slowly out of the water with the hump of a back
+       behind it, breathes out, turns its small head to look back over the water, and slides under again. */
+    plesioneck: {
+      layer: 'water',
+      start(L) {
+        // (out in open water, never in front of the basalt columns on the right where it would be lost)
+        const p = waterSpot(L, 0.12, 0.22);
+        if (p.x > L.w * 0.78) p.x = L.w * (0.5 + Math.random() * 0.26);
+        const kk = persp(L, p.y), n = L.m * 0.27 * kk, lt = api.light(L);
+        let dir = Math.random() < 0.5 ? -1 : 1;
+        if (p.x + dir * n * 0.6 > L.w * 0.97 || p.x + dir * n * 0.6 < L.w * 0.03) dir = -dir;
+        const haze = clamp(0.36 - waterDepth(L, p.y) * 1.6, 0.12, 0.3);
+        return { x: p.x, wy: p.y, kk, n, dir, haze, rim: (lt.x - p.x) * dir >= 0 ? 1 : -1, dur: 10.5, puffs: [] };
+      },
+      tick(s) {
+        const dt = Math.max(0, s.age - (s.last ?? s.age));
+        s.last = s.age;
+        if (s.age > 0.3 && !s.a) { s.a = 1; api.ripple(s.x, s.wy, 2, 0.8 * s.kk); }
+        const P = plesioPose(s);
+        // a breath, once the head is well clear of the water
+        if (s.age > 3.1 && !s.b) {
+          s.b = 1; api.play('exhale');
+          for (let i = 0; i < 12; i++) s.puffs.push({ x: P.hx, y: P.hy - s.n * 0.03, vx: s.dir * s.n * rand(0.02, 0.12) + rand(-0.06, 0.06) * s.n, vy: -s.n * rand(0.12, 0.3), r: s.n * rand(0.012, 0.025), age: 0 });
+        }
+        for (const m of s.puffs) { m.age += dt; m.x += m.vx * dt; m.y += m.vy * dt; m.vy *= Math.exp(-dt * 1.5); m.r += s.n * 0.05 * dt; }
+        s.puffs = s.puffs.filter(m => m.age < 2.6);
+        if (s.age > s.dur - 2.2 && !s.c) { s.c = 1; api.play('plop', 0.55); api.ripple(s.x + s.dir * s.n * 0.2, s.wy, 3, 0.9 * s.kk); }
+      },
+      draw(ctx, L, s, t) { drawPlesio(ctx, s, t); },
+    },
+
+    /* The far volcano erupts: a flash in the crater, a fountain of fire, glowing rocks flung out in arcs to
+       land smoking on its flanks, and a dark new billow of ash rolling up into the plume. */
+    eruption: {
+      layer: 'sky',
+      start(L) {
+        if (typeof Scenes === 'undefined' || !Scenes.cone || Scenes.id !== 'emberfern') return null;
+        const V = Scenes.cone(L), vh = L.horizon - V.y;
+        const bombs = Array.from({ length: 16 }, (_, i) => {
+          const a = rand(-1, 1);
+          return { t0: i < 9 ? rand(0, 0.35) : rand(0.5, 1.6), vx: a * V.w * rand(0.18, 0.42), vy: -vh * rand(0.75, 1.35), r: rand(0.7, 1.4), tr: [], land: null };
+        });
+        return { V, vh, g: vh * 1.5, bombs, puffs: Array.from({ length: 7 }, (_, i) => ({ t0: i * 0.22, dx: rand(-0.06, 0.06), sp: rand(0.8, 1.2) })), dur: 7.5 };
+      },
+      tick(s, L) {
+        if (!s.a) { s.a = 1; api.play('eruption'); }
+        const sc = Math.max(1, L.m / 500);
+        for (const b of s.bombs) {
+          const lt = s.age - b.t0;
+          if (lt < 0 || b.land) continue;
+          const x = s.V.x + b.vx * lt, y = s.V.y + b.vy * lt + 0.5 * s.g * lt * lt;
+          b.tr.push([x, y]); if (b.tr.length > 9) b.tr.shift();
+          // the rock comes down on the slope, or drops out of sight behind the crater wall
+          const slope = s.V.y + Math.max(0, Math.abs(x - s.V.x) - s.V.w * 0.05) * s.vh / s.V.w;
+          if (lt > 0.25 && y >= slope) b.land = { x, y: slope, at: s.age, hid: slope > Scenes.wallY(L, x / L.w) - 1.5 * sc };
+        }
+      },
+      draw(ctx, L, s) {
+        const { V } = s, sc = Math.max(1, L.m / 500), age = s.age, fade = Math.min(1, (s.dur - age) / 1.5);
+        const wall = x => Scenes.wallY(L, x / L.w);
+        ctx.save();
+        // a new billow of ash, lit from beneath, rolling up into the plume
+        for (const p of s.puffs) {
+          const k = age - p.t0;
+          if (k < 0) continue;
+          const u = Math.min(1, k / 6) * p.sp, px = V.x + (p.dx + u * u * 0.2) * L.w * 0.5, py = V.y - u * V.w * 0.9, r = V.w * (0.06 + u * 0.22);
+          const a = Math.min(1, k * 2) * (1 - u) * fade;
+          glowDot(ctx, px, py, r * 1.6, '58,38,52', 0.75 * a);
+          glowDot(ctx, px, py + r * 0.4, r * 1.1, '255,120,60', 0.4 * a * Math.max(0, 1 - k / 3));
+        }
+        ctx.globalCompositeOperation = 'lighter';
+        // the flash, and the crater glowing on after it
+        const flash = Math.max(0, 1 - age / 0.7);
+        glowDot(ctx, V.x, V.y, V.w * (0.35 + flash * 0.4), '255,170,90', (0.25 + 0.6 * flash) * fade);
+        // the fountain of fire
+        const jet = Math.max(0, 1 - Math.abs(age - 0.6) / 1.1);
+        if (jet > 0) {
+          const jh = s.vh * 0.45 * jet, jw = V.w * 0.03;
+          const g = ctx.createLinearGradient(0, V.y, 0, V.y - jh);
+          g.addColorStop(0, `rgba(255,236,170,${0.9 * jet})`); g.addColorStop(0.5, `rgba(255,140,60,${0.6 * jet})`); g.addColorStop(1, 'rgba(255,90,40,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.moveTo(V.x - jw, V.y); ctx.quadraticCurveTo(V.x - jw * 0.3, V.y - jh * 0.6, V.x, V.y - jh); ctx.quadraticCurveTo(V.x + jw * 0.3, V.y - jh * 0.6, V.x + jw, V.y); ctx.fill();
+        }
+        // the rocks: a fading trail of fire behind each, and a glow where it lands, cooling
+        ctx.lineCap = 'round';
+        for (const b of s.bombs) {
+          if (b.tr.length > 1 && !b.land) {
+            for (let i = 1; i < b.tr.length; i++) {
+              const [x0, y0] = b.tr[i - 1], [x1, y1] = b.tr[i];
+              if (y1 > wall(x1)) continue;
+              ctx.strokeStyle = `rgba(255,${120 + i * 10},60,${(i / b.tr.length) * 0.7 * fade})`;
+              ctx.lineWidth = b.r * sc * (0.6 + i / b.tr.length);
+              ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+            }
+            const [hx, hy] = b.tr[b.tr.length - 1];
+            if (hy < wall(hx)) glowDot(ctx, hx, hy, b.r * sc * 4, '255,210,140', 0.9 * fade);
+          } else if (b.land && !b.land.hid) {
+            const c = Math.max(0, 1 - (age - b.land.at) / 3.2);
+            if (c > 0) glowDot(ctx, b.land.x, b.land.y, b.r * sc * (3 + c * 2), '255,120,50', 0.75 * c * fade);
+          }
+        }
+        ctx.restore();
+      },
+    },
+
+    /* A pterosaur fishing: it drops out of the sky in a long glide, flares its wings just above the lake,
+       snatches a fish from the surface in its long beak and climbs away, beating hard, with its catch. */
+    pterodive: {
+      layer: 'front',
+      start(L) {
+        const p = waterSpot(L, 0.2, 0.4), kk = persp(L, p.y), z = L.m * 0.2 * kk;
+        const dir = p.x < L.w * 0.5 ? 1 : -1;
+        const A = { x: p.x - dir * L.w * 0.55, y: -z * 0.4 }, C = { x: p.x + dir * L.w * 0.75, y: L.horizon * rand(0.05, 0.3) };
+        return { p, kk, z, dir, A, C, dur: 6.4, drops: [] };
+      },
+      tick(s) {
+        const dt = Math.max(0, s.age - (s.last ?? s.age));
+        s.last = s.age;
+        if (s.age > 0.25 && !s.a) { s.a = 1; api.play('ptero', s.dir * -0.5); }
+        const D = pteroPose(s);
+        if (s.age > PT.dip && !s.b) {
+          s.b = 1; api.splash({ x: D.bx, y: s.p.y }, 0.65 * s.kk + 0.25); api.play('splash', 0.5);
+          // water streaming from the catch as it is lifted out
+          for (let i = 0; i < 10; i++) s.drops.push({ x: D.bx, y: s.p.y, vx: rand(-0.3, 0.6) * s.dir * s.z, vy: -rand(0.4, 1.1) * s.z, life: 0 });
+        }
+        if (s.age > 3.5 && !s.c) { s.c = 1; api.play('ptero', s.dir * 0.4); }
+        const g = s.z * 3.2;
+        for (const d of s.drops) { d.life += dt; d.vy += g * dt; d.x += d.vx * dt; d.y += d.vy * dt; }
+        s.drops = s.drops.filter(d => d.y < s.p.y + 2);
+      },
+      draw(ctx, L, s, t) { drawPterodive(ctx, L, s, t); },
+    },
   };
 
   const SETS = {
@@ -1279,6 +1720,7 @@ const Flourish = (() => {
     frostveil: [['shootingstar', 25, 55], ['whale', 55, 100], ['fishjump', 55, 100]],
     dragonmere: [['crane', 45, 85], ['dragon', 150, 260], ['fishjump', 45, 90]],
     sirensong: [['glowwave', 28, 55], ['siren', 60, 110], ['shootingstar', 35, 70], ['fishjump', 50, 95]],
+    emberfern: [['megafin', 70, 130], ['plesioneck', 50, 95], ['eruption', 40, 80], ['pterodive', 35, 70], ['fishjump', 45, 90]],
   };
 
   function init(a) { api = a; }

@@ -571,7 +571,8 @@ const Market = (() => {
     }
     const sp = spec.i && SPECIES[spec.i], forms = sp ? formsOf(spec.i) : 0;
     const q = pickQ.toLowerCase();
-    const matches = q ? SPECIES_ORDER.filter(id => SPECIES[id] && SPECIES[id].name.toLowerCase().includes(q)).slice(0, 12) : [];
+    // (the fish of a water no map shows can't be searched for until it opens, or one is caught)
+    const matches = q ? knownSpecies(levelFromXp(api.getSave().xp).level, api.getSave().caught).filter(id => SPECIES[id] && SPECIES[id].name.toLowerCase().includes(q)).slice(0, 12) : [];
     const shOpts = [[0, 'Any'], [9, 'Shimmering']].concat(sp ? Array.from({ length: forms }, (_, k) => [k + 1, Trade.formName(spec.i, k + 1)]) : []);
     const it = { k: 'fs', i: spec.i, r: spec.i ? '' : spec.r, sh: spec.sh };
     h += `<div class="mk-describe">

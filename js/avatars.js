@@ -193,7 +193,7 @@ const Avatars = (() => {
 
   /* ================= Earned with badges =================
      Sixteen Moon badges, and six of the grandest Pearl ones. `badge` is the badge that brings it
-     ('species-*' is the top step of that ladder, whatever its number); g its grade (5 Moon, 4 Pearl),
+     ('species-150' is every fish of the six waters on the map); g its grade (5 Moon, 4 Pearl),
      which sets the frame. Ids used in a picture's own defs: never b, c, s or o (the frame's). */
   const GOLD = [[0, '#fff2b0'], [0.48, '#e9b23c'], [1, '#a8661a']];
   const PEARL = [[0, '#ffffff'], [0.55, '#f4edff'], [1, '#ad9ad9']];
@@ -251,7 +251,7 @@ const Avatars = (() => {
       <path d="M11 27.4 7.6 24M10 31.2H5.6M14 26.2 13.2 21.4" stroke="#fff0a0" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>
       ${tw([[14, 30.6, 2.6, 1, '#fffbe0'], [36.4, 36.2, 2, 0.95, '#fffbe0']])}` },
 
-    { id: 'shoal', name: 'Every Fish in the Sea', badge: 'species-*', g: 5, c: ['#1a97b6', '#0a2f5c'],
+    { id: 'shoal', name: 'Every Fish in the Sea', badge: 'species-150', g: 5, c: ['#1a97b6', '#0a2f5c'],
       defs: k => rad(`${k}r`, [[0, '#effcff', 0.95], [0.3, '#9be8ff', 0.4], [1, '#9be8ff', 0]]),
       art: k => {
         const ring = (n, R, s, cols, cw, off) => Array.from({ length: n }, (_, i) => {
@@ -884,7 +884,7 @@ const Avatars = (() => {
   }
 
   /* ================= Earning them, and wearing one ================= */
-  // the badge behind a premium avatar ('species-*': the top step of that ladder)
+  // the badge behind a premium avatar (one ending in '*': the top step of that ladder)
   function badgeOf(a) {
     if (!a.badge.endsWith('*')) return a.badge;
     if (a.bid) return a.bid;
@@ -913,7 +913,7 @@ const Avatars = (() => {
   const xpTo = L => { let t = 0; for (let i = 1; i < L; i++) t += xpForLevel(i); return t; };
   const NEED = {
     'catch-5000': n => n('caught') >= 5000, 'perfect-500': n => n('caught') >= 500, 'sold-2500': n => n('caught') >= 2500,
-    'species-*': n => n('kinds') >= SPECIES_ORDER.filter(id => SPECIES[id]).length,
+    'species-150': n => n('kinds') >= 150,
     'earned-1000000': n => n('sell') >= 1e6, 'found-250000': n => n('farm') >= 250000, 'days-100': n => n('days') >= 100,
     'level-60': n => n('xp') >= xpTo(MAX_LEVEL), 'level-50': n => n('xp') >= xpTo(50),
     'extreme-5': n => n('legend') >= 5, 'legendary-10': n => n('legend') >= 10, 'first-extreme': n => n('legend') >= 1,

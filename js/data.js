@@ -2,8 +2,8 @@
 'use strict';
 
 /* A weight for people to read: grams for the very small (a neon tetra, a jellyfish no bigger than a coin),
-   kilograms to two places for everything else. */
-const kgText = kg => (kg < 0.1 ? `${Math.max(1, Math.round(kg * 1000))} g` : `${kg.toFixed(2)} kg`);
+   kilograms to two places, and the giants (a Megalodon) in whole kilograms with a separator. */
+const kgText = kg => (kg < 0.1 ? `${Math.max(1, Math.round(kg * 1000))} g` : kg >= 1000 ? `${Math.round(kg).toLocaleString('en-GB')} kg` : `${kg.toFixed(2)} kg`);
 const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary', 'extreme'];
 
 const RARITIES = {
@@ -366,9 +366,48 @@ Object.assign(SPECIES, {
                 blurb: 'A deep-blue living fossil flecked with white, walking the water on lobed fins. It was thought to have vanished with the dinosaurs.' },
   mermaid:    { name: 'Mermaid',     sub: 'Red-Headed', rarity: 'extreme', kg: [45, 60], cm: [150, 175], worth: 1.0,
                 blurb: 'Copper-red curls, a warm smile and a tail of sea-green and gold. She sings to the cove at moonrise, and now and then comes up to see who is listening.' },
+  // ---- Emberfern Caldera (opens at level 35, and is kept secret until then) ----
+  knightia:   { name: 'Knightia',    sub: 'Fossil Herring', rarity: 'common', kg: [0.01, 0.12], cm: [8, 25], worth: 0.9,
+                blurb: 'A little silver herring, so common in its day that whole shoals turned to stone together. Here they still flash through the shallows by the thousand.' },
+  dapedium:   { name: 'Dapedium',    rarity: 'common', kg: [0.2, 1.6],  cm: [15, 40],  worth: 1.05,
+                blurb: 'Round as a dinner plate and armoured in glossy diamond scales, like tiles of black enamel. It nibbles shellfish with its little peg teeth.' },
+  cephalaspis:{ name: 'Cephalaspis', sub: 'Shieldhead', rarity: 'common', kg: [0.05, 0.5], cm: [12, 30], worth: 1.0,
+                blurb: 'A fish from before fish had jaws: a horseshoe of bone for a head and both eyes on top, hoovering the silt as it has for four hundred million years.' },
+  climatius:  { name: 'Climatius',   sub: 'Spiny Shark', rarity: 'common', kg: [0.005, 0.05], cm: [6, 15], worth: 1.05,
+                blurb: 'Not quite a shark, and bristling with spines from chin to tail, so that nothing much bigger dares to swallow it.' },
+  priscacara: { name: 'Priscacara',  sub: 'Fossil Perch', rarity: 'common', kg: [0.03, 0.35], cm: [8, 20], worth: 1.0,
+                blurb: 'A plucky little perch with a spiny back: the great-great-grandparent of every perch that ever took a hook.' },
+  pteraspis:  { name: 'Pteraspis',   sub: 'Wingshield', rarity: 'common', kg: [0.05, 0.5], cm: [12, 25], worth: 1.05,
+                blurb: 'Jawless and sealed in a shell like a little bony boat, with a pointed snout, a spike on its back and a stiff wing at each shoulder.' },
+  bothriolepis:{ name: 'Bothriolepis', rarity: 'rare', kg: [0.4, 6], cm: [25, 80], worth: 1.05,
+                blurb: 'A boxy armoured fish that rows along the bottom on a pair of jointed, crab-like arms. It always looks faintly puzzled.' },
+  stethacanthus:{ name: 'Stethacanthus', sub: 'Anvil Shark', rarity: 'rare', kg: [8, 40], cm: [70, 200], worth: 1.1,
+                blurb: 'A shark with an anvil on its back, crowned with a brush of tooth-like bristles. Nobody knows what it is for, least of all the shark.' },
+  hybodus:    { name: 'Hybodus',     rarity: 'rare',   kg: [15, 120],   cm: [100, 250], worth: 1.0,
+                blurb: 'A sturdy old shark with a spike before each fin on its back and two kinds of teeth: sharp ones for fish, flat ones for crunching shells.' },
+  eusthenopteron:{ name: 'Eusthenopteron', sub: 'Lobe-Finned', rarity: 'rare', kg: [3, 30], cm: [50, 180], worth: 1.0,
+                blurb: 'Its fins have bones inside, laid out just like an arm. Give its family a few million years and they will walk out onto the land.' },
+  ammonite:   { name: 'Ammonite',    rarity: 'rare',   kg: [0.5, 25],   cm: [10, 70],  measure: 'Shell', worth: 1.1,
+                blurb: 'A curl of ribbed, pearly shell with a squid peeking out. Its cousins are sold in every fossil shop; this one is very much alive, and mildly offended.' },
+  helicoprion:{ name: 'Helicoprion', sub: 'Buzzsaw Shark', rarity: 'epic', kg: [150, 700], cm: [300, 750], worth: 1.1,
+                blurb: 'Its lower teeth grow in a spiral like a circular saw, rolling outward all its life. One of the strangest jaws ever to swim.' },
+  tiktaalik:  { name: 'Tiktaalik',   sub: 'Fishapod', rarity: 'epic', kg: [15, 80], cm: [100, 280], worth: 1.05,
+                blurb: 'Half fish, half something new: a flat, crocodile head on a neck that turns, and fins with wrists strong enough to do press-ups in the shallows.' },
+  anomalocaris:{ name: 'Anomalocaris', rarity: 'epic', kg: [0.5, 4], cm: [40, 100], worth: 1.15,
+                blurb: 'The terror of the oldest seas: a rippling, flap-sided hunter with two spiny arms before its face and eyes on stalks. Once, it was the biggest thing alive.' },
+  xiphactinus:{ name: 'Xiphactinus', sub: 'Bulldog Fish', rarity: 'epic', kg: [150, 600], cm: [350, 600], worth: 1.05,
+                blurb: 'A great silver bulldog of a fish with an underbite full of fangs. It swallows supper whole: one was found with a two-metre fish still inside it.' },
+  dunkleosteus:{ name: 'Dunkleosteus', rarity: 'legendary', kg: [800, 3500], cm: [350, 800], worth: 1.0,
+                blurb: 'An armoured titan with no teeth at all: its jaws are self-sharpening blades of bone that snap shut faster than you can blink. It bites through other armour.' },
+  ichthyosaur:{ name: 'Ichthyosaur', sub: 'Big-Eyed', rarity: 'legendary', kg: [600, 1800], cm: [350, 600], worth: 1.05,
+                blurb: 'A sea reptile shaped like a dolphin, with eyes as big as dinner plates for hunting squid in the dark. It breathes air, and leaps for the joy of it.' },
+  plesiosaur: { name: 'Plesiosaur',  sub: 'Long-Necked', rarity: 'legendary', kg: [500, 2500], cm: [350, 800], worth: 1.0,
+                blurb: 'Four great flippers, a little smiling head and a neck as long as a rowing boat. People have been mistaking it for a lake monster for centuries.' },
+  megalodon:  { name: 'Megalodon',   rarity: 'extreme', kg: [25000, 60000], cm: [1100, 1800], worth: 1.0,
+                blurb: 'The largest shark that ever lived, with teeth the size of your hand and a bite that could crush a car. It circles the caldera at dawn, and the whole lake goes very quiet.' },
 });
 
-// (within each rarity, the first series and then Series 2, water by water)
+// (within each rarity, the first series, then Series 2 water by water, then Emberfern Caldera's)
 const SPECIES_ORDER = [
   'trout', 'salmon', 'pomfret', 'catfish', 'crucian', 'tilapia', 'carp',
   'bluegill', 'perch', 'roach', 'tench', 'mudskipper', 'lanternfish', 'killifish', 'glassfish',
@@ -379,17 +418,21 @@ const SPECIES_ORDER = [
   'capelin', 'haddock', 'mackerel', 'pollock', 'redfish',
   'medaka', 'bitterling', 'whitecloud', 'ayu', 'gourami', 'danio',
   'garibaldi', 'sardine', 'seabream', 'mullet',
+  'knightia', 'dapedium', 'cephalaspis', 'climatius', 'priscacara', 'pteraspis',
   'puffer', 'grouper', 'pike', 'barracuda', 'bass', 'gar', 'eel', 'archerfish', 'paddlefish',
   'lionfish', 'parrotfish', 'triggerfish', 'sturgeon', 'halibut', 'wolffish', 'snakehead', 'tigerfish',
   'zander', 'muskie', 'orfe', 'bowfin', 'piranha', 'knifefish', 'bichir',
   'moray', 'boxfish', 'idol', 'porcupinefish', 'unicornfish', 'batfish',
   'lumpfish', 'monkfish', 'ratfish', 'lingcod', 'hifin', 'giantgourami', 'mekong',
   'gurnard', 'johndory', 'scorpionfish', 'conger', 'stargazer',
+  'bothriolepis', 'stethacanthus', 'hybodus', 'eusthenopteron', 'ammonite',
   'koi', 'flyingfish', 'angelfish', 'axolotl', 'betta', 'anglerfish', 'seahorse', 'mandarin', 'oarfish', 'icefish', 'swordfish', 'flowerhorn',
   'pondjelly', 'goldentrout', 'electriceel', 'discus', 'arapaima', 'seadragon', 'ribboneel', 'emperorangel', 'cuttlefish', 'humphead',
   'seaangel', 'greenlandshark', 'lionsmane', 'oranda', 'butterflykoi', 'mahseer', 'nautilus', 'octopus', 'frogfish', 'fireflysquid',
+  'helicoprion', 'tiktaalik', 'anomalocaris', 'xiphactinus',
   'penguin', 'dolphin', 'mantaray', 'seaturtle', 'narwhal', 'salamander', 'gatecarp', 'molamola', 'opah', 'coelacanth',
-  'dragonfish', 'mermaid'];
+  'dunkleosteus', 'ichthyosaur', 'plesiosaur',
+  'dragonfish', 'mermaid', 'megalodon'];
 
 /* Each water has its own signature fish, and every species bites most often at its home water.
    rarity: relative weights for which rarity bites.
@@ -475,7 +518,37 @@ const LOCATIONS = [
     },
     bite: 0.9,
   },
+  {
+    // the seventh water: kept off the map, out of the journal and out of the scrapbook until it opens
+    // (see knownSpecies and shownWaters below); its own fish live nowhere else, and a few living fossils
+    // from the other waters feel at home there too
+    id: 'emberfern', name: 'Emberfern Caldera', level: 35, time: 'Primeval dawn', series: 3, secret: true,
+    blurb: 'A drowned volcano above the clouds, ringed by ferns as tall as towers, where time forgot to move on. Something enormous circles in the deep.',
+    rarity: { common: 43, rare: 31, epic: 19.5, legendary: 5.3, extreme: 1.2 },
+    fish: {
+      common: { knightia: 20, dapedium: 17, cephalaspis: 16, climatius: 15, priscacara: 17, pteraspis: 15 },
+      rare: { bothriolepis: 20, stethacanthus: 17, hybodus: 18, eusthenopteron: 18, ammonite: 20, gar: 5, bichir: 5, sturgeon: 4 },
+      epic: { helicoprion: 24, tiktaalik: 26, anomalocaris: 26, xiphactinus: 22, nautilus: 6 },
+      legendary: { dunkleosteus: 32, ichthyosaur: 30, plesiosaur: 30, coelacanth: 12 },
+      extreme: { megalodon: 1 },
+    },
+    bite: 0.85,
+  },
 ];
+
+/* A secret water stays out of sight until it opens: its card is not on the map, and its own fish are
+   not in the journal (not even as silhouettes), the scrapbook, the leaderboards or the Marketplace's
+   search. They can still be glimpsed in a friend's aquarium, or bought from another angler. */
+const SECRET_SPECIES = new Set();
+for (const L of LOCATIONS) if (L.secret) for (const r in L.fish) for (const id in L.fish[r]) SECRET_SPECIES.add(id);
+for (const L of LOCATIONS) if (!L.secret) for (const r in L.fish) for (const id in L.fish[r]) SECRET_SPECIES.delete(id);
+const SECRET_LEVEL = Math.min(...LOCATIONS.filter(l => l.secret).map(l => l.level));
+const isSecret = id => SECRET_SPECIES.has(id);
+// the species an angler of this level knows of: every one once the secret water is open; before then
+// all but its own, except any they have caught or been given (an `caught` record)
+const knownSpecies = (lv, caught = {}) => SPECIES_ORDER.filter(id => !SECRET_SPECIES.has(id) || lv >= SECRET_LEVEL || caught[id]);
+// the waters on an angler's map
+const shownWaters = lv => LOCATIONS.filter(l => !l.secret || lv >= l.level);
 
 const MAX_LEVEL = 60;
 
@@ -629,7 +702,7 @@ const happyOf = mult => clamp01((mult - 0.75) / 1.0);
 const TIDES = [
   { p: 100 }, { p: 200 }, { p: 350, bait: 'worm' }, { p: 500, lily: 1 }, { p: 650, bait: 'shrimp' }, { p: 800 }, { p: 1200, lily: 2 },
 ];
-const TIDE_SCALE = { mistwillow: 1, lanternfen: 1.15, coralspire: 1.68, frostveil: 1.83, dragonmere: 2.44, sirensong: 2.86 };
+const TIDE_SCALE = { mistwillow: 1, lanternfen: 1.15, coralspire: 1.68, frostveil: 1.83, dragonmere: 2.44, sirensong: 2.86, emberfern: 3.1 };
 
 /* Premium bait: used up whenever a fish bites. boost multiplies each rarity's bite weight;
    bite speeds up how soon fish bite. */

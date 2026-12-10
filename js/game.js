@@ -57,6 +57,7 @@
   const fresh = () => ({
     v: 2, xp: 0, loc: 'mistwillow', caught: {}, total: 0, sound: true, intro: false,
     s2: true, // Series 2's news has been seen (a new angler finds it all new anyway)
+    s3: true, // word of Emberfern Caldera has been given (by its welcome card, or the note when level 35 opens it)
     newSeen: [], // brand-new waters you have been to (until then their map card says so)
     pearls: 0, net: [], netTier: 0, uid: 1, gifts: [],
     moonlilies: 0, // Moonlilies in hand (see LILY in js/data.js): one planted beside a mated pair may bring young
@@ -84,6 +85,8 @@
     const s = Object.assign(base, d);
     // an angler from before Series 2 has its news to see (one who never got past the welcome has not)
     if (d.s2 === undefined) s.s2 = !d.intro;
+    // (and one from before Emberfern Caldera, already past level 35, has a welcome to it: see openPre)
+    if (d.s3 === undefined) s.s3 = !d.intro;
     if (!Array.isArray(s.newSeen)) s.newSeen = [];
     for (const k of ['bait', 'owned', 'equip', 'stats', 'records']) s[k] = Object.assign(fresh()[k], d[k] || {});
     if (!Array.isArray(s.net)) s.net = [];
@@ -834,7 +837,7 @@
       heavier: !!prev && fish.kg > (prev.best || 0),
       longer: !!prev && fish.cm > (prev.len || 0),
       leveled: after > before ? after : 0,
-      unlocks: LOCATIONS.filter(l => l.level > before && l.level <= after),
+      unlocks: watersBetween(before, after),
       ft: G.t, calm: UIFX.reduced(), // its own clock (it thrashes faster on the line); reduced motion: the leap
       rt0: G.rt || 0, // when it was caught, in real time (see fastForward)
       dir: from.x > W * 0.5 ? -1 : 1, // (the leap: toward the middle)
@@ -1795,6 +1798,8 @@
   const FOG = {
     // moonlit mist over the cove: lavender in the horizon's rose light, silver toward the moon
     sirensong: { dens: 0.26, hs: 0.42, haze: 0.0016, near: 1.4, amb: [0.6, 0.47, 0.6], moonCol: [0.4, 0.39, 0.37], beam: [1, 0.92, 0.76] },
+    // steam off the warm caldera lake: thin, low and gold where the dawn comes through it
+    emberfern: { dens: 0.12, hs: 0.3, haze: 0.0011, near: 1.1, amb: [0.66, 0.52, 0.46], moonCol: [0.62, 0.44, 0.3] },
   };
   let fogGL = null;
   function drawFog() {
@@ -3613,7 +3618,8 @@
     else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (m.id === 'm-reveal') afterReveal();
     if (m.id === 'm-intro') { save.intro = true; persist(); unlockAudio(); if (giftWelcome) setTimeout(openNews, 450); else Festival.offer(1100); }
-    if (m.id === 'm-new') { save.s2 = true; persist(); unlockAudio(); newsArt.stop(); Festival.offer(1100); }
+    if (m.id === 'm-new') { save.s2 = true; persist(); unlockAudio(); newsArt.stop(); if (needPre()) setTimeout(openPre, 450); else Festival.offer(1100); }
+    if (m.id === 'm-pre') { save.s3 = true; persist(); unlockAudio(); preArt.stop(); Festival.offer(1100); }
     if (m.id === 'm-event') Festival.onClosed();
     if (m.id === 'm-board') Festival.hide();
     if (m.id === 'm-tide') Tides.onClosed();
@@ -3682,9 +3688,11 @@
         cell('Heaviest', kgText(rec.best || 0)) +
         cell(`Best ${measure.toLowerCase()}`, rec.len ? `${Math.round(rec.len)} cm` : '—');
       xpLine.innerHTML = `${rec.sold ? `Sold ${fmt(rec.sold)}` : 'None sold yet'}${rec.top ? ` · most valuable ${pearlsHTML(rec.top)}` : ''}`;
-      const where = whereFound(data.id).map(l => l.name).join(', ');
+      // (a fish of a water no map shows yet, come by in a trade, keeps its secret)
+      const shown = shownWaters(lvl().level), homes = whereFound(data.id).filter(l => shown.includes(l));
+      const where = homes.length ? `Found in ${homes.map(l => l.name).join(', ')}.` : 'Found in a water no map shows.';
       // (a festival fish lives in no water: it comes with its festival, js/events-data.js)
-      $('#rv-blurb').textContent = sp.ev ? `${sp.blurb} ${Festival.whenText(data.id)}` : `${sp.blurb} Found in ${where}.`;
+      $('#rv-blurb').textContent = sp.ev ? `${sp.blurb} ${Festival.whenText(data.id)}` : `${sp.blurb} ${where}`;
       // its shimmer forms: those found can be looked at, the rest are a secret
       const n = formsOf(data.id), got = (rec.sh || []);
       forms.innerHTML = `<button type="button" class="on" data-form="0">Ordinary</button>` + Array.from({ length: n }, (_, i) => i + 1).map(k => got.includes(k)
@@ -3722,13 +3730,13 @@
   function birthCard(kid, sp, R, rec, cell, measure, form) {
     const tank = TANKS[kid.t] ? TANKS[kid.t].name : 'aquarium';
     const parents = (kid.par || []).map(u => save.net.find(r => r.uid === u)).filter(Boolean);
-    let xp = kid.xp || 0, leveled = 0;
+    let xp = kid.xp || 0, leveled = 0, before = 0;
     if (!kid.noted) {
       kid.newForm = kid.v && !(rec.sh || []).includes(kid.v) ? 1 : 0;
       // its birth, counted once
       kid.noted = 1;
       xp = kid.xp = Math.round(R.xp * (kid.v ? 1.6 : 0.6));
-      const before = lvl().level;
+      before = lvl().level;
       save.xp += xp;
       leveled = lvl().level > before ? lvl().level : 0;
       save.stats.bred = (save.stats.bred || 0) + 1;
@@ -3754,7 +3762,7 @@
       : kid.known ? 'It carries its parent\'s shimmer, hidden. Paired one day with another carrier, its young may shimmer.'
       : kid.tell ? 'A faint shimmer in its scales: it carries the shimmer, hidden. Paired one day with another carrier, its young may shimmer.'
       : `Raised from a Moonlily by your ${sp.name} pair. ${sp.blurb}`;
-    return { kid, leveled, decided: null };
+    return { kid, leveled, before, decided: null };
   }
   // the seed-pearl cracks: the young one's details settle in, its shimmer shows, and it rings out
   function birthHatch(st) {
@@ -4051,7 +4059,10 @@
       Tank.refreshHead();
       updateHUD();
       let delay = 400;
-      if (st.leveled) { setTimeout(() => { toast(`Level ${st.leveled} reached`, '#e8c46c'); Sound.play('levelUp'); }, delay); delay += 900; }
+      if (st.leveled) {
+        setTimeout(() => { toast(`Level ${st.leveled} reached`, '#e8c46c'); Sound.play('levelUp'); }, delay); delay += 900;
+        delay = announceWaters(watersBetween(st.before, st.leveled), delay);
+      }
       if (st.decided) setTimeout(nextBirth, delay);
       return;
     }
@@ -4070,16 +4081,32 @@
       setTimeout(() => { toast(`Level ${Ld.leveled} reached`, '#e8c46c'); Sound.play('levelUp'); }, delay);
       delay += 900;
     }
-    for (const loc of Ld.unlocks) {
+    announceWaters(Ld.unlocks, delay);
+    // (the first fish kept shows where it went with a note pointing at the aquarium; see the catch card)
+  }
+
+  /* Waters opened by a level just reached: a note, the unlock chime and the map button glowing until you
+     look. A water no map showed (Emberfern Caldera) comes with a rumble from the ground and an ember glow:
+     until this moment nothing in the game hinted it was there. */
+  function announceWaters(list, delay) {
+    if (list.some(l => l.secret) && !save.s3) { save.s3 = true; persist(); }
+    for (const loc of list) {
       setTimeout(() => {
-        toast(`New waters discovered: ${loc.name}`, '#9fe3b0', 5200);
-        Sound.play('unlock');
-        $('#btn-place').classList.add('pulse'); glow($('#btn-place'), 'place');
+        if (loc.secret) {
+          toast(`New waters discovered: ${loc.name}! No map has ever shown it…`, '#ffb27a', 6500);
+          Sound.play('rumble');
+          setTimeout(() => Sound.play('unlock'), 650);
+        } else {
+          toast(`New waters discovered: ${loc.name}`, '#9fe3b0', 5200);
+          Sound.play('unlock');
+        }
+        $('#btn-place').classList.add('pulse'); glow($('#btn-place'), loc.secret ? 'ember' : 'place');
       }, delay);
       delay += 1200;
     }
-    // (the first fish kept shows where it went with a note pointing at the aquarium; see the catch card)
+    return delay;
   }
+  const watersBetween = (a, b) => LOCATIONS.filter(l => l.level > a && l.level <= b);
 
   /* ---------- map ---------- */
   /* The map of waters. Each water is a card with a living picture of it: the same renderer as the game
@@ -4112,13 +4139,15 @@
     if (!Array.isArray(save.mapSeen)) save.mapSeen = LOCATIONS.filter(l => level >= l.level).map(l => l.id);
     if (mapView.obs) mapView.obs.disconnect();
     mapView.cards = [];
-    for (const loc of LOCATIONS) {
+    // (a water no map shows, Emberfern Caldera, is not on the map at all until it opens)
+    for (const loc of shownWaters(level)) {
       const open = level >= loc.level, here = loc.id === save.loc;
-      // opened since you last looked at the map: it opens before your eyes
-      const fresh = open && !save.mapSeen.includes(loc.id);
+      // opened since you last looked at the map: it opens before your eyes (a secret one first rises out of
+      // nothing, as if the map were drawing itself)
+      const fresh = open && !save.mapSeen.includes(loc.id), emerge = fresh && !!loc.secret;
       const species = speciesAt(loc), found = species.filter(id => save.caught[id]).length;
       const card = document.createElement('article');
-      card.className = 'place' + (open && !fresh ? '' : ' locked') + (here ? ' here' : '') + (fresh ? ' fresh' : '');
+      card.className = 'place' + (open && !fresh ? '' : ' locked') + (here ? ' here' : '') + (fresh ? ' fresh' : '') + (emerge ? ' emerge' : '') + (loc.secret ? ' secret' : '');
       card.dataset.loc = loc.id;
       const say = here ? `${loc.name}: you are fishing here` : open ? `Travel to ${loc.name}` : `${loc.name}: opens at level ${loc.level}`;
       const ring = 2 * Math.PI * 7, frac = species.length ? found / species.length : 0;
@@ -4129,7 +4158,7 @@
           <canvas class="vista-cv" aria-hidden="true"></canvas>
           <div class="vista-shade" aria-hidden="true"></div>
           <div class="vista-title"><h3>${loc.name}</h3><span>${loc.time}</span></div>
-          ${here ? '<span class="vista-badge here">You are here</span>' : loc.series === 2 && open && !fresh && !(save.newSeen || []).includes(loc.id) ? '<span class="vista-badge new">Brand new</span>' : ''}
+          ${here ? '<span class="vista-badge here">You are here</span>' : loc.series >= 2 && open && !fresh && !(save.newSeen || []).includes(loc.id) ? '<span class="vista-badge new">Brand new</span>' : ''}
           ${!open || fresh ? `<span class="vista-lock" aria-hidden="true">${LOCK_SVG}</span>` : ''}
           ${open && !here ? '<span class="vista-go" aria-hidden="true">Travel<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>' : ''}
         </div>
@@ -4152,7 +4181,7 @@
         b.addEventListener('click', () => travel(loc.id));
         act.appendChild(b);
       } else act.innerHTML = `<span class="lock-pill">${LOCK_SVG}Level ${loc.level} · ${fmt(Math.max(0, xpToReach(loc.level) - save.xp))} XP to go</span>`;
-      const C = { loc, el: card, cv: card.querySelector('.vista-cv'), open, here, fresh, visible: false, t: 8 + Math.random() * 20, rate: open && !fresh ? 1 : 0, drawn: false, v: null };
+      const C = { loc, el: card, cv: card.querySelector('.vista-cv'), open, here, fresh, emerge, visible: false, t: 8 + Math.random() * 20, rate: open && !fresh ? 1 : 0, drawn: false, v: null };
       const vista = card.querySelector('.vista');
       vista.addEventListener('click', () => onVista(C));
       vista.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onVista(C); } });
@@ -4284,8 +4313,10 @@
     const C = list.shift();
     if (!C || !mapView.open) return;
     const go = () => {
-      unlockCard(C);
-      if (list.length) setTimeout(() => unlockNext(list), 1900);
+      // a water no map showed: its card rises out of the dark with a rumble and a glow of embers first
+      const lead = C.emerge ? emergeCard(C) : 0;
+      setTimeout(() => unlockCard(C), lead);
+      if (list.length) setTimeout(() => unlockNext(list), lead + 1900);
     };
     // brought into view first if it is further down
     const sheet = $('#m-map .sheet'), r = C.el.getBoundingClientRect(), s = sheet.getBoundingClientRect();
@@ -4293,6 +4324,14 @@
       C.el.scrollIntoView({ behavior: UIFX.reduced() ? 'auto' : 'smooth', block: 'center' });
       setTimeout(go, UIFX.reduced() ? 50 : 700);
     } else go();
+  }
+  function emergeCard(C) {
+    const el = C.el;
+    if (UIFX.reduced()) { el.classList.remove('emerge'); return 0; }
+    el.classList.add('emerging');
+    Sound.play('rumble');
+    setTimeout(() => el.classList.remove('emerge', 'emerging'), 1500);
+    return 1300;
   }
   function unlockCard(C) {
     const el = C.el;
@@ -4443,7 +4482,7 @@
     Sound.play('travel');
     setTimeout(() => {
       save.loc = id;
-      if (locById(id).series === 2) { if (!Array.isArray(save.newSeen)) save.newSeen = []; if (!save.newSeen.includes(id)) save.newSeen.push(id); }
+      if (locById(id).series >= 2) { if (!Array.isArray(save.newSeen)) save.newSeen = []; if (!save.newSeen.includes(id)) save.newSeen.push(id); }
       persist();
       syncScene(true);
       resetShoal();
@@ -4473,13 +4512,16 @@
   function buildJournal() {
     const root = $('#journal');
     root.innerHTML = '';
-    const found = SPECIES_ORDER.filter(id => save.caught[id]).length;
-    $('#journal-count').textContent = `${found} of ${SPECIES_ORDER.length} species discovered. Records stay here even after you sell a fish.`;
+    // (the fish of a water no map shows are not here, even as outlines, until it opens; one you have
+    // somehow come by already, from a trade, is)
+    const KNOWN = knownSpecies(lvl().level, save.caught);
+    const found = KNOWN.filter(id => save.caught[id]).length;
+    $('#journal-count').textContent = `${found} of ${KNOWN.length} species discovered. Records stay here even after you sell a fish.`;
     buildRecords();
     // a row of the rarities, each jumping to its fish (pinned under the header as you scroll)
     const jt = document.createElement('nav');
     jt.className = 'tabs jtabs'; jt.setAttribute('aria-label', 'Jump to a rarity');
-    jt.innerHTML = RARITY_ORDER.map(r => { const ids = SPECIES_ORDER.filter(id => SPECIES[id].rarity === r); return `<button type="button" class="tab" data-jump="${r}" style="--rc:${RARITIES[r].color}"><i></i>${RARITIES[r].name}<small>${ids.filter(id => save.caught[id]).length}/${ids.length}</small></button>`; }).join('');
+    jt.innerHTML = RARITY_ORDER.map(r => { const ids = KNOWN.filter(id => SPECIES[id].rarity === r); return `<button type="button" class="tab" data-jump="${r}" style="--rc:${RARITIES[r].color}"><i></i>${RARITIES[r].name}<small>${ids.filter(id => save.caught[id]).length}/${ids.length}</small></button>`; }).join('');
     // (and the festival fish, a page of their own: js/festival.js)
     const FJ = Festival.journalHTML(save, kgText);
     jt.insertAdjacentHTML('beforeend', `<button type="button" class="tab" data-jump="festival" style="--rc:#ffb4a0"><i></i>Festival<small>${FJ.n}/${FJ.total}</small></button>`);
@@ -4492,7 +4534,7 @@
     });
     root.appendChild(jt);
     for (const r of RARITY_ORDER) {
-      const ids = SPECIES_ORDER.filter(id => SPECIES[id].rarity === r);
+      const ids = KNOWN.filter(id => SPECIES[id].rarity === r);
       const sec = document.createElement('section');
       sec.className = 'jgroup';
       sec.dataset.r = r;
@@ -4554,7 +4596,7 @@
   function bestWater(id) {
     const r = SPECIES[id].rarity;
     let best = null, bestP = -1;
-    for (const loc of LOCATIONS) {
+    for (const loc of shownWaters(lvl().level)) {
       const table = loc.fish[r];
       if (!table || !table[id] || !loc.rarity[r]) continue;
       const odds = rarityOdds(loc, null);
@@ -4742,7 +4784,7 @@
     openModal,
     canUse: canUseMenus,
     // badges wait while a fish is on the line, and until the welcome card is closed
-    busy: () => splashing() || ['bite', 'reeling'].includes(G.phase) || !$('#m-intro').hidden,
+    busy: () => splashing() || ['bite', 'reeling'].includes(G.phase) || !$('#m-intro').hidden || !$('#m-pre').hidden,
   });
 
   Sync.init({
@@ -5326,7 +5368,8 @@
     __glimpse() { const R = G.reel; return R && R.glimpse && { want: R.glimpse.want, done: R.glimpse.done, why: R.glimpse.armed && R.glimpse.armed.why, at: R.glimpse.armed && +R.glimpse.armed.at.toFixed(1) }; },
     __breach() { return G.breach && { t: +G.breach.t.toFixed(3), k: +breachAt(G.breach).k.toFixed(3), len: Math.round(G.breach.len), hgt: Math.round(G.breach.hgt) }; },
     glimpse() { G.forceGlimpse = true; if (G.reel && G.reel.glimpse) Object.assign(G.reel.glimpse, { want: true, done: false, armed: null }); return 'The fish will show itself in this fight (or the next)'; },
-    hookRarity(r) { const ids = SPECIES_ORDER.filter(id => SPECIES[id].rarity === r); if (ids.length) G.forced = ids[Math.floor(Math.random() * ids.length)]; return G.forced; },
+    // (only species the angler may know of yet: the seventh water's fish stay a surprise until it opens)
+    hookRarity(r) { const ids = knownSpecies(lvl().level, save.caught).filter(id => SPECIES[id].rarity === r); if (ids.length) G.forced = ids[Math.floor(Math.random() * ids.length)]; return G.forced; },
     addXp(n) { save.xp += n; persist(); updateHUD(); },
     addPearls(n) { save.pearls += n; persist(); updateHUD(); },
     unlockAll() { save.xp = Math.max(save.xp, xpToReach(Gear.TOP_LEVEL)); persist(); updateHUD(); },
@@ -5489,6 +5532,116 @@
   $('#new-go').addEventListener('click', () => closeModal('#m-new'));
   $('#new-map').addEventListener('click', () => { closeModal('#m-new', true); setTimeout(openMap, 320); });
 
+  /* ================= Emberfern Caldera: word of it, once, for anglers already past level 35 =================
+     (one who reaches level 35 later finds it the way any water opens, with a note and the map button
+     glowing; see announceWaters.) A volcanic dawn: the smoking cone, embers rising, the shapes of ancient
+     fish drifting under the water and a great fin cutting slowly across it; the species count climbing to
+     its new total. */
+  const preArt = (() => {
+    const DEEP = ['ammonite', 'dunkleosteus', 'helicoprion', 'stethacanthus', 'plesiosaur', 'anomalocaris', 'ichthyosaur', 'xiphactinus', 'dapedium', 'bothriolepis', 'tiktaalik', 'cephalaspis'];
+    let raf = 0, sil = null;
+    function silhouettes(dpr) {
+      return DEEP.filter(id => SPECIES[id] && FishArt.has(id)).map(id => {
+        const b = FishArt.BOX[id], bw = b[1] - b[0], bh = b[3] - b[2], h = 40, w = Math.round(h * Math.min(2.8, bw / bh));
+        const c = document.createElement('canvas'); c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr);
+        const x = c.getContext('2d'); x.scale(dpr, dpr);
+        FishArt.drawFitted(x, id, 1.3, w / 2, h / 2, w, h, { fill: 1 });
+        x.globalCompositeOperation = 'source-in'; x.fillStyle = '#06161a'; x.fillRect(0, 0, w, h);
+        return { c, w, h, col: RARITIES[SPECIES[id].rarity].color };
+      });
+    }
+    function start() {
+      const box = $('#m-pre .wn-art'), cv = box.querySelector('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1);
+      const W2 = box.clientWidth || 440, H2 = box.clientHeight || 168, WL = H2 * 0.5;
+      cv.width = Math.round(W2 * dpr); cv.height = Math.round(H2 * dpr);
+      const x = cv.getContext('2d');
+      if (!sil) sil = silhouettes(dpr);
+      const fish = sil.map((s, i) => ({ s, x: (i / sil.length) * (W2 + 160) - 80, y: WL + (H2 - WL) * (0.22 + ((i * 37) % 11) / 30), k: 0.45 + ((i * 53) % 9) / 22, ph: i * 1.7 })).sort((a, b) => a.k - b.k);
+      const embers = Array.from({ length: 22 }, (_, i) => ({ x: ((i * 89) % 100) / 100, s: 8 + (i % 5) * 4, ph: i * 0.9 }));
+      const calm = UIFX.reduced(), t0 = performance.now();
+      const V = { x: W2 * 0.7, y: H2 * 0.2, w: W2 * 0.3 };
+      const frame = now => {
+        const t = calm ? 6 : (now - t0) / 1000;
+        x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W2, H2);
+        // the sun low on the left, and the volcano: a dark cone, its crater glowing, lava down its flank
+        let g = x.createRadialGradient(W2 * 0.18, WL - 8, 0, W2 * 0.18, WL - 8, 90); g.addColorStop(0, 'rgba(255,220,160,0.75)'); g.addColorStop(1, 'rgba(255,190,120,0)');
+        x.fillStyle = g; x.fillRect(0, 0, W2, H2);
+        x.fillStyle = '#fff0d4'; x.beginPath(); x.arc(W2 * 0.18, WL - 6, 13, Math.PI, 0); x.fill();
+        for (let i = 8; i >= 0; i--) {
+          const u = ((t * 0.05 + i / 9) % 1), px = V.x + u * u * W2 * 0.3 + Math.sin(i * 2 + t * 0.4) * 4 * u, py = V.y - 4 - u * V.y * 1.1, r = 6 + u * 26;
+          const a = Math.min(1, u * 9) * (1 - u);
+          g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(40,28,36,${0.85 * a})`); g.addColorStop(1, 'rgba(40,28,36,0)');
+          x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2);
+        }
+        x.fillStyle = '#2a1826';
+        x.beginPath(); x.moveTo(V.x - V.w, WL); x.quadraticCurveTo(V.x - V.w * 0.25, V.y + 16, V.x - 7, V.y); x.lineTo(V.x + 7, V.y + 1); x.quadraticCurveTo(V.x + V.w * 0.25, V.y + 16, V.x + V.w, WL); x.closePath(); x.fill();
+        const breath = 0.7 + 0.3 * Math.sin(t * 1.3);
+        g = x.createRadialGradient(V.x, V.y, 0, V.x, V.y, 26); g.addColorStop(0, `rgba(255,170,80,${0.9 * breath})`); g.addColorStop(1, 'rgba(255,120,60,0)');
+        x.fillStyle = g; x.fillRect(V.x - 26, V.y - 26, 52, 52);
+        x.strokeStyle = 'rgba(255,120,50,0.85)'; x.lineWidth = 1.6;
+        x.beginPath(); x.moveTo(V.x + 3, V.y + 2); x.bezierCurveTo(V.x + 14, V.y + 20, V.x + 8, V.y + 34, V.x + 22, WL - 2); x.stroke();
+        // the near shore: a tree fern against the dawn
+        x.strokeStyle = '#141c14'; x.fillStyle = '#141c14'; x.lineWidth = 3;
+        x.beginPath(); x.moveTo(26, WL + 2); x.quadraticCurveTo(30, WL - 30, 36, WL - 58); x.stroke();
+        x.lineWidth = 2;
+        for (let k = 0; k < 7; k++) { const a = -Math.PI + (k / 6) * Math.PI, sw = Math.sin(t * 0.8 + k) * 0.04; x.beginPath(); x.moveTo(36, WL - 58); x.quadraticCurveTo(36 + Math.cos(a + sw) * 22, WL - 70 + Math.sin(a) * 6, 36 + Math.cos(a + sw) * 40, WL - 50 + Math.abs(Math.cos(a)) * 14); x.stroke(); }
+        // the water: dark, the fire's reflection shimmering in it
+        g = x.createLinearGradient(0, WL, 0, H2); g.addColorStop(0, 'rgba(30,70,66,0.92)'); g.addColorStop(1, 'rgba(6,26,28,0.98)');
+        x.fillStyle = g; x.fillRect(0, WL, W2, H2 - WL);
+        for (let i = 0; i < 12; i++) { const y = WL + 3 + i * 5, w = 6 + i * 2.5; x.fillStyle = `rgba(255,150,80,${0.4 - i * 0.03})`; x.fillRect(V.x + 4 - w / 2 + Math.sin(t * 1.4 + i) * 3, y, w, 1.3); }
+        for (let i = 0; i < 10; i++) { const y = WL + 3 + i * 5, w = 10 + i * 3; x.fillStyle = `rgba(255,226,170,${0.35 - i * 0.03})`; x.fillRect(W2 * 0.18 - w / 2 + Math.sin(t * 1.2 + i * 1.3) * 3, y, w, 1.2); }
+        // ancient shapes drifting under the surface, rimmed in their rarity's light
+        for (const f of fish) {
+          const fx = ((f.x - t * 14 * f.k) % (W2 + 160) + W2 + 160) % (W2 + 160) - 80;
+          const y = f.y + Math.sin(t * 1.1 + f.ph) * 2, w = f.s.w * f.k, h = f.s.h * f.k;
+          x.save(); x.globalAlpha = 0.35 + 0.4 * f.k; x.shadowColor = f.s.col; x.shadowBlur = 8;
+          x.translate(fx + w / 2, y); x.scale(-1, 1); x.drawImage(f.s.c, -w / 2, -h / 2, w, h);
+          x.restore();
+        }
+        // the great fin, cutting slowly across, its wake opening behind it
+        const fx = ((t * 24 + W2 * 0.42) % (W2 + 140)) - 70, fh = 24, fw = 20;
+        const wk = x.createLinearGradient(fx + fw * 0.5, 0, fx - 64, 0);
+        wk.addColorStop(0, 'rgba(240,246,244,0.55)'); wk.addColorStop(0.45, 'rgba(240,246,244,0.22)'); wk.addColorStop(1, 'rgba(240,246,244,0)');
+        x.strokeStyle = wk; x.lineCap = 'round';
+        for (const sd of [-1, 1]) {   // two arms opening behind the fin, rippling as they spread
+          x.lineWidth = sd < 0 ? 1 : 1.4; x.beginPath();
+          for (let i = 0; i <= 14; i++) { const k = i / 14, px = fx + fw * 0.5 - k * 66, py = WL + 1 + sd * (k * 8 + Math.sin(k * 9 - t * 5) * k * 1.2); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+          x.stroke();
+        }
+        x.fillStyle = wk; x.globalAlpha = 0.35;   // the churned trail between them
+        x.beginPath(); x.ellipse(fx - 18, WL + 1.5, 26, 2.2, 0, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1;
+        x.fillStyle = '#1a2224';
+        x.beginPath(); x.moveTo(fx + fw * 0.55, WL + 1); x.bezierCurveTo(fx + fw * 0.45, WL - fh * 0.5, fx + fw * 0.15, WL - fh * 0.92, fx - fw * 0.24, WL - fh); x.quadraticCurveTo(fx - fw * 0.18, WL - fh * 0.5, fx - fw * 0.5, WL + 1); x.closePath(); x.fill();
+        x.strokeStyle = 'rgba(255,170,110,0.7)'; x.lineWidth = 1;
+        x.beginPath(); x.moveTo(fx - fw * 0.24, WL - fh); x.quadraticCurveTo(fx - fw * 0.18, WL - fh * 0.5, fx - fw * 0.5, WL + 1); x.stroke();
+        x.fillStyle = 'rgba(245,250,248,0.75)'; x.beginPath(); x.ellipse(fx, WL + 1, fw * 0.6, 1.6, 0, 0, Math.PI * 2); x.fill();
+        // embers rising on the warm air
+        for (const e of embers) {
+          const py = H2 - ((t * e.s + e.ph * 40) % (H2 + 20)), px = e.x * W2 + Math.sin(t * 0.9 + e.ph) * 6, a = 0.45 + 0.45 * Math.sin(t * 3 + e.ph);
+          x.fillStyle = `rgba(255,${150 + (e.ph * 30) % 80},90,${a})`; x.beginPath(); x.arc(px, py, 1.2, 0, Math.PI * 2); x.fill();
+        }
+        if (!calm) raf = requestAnimationFrame(frame);
+      };
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+      // the count climbs to its new total
+      const num = $('#m-pre .wn-num'), from = SPECIES_ORDER.length - SECRET_SPECIES.size, to = SPECIES_ORDER.length;
+      if (calm) { num.textContent = to; return; }
+      num.textContent = from;
+      const c0 = performance.now() + 550, dur = 1500;
+      const count = now => { const k = Math.min(1, Math.max(0, (now - c0) / dur)), e = 1 - Math.pow(1 - k, 3); num.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(count); else { num.closest('.wn-tile').classList.add('takes'); Sound.play('rumble'); } };
+      requestAnimationFrame(count);
+    }
+    return { start, stop() { cancelAnimationFrame(raf); raf = 0; } };
+  })();
+  const needPre = () => lvl().level >= SECRET_LEVEL && !save.s3;
+  function openPre() {
+    $('#pre-n').textContent = SECRET_SPECIES.size;
+    openModal('#m-pre');
+    requestAnimationFrame(() => preArt.start());
+  }
+  $('#pre-later').addEventListener('click', () => closeModal('#m-pre'));
+  $('#pre-map').addEventListener('click', () => { closeModal('#m-pre', true); setTimeout(openMap, 320); });
+
   /* ================= Boot ================= */
   resize();
   Flourish.setLocation(save.loc, 0);
@@ -5498,8 +5651,11 @@
   const greet = () => {
     if (!save.intro) { openModal('#m-intro'); Sync.warm(); }
     else if (!save.s2 || giftWelcome) openNews();
+    else if (needPre()) openPre();
     else Festival.offer(1600);
   };
+  // a water no map showed, open and not yet looked at: the map button glows the colour of embers until you do
+  { const S = LOCATIONS.find(l => l.secret); if (S && lvl().level >= S.level && Array.isArray(save.mapSeen) && !save.mapSeen.includes(S.id)) { $('#btn-place').classList.add('pulse'); glow($('#btn-place'), 'ember'); } }
   if (window.Splash) Splash.after(greet); else greet();
   if (save.marketGift) {
     const gift = save.marketGift;
