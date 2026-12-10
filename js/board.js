@@ -145,6 +145,8 @@ const Board = (() => {
       // (a festival fish, js/events-data.js, counts among your records but not as a species found, nor
       // on the species boards: those are for the fish every water holds all year)
       const fest = !!SPECIES[id].ev;
+      // (a fish of the hidden water held below its level, raised from a traded pair, isn't counted yet)
+      if (heldBack(id, levelFromXp(s.xp || 0).level)) continue;
       if (!fest) kinds++;
       if (r.best > 0) { const v = Math.round(r.best * 100) / 100; if (!fest) kg[id] = v; if (!heavy || r.best > heavy.v) heavy = { v, id }; }
       if (r.len > 0) { const v = Math.round(r.len * 10) / 10; if (!fest) cm[id] = v; if (!long || r.len > long.v) long = { v, id }; }

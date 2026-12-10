@@ -187,7 +187,7 @@ const Tank = (() => {
     S.bonds[k] = Math.round(nv * 100) / 100;
     dirty = true;
     if ((cur < 50) !== (nv < 50) || (cur < 80) !== (nv < 80)) compDirty = true;
-    if (cur < 80 && nv >= 80) badge('bestie');
+    if (cur < 80 && nv >= 80) badge('bestie', { ids: [a.id, b.id] });
     // (two mermaids are the dearest of friends, never mates)
     if (nv >= 100 && a.id === b.id && a.id !== 'mermaid' && !S.mates[a.uid] && !S.mates[b.uid]) {
       S.mates[a.uid] = b.uid; S.mates[b.uid] = a.uid; compDirty = true;
@@ -729,7 +729,7 @@ const Tank = (() => {
       if (twins) nursery().push(makeKid(a, b, L, true));
       L.res.n = twins ? 2 : 1;
     }
-    badge('bloom', { ok: L.res.ok });
+    badge('bloom', { ok: L.res.ok, ids: [a, b].filter(Boolean).map(r => r.id) });
   }
   function makeKid(a, b, L, twins) {
     const g = breedGenes(a, b);
@@ -1801,7 +1801,7 @@ const Tank = (() => {
     f.taps.push(T);
     if (f.int) endInt(f.int);
     if (f.free) return;
-    if (f.taps.length >= 4 && !f.tr.P && f.tr.react !== 'puff') { f.taps = []; f.react = null; hideAway(f); play('shy'); badge('shy'); return; }
+    if (f.taps.length >= 4 && !f.tr.P && f.tr.react !== 'puff') { f.taps = []; f.react = null; hideAway(f); play('shy'); badge('shy', { id: f.id }); return; }
     startReact(f, f.tr.react, x, y);
     play('fish', f.tr.react, f.tier);
     const m = mateOf(f.uid), mf = m !== undefined && byUid(m);
@@ -2870,7 +2870,7 @@ const Tank = (() => {
     const again = sel === f;
     sel = f;
     if (!$('#breed-intro').hidden) { hideIntro(); if (!S.breedIntro) breedIntro(9000); }
-    badge('tap');
+    badge('tap', { id: f.id });
     reactTo(f, x, y);
     if (!again) { play('select'); const L = lilyHere(f.uid); if (L && !(lilyLink && lilyLink.L === L)) lilyLink = { L, t: 0, quiet: true }; }
     renderCard(true);
@@ -3751,7 +3751,7 @@ const Tank = (() => {
     }
     // back with its mate: they greet each other when you next look in on them
     const m = mateRec(rec);
-    if (m && tankOf(m) === to) { S.meet = (S.meet || []).filter(([a]) => a !== rec.uid).concat([[rec.uid, m.uid]]).slice(-8); badge('reunited'); }
+    if (m && tankOf(m) === to) { S.meet = (S.meet || []).filter(([a]) => a !== rec.uid).concat([[rec.uid, m.uid]]).slice(-8); badge('reunited', { id: rec.id }); }
     return true;
   }
   /* ================= A move, weighed =================
@@ -3961,7 +3961,9 @@ const Tank = (() => {
 
   function sellFish(uids, how = 'sell') {
     const s = api.save;
-    let total = 0, n = 0, top = 0;
+    // (hn, hg: fish of the hidden water held below its level, which count toward no sales badge yet)
+    let total = 0, n = 0, top = 0, hn = 0, hg = 0;
+    const lv = api.level ? api.level() : levelFromXp(s.xp || 0).level;
     for (const uid of uids) {
       const i = s.net.findIndex(f => f.uid === uid);
       if (i < 0) continue;
@@ -3970,7 +3972,11 @@ const Tank = (() => {
       forget(uid);
       // (what the market pays now: its value, and any premium on it this week, js/events.js)
       const got = Events.sale(rec);
-      if (how === 'sell') { total += got; n += 1; top = Math.max(top, got); if (s.caught[rec.id]) s.caught[rec.id].sold = (s.caught[rec.id].sold || 0) + 1; }
+      if (how === 'sell') {
+        total += got; n += 1;
+        if (heldBack(rec.id, lv)) { hn += 1; hg += got; } else top = Math.max(top, got);
+        if (s.caught[rec.id]) s.caught[rec.id].sold = (s.caught[rec.id].sold || 0) + 1;
+      }
       else s.stats.released += 1;
       const f = fish.find(x => x.uid === uid);
       if (f) {
@@ -3984,7 +3990,7 @@ const Tank = (() => {
     affC.clear();
     if (how === 'sell' && n) {
       s.pearls += total; s.stats.sold += n; s.stats.earned += total;
-      badge('sale', { n, top });
+      badge('sale', { n: n - hn, top, hn, hg });
       play('coin', n);
       if (n > 1) api.toast(`Sold ${n} fish for ${fmt(total)} Moonpearls`, '#e8c46c', 2600);
       api.flashWallet();
@@ -4044,7 +4050,7 @@ const Tank = (() => {
     const rec = W.splice(i, 1)[0], got = Events.sale(rec);
     s.pearls += got; s.stats.sold += 1; s.stats.earned += got;
     if (s.caught[rec.id]) s.caught[rec.id].sold = (s.caught[rec.id].sold || 0) + 1;
-    badge('sale', { n: 1, top: got });
+    badge('sale', heldBack(rec.id, levelFromXp(s.xp || 0).level) ? { n: 0, hn: 1, hg: got } : { n: 1, top: got });
     play('coin', 1);
     api.flashWallet();
     dirty = true;

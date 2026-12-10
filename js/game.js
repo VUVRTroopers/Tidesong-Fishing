@@ -3809,7 +3809,7 @@
       save.stats.earned += got;
       save.stats.sold += 1;
       if (save.caught[kid.id]) save.caught[kid.id].sold = (save.caught[kid.id].sold || 0) + 1;
-      Badges.note('sale', { n: 1, top: got });
+      Badges.note('sale', heldBack(kid.id, lvl().level) ? { n: 0, hn: 1, hg: got } : { n: 1, top: got });
       Sound.play('coin', 1);
       Tank.dropKid(kid);
     } else if (act === 'release') {

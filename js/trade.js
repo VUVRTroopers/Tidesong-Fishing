@@ -79,6 +79,9 @@ const Trade = (() => {
      all of it; { k: 'fs', i, r, sh, u?, kg?, cm? } a fish asked for. Each is worth what the Market asks
      for it (a fish: what it sells for), so both sides of an offer can be weighed in Moonpearls. */
   const RAR = id => (SPECIES[id] || {}).rarity || 'common';
+  // the species of the fish among some lists of things (for the badges: a trade with a fish of the hidden
+  // water in it counts for nothing below the level it opens at, see heldBack in js/data.js)
+  const fishIds = (...lists) => lists.flat().filter(it => it && it.k === 'f' && SPECIES[it.i]).map(it => it.i);
   const gearOf = (s, id) => ((Gear.CATALOG[s] || []).find(g => g.id === id)) || null;
   const KIND = { rods: 'rod', bobbers: 'bobber', lines: 'line' };
   const WORTH = {};
@@ -421,7 +424,7 @@ const Trade = (() => {
     T.mine[slot].w = 1;
     save();
     api.play('buy');
-    if (api.note) api.note('tradePost', { to: !!doc.to });
+    if (api.note) api.note('tradePost', { to: !!doc.to, ids: fishIds(doc.give, doc.want) });
     poke(doc.to);
     kick(1500);
     return { ok: true, id: slot };
@@ -589,7 +592,7 @@ const Trade = (() => {
     const { notes, got } = gotIt(d.id);
     save();
     api.play('mates');
-    if (api.note) api.note('trade', { n: 1 });
+    if (api.note) api.note('trade', { n: 1, ids: fishIds(d.give, pay) });
     poke(d.f);
     finishTake(d.id);
     return { ok: true, notes, got };
@@ -646,7 +649,7 @@ const Trade = (() => {
     T.done[key(d)] = Date.now();
     T.fin[id] = d.n;
     logIt({ kind: 'sold', id, n: d.n, who: d.bn, av: d.ba || '', gave: m.give, got: d.pay || [] });
-    if (api.note) api.note('trade', { n: 1, sold: 1 });
+    if (api.note) api.note('trade', { n: 1, sold: 1, ids: fishIds(m.give, d.pay) });
     told.push({ kind: 'sold', who: d.bn, got, notes });
   }
   // an offer of yours this save never knew of (made on another device, on a save since replaced)

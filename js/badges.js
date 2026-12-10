@@ -363,14 +363,18 @@ const Badges = (() => {
   /* ================= Measuring ================= */
   function measure() {
     const s = api.save, A = state(), M = Object.assign({}, A.c, A.k), st = s.stats || {};
-    M.catches = s.total || 0; M.sold = st.sold || 0; M.released = st.released || 0; M.earned = st.earned || 0; M.found = st.found || 0;
     M.level = api.level();
+    // (fish of the hidden water held below its level count for nothing yet: heldBack, js/data.js; those
+    // sold then are set aside in c.hs and c.he by note())
+    const held = id => heldBack(id, M.level);
+    M.catches = s.total || 0; M.sold = Math.max(0, (st.sold || 0) - (A.c.hs || 0)); M.released = st.released || 0;
+    M.earned = Math.max(0, (st.earned || 0) - (A.c.he || 0)); M.found = st.found || 0;
     for (const r of RARITY_ORDER) M[r] = 0;
     let species = 0;
-    for (const id in s.caught) { const sp = SPECIES[id]; if (!sp) continue; if (!sp.ev) species++; M[sp.rarity] += s.caught[id].n || 0; }
+    for (const id in s.caught) { const sp = SPECIES[id]; if (!sp || held(id)) continue; if (!sp.ev) species++; M[sp.rarity] += s.caught[id].n || 0; }
     M.species = species;
     M.waters = LOCATIONS.filter(L => (A.c[`w.${L.id}`] || 0) > 0).length;
-    for (const L of LOCATIONS) M[`jw.${L.id}`] = LOC_SPECIES[L.id].filter(id => s.caught[id]).length;
+    for (const L of LOCATIONS) M[`jw.${L.id}`] = LOC_SPECIES[L.id].filter(id => s.caught[id] && !held(id)).length;
     // gear
     let gear = 0;
     const top = {}, has8 = {};
@@ -401,7 +405,7 @@ const Badges = (() => {
     M.tanks = s.netTier | 0;
     M.tankCount = M.tanks + 1;
     const inTank = new Array(NTANKS).fill(0);
-    for (const f of s.net || []) inTank[Math.max(0, Math.min(M.tanks, f.t | 0))]++;
+    for (const f of s.net || []) if (!held(f.id)) inTank[Math.max(0, Math.min(M.tanks, f.t | 0))]++;
     let full = 0;
     for (let t = 0; t <= M.tanks; t++) if (inTank[t] >= TANKS[t].cap) full++;
     if (full) A.k.fullTank = 1;
@@ -414,7 +418,7 @@ const Badges = (() => {
     M.decoPalace = decos.filter(d => d.t === NTANKS - 1).length;
     // shimmer forms found, and the daily tides
     let forms = 0;
-    for (const id in s.caught) forms += ((s.caught[id] && s.caught[id].sh) || []).length;
+    for (const id in s.caught) if (!held(id)) forms += ((s.caught[id] && s.caught[id].sh) || []).length;
     M.forms = forms;
     M.tides = (s.tides && s.tides.total) || 0;
     M.tideBest = (s.tides && s.tides.best) || 0;
@@ -446,6 +450,17 @@ const Badges = (() => {
 
   /* Moments the save does not otherwise remember. */
   function note(kind, v = {}) {
+    // A fish of the hidden water held below the level it opens at earns nothing yet (heldBack, in
+    // js/data.js): a moment about one (v.id, or v.ids for a trade) counts for no badge and no task, and
+    // one sold is set aside (hn fish for hg pearls) so it never counts toward the sales badges.
+    if (api) {
+      const lv = api.level(), held = id => heldBack(id, lv);
+      if (kind === 'sale' && v.hn) {
+        const c = state().c;
+        c.hs = (c.hs || 0) + v.hn; c.he = (c.he || 0) + (v.hg || 0);
+        if (!v.n) { noted = true; poke(); return; }
+      } else if ((v.id && held(v.id)) || (Array.isArray(v.ids) && v.ids.some(held))) return;
+    }
     // (the week's tasks count some of the same things: js/events.js)
     if (typeof Events !== 'undefined') Events.note(kind, v);
     if (!api) return;

@@ -546,7 +546,12 @@ const SECRET_LEVEL = Math.min(...LOCATIONS.filter(l => l.secret).map(l => l.leve
 const isSecret = id => SECRET_SPECIES.has(id);
 // the species an angler of this level knows of: every one once the secret water is open; before then
 // all but its own, except any they have caught or been given (an `caught` record)
-const knownSpecies = (lv, caught = {}) => SPECIES_ORDER.filter(id => !SECRET_SPECIES.has(id) || lv >= SECRET_LEVEL || caught[id]);
+/* A fish of the hidden water can come to an angler below the level it opens at, traded for in the Lodge
+   Marketplace or raised from such a pair. It is theirs to keep, sell, breed and trade, but until they reach
+   that level it earns nothing: no badge, no week's task, no species found on the boards. */
+const heldBack = (id, lv) => SECRET_SPECIES.has(id) && lv < SECRET_LEVEL;
+// (a form raised from a traded pair is kept on record, but shows only once the water opens)
+const knownSpecies = (lv, caught = {}) => SPECIES_ORDER.filter(id => !SECRET_SPECIES.has(id) || lv >= SECRET_LEVEL || (caught[id] && caught[id].n > 0));
 // the waters on an angler's map
 const shownWaters = lv => LOCATIONS.filter(l => !l.secret || lv >= l.level);
 
