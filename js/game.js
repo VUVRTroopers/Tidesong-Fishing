@@ -57,7 +57,8 @@
   const fresh = () => ({
     v: 2, xp: 0, loc: 'mistwillow', caught: {}, total: 0, sound: true, intro: false,
     s2: true, // Series 2's news has been seen (a new angler finds it all new anyway)
-    s3: true, // word of Emberfern Caldera has been given (by its welcome card, or the note when level 35 opens it)
+    s3: false, // word of Emberfern Caldera has been given (by its welcome card, or the note when level 32 opens it)
+    s3lv: 32, // the level Emberfern opened at when s3 was last settled (it moved from 35 to 32)
     newSeen: [], // brand-new waters you have been to (until then their map card says so)
     pearls: 0, net: [], netTier: 0, uid: 1, gifts: [],
     moonlilies: 0, // Moonlilies in hand (see LILY in js/data.js): one planted beside a mated pair may bring young
@@ -85,8 +86,14 @@
     const s = Object.assign(base, d);
     // an angler from before Series 2 has its news to see (one who never got past the welcome has not)
     if (d.s2 === undefined) s.s2 = !d.intro;
-    // (and one from before Emberfern Caldera, already past level 35, has a welcome to it: see openPre)
+    // (and one from before Emberfern Caldera, already past its level, has a welcome to it: see openPre)
     if (d.s3 === undefined) s.s3 = !d.intro;
+    // Emberfern used to open at level 35, and a new angler's save started out marked as told of it (they
+    // would hear when they got there). One now at 32 to 34 was never told, so has the welcome to come.
+    if (d.s3lv !== SECRET_LEVEL) {
+      if (s.s3 && levelFromXp(s.xp || 0).level < 35 && !(Array.isArray(d.mapSeen) && d.mapSeen.includes('emberfern'))) s.s3 = false;
+      s.s3lv = SECRET_LEVEL;
+    }
     if (!Array.isArray(s.newSeen)) s.newSeen = [];
     for (const k of ['bait', 'owned', 'equip', 'stats', 'records']) s[k] = Object.assign(fresh()[k], d[k] || {});
     if (!Array.isArray(s.net)) s.net = [];
@@ -152,7 +159,7 @@
     for (const r of s.tank.wait || []) reprice(r);
     s.fullWarned = Math.max(0, s.fullWarned | 0);
     // (a save from before the map showed waters opening has seen every water it has open)
-    if (!Array.isArray(s.mapSeen)) s.mapSeen = LOCATIONS.filter(l => levelFromXp(s.xp).level >= l.level).map(l => l.id);
+    if (!Array.isArray(s.mapSeen)) s.mapSeen = LOCATIONS.filter(l => !l.secret && levelFromXp(s.xp).level >= l.level).map(l => l.id);
     // decorations: known pieces only, each in a tank that is owned (or the storeroom, -1), and never
     // more in a tank than it has room for (the extras go to the storeroom)
     {
@@ -4136,7 +4143,7 @@
     const root = $('#places');
     root.innerHTML = '';
     const level = lvl().level;
-    if (!Array.isArray(save.mapSeen)) save.mapSeen = LOCATIONS.filter(l => level >= l.level).map(l => l.id);
+    if (!Array.isArray(save.mapSeen)) save.mapSeen = LOCATIONS.filter(l => !l.secret && level >= l.level).map(l => l.id);
     if (mapView.obs) mapView.obs.disconnect();
     mapView.cards = [];
     // (a water no map shows, Emberfern Caldera, is not on the map at all until it opens)
@@ -5532,8 +5539,8 @@
   $('#new-go').addEventListener('click', () => closeModal('#m-new'));
   $('#new-map').addEventListener('click', () => { closeModal('#m-new', true); setTimeout(openMap, 320); });
 
-  /* ================= Emberfern Caldera: word of it, once, for anglers already past level 35 =================
-     (one who reaches level 35 later finds it the way any water opens, with a note and the map button
+  /* ================= Emberfern Caldera: word of it, once, for anglers already past level 32 =================
+     (one who reaches level 32 later finds it the way any water opens, with a note and the map button
      glowing; see announceWaters.) A volcanic dawn: the smoking cone, embers rising, the shapes of ancient
      fish drifting under the water and a great fin cutting slowly across it; the species count climbing to
      its new total. */

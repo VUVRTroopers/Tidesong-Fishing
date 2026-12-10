@@ -366,7 +366,7 @@ Object.assign(SPECIES, {
                 blurb: 'A deep-blue living fossil flecked with white, walking the water on lobed fins. It was thought to have vanished with the dinosaurs.' },
   mermaid:    { name: 'Mermaid',     sub: 'Red-Headed', rarity: 'extreme', kg: [45, 60], cm: [150, 175], worth: 1.0,
                 blurb: 'Copper-red curls, a warm smile and a tail of sea-green and gold. She sings to the cove at moonrise, and now and then comes up to see who is listening.' },
-  // ---- Emberfern Caldera (opens at level 35, and is kept secret until then) ----
+  // ---- Emberfern Caldera (opens at level 32, and is kept secret until then) ----
   knightia:   { name: 'Knightia',    sub: 'Fossil Herring', rarity: 'common', kg: [0.01, 0.12], cm: [8, 25], worth: 0.9,
                 blurb: 'A little silver herring, so common in its day that whole shoals turned to stone together. Here they still flash through the shallows by the thousand.' },
   dapedium:   { name: 'Dapedium',    rarity: 'common', kg: [0.2, 1.6],  cm: [15, 40],  worth: 1.05,
@@ -522,7 +522,7 @@ const LOCATIONS = [
     // the seventh water: kept off the map, out of the journal and out of the scrapbook until it opens
     // (see knownSpecies and shownWaters below); its own fish live nowhere else, and a few living fossils
     // from the other waters feel at home there too
-    id: 'emberfern', name: 'Emberfern Caldera', level: 35, time: 'Primeval dawn', series: 3, secret: true,
+    id: 'emberfern', name: 'Emberfern Caldera', level: 32, time: 'Primeval dawn', series: 3, secret: true,
     blurb: 'A drowned volcano above the clouds, ringed by ferns as tall as towers, where time forgot to move on. Something enormous circles in the deep.',
     rarity: { common: 43, rare: 31, epic: 19.5, legendary: 5.3, extreme: 1.2 },
     fish: {

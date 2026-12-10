@@ -612,26 +612,26 @@ about it is below, folded away.
 
 ![Emberfern Caldera's rare moments: the Megalodon's fin crossing the lake, an eruption, a plesiosaur's neck rising from the water, and a pterosaur skimming the surface](docs/screenshots/emberfern.jpg)
 
-**Emberfern Caldera** (level 35, primeval dawn) is a drowned volcano where time forgot to move on.
-Until you reach level 35 the game gives nothing away: its card isn't on the map (not even greyed out
+**Emberfern Caldera** (level 32, primeval dawn) is a drowned volcano where time forgot to move on.
+Until you reach level 32 the game gives nothing away: its card isn't on the map (not even greyed out
 and locked, as other waters are before they open), its fish aren't in the journal (not even as
 silhouettes), and its badges aren't in the scrapbook. The species count reads 150 and the badges
 still speak of six waters. The only clue is other anglers: visit a friend who fishes there and you
 may find a fish you have never heard of swimming in their tanks. You can tap it and read its card,
 but its home is given only as "a water no map shows".
 
-**Trading before 35.** Prehistoric fish can change hands at any level. An angler below 35 can take one
+**Trading before 32.** Prehistoric fish can change hands at any level. An angler below 32 can take one
 in the Lodge Marketplace, keep it in a tank, breed it, tap it and sell it like any other fish, but none
 of it counts toward badges yet. It isn't in their journal, it doesn't count as a species found (on the
-leaderboards either), and nothing they do with it before 35 counts later either: selling it, breeding
-it or its friendships. Once they reach 35, any prehistoric fish still in their tanks count like any
+leaderboards either), and nothing they do with it before 32 counts later either: selling it, breeding
+it or its friendships. Once they reach 32, any prehistoric fish still in their tanks count like any
 other fish from then on.
 
-**When it opens.** On reaching level 35 the usual "Level 35 reached" message is followed by "New
+**When it opens.** On reaching level 32 the usual "Level 32 reached" message is followed by "New
 waters discovered: Emberfern Caldera! No map has ever shown it…", with a deep rumble, and the map
 button glows ember. Open the map and a new card rises into place out of an ember glow, shaking off a
 blur, grey and locked; then it unlocks as every new water does, the lock springing open and the colour
-flooding in, under a "Newly opened" badge. Anglers already at level 35 or above when it arrives are
+flooding in, under a "Newly opened" badge. Anglers already at level 32 or above when it arrives are
 greeted once, at their next visit, by a card of its own, **Something ancient stirs**: a volcanic dawn
 with the shapes of ancient fish gliding under the water and a great fin cutting across it, the
 species count climbing from 150 to 169, and **Show me**, which opens the map for that reveal, or
@@ -729,8 +729,10 @@ uncovers stays theirs.
 level: `SECRET_SPECIES` holds the fish found only in secret waters, `SECRET_LEVEL` the level they
 open at, `knownSpecies(level, caught)` the species the journal, scrapbook, leaderboards and
 Marketplace search may show (a secret fish you have caught counts), `heldBack(id, level)` whether a
-fish must not count toward badges yet, and `shownWaters(level)` the waters on the map. `save.s3` records that the welcome card has been seen (an older save past level 35
-gets it once). The art is in `js/fish-art3.js`, the moments in `js/flourish.js`, the scene in
+fish must not count toward badges yet, and `shownWaters(level)` the waters on the map. `save.s3` records that word of it has been given, by the welcome card or the note on reaching its
+level (an older save past level 32 gets the card once). The caldera first opened at level 35, when a new
+save started out marked as told; `save.s3lv` records that a save has been checked since it moved to 32,
+so an angler who was already at 32 to 34 then still gets the card. The art is in `js/fish-art3.js`, the moments in `js/flourish.js`, the scene in
 `js/scenes.js` and the dock in `js/docks.js`.
 
 </details>
