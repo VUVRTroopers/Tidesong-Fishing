@@ -69,11 +69,15 @@ const Market = (() => {
   }
   const avOf = (av, name, cls = 'av-row') => Avatars.html(Avatars.of({ av, name }), cls);
   // an item's picture (painted once it is on the page: paint())
+  // A kind of fish you haven't caught yet is drawn as its outline, as the journal draws it: in the list
+  // to ask for (it.sil), and wherever an offer describes one. A particular fish (on offer, or in a
+  // friend's aquarium) is a real fish you are looking at, so it is drawn as itself.
+  const unseen = id => !!(api && SPECIES[id] && !api.getSave().caught[id]);
   function art(it, cls = '') {
     const c = `mk-art ${cls}`;
     switch (it.k) {
-      case 'f': return `<canvas class="${c} fish" data-fish="${esc(it.i)}" data-v="${it.v | 0}" aria-hidden="true"></canvas>`;
-      case 'fs': return it.i && SPECIES[it.i] ? `<span class="${c} ask"><canvas class="fish" data-fish="${esc(it.i)}" data-v="${it.sh === 9 ? 1 : it.sh | 0}" aria-hidden="true"></canvas>${it.u ? '' : '<i>?</i>'}</span>`
+      case 'f': return `<canvas class="${c} fish" data-fish="${esc(it.i)}" data-v="${it.v | 0}"${it.sil && unseen(it.i) ? ' data-sil="1"' : ''} aria-hidden="true"></canvas>`;
+      case 'fs': return it.i && SPECIES[it.i] ? `<span class="${c} ask"><canvas class="fish" data-fish="${esc(it.i)}" data-v="${it.sh === 9 ? 1 : it.sh | 0}"${(!it.u || it.sil) && unseen(it.i) ? ' data-sil="1"' : ''} aria-hidden="true"></canvas>${it.u ? '' : '<i>?</i>'}</span>`
         : `<span class="${c} any r-${it.r || 'all'}" aria-hidden="true">${ICO.fish}<i>?</i></span>`;
       case 'p': return `<span class="${c} pearls" aria-hidden="true"><span class="pearl"></span></span>`;
       case 'b': return `<canvas class="${c} bait" data-bait="${esc(it.id)}" aria-hidden="true"></canvas>`;
@@ -96,7 +100,14 @@ const Market = (() => {
         if (c.dataset.fish) {
           if (!SPECIES[c.dataset.fish]) return;
           c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-          c.getContext('2d').drawImage(FishGL.render(c.dataset.fish, 0.6, w * dpr, h * dpr, { still: true, fit: 0.96, v: +(c.dataset.v || 0) }), 0, 0);
+          const x = c.getContext('2d');
+          if (c.dataset.sil) {
+            // (its outline only, in the journal's moonlit grey)
+            FishArt.drawFitted(x, c.dataset.fish, 0.6, c.width / 2, c.height / 2, c.width * 0.92, c.height * 0.9);
+            x.globalCompositeOperation = 'source-in';
+            x.fillStyle = 'rgba(150,175,200,0.24)'; x.fillRect(0, 0, c.width, c.height);
+            x.globalCompositeOperation = 'source-over';
+          } else x.drawImage(FishGL.render(c.dataset.fish, 0.6, w * dpr, h * dpr, { still: true, fit: 0.96, v: +(c.dataset.v || 0) }), 0, 0);
         } else if (c.dataset.bait) Gear.preview(c, 'bait', c.dataset.bait, 0.8, dpr);
         else if (c.dataset.gear) Gear.preview(c, c.dataset.gear, c.dataset.id, 1.1, dpr, !!c.dataset.worn);
         else if (c.dataset.deco) Deco.preview(c, c.dataset.deco, 0.8);
@@ -583,12 +594,12 @@ const Market = (() => {
     // (choosing a rarity lists its fish, the most valuable first, to choose one by sight)
     const usual = id => Trade.worth({ k: 'fs', i: id, r: '', sh: 0 });
     const browse = !sp && !q && spec.r ? SPECIES_ORDER.filter(id => SPECIES[id] && SPECIES[id].rarity === spec.r && open(id)).sort((a, b) => usual(b) - usual(a)) : [];
-    const kindRow = id => `<li><button type="button" class="mk-prow r-${SPECIES[id].rarity}" data-mk="spec" data-k="i" data-val="${id}">${art({ k: 'f', i: id, v: 0 })}<span class="mk-row-main"><b>${esc(SPECIES[id].name)}</b><small>${RARITIES[SPECIES[id].rarity].name}${save.caught[id] && save.caught[id].n > 0 ? '' : ' · not in your journal yet'}</small></span><span class="mk-val"><i>≈</i>${pearls(usual(id))}</span></button></li>`;
+    const kindRow = id => `<li><button type="button" class="mk-prow r-${SPECIES[id].rarity}" data-mk="spec" data-k="i" data-val="${id}">${art({ k: 'f', i: id, v: 0, sil: true })}<span class="mk-row-main"><b>${esc(SPECIES[id].name)}</b><small>${RARITIES[SPECIES[id].rarity].name}${save.caught[id] && save.caught[id].n > 0 ? '' : ' · not in your journal yet'}</small></span><span class="mk-val"><i>≈</i>${pearls(usual(id))}</span></button></li>`;
     const shOpts = [[0, 'Any'], [9, 'Shimmering']].concat(sp ? Array.from({ length: forms }, (_, k) => [k + 1, Trade.formName(spec.i, k + 1)]) : []);
     const it = { k: 'fs', i: spec.i, r: spec.i ? '' : spec.r, sh: spec.sh };
     h += `<div class="mk-describe">
       <div class="mk-field"><span class="mk-flbl">Kind</span>
-        ${sp ? `<span class="mk-picked">${art({ k: 'fs', i: spec.i, sh: spec.sh, u: 1 }, 'sm')}<b>${esc(sp.name)}</b><small>${RARITIES[sp.rarity].name}</small><button type="button" class="mk-x" data-mk="spec" data-k="i" data-val="" aria-label="Any kind">${ICO.x}</button></span>`
+        ${sp ? `<span class="mk-picked">${art({ k: 'fs', i: spec.i, sh: spec.sh, u: 1, sil: true }, 'sm')}<b>${esc(sp.name)}</b><small>${RARITIES[sp.rarity].name}</small><button type="button" class="mk-x" data-mk="spec" data-k="i" data-val="" aria-label="Any kind">${ICO.x}</button></span>`
           : `<label class="mk-q">${ICO.search}<input type="search" id="mk-sq" placeholder="Any kind, or type a name" value="${esc(pickQ)}" autocomplete="off"></label>
           ${matches.length ? `<ul class="mk-plist tight">${matches.map(kindRow).join('')}</ul>` : q ? `<p class="mk-hint">No fish by that name. Check the spelling, or choose a rarity below to see its fish.</p>` : spec.r ? '' : '<p class="mk-hint">Any fish can be asked for, even one you\'ve never caught. Type its name, or choose a rarity below to see its fish.</p>'}`}
       </div>

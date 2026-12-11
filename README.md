@@ -2168,9 +2168,11 @@ decorations with each other. It has four lists, **Board** (offers open to everyo
   offer to a friend can ask for nothing: it is a gift.
 - **Any fish can be asked for**, whether or not you've caught one or opened its water: a level 5
   angler can ask for a Dragon Fish. Type its name, or choose a rarity and every fish of that rarity is
-  listed, the most valuable first, with what one usually sells for and *not in your journal yet* on
-  the ones you haven't caught, to choose one by sight (or leave the rarity on its own to ask for any
-  fish of it). The list scrolls in a window of its own, and its pictures are drawn as they come into
+  listed, the most valuable first, with what one usually sells for, to choose one from (or leave the
+  rarity on its own to ask for any fish of it). A fish you haven't caught is shown as the journal shows
+  it, as its outline only, marked *not in your journal yet*: in the list, once chosen, and wherever an
+  offer asks for one. A particular fish you can see (one on offer, or one in a friend's aquarium) is
+  shown as itself. The list scrolls in a window of its own, and its pictures are drawn as they come into
   view.
 - **What everything is worth, always in view.** Every thing shows its value in Moonpearls: a fish what
   the Market pays for it (shimmer and all), bait, gear, Moonlilies and decorations what they cost in
