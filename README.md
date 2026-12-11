@@ -620,8 +620,8 @@ still speak of six waters. The only clue is other anglers: visit a friend who fi
 may find a fish you have never heard of swimming in their tanks. You can tap it and read its card,
 but its home is given only as "a water no map shows".
 
-**Trading before 32.** Prehistoric fish can change hands at any level. An angler below 32 can take one
-in the Lodge Marketplace, keep it in a tank, breed it, tap it and sell it like any other fish, but none
+**Trading before 32.** Prehistoric fish can change hands at any level. An angler below 32 can ask for
+one in the Lodge Marketplace by name (a Megalodon glimpsed in a friend's aquarium, say), take one, keep it in a tank, breed it, tap it and sell it like any other fish, but none
 of it counts toward badges yet. It isn't in their journal, it doesn't count as a species found (on the
 leaderboards either), and nothing they do with it before 32 counts later either: selling it, breeding
 it or its friendships. Once they reach 32, any prehistoric fish still in their tanks count like any
@@ -727,8 +727,10 @@ uncovers stays theirs.
 
 **For developers.** A water marked `secret: true` in `LOCATIONS` (`js/data.js`) stays hidden until its
 level: `SECRET_SPECIES` holds the fish found only in secret waters, `SECRET_LEVEL` the level they
-open at, `knownSpecies(level, caught)` the species the journal, scrapbook, leaderboards and
-Marketplace search may show (a secret fish you have caught counts), `heldBack(id, level)` whether a
+open at, `knownSpecies(level, caught)` the species the journal, scrapbook and leaderboards may show
+(a secret fish you have caught counts). The Marketplace's list of fish to ask for leaves the same ones
+out, but its name search finds every fish, a secret one from three letters at the start of a word of
+its name (so "meg" finds the Megalodon, but "a" doesn't give the Ammonite away). `heldBack(id, level)` whether a
 fish must not count toward badges yet, and `shownWaters(level)` the waters on the map. `save.s3` records that word of it has been given, by the welcome card or the note on reaching its
 level (an older save past level 32 gets the card once). The caldera first opened at level 35, when a new
 save started out marked as told; `save.s3lv` records that a save has been checked since it moved to 32,
@@ -2164,6 +2166,12 @@ decorations with each other. It has four lists, **Board** (offers open to everyo
   kind and/or a rarity, and ordinary, any shimmer or one shimmer form in particular (a player hunting
   a Jade Clownfish can ask for exactly that, and offer a premium for it), as many as you like. An
   offer to a friend can ask for nothing: it is a gift.
+- **Any fish can be asked for**, whether or not you've caught one or opened its water: a level 5
+  angler can ask for a Dragon Fish. Type its name, or choose a rarity and every fish of that rarity is
+  listed, the most valuable first, with what one usually sells for and *not in your journal yet* on
+  the ones you haven't caught, to choose one by sight (or leave the rarity on its own to ask for any
+  fish of it). The list scrolls in a window of its own, and its pictures are drawn as they come into
+  view.
 - **What everything is worth, always in view.** Every thing shows its value in Moonpearls: a fish what
   the Market pays for it (shimmer and all), bait, gear, Moonlilies and decorations what they cost in
   the shop; a fish described rather than named is marked ≈ (what one like it usually sells for). An

@@ -90,6 +90,8 @@ const Market = (() => {
       if (c.dataset.done) return;
       const w = c.clientWidth, h = c.clientHeight;
       if (!w || !h) return;
+      const box = c.closest('.mk-browse');
+      if (box) { const r = c.getBoundingClientRect(), b = box.getBoundingClientRect(); if (r.bottom < b.top - 120 || r.top > b.bottom + 120) return; }
       try {
         if (c.dataset.fish) {
           if (!SPECIES[c.dataset.fish]) return;
@@ -570,18 +572,28 @@ const Market = (() => {
       h += '<div class="mk-sub">Or describe a fish</div>';
     }
     const sp = spec.i && SPECIES[spec.i], forms = sp ? formsOf(spec.i) : 0;
-    const q = pickQ.toLowerCase();
-    // (the fish of a water no map shows can't be searched for until it opens, or one is caught)
-    const matches = q ? knownSpecies(levelFromXp(api.getSave().xp).level, api.getSave().caught).filter(id => SPECIES[id] && SPECIES[id].name.toLowerCase().includes(q)).slice(0, 12) : [];
+    const q = pickQ.trim().toLowerCase(), save = api.getSave(), lv = levelFromXp(save.xp).level;
+    // Any fish can be asked for, caught or not, from any water, opened or not. The fish of a water no
+    // map shows yet stay out of the list to browse (it's a surprise), but are found by name, from three
+    // letters at the start of a word: so one glimpsed in a friend's aquarium can be asked for, without
+    // the list or a single letter giving the secret away.
+    const open = id => !SECRET_SPECIES.has(id) || lv >= SECRET_LEVEL || !!(save.caught[id] && save.caught[id].n > 0);
+    const named = id => { const n = SPECIES[id].name.toLowerCase(); return open(id) ? n.includes(q) : q.length >= 3 && n.split(/[\s-]+/).some(w => w.startsWith(q)); };
+    const matches = q ? SPECIES_ORDER.filter(id => SPECIES[id] && named(id)).slice(0, 12) : [];
+    // (choosing a rarity lists its fish, the most valuable first, to choose one by sight)
+    const usual = id => Trade.worth({ k: 'fs', i: id, r: '', sh: 0 });
+    const browse = !sp && !q && spec.r ? SPECIES_ORDER.filter(id => SPECIES[id] && SPECIES[id].rarity === spec.r && open(id)).sort((a, b) => usual(b) - usual(a)) : [];
+    const kindRow = id => `<li><button type="button" class="mk-prow r-${SPECIES[id].rarity}" data-mk="spec" data-k="i" data-val="${id}">${art({ k: 'f', i: id, v: 0 })}<span class="mk-row-main"><b>${esc(SPECIES[id].name)}</b><small>${RARITIES[SPECIES[id].rarity].name}${save.caught[id] && save.caught[id].n > 0 ? '' : ' · not in your journal yet'}</small></span><span class="mk-val"><i>≈</i>${pearls(usual(id))}</span></button></li>`;
     const shOpts = [[0, 'Any'], [9, 'Shimmering']].concat(sp ? Array.from({ length: forms }, (_, k) => [k + 1, Trade.formName(spec.i, k + 1)]) : []);
     const it = { k: 'fs', i: spec.i, r: spec.i ? '' : spec.r, sh: spec.sh };
     h += `<div class="mk-describe">
       <div class="mk-field"><span class="mk-flbl">Kind</span>
         ${sp ? `<span class="mk-picked">${art({ k: 'fs', i: spec.i, sh: spec.sh, u: 1 }, 'sm')}<b>${esc(sp.name)}</b><small>${RARITIES[sp.rarity].name}</small><button type="button" class="mk-x" data-mk="spec" data-k="i" data-val="" aria-label="Any kind">${ICO.x}</button></span>`
-          : `<label class="mk-q">${ICO.search}<input type="search" id="mk-sq" placeholder="Any kind: or type a name (Koi, Moon Jelly…)" value="${esc(pickQ)}" autocomplete="off"></label>
-          ${matches.length ? `<ul class="mk-plist tight">${matches.map(id => `<li><button type="button" class="mk-prow r-${SPECIES[id].rarity}" data-mk="spec" data-k="i" data-val="${id}">${art({ k: 'f', i: id, v: 0 })}<span class="mk-row-main"><b>${esc(SPECIES[id].name)}</b><small>${RARITIES[SPECIES[id].rarity].name}${api.getSave().caught[id] ? '' : ' · not in your journal yet'}</small></span></button></li>`).join('')}</ul>` : ''}`}
+          : `<label class="mk-q">${ICO.search}<input type="search" id="mk-sq" placeholder="Any kind, or type a name" value="${esc(pickQ)}" autocomplete="off"></label>
+          ${matches.length ? `<ul class="mk-plist tight">${matches.map(kindRow).join('')}</ul>` : q ? `<p class="mk-hint">No fish by that name. Check the spelling, or choose a rarity below to see its fish.</p>` : spec.r ? '' : '<p class="mk-hint">Any fish can be asked for, even one you\'ve never caught. Type its name, or choose a rarity below to see its fish.</p>'}`}
       </div>
       ${sp ? '' : `<div class="mk-field"><span class="mk-flbl">Rarity</span><span class="mk-filters"><button type="button" class="mk-f${!spec.r ? ' on' : ''}" data-mk="spec" data-k="r" data-val="">Any</button>${RAR_IDS.map(r => `<button type="button" class="mk-f rar r-${r}${spec.r === r ? ' on' : ''}" data-mk="spec" data-k="r" data-val="${r}">${RARITIES[r].name}</button>`).join('')}</span></div>`}
+      ${browse.length ? `<div class="mk-field"><span class="mk-flbl">${RARITIES[spec.r].name} fish <small>${browse.length}</small></span><ul class="mk-plist tight mk-browse">${browse.map(kindRow).join('')}</ul><p class="mk-hint">Or leave it there to ask for any ${RARITIES[spec.r].name.toLowerCase()} fish.</p></div>` : ''}
       <div class="mk-field"><span class="mk-flbl">Shimmer</span><span class="mk-filters">${shOpts.map(([v, l]) => `<button type="button" class="mk-f${spec.sh === v ? ' on' : ''}" data-mk="spec" data-k="sh" data-val="${v}">${v ? '✨ ' : ''}${esc(l)}</button>`).join('')}</span></div>
       <div class="mk-field row"><span class="mk-flbl">How many</span><span class="mk-step"><button type="button" data-mk="spec" data-k="n" data-val="${spec.n - 1}"${spec.n > 1 ? '' : ' disabled'} aria-label="One fewer">−</button><b>${spec.n}</b><button type="button" data-mk="spec" data-k="n" data-val="${spec.n + 1}"${spec.n < Trade.MAX - draft.want.length ? '' : ' disabled'} aria-label="One more">+</button></span>
         <span class="mk-est">usually worth about ${pearls(Trade.worth(it))}${spec.n > 1 ? ' each' : ''}</span></div>
@@ -806,7 +818,7 @@ const Market = (() => {
       }
       case 'spec': {
         const k = b.dataset.k, v = b.dataset.val;
-        if (k === 'i') { spec.i = v; spec.r = ''; if (spec.sh && spec.sh !== 9 && (!v || spec.sh > formsOf(v))) spec.sh = 0; pickQ = ''; }
+        if (k === 'i') { spec.i = v; /* (the rarity stays, so × goes back to its list) */ if (spec.sh && spec.sh !== 9 && (!v || spec.sh > formsOf(v))) spec.sh = 0; pickQ = ''; }
         else if (k === 'r') spec.r = v;
         else if (k === 'sh') spec.sh = +v;
         else if (k === 'n') spec.n = clampN(+v, 1, Trade.MAX);
@@ -910,6 +922,13 @@ const Market = (() => {
     m.addEventListener('click', e => { if (on && root && root.contains(e.target)) onClick(e); });
     m.addEventListener('input', e => { if (on && root && root.contains(e.target)) onInput(e); });
     m.addEventListener('change', e => { if (on && root && root.contains(e.target)) onChange(e); });
+    // (a long list of fish paints as it scrolls)
+    let browseRaf = 0;
+    m.addEventListener('scroll', e => {
+      const t = e.target;
+      if (!on || browseRaf || !t.classList || !t.classList.contains('mk-browse')) return;
+      browseRaf = requestAnimationFrame(() => { browseRaf = 0; paint(t); });
+    }, true);
     m.addEventListener('keydown', e => { if (on && root && root.contains(e.target)) onKey(e); });
     // Escape steps back out of an offer or the composer before it closes the Lodge
     window.addEventListener('keydown', e => {

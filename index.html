@@ -3565,6 +3565,8 @@
   #mk-pick { display: grid; gap: 8px; }
   .mk-plist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px; }
   .mk-plist.tight { grid-template-columns: 1fr; }
+  /* (a rarity's fish to choose from: a window that scrolls, so the rest of the form stays in reach) */
+  .mk-plist.mk-browse { max-height: min(46vh, 360px); overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px 2px 0; scrollbar-width: thin; }
   .mk-prow { width: 100%; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 10px 6px 6px; border: 0; border-radius: 14px; font: inherit; text-align: left; color: var(--ink); background: var(--panel-fill); box-shadow: var(--panel-edge); cursor: pointer; transition: box-shadow 0.2s var(--ease), background 0.2s var(--ease); }
   .mk-prow.static { cursor: default; }
   .mk-prow[class*=" r-"] { box-shadow: var(--panel-edge), inset 3px 0 0 var(--rc); }
