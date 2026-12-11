@@ -157,6 +157,39 @@ const Sync = (() => {
             }),
           };
         })(),
+        /* The anglers' directory (js/social.js): anglers/{code}, one small public card for each angler whose
+           aquarium is open to visitors (their name, and in nk the same in small letters, for finding them by
+           name; avatar, level, fish and tanks), written only by them. The same card says whether they are
+           playing now: `at` is when it was last written (every few minutes while they play), `w` what they
+           are doing (a water's id, 'tank' or 'visit'; '' once they have gone) and `on` when this time at the
+           game began. */
+        dir: (() => {
+          const col = F.collection(db, 'anglers'), ref = code => F.doc(db, 'anglers', code);
+          const when = v => (v && v.toMillis ? v.toMillis() : Date.now());
+          const out = d => { const x = d.data({ serverTimestamps: 'estimate' }); return Object.assign({ code: d.id }, x, { at: when(x.at) }); };
+          return {
+            put: (code, data) => F.setDoc(ref(code), Object.assign({}, data, { at: F.serverTimestamp() })),
+            get: async code => { const d = await F.getDoc(ref(code)); return d.exists() ? out(d) : null; },
+            // the card of the angler with this uid (if their aquarium is open)
+            byUid: async uid => { const s = await F.getDocs(F.query(col, F.where('uid', '==', uid), F.limit(1))); return s.empty ? null : out(s.docs[0]); },
+            // anglers whose names begin with these letters (small letters), in order
+            search: async (q, n) => (await F.getDocs(F.query(col, F.orderBy('nk'), F.startAt(q), F.endAt(q + '\uf8ff'), F.limit(n)))).docs.map(out),
+            // these anglers' cards, as they are now and every time one changes (thirty to a query, as
+            // Firestore allows); returns a function that stops watching
+            watch: (codes, cb, onErr) => {
+              const seen = new Map(), offs = [];
+              for (let i = 0; i < codes.length; i += 30) {
+                const part = codes.slice(i, i + 30);
+                offs.push(F.onSnapshot(F.query(col, F.where(F.documentId(), 'in', part)), snap => {
+                  for (const c of part) seen.delete(c);
+                  for (const d of snap.docs) seen.set(d.id, out(d));
+                  cb([...seen.values()]);
+                }, onErr));
+              }
+              return () => { for (const off of offs) off(); };
+            },
+          };
+        })(),
         /* Notifications (js/notify.js): push/{uid}, this angler's devices' push addresses, what is coming
            up in their aquarium and their choices, read by the sender (notifier/). Every write of theirs
            carries the cloud's time and this device's (wrote, cw), so the sender can put right a clock that
@@ -642,6 +675,8 @@ const Sync = (() => {
     board: () => (enabled() ? ready().then(b => b.board || null) : Promise.resolve(null)),
     // friends' aquariums and their inboxes (js/social.js), the same way
     social: () => (enabled() ? ready().then(b => b.social || null) : Promise.resolve(null)),
+    // the anglers' directory and who is playing now (js/social.js), the same way
+    dir: () => (enabled() ? ready().then(b => b.dir || null) : Promise.resolve(null)),
     // notifications (js/notify.js), the same way
     push: () => (enabled() ? ready().then(b => b.push || null) : Promise.resolve(null)),
     // the weekly tournaments (js/events.js), the same way

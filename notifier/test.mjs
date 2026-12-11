@@ -144,7 +144,20 @@ test('one friend doing several things reads naturally', () => {
   assert.equal(r.sends[0].payload.go, 'lodge');
   // (names of more than one word, as angler names are)
   const n2 = [{ id: 'fed-1-b', kind: 'fed', name: 'Patient Pike 647', tank: 1, at: NOON - 20 * M }, { id: 'friend-b', kind: 'friend', name: 'Patient Pike 647', at: NOON - 19 * M }];
-  assert.equal(decide(base({}), n2, NOON).sends[0].payload.body, 'Patient Pike 647 fed your fish and added you as a friend.');
+  assert.equal(decide(base({}), n2, NOON).sends[0].payload.body, 'Patient Pike 647 fed your fish and sent you a friend request.');
+});
+
+test('a friend request, and the answer to one', () => {
+  const T = _text.socialText;
+  const ask = T([{ id: 'friend-a', kind: 'friend', name: 'Mira', at: NOON }]);
+  assert.equal(ask.title, 'Mira wants to be friends');
+  assert.equal(ask.body, 'Answer their friend request in the Anglers’ Lodge.');
+  const yes = T([{ id: 'friend-a', kind: 'friend', yes: true, name: 'Mira', at: NOON }]);
+  assert.equal(yes.title, 'Mira accepted your friend request');
+  assert.equal(yes.body, 'You’re friends now: you’ll see when they’re fishing.');
+  const two = T([{ id: 'friend-a', kind: 'friend', yes: true, name: 'Mira', at: NOON }, { id: 'friend-b', kind: 'friend', name: 'Jun', at: NOON }]);
+  assert.equal(two.title, 'Your friends stopped by');
+  assert.equal(two.body, 'Mira accepted your friend request, and Jun sent you a friend request.');
 });
 
 test('no more than a few a day', () => {

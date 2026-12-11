@@ -4,7 +4,8 @@ rules_version = '2';
 // else) that anyone can read and only its owner can write, in a checked shape, within sensible bounds,
 // and no more than once every 20 seconds; friends' aquariums, aquaria/{code}, with their notes; the
 // weekly tournaments, cups/{week}-{n}/e/{uid} (and the referee's private judgements, x/{uid});
-// notifications, push/{uid}; and trade offers between anglers, trades/{uid}_{slot} (below).
+// notifications, push/{uid}; trade offers between anglers, trades/{uid}_{slot}; and the anglers'
+// directory, anglers/{code}, for finding friends by name and seeing who is playing (below).
 service cloud.firestore {
   match /databases/{database}/documents {
     match /saves/{uid} {
@@ -72,10 +73,12 @@ service cloud.firestore {
         && d.snap is string && d.snap.size() < 200000
         && num(d, 'fish', 5000) && num(d, 'tanks', 20) && num(d, 'level', 10000);
     }
-    // a note left by a visitor: a meal (fed), a friendship (friend) or a gift (a decoration or a sticker,
-    // by its id; each gift a note of its own, gift-{uid}-{a few letters})
+    // a note left by a visitor: a meal (fed), a friendship (friend: a friend request, or with yes, the answer
+    // to one) or a gift (a decoration or a sticker, by its id; each gift a note of its own,
+    // gift-{uid}-{a few letters})
     function note(d, id) {
-      return d.keys().hasOnly(['v', 'kind', 'by', 'name', 'av', 'code', 'tank', 'at', 'what', 'item'])
+      return d.keys().hasOnly(['v', 'kind', 'by', 'name', 'av', 'code', 'tank', 'at', 'what', 'item', 'yes'])
+        && (!('yes' in d) || (d.kind == 'friend' && d.yes == true))
         && d.v == 1 && d.by == request.auth.uid && anglerName(d.name) && av(d) && d.at == request.time
         && (d.kind == 'fed' || d.kind == 'friend' || d.kind == 'gift')
         && (!('code' in d) || code6(d.code))
@@ -123,6 +126,28 @@ service cloud.firestore {
         allow update: if request.auth != null && resource.data.by == request.auth.uid && resource.data.kind != 'gift'
           && request.time > resource.data.at + duration.value(10, 'm') && note(request.resource.data, id);
       }
+    }
+
+    // The anglers' directory (js/social.js): anglers/{code}, a small public card for each angler whose
+    // aquarium is open to visitors, under their aquarium's code, so friends can find them by name and see
+    // when they're playing: their name (and in nk the same in small letters, to search by), avatar, level,
+    // fish and tanks, when this time at the game began (on), what they're doing (w: a water, their tank,
+    // visiting, or '' once gone) and when it was written (at). Anyone may read it; only the angler whose
+    // aquarium it is may make it, and only they change or remove it, at most every 40 seconds.
+    function dirCard(d) {
+      return d.keys().hasOnly(['v', 'uid', 'name', 'nk', 'av', 'level', 'fish', 'tanks', 'on', 'w', 'at'])
+        && d.v == 1 && d.uid == request.auth.uid && anglerName(d.name) && av(d) && d.at == request.time
+        && (!('nk' in d) || d.nk == d.name.lower())
+        && d.on is number && d.w is string && d.w.matches('^[a-z]{0,16}$')
+        && num(d, 'level', 10000) && num(d, 'fish', 5000) && num(d, 'tanks', 20);
+    }
+    match /anglers/{code} {
+      allow read: if true;
+      allow create: if request.auth != null && code6(code) && dirCard(request.resource.data)
+        && get(/databases/$(database)/documents/aquaria/$(code)).data.uid == request.auth.uid;
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+        && request.time > resource.data.at + duration.value(40, 's') && dirCard(request.resource.data);
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
     // The weekly tournaments (js/events.js): cups/{week}-{n}/e/{uid}, one entry per angler in each cup

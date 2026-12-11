@@ -34,6 +34,12 @@ const App = (() => {
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* no offline copy, the game still plays */ }); });
   }
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; changed(); });
+  /* The app marks that it is on this device, in the storage it shares with the browser it came from
+     (Android, and computers): a friend's link that opens in the browser there offers to wait for the app
+     instead (visit/index.html), and the app takes the visit up as it next comes up (js/game.js). */
+  const mark = () => { try { localStorage.setItem('tidesong.app', String(Date.now())); } catch (e) { /* storage unavailable */ } };
+  if (standalone()) mark();
+  window.addEventListener('appinstalled', mark);
   window.addEventListener('appinstalled', () => {
     deferred = null; installedNow = true; changed();
     if (api) { api.toast('🎣 Tidesong is installed! Open it from your home screen, Start menu or dock any time.', '#9fe3b0', 6000); api.play('buy'); }

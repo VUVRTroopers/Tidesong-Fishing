@@ -1,7 +1,15 @@
 <!doctype html>
 <!-- A friend's aquarium link: visit/?a=CODE. Chat apps and social sites read this page's preview (the same
-     for everyone, as the page is static); people opening it are sent straight on to the game with
-     ?visit=CODE, which opens that angler's aquarium (js/social.js). -->
+     for everyone, as the page is static); people opening it are sent on to the game with ?visit=CODE,
+     which opens that angler's aquarium (js/social.js).
+
+     Opened in the Tidesong app, it goes straight on. Opened in a browser, it goes straight on too, unless
+     the player is likely to want their app instead (there it says how, and offers to carry on here):
+     - the app is installed on this Android phone (the app writes tidesong.app in the storage it shares
+       with Chrome): the visit waits for the app (tidesong.go), which opens it as it next comes up;
+     - a social app's own browser (Instagram, Messenger…), which keeps a save of its own: Open in browser;
+     - an iPhone or iPad with no save in this browser: links there always open in Safari, which keeps a
+       save apart from the Home Screen app, so the code is offered to copy and paste in the app. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -27,19 +35,82 @@
 <script>
   (function () {
     var m = /[?&]a=([A-Za-z0-9]{6})(?:&|$)/.exec(location.search), code = m ? m[1].toUpperCase() : '';
-    location.replace('../' + (/^[A-HJ-NP-Z2-9]{6}$/.test(code) ? '?visit=' + code : ''));
+    var ok = /^[A-HJ-NP-Z2-9]{6}$/.test(code), dest = '../' + (ok ? '?visit=' + code : '');
+    var go = function () { try { localStorage.removeItem('tidesong.go'); } catch (e) { /* storage unavailable */ } location.replace(dest); };
+    var ua = navigator.userAgent;
+    var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/i.test(ua);
+    var inApp = /Snapchat|Instagram|FBAN|FBAV|FB_IAB|FBIOS|Messenger|Line\/|TikTok|musical_ly|Bytedance|Twitter|LinkedInApp|Pinterest|GSA\//i.test(ua) || (android && /; wv\)/.test(ua));
+    var standalone = ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].some(function (d) { return window.matchMedia && matchMedia('(display-mode: ' + d + ')').matches; }) || navigator.standalone === true;
+    var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    var way = !ok || standalone ? '' : inApp ? 'inapp' : android && get('tidesong.app') ? 'app' : ios && !get('tidesong.save.v1') ? 'ios' : '';
+    if (!way) { go(); return; }
+    if (way === 'app') { try { localStorage.setItem('tidesong.go', JSON.stringify({ visit: code, t: Date.now() })); } catch (e) { way = ''; } }
+    if (!way) { go(); return; }
+    window.__way = { way: way, code: code, ios: ios, android: android, go: go, dest: dest };
   })();
 </script>
 <noscript><meta http-equiv="refresh" content="0; url=../"></noscript>
 <style>
-  html, body { margin: 0; height: 100%; color: #f4ecdb; font: 600 16px/1.5 system-ui, sans-serif; background: radial-gradient(120% 80% at 50% 0%, #1d3a58, #0b1a30 60%, #070d20); }
-  body { display: grid; place-items: center; text-align: center; padding: 24px; box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; color: #f4ecdb; font: 500 16px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; background: radial-gradient(120% 80% at 50% 0%, #1d3a58, #0b1a30 60%, #070d20) fixed; }
+  body { display: grid; place-items: center; min-height: 100vh; padding: 24px 16px; box-sizing: border-box; text-align: center; }
   p { margin: 0; }
   .orb { width: 34px; height: 34px; margin: 0 auto 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ffe4cc 35%, #f6b48a 75%, #d88a62); box-shadow: 0 0 18px rgba(255, 200, 160, 0.9); }
   a { color: #f3d48a; }
+  .card { width: min(100%, 420px); padding: 26px 22px 22px; border-radius: 24px; box-sizing: border-box; background: linear-gradient(180deg, rgba(40, 62, 92, 0.92), rgba(18, 30, 50, 0.96)); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12) inset, 0 0 0 1px rgba(214, 222, 255, 0.1), 0 24px 60px rgba(0, 0, 0, 0.5); animation: rise 0.5s cubic-bezier(.2, .9, .3, 1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+  @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+  h1 { margin: 0 0 8px; font: 600 23px/1.2 Georgia, 'Times New Roman', serif; color: #ffe9d6; text-wrap: balance; }
+  .lead { color: #c9d3e6; font-size: 15px; text-wrap: pretty; }
+  .btns { display: grid; gap: 10px; margin-top: 20px; }
+  .btn { display: block; padding: 13px 18px; border: 0; border-radius: 999px; font: 700 15.5px/1.2 inherit; font-family: inherit; text-decoration: none; cursor: pointer; }
+  .pri { color: #3a2608; background: linear-gradient(180deg, #ffe7a6, #e8b65a); box-shadow: 0 1px 0 rgba(255, 252, 235, 0.8) inset, 0 4px 14px rgba(232, 182, 90, 0.35); }
+  .sec { color: #f4ecdb; background: rgba(255, 255, 255, 0.08); box-shadow: 0 0 0 1px rgba(214, 222, 255, 0.16) inset; }
+  .btn:focus-visible { outline: 2px solid #f3d48a; outline-offset: 3px; }
+  .code { display: inline-flex; gap: 4px; margin: 14px 0 2px; }
+  .code i { display: grid; place-items: center; width: 30px; height: 38px; border-radius: 8px; font: 800 19px/1 inherit; font-family: inherit; font-style: normal; color: #3a2608; background: linear-gradient(180deg, #ffe7a6, #e8b65a); }
+  .steps { margin: 18px 0 0; padding: 14px 16px; border-radius: 16px; text-align: left; color: #c9d3e6; font-size: 14px; background: rgba(0, 0, 0, 0.22); box-shadow: 0 0 0 1px rgba(214, 222, 255, 0.08) inset; }
+  .steps h2 { margin: 0 0 6px; font-size: 14.5px; color: #f4ecdb; }
+  .steps ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+  .steps b { color: #f4ecdb; }
+  .done { margin-top: 12px; font-size: 14px; font-weight: 700; color: #9fe3b0; min-height: 1.5em; }
 </style>
 </head>
 <body>
-  <div><div class="orb" aria-hidden="true"></div><p>Taking you to the aquarium… <a href="../">Open Tidesong Fishing</a></p></div>
+  <div id="wait"><div class="orb" aria-hidden="true"></div><p>Taking you to the aquarium… <a href="../">Open Tidesong Fishing</a></p></div>
+<script>
+  (function () {
+    var W = window.__way;
+    if (!W) return;
+    var code = W.code, codeHTML = '<div class="code" aria-label="Their code: ' + code.split('').join(' ') + '">' + code.split('').map(function (c) { return '<i>' + c + '</i>'; }).join('') + '</div>';
+    var copyBtn = '<button type="button" class="btn sec" id="copy">Copy the code</button>';
+    var here = '<button type="button" class="btn ' + (W.way === 'ios' ? 'pri' : 'sec') + '" id="here">' + (W.way === 'ios' ? 'Go to the aquarium' : W.way === 'app' ? 'Visit here in the browser instead' : 'Carry on here instead') + '</button>';
+    var html;
+    if (W.way === 'app') {
+      html = '<h1>Open it in your Tidesong app</h1><p class="lead">Tidesong is installed on this phone. Open it, and your friend\'s aquarium will be waiting for you there, with your own save.</p>'
+        + '<div class="steps"><ol><li>Open <b>Tidesong</b> from your home screen or apps.</li><li>Or tap <b>⋮</b> in Chrome and choose <b>Open in Tidesong</b>.</li></ol></div>'
+        + '<p class="done" id="done" aria-live="polite"></p><div class="btns">' + here + '</div>';
+    } else if (W.way === 'inapp') {
+      var out = W.ios ? 'x-safari-' + location.href.split('#')[0] : 'intent://' + location.host + location.pathname + location.search + '#Intent;scheme=https;end';
+      html = '<h1>Open this in your browser</h1><p class="lead">This app has its own little browser, which keeps a save apart from yours. Open the link in ' + (W.ios ? 'Safari' : 'your browser') + ' to visit your friend with your own Tidesong.</p>'
+        + '<div class="btns"><a class="btn pri" href="' + out + '">Open in ' + (W.ios ? 'Safari' : 'your browser') + '</a>' + here + '</div>'
+        + '<div class="steps"><h2>Play Tidesong from your home screen?</h2>' + codeHTML + '<ol><li>Copy your friend\'s code.</li><li>Open <b>Tidesong</b>, then the <b>Anglers\' Lodge</b>.</li><li>On <b>Friends</b>, paste it into <b>Find anglers</b>.</li></ol><div class="btns">' + copyBtn + '</div></div><p class="done" id="done" aria-live="polite"></p>';
+    } else {
+      html = '<h1>You\'re invited round to a friend\'s aquarium</h1><p class="lead">Come and admire their fish, and feed them while you\'re there.</p><div class="btns">' + here + '</div>'
+        + '<div class="steps"><h2>Already play Tidesong from your Home Screen?</h2><p>iPhone and iPad open links in Safari, which keeps its own save. To visit from your app instead:</p>' + codeHTML
+        + '<ol><li>Copy your friend\'s code.</li><li>Open <b>Tidesong</b> from your Home Screen, then the <b>Anglers\' Lodge</b>.</li><li>On <b>Friends</b>, paste it into <b>Find anglers</b>.</li></ol><div class="btns">' + copyBtn + '</div></div><p class="done" id="done" aria-live="polite"></p>';
+    }
+    document.getElementById('wait').outerHTML = '<main class="card"><div class="orb" aria-hidden="true"></div>' + html + '</main>';
+    var done = document.getElementById('done');
+    document.getElementById('here').addEventListener('click', W.go);
+    var cp = document.getElementById('copy');
+    if (cp) cp.addEventListener('click', function () {
+      var said = function (okd) { done.textContent = okd ? 'Copied ' + code + '. Now open Tidesong and paste it in.' : 'Your friend\'s code is ' + code + '.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(function () { said(true); }, function () { said(false); });
+      else said(false);
+    });
+    // (the app opened and took the visit: this page says so)
+    if (W.way === 'app') window.addEventListener('storage', function (e) { if (e.key === 'tidesong.go' && !e.newValue) done.textContent = 'Opened in your Tidesong app. You can close this tab.'; });
+  })();
+</script>
 </body>
 </html>

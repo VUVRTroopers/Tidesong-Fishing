@@ -113,25 +113,29 @@ function tradeText(notes, by) {
   if (no.length) c.push([people(no), n('declined') === 1 ? 'declined your offer' : `declined ${n('declined')} of your offers`]);
   return c;
 }
-function socialText(notes) {
-  if (notes.some(x => TRADE_KINDS.includes(x.kind))) return marketText(notes);
+// a friend note is a friend request, or (with yes) the answer to one of yours
+const friendly = notes => notes.map(n => (n.kind === 'friend' && n.yes === true ? Object.assign({}, n, { kind: 'friendok' }) : n));
+function socialText(all) {
+  if (all.some(x => TRADE_KINDS.includes(x.kind))) return marketText(all);
+  const notes = friendly(all);
   const by = kind => {
     const seen = new Set(), names = [];
     for (const n of notes) if (n.kind === kind) { const nm = clean(n.name) || 'A friend'; if (!seen.has(nm)) { seen.add(nm); names.push(nm); } }
     return names;
   };
-  const fed = by('fed'), givers = by('gift'), friends = by('friend');
+  const fed = by('fed'), givers = by('gift'), friends = by('friend'), okd = by('friendok');
   const gifts = notes.filter(n => n.kind === 'gift').length;
   const fedTanks = [...new Set(notes.filter(n => n.kind === 'fed').map(n => TANK_NAMES[n.tank] || 'aquarium'))];
-  const kinds = [fed.length > 0, gifts > 0, friends.length > 0].filter(Boolean).length;
+  const kinds = [fed.length > 0, gifts > 0, friends.length > 0, okd.length > 0].filter(Boolean).length;
   let title, body;
   if (kinds > 1) {
-    const all = new Set([...fed, ...givers, ...friends]);
+    const all = new Set([...fed, ...givers, ...friends, ...okd]);
     title = all.size === 1 ? `${[...all][0]} stopped by` : 'Your friends stopped by';
     const c = [];
     if (fed.length) c.push([people(fed), 'fed your fish']);
     if (gifts) c.push([people(givers), `sent you ${gifts === 1 ? 'a gift' : `${gifts} gifts`}`]);
-    if (friends.length) c.push([people(friends), 'added you as a friend']);
+    if (okd.length) c.push([people(okd), 'accepted your friend request']);
+    if (friends.length) c.push([people(friends), friends.length === 1 ? 'sent you a friend request' : 'sent you friend requests']);
     // (one person throughout: "Mira fed your fish and sent you a gift")
     body = all.size === 1 ? `${[...all][0]} ${list(c.map(x => x[1]))}.` : sentence(c.map(x => `${x[0]} ${x[1]}`));
   } else if (gifts) {
@@ -140,14 +144,18 @@ function socialText(notes) {
   } else if (fed.length) {
     title = fed.length === 1 ? `${fed[0]} fed your fish` : `${fed.length} friends fed your fish`;
     body = fed.length === 1 ? `Your fish in the ${list(fedTanks)} have had a meal.` : `${people(fed)} stopped by and fed your fish in the ${list(fedTanks)}.`;
+  } else if (okd.length) {
+    title = okd.length === 1 ? `${okd[0]} accepted your friend request` : `${okd.length} anglers accepted your friend requests`;
+    body = okd.length === 1 ? 'You’re friends now: you’ll see when they’re fishing.' : `${people(okd)}. You’ll see when they’re fishing.`;
   } else {
-    title = friends.length === 1 ? `${friends[0]} added you as a friend` : `${friends.length} anglers added you as a friend`;
-    body = friends.length === 1 ? 'Visit their aquarium any time from the Anglers’ Lodge.' : `${people(friends)}. Visit their aquariums from the Anglers’ Lodge.`;
+    title = friends.length === 1 ? `${friends[0]} wants to be friends` : `${friends.length} anglers want to be friends`;
+    body = friends.length === 1 ? 'Answer their friend request in the Anglers’ Lodge.' : `${people(friends)}. Answer their requests in the Anglers’ Lodge.`;
   }
   return { title, body, go: gifts && kinds === 1 ? 'gifts' : 'lodge' };
 }
 // news from the Marketplace (with anything friends did besides, in the same sentence)
-function marketText(notes) {
+function marketText(all) {
+  const notes = friendly(all);
   const by = kind => {
     const seen = new Set(), names = [];
     for (const x of notes) if (x.kind === kind) { const nm = clean(x.name) || 'An angler'; if (!seen.has(nm)) { seen.add(nm); names.push(nm); } }
@@ -166,11 +174,12 @@ function marketText(notes) {
     return { title: T[0], body: T[1], go: 'market' };
   }
   // (more than one kind of news: one sentence that says it all)
-  const fed = by('fed'), givers = by('gift'), friends = by('friend'), gifts = n('gift');
+  const fed = by('fed'), givers = by('gift'), friends = by('friend'), okd = by('friendok'), gifts = n('gift');
   const c = [];
   if (fed.length) c.push([people(fed), 'fed your fish']);
   if (gifts) c.push([people(givers), `sent you ${gifts === 1 ? 'a gift' : `${gifts} gifts`}`]);
-  if (friends.length) c.push([people(friends), 'added you as a friend']);
+  if (okd.length) c.push([people(okd), 'accepted your friend request']);
+  if (friends.length) c.push([people(friends), friends.length === 1 ? 'sent you a friend request' : 'sent you friend requests']);
   c.push(...trade);
   return { title: others.length ? 'News from the Lodge' : 'News from the Marketplace', body: sentence(c.map(x => `${x[0]} ${x[1]}`)), go: others.length ? 'lodge' : 'market' };
 }

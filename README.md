@@ -1827,9 +1827,10 @@ credit from before the scrapbook), and `fresh` holds the badges not yet seen. `g
 ## The Anglers' Lodge: friends, trading and leaderboards
 
 **Lodge** on the wheel opens the Anglers' Lodge, with four pages along its top: **Friends** (your
-aquarium's link, your visitors' book and your friends), the **Marketplace** (trading with other
+friends and who's playing, friend requests, finding anglers by name or code, your aquarium's link and
+your visitors' book), the **Marketplace** (trading with other
 anglers, see [below](#the-marketplace-trading-with-other-anglers)), **Events** and **Leaderboards**.
-It opens on Friends when there is something new in the visitors' book, on the Marketplace when an
+It opens on Friends when there is something new in the visitors' book or a friend request to answer, on the Marketplace when an
 offer or a finished trade is waiting for you, and otherwise on the page you were last on.
 
 ### Your angler: name and avatar
@@ -1901,8 +1902,29 @@ there with the pencil), and how others see you in a row.
   an invitation ready to send: "Come and visit my aquarium in Tidesong Fishing! 7 fish in 2 tanks: come
   and admire them, and feed them while you're there." Where there is no share sheet, as on most
   computers, it copies the link instead, as **Copy link** always does. Shared in a chat, the link
-  unfurls into an invitation card (see [Link previews](#link-previews)). Not signed in, the card offers
-  **Sign in with Google** first (with the 1,500 thank-you pearls while they are waiting).
+  unfurls into an invitation card (see [Link previews](#link-previews)). The invitation also says how
+  to add you: "Add me as a friend: search for Silver Gull 698, or use my code K7QM2P." Not signed in,
+  the card offers **Sign in with Google** first (with the 1,500 thank-you pearls while they are waiting).
+- **Links and the installed app.** A link opens in whatever the phone opens links in, which isn't
+  always the installed game, and each keeps its own save. The link's page (`visit/index.html`) works
+  out where it has landed and does the right thing:
+  - **In the installed app**, or **in a browser where you play**, it goes straight to the aquarium.
+  - **On Android, in Chrome, when the app is installed:** Chrome opens it in the app by itself where it
+    can (the manifest asks for that with `handle_links: "preferred"`). Where it doesn't, the page says
+    *Open it in your Tidesong app* and leaves the visit waiting: open Tidesong from the home screen
+    within 20 minutes and it goes straight to your friend's aquarium, with your own save (the page then
+    says *Opened in your Tidesong app. You can close this tab.*). **Visit here in the browser instead**
+    is there too.
+  - **On iPhone and iPad**, links always open in Safari, never in a Home Screen app. If this Safari has
+    no save of its own, the page invites you round and also shows the friend's code, with **Copy the
+    code** and three steps for visiting from the Home Screen app instead (open it, then the Lodge, and
+    paste the code into **Find anglers**). If Safari is where you play, it goes straight on.
+  - **In an app's own browser** (Instagram, Snapchat, TikTok, Facebook and the like), which keeps a save
+    apart from yours, it says *Open this in your browser*, with **Open in Safari** (iOS) or **Open in
+    your browser** (Android), **Carry on here instead**, and the code to paste into the app.
+
+  The game knows it's installed because it marks this on the device when it runs from the home screen
+  or is installed (`tidesong.app` in `localStorage`). A waiting visit is kept as `tidesong.go`.
 - **What your friends see** is a showcase of your aquarium: your fish as they are, a true shimmer in
   its shimmer colours and, on its card, every mark your own card shows (a carrier's **Faint shimmer**,
   **Carries the shimmer** for a shimmering parent's young, and **Bred · gen 2**, raised in your
@@ -1933,13 +1955,9 @@ there with the pencil), and how others see you in a row.
   Patient Pike 647 fed your fish in the Coral Reef."): the Lodge glows warm coral on the wheel (and
   the helm with it), nudging now and then like the other notifications, until you've had a look,
   and the bowl rises then.
-- **Friends.** While visiting, **Add friend** in the band adds the angler to your friends. They find a
-  note in their visitors' book that you added them, with **Add back**, and your own aquarium opens to
-  visitors if it wasn't already, so they can come round in return. Your friends are listed on the
-  Friends page with how many fish they keep and when you last fed theirs; tap a friend for their
-  card (see [A friend's card](#a-friends-card)), **Visit** takes you round any time, and the × takes a
-  friend off the list (tap it twice). The box at the foot of the page visits by code, or by a pasted
-  link.
+- **Friends.** While visiting, **Add friend** in the band sends the angler a friend request; it reads
+  **Requested** until they answer, **Accept request** if they asked you first, and **Friends** once you
+  are (see [Friends: requests, search and who's playing](#friends-requests-search-and-whos-playing)).
 - **Gifts.** In a friend's aquarium, **Gift** (beside Feed) opens a panel of what you could give them:
   a sticker from your stock, or one of your own decorations (one from your storeroom first, otherwise
   from a tank). Tap **Give**, then **Give it?** to be sure. It needs you signed in, like feeding, and it
@@ -1962,18 +1980,20 @@ there with the pencil), and how others see you in a row.
 - **Your name** among friends is your angler name, the same made-up one you have on the leaderboards,
   so nobody's real name is shown, with your avatar beside it. Change either from your row at the top
   of the Friends page (see [Your angler](#your-angler-name-and-avatar)).
-- **Badges:** **Open House** (open your aquarium to visitors), **Fishing Buddies** (add a friend while
-  visiting), **Bearing Gifts** (give a friend a gift), **Stuck on You** (stick on a sticker a friend
+- **Badges:** **Open House** (open your aquarium to visitors), **Fishing Buddies** (make a friend: send
+  a friend request, or accept one), **Bearing Gifts** (give a friend a gift), **Stuck on You** (stick on a sticker a friend
   gave you) and **Good Neighbour** (feed a friend's fish), on the scrapbook's Friends & Mates page.
 - **In the cloud** (`js/social.js`, with the cloud calls in `js/sync.js`): each open aquarium is a
   public document, `aquaria/{code}`, holding the angler name, avatar, level, the numbers of fish and
   tanks, the showcase, and the ids of the badges earned (for your card; left off while you're hidden
   from the leaderboards). Visitors leave notes under it, `aquaria/{code}/notes/{id}`: one for each visitor and
-  tank for meals (`fed-{tank}-{uid}`), one for each visitor for a friendship (`friend-{uid}`), and one
+  tank for meals (`fed-{tank}-{uid}`), one for each angler for a friend request or the answer to one (`friend-{uid}`, with `yes` on an
+  answer), and one
   for each gift (`gift-{uid}-{a few letters}`, holding what it is: a decoration or a sticker, by id). While
   you're signed in, the game listens to your notes, moves each into the save (`save.social`: your
-  code, your friends, the visitors' book with the latest 40 notes, and when you last fed each friend's
-  tanks; a gift goes into the aquarium's gift box, `save.tank.gifts`, and stickers on the glass are kept
+  code, your friends (`st: 'sent'` on one who hasn't answered yet), friend requests waiting for you
+  (`asks`), the ones you said Not now to (`nope`, for 30 days), whether friends may see when you play
+  (`hide`), the visitors' book with the latest 40 notes, and when you last fed each friend's tanks; a gift goes into the aquarium's gift box, `save.tank.gifts`, and stickers on the glass are kept
   in `save.tank.stickers` and sent with your showcase) and deletes it from the cloud once that save is
   safely in the cloud too, so it is only ever told once. (A note that comes in while a newer save from
   your other device is on its way, or while you're choosing between two saves, stays in the cloud and is
@@ -1986,6 +2006,56 @@ there with the pencil), and how others see you in a row.
   check that a gift was really the giver's to give (a determined cheat could send decorations they
   never bought); the game takes it from the giver's save when it is sent, and only accepts gifts of
   things the game knows.
+
+### Friends: requests, search and who's playing
+
+The Friends page opens with you, then any **friend requests**, then **your friends** with who's playing
+now, then **Find anglers**, your aquarium's link and your visitors' book.
+
+- **Friend requests.** Being friends takes a yes from both of you. **Add friend** sends a request from
+  anywhere you meet an angler: the band in their aquarium, their card (from the leaderboards too),
+  beside them in your visitors' book after they've fed your fish or sent a gift, or beside a name you
+  searched for. They're listed on your Friends page as *Friend request sent · waiting for them to
+  accept*, and you can visit their aquarium while you wait.
+- **Answering one.** A request comes as a toast if they're playing ("💛 Patient Pike wants to be
+  friends! Answer in the Anglers' Lodge."), as a notification if they've turned those on, with the
+  Lodge glowing until it's answered, and in the **Friend requests** box at the top of the Friends page, with
+  their picture, **Accept** and **Not now**. Accepting tells the other angler ("💛 Silver Gull accepted
+  your friend request! You'll see when they're fishing."). **Not now** lets it go quietly: they aren't
+  told, and the same angler's requests are let go for 30 days. Two anglers who ask each other are
+  friends at once. Requests sent before this update (the old "added you as a friend" notes) arrive as
+  requests to answer.
+- **Your friends** are listed with who's playing first: a green dot pulses on their picture, and
+  their line says *Fishing at Coralspire Lagoon now*, *In their aquarium now*, *Visiting aquariums now*
+  or, when they're not playing, *Played 3 hours ago*. A water you haven't opened yet shows as
+  *somewhere mysterious*, so no secret is spoiled. Tap a friend for their card, **Visit** to go round,
+  and the × (twice) to remove them, or to take back a request they haven't answered.
+- **Told when friends come to play.** While you're playing, a friend opening the game brings a note:
+  "🎣 Patient Pike just started fishing at Coralspire Lagoon!". When you come to the game and friends
+  are already playing, you hear of it once ("🎣 Patient Pike is fishing at Mistwillow Pond right
+  now."), and again no sooner than half an hour later. The Lodge's Friends tab shows how many are
+  playing, with a green dot on the Lodge itself.
+- **Keeping it to yourself.** **Let friends see when I'm playing**, under your friends, is on to start
+  with. Off, friends still see your name and fish, but not when or where you play. An angler who hasn't
+  opened their aquarium to visitors can't be found or added at all; their card says so.
+- **Find anglers.** Type at least two letters of an angler's name, or a code (or paste a whole link
+  with the paste button), and matching anglers appear as you type, up to 15, with their picture,
+  level and fish, and **Add friend**, **Requested**, **Accept** or **Friends** beside each. A code
+  also offers **Visit**. Names are matched from their start ("pat" finds Patient Pike 647).
+- **In the cloud**, each angler with an open aquarium has a small public card, `anglers/{code}`: name
+  (and the same in lower case, `nk`, for searching), avatar, level, fish, tanks, when this session
+  began (`on`), where they are (`w`: a water's id, `tank`, `visit`, or empty once they've left) and
+  when it was written (`at`, the cloud's own time). The game writes it as you play, no more than once
+  every 40 seconds and every two and a half minutes while you're playing, and once more as you leave.
+  A friend counts as playing when their card was written in the last four and a half minutes. With
+  **Let friends see when I'm playing** off, `on` and `w` are left empty. Your friends' cards are
+  watched while the game is open, and searches look names up by prefix, so no index needs adding.
+  `firestore.rules` lets anyone read a card but only the angler whose aquarium it belongs to write it,
+  checks its shape, and refuses writes less than 40 seconds apart.
+- **Setting it up in Firebase:** publish the updated `firestore.rules`, which add `anglers/{code}` and
+  allow `yes` on friend notes. Until they are published, names can't be searched (codes still work),
+  friends don't show as playing, and requests still arrive and can be accepted (the answer goes as a
+  plain friend note, which still counts).
 
 ### A friend's card
 
@@ -2477,7 +2547,8 @@ js/
   sync.js           Your progress on every device: signing in, the cloud save, copying a save by hand
   avatars.js        Avatars: the twelve to choose and the 22 earned with badges (their art), Your angler, the reveal
   board.js          The leaderboards: your entry from the save, sending it up, the boards and their page
-  social.js         The Anglers' Lodge: your showcase and link, visiting friends, the visitors' book, friends
+  social.js         The Anglers' Lodge: your showcase and link, visiting friends, the visitors' book, friend
+                    requests, finding anglers, and who's playing now
   profile.js        A friend's card: their figures beside yours, their badges, a window onto their aquarium
   trade.js          Trading: offers and what they're worth, setting things aside, accepting, counter-offers,
                     getting paid, giving back, and looking over every offer the cloud hands over (Trade.sane)
@@ -2521,7 +2592,9 @@ banner in `docs/social-preview.jpg`. If the site moves, update the absolute URLs
 
 A friend's aquarium link (`…/Tidesong-Fishing/visit/?a=K7QM2P`) points at `visit/index.html`, which has
 tags of its own: "You're invited: come and see my aquarium!" over `docs/visit-preview.jpg`. A person
-opening the link is sent straight on to the game with `?visit=K7QM2P`, which opens that aquarium.
+opening the link is usually sent straight on to the game with `?visit=K7QM2P`, which opens that
+aquarium; where the link has opened outside the app they play in, the page helps first (see
+[Visiting friends](#visiting-friends)).
 
 ![The invitation shown when a friend's aquarium link is shared](docs/visit-preview.jpg)
 

@@ -36,7 +36,7 @@ export async function run({ db, webpush, Timestamp, FieldValue, FieldPath, dry =
     const shelf = await db.doc(`aquaria/${code}`).get();
     if (!shelf.exists || shelf.data().uid !== uid) return [];
     const snap = await db.collection(`aquaria/${code}/notes`).get();
-    return snap.docs.map(d => { const x = d.data(); return { id: d.id, kind: x.kind, name: x.name, tank: x.tank, at: ms(x.at) }; });
+    return snap.docs.map(d => { const x = d.data(); return { id: d.id, kind: x.kind, name: x.name, tank: x.tank, yes: x.yes === true, at: ms(x.at) }; });
   }
 
   // news in the Lodge Marketplace, as notes: offers sent to them still open (a counter-offer among them),

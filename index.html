@@ -399,7 +399,7 @@
   .lp-dot { display: none; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #ffd2b4 45%, #ff9a6a); box-shadow: 0 0 0 2px rgba(8, 17, 28, 0.7), 0 0 10px rgba(255, 160, 110, 0.9); animation: dotPulse 2.4s ease-in-out infinite; }
   .lodge-page-btn.has-new .lp-dot { display: inline-block; }
   .lodge-page[hidden] { display: none; }
-  #lodge-friends { display: grid; gap: 16px; margin-top: 12px; }
+  #lodge-friends { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 12px; }
   /* your aquarium: a little window onto it, and how to send for friends */
   .fr-share { display: grid; grid-template-columns: 172px 1fr; gap: 16px; align-items: center; padding: 14px; border-radius: 20px;
     background: var(--grain), linear-gradient(160deg, rgba(255, 186, 140, 0.13), rgba(255, 255, 255, 0.02) 45%), var(--panel-fill); box-shadow: var(--panel-edge), inset 0 0 0 1px rgba(255, 190, 140, 0.26); }
@@ -476,6 +476,59 @@
   .ff-card .av { flex: none; }
   .ff-chev { flex: none; width: 8px; height: 8px; margin-right: 4px; border: solid var(--ink-faint); border-width: 0 2px 2px 0; transform: rotate(-45deg); opacity: 0.7; transition: transform 0.2s var(--ease), opacity 0.2s ease; }
   button.fn-av { padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: transform 0.2s var(--ease); }
+  /* friends playing now: a green dot on their picture, and where they are in green */
+  .ff-pic { position: relative; flex: none; display: inline-flex; }
+  .ff-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #eaffef, #7fe39a 45%, #2fae5a); box-shadow: 0 0 0 2px rgba(8, 17, 28, 0.85), 0 0 9px rgba(120, 230, 150, 0.85); animation: liveDot 2.6s ease-in-out infinite; }
+  .ff-pic .ff-dot { position: absolute; right: -2px; bottom: -2px; }
+  @keyframes liveDot { 0%, 100% { box-shadow: 0 0 0 2px rgba(8, 17, 28, 0.85), 0 0 6px rgba(120, 230, 150, 0.6); } 50% { box-shadow: 0 0 0 2px rgba(8, 17, 28, 0.85), 0 0 12px rgba(120, 230, 150, 1); } }
+  @media (prefers-reduced-motion: reduce) { .ff-dot { animation: none; } }
+  .fr-friend.live { background: var(--grain), linear-gradient(90deg, rgba(120, 230, 150, 0.12), rgba(120, 230, 150, 0.02) 60%), var(--panel-fill); box-shadow: var(--panel-edge), inset 0 0 0 1px rgba(127, 227, 154, 0.32); }
+  .fr-friend.live .ff-who small { color: #9fe9b4; font-weight: 700; }
+  .fr-friend.sent .ff-who small { color: #ffcfa8; }
+  .fr-friend.sent .ff-av { opacity: 0.8; }
+  .fr-live-n { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-family: var(--ui); font-size: 12.5px; font-weight: 800; color: #9fe9b4; }
+  .fr-live-n .ff-dot { width: 9px; height: 9px; }
+  .fr-here { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; background: var(--well-fill); box-shadow: var(--well-edge); }
+  .fr-here > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .fr-here b { font-size: 14px; font-weight: 700; }
+  .fr-here small { font-size: 12px; color: var(--ink-faint); }
+  /* friend requests waiting for an answer */
+  .fr-asks .fr-note { background: var(--grain), linear-gradient(90deg, rgba(255, 143, 180, 0.14), rgba(255, 143, 180, 0.02)), var(--panel-fill); box-shadow: var(--panel-edge), inset 0 0 0 1px rgba(255, 150, 190, 0.38); }
+  .fr-ask-acts { flex: none; display: flex; align-items: center; gap: 6px; }
+  .fr-ask-acts .primary-btn { padding: 7px 14px; font-size: 13px; }
+  .fr-ask-acts .text-btn { font-size: 13px; padding: 6px 4px; }
+  /* finding anglers */
+  .fr-find-form label { font-weight: 700; }
+  .fr-find-form .fr-code-row input { width: 0; }
+  .fr-icon-btn { flex: none; display: grid; place-items: center; width: 42px; padding: 0 !important; }
+  .fr-icon-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .fr-find-form input[type="search"] { letter-spacing: 0.01em; -webkit-appearance: none; appearance: none; }
+  .fr-find-form input[type="search"]::-webkit-search-cancel-button { filter: invert(0.8); }
+  #fr-results:empty { display: none; }
+  .fr-results.busy { opacity: 0.7; transition: opacity 0.2s ease; }
+  .fr-results .fr-friend { animation: resIn 0.32s var(--ease) both; }
+  .fr-results .fr-friend:nth-child(2) { animation-delay: 0.04s; } .fr-results .fr-friend:nth-child(3) { animation-delay: 0.08s; } .fr-results .fr-friend:nth-child(4) { animation-delay: 0.12s; }
+  @keyframes resIn { from { opacity: 0; transform: translateY(6px); } }
+  .ff-add { flex: none; padding: 8px 14px; font-size: 13.5px; }
+  .fr-tag { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #ffd8b8; background: rgba(255, 170, 120, 0.12); }
+  .fr-tag svg { width: 13px; height: 13px; fill: #ff8fb4; }
+  .fr-skel { height: 58px; }
+  .fr-skel i { width: 40px; height: 40px; border-radius: 30%; background: rgba(255, 255, 255, 0.07); }
+  .fr-skel span { flex: 1; height: 12px; max-width: 160px; border-radius: 6px; background: rgba(255, 255, 255, 0.07); animation: skel 1.2s ease-in-out infinite alternate; }
+  @keyframes skel { to { opacity: 0.45; } }
+  .fr-empty.bad { color: var(--ember); }
+  /* how many friends are playing now: a green count on the Lodge's Friends tab, and on the Lodge */
+  .lodge-page-btn[data-live]::after { content: attr(data-live); position: absolute; top: -5px; right: 6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; display: grid; place-items: center; border-radius: 999px; font: 800 11px/1 var(--ui); color: #08311a; background: linear-gradient(#bff5cd, #6fd88d); box-shadow: 0 0 0 2px rgba(8, 17, 28, 0.85), 0 0 10px rgba(120, 230, 150, 0.7); }
+  #btn-board[data-live]::after { content: ''; position: absolute; left: 4px; bottom: 4px; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #eaffef, #7fe39a 45%, #2fae5a); box-shadow: 0 0 0 2px rgba(8, 17, 28, 0.85), 0 0 8px rgba(120, 230, 150, 0.9); pointer-events: none; }
+  .vb-friend.sent { color: #ffe4cc; background: rgba(255, 255, 255, 0.08); }
+  .an-req { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 700; color: #ffd8b8; background: rgba(255, 170, 120, 0.12); }
+  .an-req svg { width: 16px; height: 16px; fill: #ff8fb4; stroke: none; }
+  .an-facts li.live { color: #9fe9b4; }
+  .an-facts li.live b { color: #c8f5d3; }
+  @media (max-width: 560px) {
+    .fr-ask-acts { flex-direction: column; align-items: stretch; gap: 2px; }
+    .fr-results .ff-visit { display: none; }
+  }
 
   /* ---------- an angler's card (js/profile.js) ---------- */
   .ancard { width: min(100%, 660px); }
@@ -2784,8 +2837,8 @@
   .tt-hungry { display: inline-flex; flex: none; }
   .tt-hungry .ico { width: 13px; height: 13px; filter: drop-shadow(0 0 3px rgba(255, 170, 90, 0.7)); }
   .feed-btn.cooling::after { opacity: 0.85; }
-  .fr-link { border: 0; background: none; padding: 0; text-align: left; color: inherit; cursor: pointer; }
-  .fr-link:hover { color: var(--brass); }
+  button.fr-link { border: 0; background: none; padding: 0; text-align: left; color: inherit; cursor: pointer; }
+  button.fr-link:hover { color: var(--brass); }
   .fr-heart { display: inline-flex; margin-left: 5px; vertical-align: -2px; }
   /* ruffled by a tankmate: a little grey cloud with a scribble */
   .fr-ruffle { display: inline-flex; margin-left: 5px; vertical-align: -3px; cursor: help; }

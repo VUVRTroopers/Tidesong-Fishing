@@ -4357,9 +4357,12 @@ const Tank = (() => {
   function renderVisit() {
     const el = $('#visit-bar');
     if (!GV) { el.hidden = true; return; }
-    const friend = GV.hooks.isFriend();
-    el.innerHTML = `${Avatars.html(GV.hooks.av || Avatars.forName(GV.name), 'vb-av')}<span class="vb-who"><small>Visiting</small><b>${esc(GV.name)}<span class="wide-only">'s aquarium</span></b></span>${friend
+    // (friends; a request of yours they haven't answered; one of theirs waiting for you; or neither)
+    const fs = GV.hooks.friendState ? GV.hooks.friendState() : GV.hooks.isFriend() ? 'friend' : null;
+    el.innerHTML = `${Avatars.html(GV.hooks.av || Avatars.forName(GV.name), 'vb-av')}<span class="vb-who"><small>Visiting</small><b>${esc(GV.name)}<span class="wide-only">'s aquarium</span></b></span>${fs === 'friend'
       ? `<span class="vb-friend" role="status">${FRIENDS_SVG}Friends</span>`
+      : fs === 'sent' ? `<span class="vb-friend sent" role="status" title="Waiting for ${esc(GV.name)} to accept">${FRIENDS_SVG}Requested</span>`
+      : fs === 'asked' ? `<button type="button" class="primary-btn vb-add" data-visit="friend" aria-label="Accept ${esc(GV.name)}'s friend request">${FRIENDS_SVG}Accept<span class="wide-only">&nbsp;request</span></button>`
       : `<button type="button" class="primary-btn vb-add" data-visit="friend" aria-label="Add ${esc(GV.name)} as a friend">${FRIENDS_SVG}Add<span class="wide-only">&nbsp;friend</span></button>`}`;
     el.hidden = false;
   }
@@ -4390,7 +4393,14 @@ const Tank = (() => {
   function onVisitClick(e) {
     const b = e.target.closest('[data-visit]');
     if (!b || !GV) return;
-    if (b.dataset.visit === 'friend') { play('mates'); GV.hooks.befriend(); renderVisit(); for (const f of fish.slice(0, 6)) heart(f.x, f.y - f.dh * 0.6, 0.8); }
+    if (b.dataset.visit === 'friend') {
+      const was = GV.hooks.friendState ? GV.hooks.friendState() : null;
+      play('mates');
+      Promise.resolve(GV.hooks.befriend()).then(() => { if (GV) renderVisit(); });
+      renderVisit();
+      // (hearts, once the request is on its way: not while signing in comes first)
+      if (!GV.hooks.friendState || GV.hooks.friendState() !== was) for (const f of fish.slice(0, 6)) heart(f.x, f.y - f.dh * 0.6, 0.8);
+    }
     else if (b.dataset.visit === 'signin') { UIFX.overlay($('#visit-note'), false); GV.hooks.signIn(); }
   }
   // a friend fed your fish while you were away (or just now): that tank was fed when they did it
@@ -4861,6 +4871,8 @@ const Tank = (() => {
     takeNews: () => (GV ? null : takeNews()),
     visit: visitFriend, shareSnap, friendFed,
     get visiting() { return !!GV; },
+    // (a friend request or an answer arrived while visiting: the band across the top says so)
+    refreshVisit: () => { if (GV) renderVisit(); },
     state,
     // breeding: the young waiting for a decision, and what becomes of them
     nursery: () => (GV ? GV.young : S ? nursery() : []), keepKid, dropKid, lilyIcon: LILY_SVG, lilyCount: () => (GV ? GV.real.save.moonlilies || 0 : api ? lilyCount() : 0), refreshHead: () => { if (isOpen) { renderHead(); cardSig = ''; renderCard(true); } },

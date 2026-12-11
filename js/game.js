@@ -5414,19 +5414,36 @@
   };
   /* ================= Visiting by link =================
      A friend's link (visit/?a=CODE, which forwards here as ?visit=CODE) opens their aquarium once the
-     game has settled (after the welcome for a new angler, and anything else on screen). */
+     game has settled (after the welcome for a new angler, and anything else on screen). A link opened
+     in the browser on a phone where the app is installed leaves the visit waiting for the app instead
+     (tidesong.go, visit/index.html): the app takes it up as it starts, or as it comes back to the front. */
   (function visitLink() {
-    const q = new URLSearchParams(location.search), raw = q.get('visit');
-    if (!raw) return;
-    q.delete('visit');
-    history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
-    const code = Social.codeIn(raw);
-    if (!code) return;
-    const go = () => {
-      if (modalOpen() || wheel.open || G.phase !== 'idle' || Tank.isOpen) { setTimeout(go, 700); return; }
-      Social.visit(code);
+    const GO_KEY = 'tidesong.go', FRESH = 20 * 60e3;
+    let waiting = 0;
+    const later = code => {
+      if (!code) return;
+      const go = () => {
+        if (modalOpen() || wheel.open || G.phase !== 'idle' || (Tank.isOpen && !Tank.visiting)) { waiting = setTimeout(go, 700); return; }
+        waiting = 0;
+        Social.visit(code);
+      };
+      clearTimeout(waiting);
+      waiting = setTimeout(go, 1200);
     };
-    setTimeout(go, 1200);
+    const held = () => {
+      if (!App.standalone) return null;
+      let o = null;
+      try { o = JSON.parse(localStorage.getItem(GO_KEY)); localStorage.removeItem(GO_KEY); } catch (e) { o = null; }
+      return o && Date.now() - (+o.t || 0) < FRESH ? Social.codeIn(o.visit) : null;
+    };
+    const q = new URLSearchParams(location.search), raw = q.get('visit');
+    if (raw) {
+      q.delete('visit');
+      history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
+      try { localStorage.removeItem(GO_KEY); } catch (e) { /* storage unavailable */ }
+      later(Social.codeIn(raw));
+    } else later(held());
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { const c = held(); if (c) later(c); } });
   })();
 
   (function claimGift() {

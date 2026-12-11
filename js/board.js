@@ -352,7 +352,7 @@ const Board = (() => {
     if (friendsView()) friendsNote(t);
   }
   const emptyHTML = () => `<div class="lb-empty"><span class="lb-empty-ico">${ICO.friends}</span><b>No friends here yet</b>
-    <p>Send a friend the link to your aquarium, or open theirs and add them. Once you're friends, every board shows how the two of you measure up.</p>
+    <p>Find anglers by name in the Lodge, or send a friend the link to your aquarium. Once they accept your friend request, every board shows how the two of you measure up.</p>
     <button type="button" class="primary-btn" data-lb="friends">Find friends in the Lodge</button></div>`;
   // the Friends view's first line: who is on it, and (once known) who keeps their figures to themselves
   const introHTML = () => {

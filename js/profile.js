@@ -53,6 +53,16 @@ const Profile = (() => {
     if (card) card.scrollTop = 0;
     api.openModal('#m-angler', from);
     if (who.loading) load(false);
+    // (a row on the leaderboards: their aquarium, if it's open, found by their uid in the directory)
+    else if (!code && who.uid && Sync.enabled && who.uid !== Sync.uid) {
+      const w = who;
+      Social.cardOf(who.uid).then(d => {
+        if (w !== who || !d || !d.code) return;
+        w.code = d.code; w.loading = true;
+        if (isOpen()) render();
+        load(false);
+      }).catch(() => {});
+    }
   }
   async function load(fresh) {
     const t = ++token, w = who;
@@ -93,7 +103,7 @@ const Profile = (() => {
   function render() {
     const el = $('#an-body');
     if (!el || !who) return;
-    const f = who.code ? Social.friend(who.code) : null, E = who.entry || null, SH = who.shelf;
+    const f = who.code ? Social.friend(who.code) : null, E = who.entry || null, SH = who.shelf, stt = who.code ? Social.stateOf(who.code) : null;
     const level = E && E.xp > 0 ? api.levelOf(E.xp) : SH && SH.level > 0 ? SH.level | 0 : f && f.level ? f.level : 0;
     const avId = E ? Avatars.of(E, true) : Avatars.of({ av: (SH && SH.av) || (f && f.av), name: who.name });
     const A = Avatars.BY[avId];
@@ -103,12 +113,13 @@ const Profile = (() => {
     const facts = [
       level ? `<li class="an-lv"><b>Level ${level}</b></li>` : '',
       (SH || f) && !who.gone ? fact(ICO.tank, fish ? `<b>${fmt(fish)}</b> fish in ${tanks} ${tanks === 1 ? 'tank' : 'tanks'}` : 'An aquarium waiting for its first fish') : '',
-      f ? fact(ICO.heart, `Friends since ${shortDate(f.at)}`, 'heart') : who.code ? fact(ICO.heart, 'Not in your friends list yet') : '',
+      f && !f.st ? fact(ICO.heart, `Friends since ${shortDate(f.at)}`, 'heart') : f ? fact(ICO.heart, 'Waiting for them to accept your friend request') : stt === 'asked' ? fact(ICO.heart, 'Wants to be your friend', 'heart') : who.code ? fact(ICO.heart, 'Not in your friends list yet') : '',
+      f && !f.st && Social.liveOf(who.code) ? fact('<i class="ff-dot" aria-hidden="true"></i>', `<b>${esc(Social.doingWords(Social.liveOf(who.code)).replace(/^./, c => c.toUpperCase()))}</b> now`, 'live') : '',
       fedAt ? fact(ICO.food, `You fed their fish ${ago(fedAt)}`) : '',
       A && A.prem ? `<li class="an-wears g${A.g}">${Avatars.html(avId, 'av-xs')}<span>Wears <b>${esc(A.name)}</b>, ${A.ev ? A.short.charAt(0).toLowerCase() + A.short.slice(1) : `earned with a ${GRADE(A.g).name} badge`}</span></li>` : '',
     ].filter(Boolean).join('');
     $('#an-title').textContent = who.name;
-    $('#an-kick').innerHTML = f ? `${ICO.heart}Your friend` : 'Angler';
+    $('#an-kick').innerHTML = f && !f.st ? `${ICO.heart}Your friend` : 'Angler';
     const hero = `<div class="an-hero">
         <span class="an-pic">${Avatars.html(avId, 'av-xl')}</span>
         <ul class="an-facts">${facts || `<li>${who.loading ? 'Looking them up…' : 'An angler by the water'}</li>`}</ul>
@@ -122,7 +133,8 @@ const Profile = (() => {
         <span class="an-side">
           <button type="button" class="secondary-btn an-btn" data-an="gift">${ICO.gift}<span>Send a gift</span></button>
           ${who.uid && Sync.uid && who.uid !== Sync.uid && typeof Market !== 'undefined' ? `<button type="button" class="secondary-btn an-btn" data-an="trade">${ICO.trade}<span>Offer a trade</span></button>` : ''}
-          ${f ? '' : `<button type="button" class="primary-btn an-btn" data-an="add">${ICO.plus}<span>Add friend</span></button>`}
+          ${stt === 'friend' ? '' : stt === 'sent' ? `<span class="an-req">${ICO.heart}<span>Friend request sent</span></span>`
+            : `<button type="button" class="primary-btn an-btn" data-an="add">${ICO.plus}<span>${stt === 'asked' ? 'Accept friend request' : 'Add friend'}</span></button>`}
         </span></div>`;
     } else if (who.gone) acts = `<p class="an-msg">${esc(who.name)}'s aquarium isn't open to visitors any more.</p>`;
     el.innerHTML = `${hero}${acts}${compareHTML(E)}${badgesHTML(E, SH)}${footHTML(f)}`;
@@ -165,7 +177,7 @@ const Profile = (() => {
   function badgesHTML(E, SH) {
     const name = esc(who.name);
     // (someone on the boards who isn't a friend: no showcase to read their badges from)
-    if (!who.code) return Sync.enabled ? `<section class="an-sec"><h4>Badges</h4><p class="an-msg">${name} shares their badges and their aquarium with their friends. If they send you the link to their aquarium, you can add them from it.</p></section>` : '';
+    if (!who.code) return Sync.enabled ? `<section class="an-sec"><h4>Badges</h4><p class="an-msg">${name} hasn't opened their aquarium to visitors, so their badges and aquarium stay private, and they can't be added as a friend just yet.</p></section>` : '';
     if (!Sync.enabled || (who.loading && !SH)) return who.loading ? `<section class="an-sec"><h4>Badges</h4><div class="an-skel-row"></div></section>` : '';
     const ids = SH && typeof SH.ach === 'string' ? [...new Set(SH.ach.split(','))].filter(id => Badges.get(id)) : null;
     if (!ids) {
@@ -232,7 +244,7 @@ const Profile = (() => {
   function footHTML(f) {
     if (!f) return '';
     return `<div class="an-foot">
-      <button type="button" class="text-btn an-remove${removeArmed ? ' armed' : ''}" data-an="remove">${removeArmed ? `Tap again to remove ${esc(who.name)}` : 'Remove from your friends'}</button></div>`;
+      <button type="button" class="text-btn an-remove${removeArmed ? ' armed' : ''}" data-an="remove">${f.st ? (removeArmed ? 'Tap again to cancel your request' : 'Cancel friend request') : removeArmed ? `Tap again to remove ${esc(who.name)}` : 'Remove from your friends'}</button></div>`;
   }
 
   /* ================= Taps ================= */
@@ -269,9 +281,10 @@ const Profile = (() => {
         return;
       }
       removeArmed = false;
+      const req = Social.stateOf(who.code) === 'sent';
       Social.removeFriend(who.code);
       api.play('click');
-      api.toast(`${who.name} is no longer in your friends list.`, '#ffcf9e', 3200);
+      api.toast(req ? `Your friend request to ${who.name} is cancelled.` : `${who.name} is no longer in your friends list.`, '#ffcf9e', 3200);
       api.closeModal('#m-angler');
     }
   }

@@ -271,7 +271,7 @@ const Badges = (() => {
   // visiting friends (the Anglers' Lodge, js/social.js)
   const VISIT_NOTE = 'Friends visit each other\'s aquariums from the Anglers\' Lodge in the menu, with a link or a code.';
   add('friends', 'Visitors', 1, 'lodge', 'open-house', 'Open House', 'Open your aquarium to visitors.', 'shared', 1, { note: VISIT_NOTE });
-  add('friends', 'Visitors', 1, 'hearts', 'fishing-buddy', 'Fishing Buddies', 'Add a friend while visiting their aquarium.', 'friendsMade', 1, { note: VISIT_NOTE });
+  add('friends', 'Visitors', 1, 'hearts', 'fishing-buddy', 'Fishing Buddies', 'Make a friend: send a friend request, or accept one.', 'friendsMade', 1, { note: VISIT_NOTE });
   add('friends', 'Visitors', 1, 'gift', 'gift-giver', 'Bearing Gifts', 'Give a friend a gift when you visit.', 'giftsSent', 1, { note: 'A sticker from the market or a decoration of your own: it goes into their gift box, for them to place.' });
   add('friends', 'Visitors', 1, 'sticker', 'stuck-on-you', 'Stuck on You', 'Stick a sticker a friend gave you on your glass.', 'stuck', 1, { note: 'Stickers come only as gifts from friends: open the gift box in an aquarium\'s Decorations.' });
   add('friends', 'Visitors', 2, 'feedbowl', 'good-neighbour', 'Good Neighbour', 'Feed a friend\'s fish while you visit.', 'friendFeeds', 1, { note: 'A friend\'s fish are glad of a meal, and your friend will see it was you.' });
