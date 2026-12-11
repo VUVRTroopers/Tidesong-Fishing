@@ -88,6 +88,16 @@ const Report = (() => {
   }
   window.addEventListener('error', e => record('error', 'window', e.error || e.message, { src: e.filename || '', line: e.lineno, col: e.colno }));
   window.addEventListener('unhandledrejection', e => record('rejection', 'promise', e.reason));
+  // one of the game's own scripts that didn't arrive (the listener above never hears of these): which file,
+  // and what the site says when it's asked again (a status means the site answered; none, that it couldn't
+  // be reached, or something on the device stopped it)
+  window.addEventListener('error', e => {
+    const el = e.target;
+    if (!el || el === window || el.tagName !== 'SCRIPT' || !el.src || !/\/js\/[\w.-]+\.js/.test(el.src)) return;
+    const file = el.src.replace(/^.*\/(js\/[\w.-]+\.js).*$/, '$1');
+    fetch(el.src, { method: 'HEAD', cache: 'no-store' }).then(r => `answered ${r.status}`, () => 'could not be reached')
+      .then(why => record('load', 'script', new Error(`${file} did not load (asked again, the site ${why})`), { src: el.src, online: navigator.onLine }));
+  }, true);
   window.addEventListener('load', () => setTimeout(sendKept, 6000));
 
   // the log, as text to copy (for a player to send by hand, or for the owner's viewer)

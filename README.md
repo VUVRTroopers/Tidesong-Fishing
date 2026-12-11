@@ -2928,7 +2928,9 @@ can be found and fixed without the player having to describe it (`js/report.js`)
   it, and the aquarium's own troubles: a frame that throws (`tank`), a fish whose position stops
   being a number (`tank`, "A fish lost its place", with what the fish was doing), and an aquarium
   that throws a dozen frames in a row, which would look frozen (`freeze`), and a game that never
-  started (`boot`, from the [splash](#starting-up), with which scripts never came). The browser's own noise
+  started (`boot`, from the [splash](#starting-up), with which scripts never came), and one of the
+  game's own scripts that didn't arrive (`load`, with what the site said when asked for it again: a
+  status such as 200 or 404, or that it couldn't be reached). The browser's own noise
   (a `ResizeObserver` loop, other people's scripts such as extensions) is left out.
 - **What a report says:** the kind of problem, where, the message and the top of the stack (this
   game's files only), how many times it happened, which copy of the game it was (when the site was
@@ -2944,6 +2946,9 @@ can be found and fixed without the player having to describe it (`js/report.js`)
   this device** copies the device's log (the latest 30) to send by hand.
 - **The aquarium mends itself:** a frame that throws puts every fish back in the water, and a dozen in
   a row rebuild the aquarium's view from the save, so a problem shows as a blink, not a frozen tank.
+- **The game plays on without its sound:** if the sound file (`js/audio.js`) doesn't arrive, a silent
+  stand-in takes its place, so casting and reeling still work, and the file is asked for twice more
+  (2 and 10 seconds in). If it comes, the gear voices follow and the sound starts at the next tap.
 
 **Reading them.** Open the game with `#reports` at the end of the address
 (`https://vuvrtroopers.github.io/Tidesong-Fishing/#reports`) and sign in. The reports come grouped by

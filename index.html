@@ -4336,6 +4336,28 @@ window.Splash = (() => {
 <script src="js/deco.js"></script>
 <script src="js/stickers.js"></script>
 <script src="js/audio.js"></script>
+<script>
+/* If the sound file didn't arrive (a dropped connection, a blocked request), the game mustn't stop with it:
+   a silent stand-in takes Sound's place so fishing goes on, and the file is asked for twice more. When it
+   comes, the gear voices follow and the sound starts at the next tap (js/game.js wakes it on every tap). */
+(() => {
+  try { if (typeof Sound !== 'undefined') return; } catch (e) { return; }
+  let on = true;
+  const nop = () => {};
+  window.Sound = {
+    init: nop, play: nop, startAmbient: nop, stopAmbient: nop, startReel: nop, updateReel: nop, stopReel: nop,
+    suspend: nop, resume: nop, defineVoices: nop, setEnabled(v) { on = !!v; },
+    get enabled() { return on; }, get ready() { return false; },
+  };
+  const load = (f, n) => new Promise((ok, no) => {
+    const el = document.createElement('script');
+    el.src = `${f}?again=${n}`; el.onload = ok; el.onerror = no;
+    document.head.appendChild(el);
+  });
+  const again = n => load('js/audio.js', n).then(() => load('js/voices.js', n)).catch(() => { if (n < 2) setTimeout(() => again(n + 1), 8000); });
+  setTimeout(() => again(1), 2000);
+})();
+</script>
 <script src="js/voices.js"></script>
 <script src="js/fish-art.js"></script>
 <script src="js/fish-art2.js"></script>
