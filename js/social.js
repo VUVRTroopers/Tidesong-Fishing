@@ -30,6 +30,15 @@
    word ("Mira just started fishing!"). "Let friends see when I'm playing" (on the Friends page) keeps
    your card to your name and fish alone. Waters you haven't found yet stay unnamed.
 
+   Great catches, and cheering them on. A great catch (a Legendary or an Extreme, or any shimmering fish)
+   goes on your card too (c: its kind, its shimmer form, whether it's new to your journal, and a key of
+   its own), with the card's next write. Friends playing at the same moment see it land ("Mira just landed
+   a Megalodon! Their first ever!") with a Cheer button, which leaves you a cheer note (one of a dozen
+   cheers, picked at random: "Your friend Mira says “Way to nab that Megalodon!”"). Cheers are only for
+   playing together: one is shown as it arrives and cleared at once, and one that waited while you were
+   away is cleared without a word. A friend's catch can be cheered from their row on the Friends page for
+   a few minutes too. Hiding when you play keeps your catches to yourself as well.
+
    Your visitors' book. Notes left for you arrive while you play (live) or the next time you come back.
    Each is kept in the save (the last 40), the friend's meal counted for your tank, and the note cleared
    from the cloud. New ones glow on the Lodge in the wheel (and the helm), a little bowl floats up by the
@@ -193,6 +202,7 @@ const Social = (() => {
   function inbox(list) {
     if (document.hidden) { held = list; return; }
     const S = st(), fresh = [];
+    for (const n of list || []) if (n && n.kind === 'cheer') cheerIn(n, firstBatch);
     for (const n of list || []) {
       if (!n || !['fed', 'friend', 'gift'].includes(n.kind)) continue;
       // (a gift is a decoration or a sticker the game knows; anything else is dropped)
@@ -587,7 +597,7 @@ const Social = (() => {
   }
   function dirData() {
     const s = api.getSave(), name = myName(), av = Avatars.forCloud(s), hide = !!st().hide;
-    return { v: 1, uid: Sync.uid, name, ...(noNk ? {} : { nk: name.toLowerCase() }), ...(av ? { av } : {}), level: api.levelOf(s.xp || 0), fish: s.net.length, tanks: s.netTier + 1, on: hide ? 0 : sessOn, w: doingNow() };
+    return { v: 1, uid: Sync.uid, name, ...(noNk ? {} : { nk: name.toLowerCase() }), ...(av ? { av } : {}), level: api.levelOf(s.xp || 0), fish: s.net.length, tanks: s.netTier + 1, on: hide ? 0 : sessOn, w: doingNow(), ...(myCatch && !hide && !noCatch ? { c: myCatch } : {}) };
   }
   // a new time at the game (on the first write, or after ten minutes away)
   function newTime() {
@@ -609,11 +619,19 @@ const Social = (() => {
       if (!B) return;
       dirAt = Date.now();
       try { await Avatars.write(d, x => B.put(code, x)); } catch (e) {
-        // (a name whose small letters the cloud reckons differently: written without them, so not found by name)
-        if (!('nk' in d) || !/permission/i.test(`${e.code || ''} ${e.message || ''}`)) throw e;
-        noNk = true;
-        const { nk, ...bare } = d;
-        await Avatars.write(bare, x => B.put(code, x));
+        if (!/permission/i.test(`${e.code || ''} ${e.message || ''}`)) throw e;
+        if ('c' in d) {
+          // (the cloud's rules from before great catches: the card goes without it, so friends still see
+          // you playing, and no catch is put on it again this time at the game)
+          const { c, ...noC } = d;
+          await Avatars.write(noC, x => B.put(code, x));
+          noCatch = true;
+        } else if ('nk' in d) {
+          // (a name whose small letters the cloud reckons differently: written without them, so not found by name)
+          noNk = true;
+          const { nk, ...bare } = d;
+          await Avatars.write(bare, x => B.put(code, x));
+        } else throw e;
       }
       lastW = d.w; lastDir = dirSig(d);
       keepHere();
@@ -621,7 +639,7 @@ const Social = (() => {
     finally { dirBusy = false; }
     if (!document.hidden) dirT = setTimeout(beat, BEAT);
   }
-  const dirSig = d => `${d.name}|${d.av || ''}|${d.level}|${d.fish}|${d.tanks}|${d.on}`;
+  const dirSig = d => `${d.name}|${d.av || ''}|${d.level}|${d.fish}|${d.tanks}|${d.on}|${d.c ? d.c.k : ''}`;
   // something changed (a water, the aquarium, your name or your fish): the card follows soon
   function stir() {
     if (!api || !Sync.uid || !st().code || document.hidden) return;
@@ -656,7 +674,7 @@ const Social = (() => {
       try { watchOff = B.watch(codes, seen, () => { unwatch(); watchT = setTimeout(watch, 60000); }); } catch (e) { watchOff = null; }
     }).catch(() => {});
   }
-  function unwatch() { if (watchOff) { try { watchOff(); } catch (e) { /* gone */ } } watchOff = null; watchSig = ''; }
+  function unwatch() { if (watchOff) { try { watchOff(); } catch (e) { /* gone */ } } watchOff = null; watchSig = ''; ckSeen.clear(); }
   function seen(list) {
     const S = st(), first = watchFirst && pres.size === 0;
     let learned = false;
@@ -668,6 +686,10 @@ const Social = (() => {
       if (learn(f, d)) learned = true;
       // a friend who has just come to the game (a new time at it, while you were watching)
       if (isLive(d) && prev && prev.on !== d.on) startedQ.push({ name: f.name, w: d.w });
+      // a great catch of theirs, landed while you were watching (one from before is only noted)
+      const c = d.c && typeof d.c === 'object' && typeof d.c.k === 'string' && isGreat(d.c.i, d.c.v | 0) ? d.c : null;
+      if (c && ckSeen.has(d.code) && ckSeen.get(d.code) !== c.k && isLive(d)) catchQ.push({ code: f.code, name: f.name, c });
+      ckSeen.set(d.code, c ? c.k : '');
     }
     watchFirst = false;
     if (learned) api.persist();
@@ -683,6 +705,7 @@ const Social = (() => {
       }
     }
     if (startedQ.length) { clearTimeout(startedT); startedT = setTimeout(saidStarted, 2500); }
+    if (catchQ.length) { clearTimeout(catchT); catchT = setTimeout(saidCaught, 400); }
     dot();
     if (isOpen() && page === 'friends') paintFriends();
   }
@@ -704,6 +727,96 @@ const Social = (() => {
   const startWords = w => (w === 'tank' || w === 'visit' ? 'playing' : waterName(w) ? `fishing at ${waterName(w)}` : 'fishing somewhere mysterious');
   // how many of your friends are playing now
   const liveCount = () => (api ? answered().filter(f => isLive(pres.get(f.code))).length : 0);
+
+  /* ---------- great catches, and cheering them on ---------- */
+  const isGreat = (id, v) => typeof id === 'string' && !!SPECIES[id] && (['legendary', 'extreme'].includes(SPECIES[id].rarity) || (v > 0 && v <= 3));
+  const CHEER_ROW = 5 * 60e3, CHEER_FRESH = 3 * 60e3;
+  let myCatch = null, catchQ = [], catchT = 0, noCatch = false;
+  const ckSeen = new Map(); // a friend's code -> the key of their great catch as last seen ('' none)
+  const recent = new Map(); // a friend's code -> { c, at }: their great catch, seen land (to cheer for a while)
+  const cheered = new Set(); // the keys of catches you have cheered
+  const fishWords = (id, v) => `${v && SPECIES[id] ? `${FishGL.formName(id, v)} ` : ''}${SPECIES[id] ? SPECIES[id].name : 'fish'}`;
+  const an = w => (/^[aeiou]/i.test(w) ? 'an' : 'a');
+  // the cheers, as their angler sees them (n: "Your friend Mira", f: the fish); which one is picked at random
+  // by the friend cheering, and sent as its number
+  const CHEERS = [
+    (n, f) => `${n} is cheering on your catch of ${an(f)} ${f}!`,
+    (n, f) => `${n} says “Way to nab that ${f}!”`,
+    (n, f) => `${n} says “What a catch! That ${f} is a beauty!”`,
+    (n, f) => `${n} says “I can't believe you landed ${an(f)} ${f}!”`,
+    (n, f) => `${n} gives your ${f} a round of applause! 👏`,
+    (n, f) => `${n} says “Save some fish for the rest of us! Lovely ${f}!”`,
+    (n, f) => `${n} says “That ${f} belongs in a museum!”`,
+    (n, f) => `${n} tips their hat to your ${f}!`,
+    (n, f) => `${n} says “Your aquarium is going to love that ${f}!”`,
+    (n, f) => `${n} raises a mug of cocoa to your ${f}! ☕`,
+    (n, f) => `${n} says “Now THAT is a fish! Congrats on the ${f}!”`,
+    (n, f) => `${n} is telling everyone at the dock about your ${f}!`,
+  ];
+  // a fish you've just landed: a great one goes on your card at its next write (as soon as the cloud allows)
+  function caught(f) {
+    if (!api || !f || !isGreat(f.id, f.v | 0)) return;
+    myCatch = { i: f.id, v: f.v | 0, n: f.first ? 1 : 0, k: Math.random().toString(36).slice(2, 10).padEnd(8, '0') };
+    const go = () => (dirBusy ? setTimeout(go, 1200) : beat());
+    go();
+  }
+  function saidCaught() {
+    const q = catchQ.splice(0).slice(-2);
+    for (const { code, name, c } of q) {
+      const fish = fishWords(c.i, c.v | 0);
+      recent.set(code, { c, at: Date.now() });
+      api.play('select');
+      api.toast(`${c.v ? '✨' : '🎣'} ${name} just landed ${an(fish)} ${fish}!${c.n ? ' Their first ever!' : ''}`,
+        c.v ? '#ffe39a' : RARITIES[SPECIES[c.i].rarity].color, 12000,
+        { btn: { label: '🎉 Cheer', aria: `Cheer ${name} on`, run: () => cheer(code, c.k) } });
+    }
+    if (isOpen() && page === 'friends') paintFriends();
+  }
+  // a friend's great catch that can still be cheered (seen land in the last few minutes, not cheered yet)
+  function cheerable(code) {
+    const r = recent.get(code);
+    return r && Date.now() - r.at < CHEER_ROW && !cheered.has(r.c.k) ? r : null;
+  }
+  // cheer a friend's catch: a note in their visitors' book, which they see at once (the words it gives back
+  // are for the message the Cheer button was on)
+  async function cheer(code, k) {
+    const r = recent.get(code), f = st().friends.find(x => x.code === code && !x.st);
+    if (!r || r.c.k !== k || !f) return null;
+    const fish = fishWords(r.c.i, r.c.v | 0);
+    if (cheered.has(k)) return `🎉 You've cheered on ${f.name}'s ${fish}.`;
+    cheered.add(k);
+    const p = Math.floor(Math.random() * CHEERS.length), mine = st().code;
+    try {
+      const B = await Sync.social();
+      if (!B || !Sync.uid) throw new Error('no cloud');
+      await Promise.race([
+        Avatars.write({ v: 1, kind: 'cheer', by: Sync.uid, name: myName(), ...myAv(), ...(mine ? { code: mine } : {}), fish: r.c.i, sh: r.c.v | 0, p }, d => B.note(code, `cheer-${Sync.uid}`, d)),
+        new Promise((_, no) => setTimeout(() => no(new Error('no answer')), 12000)),
+      ]);
+    } catch (e) {
+      cheered.delete(k);
+      if (isOpen() && page === 'friends') paintFriends();
+      return `Your cheer couldn't reach ${f.name} just now.`;
+    }
+    api.play('bond');
+    if (isOpen() && page === 'friends') paintFriends();
+    return `🎉 You cheered on ${f.name}'s ${fish}!`;
+  }
+  // a cheer for one of your catches: shown as it arrives (or if it came only a moment before you opened the
+  // game), never kept; cleared from the cloud at once
+  function cheerIn(n, first) {
+    const key = `${n.id}@${n.at}`;
+    if (handled.has(key)) return;
+    handled.add(key);
+    dropNote(n.id, n.at);
+    const S = st(), f = CODE_RE.test(n.code || '') ? S.friends.find(x => x.code === n.code && !x.st) : null;
+    const fresh = !first || Math.abs(Date.now() - (+n.at || 0)) < CHEER_FRESH;
+    const p = Number.isInteger(n.p) ? n.p : -1;
+    if (!f || !fresh || !SPECIES[n.fish] || p < 0 || p >= CHEERS.length) return;
+    if (Avatars.valid(n.av)) f.av = n.av;
+    api.play('bond');
+    api.toast(`🎉 ${CHEERS[p](`Your friend ${f.name}`, fishWords(n.fish, n.sh | 0))}`, '#ffcf9e', 7000);
+  }
 
   /* ---------- finding anglers ---------- */
   let findQ = '', findRes = null, findBusy = false, findErr = '', findTok = 0, findT = 0;
@@ -898,13 +1011,15 @@ const Social = (() => {
       const d = pres.get(f.code), on = live(f);
       const fedAt = Math.max(0, ...Object.values(S.fed[f.code] || {}));
       const bits = [f.fish ? `${f.fish} fish` : '', f.tanks > 1 ? `${f.tanks} tanks` : '', fedAt ? `you fed them ${ago(fedAt)}` : ''].filter(Boolean).join(' · ');
+      const cr = on && cheerable(f.code), crFish = cr ? fishWords(cr.c.i, cr.c.v | 0) : '';
       const line = f.st ? 'Friend request sent · waiting for them to accept'
+        : cr ? `Just landed ${an(crFish)} ${crFish}!`
         : on ? `${doingWords(d.w).replace(/^./, c => c.toUpperCase())} now`
         : d && d.on && d.at ? `Played ${ago(d.at)}${f.fish ? ` · ${f.fish} fish` : ''}`
         : bits || 'Friends since ' + new Date(f.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
       const armed = removeArmed === f.code;
-      return `<li class="fr-friend${on ? ' live' : ''}${f.st ? ' sent' : ''}"><button type="button" class="ff-card" data-fr="card" data-code="${f.code}" aria-label="${esc(f.name)}${on ? ', playing now' : ''}: their card, stats and badges"><span class="ff-pic">${Avatars.html(Avatars.of(f), 'ff-av')}${on ? DOT : ''}</span><span class="ff-who"><b>${esc(f.name)}</b><small>${esc(line)}</small></span><i class="ff-chev" aria-hidden="true"></i></button>
-        <button type="button" class="secondary-btn ff-visit" data-fr="visit" data-code="${f.code}">Visit</button>
+      return `<li class="fr-friend${on ? ' live' : ''}${f.st ? ' sent' : ''}${cr ? ' cheer' : ''}"><button type="button" class="ff-card" data-fr="card" data-code="${f.code}" aria-label="${esc(f.name)}${on ? ', playing now' : ''}: their card, stats and badges"><span class="ff-pic">${Avatars.html(Avatars.of(f), 'ff-av')}${on ? DOT : ''}</span><span class="ff-who"><b>${esc(f.name)}</b><small${cr ? ' class="caught"' : ''}>${esc(line)}</small></span><i class="ff-chev" aria-hidden="true"></i></button>
+        ${cr ? `<button type="button" class="primary-btn ff-cheer" data-fr="cheer" data-code="${f.code}" aria-label="Cheer on ${esc(f.name)}'s ${esc(crFish)}">🎉<span class="ff-cheer-l"> Cheer</span></button>` : ''}<button type="button" class="secondary-btn ff-visit" data-fr="visit" data-code="${f.code}">Visit</button>
         <button type="button" class="ff-x${armed ? ' armed' : ''}" data-fr="remove" data-code="${f.code}" aria-label="${armed ? `Tap again to ${f.st ? 'cancel your request to' : 'remove'} ${esc(f.name)}` : f.st ? `Cancel your friend request to ${esc(f.name)}` : `Remove ${esc(f.name)} from your friends`}">${armed ? (f.st ? 'Cancel?' : 'Remove?') : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>'}</button></li>`;
     };
     const signed = signedIn();
@@ -970,6 +1085,12 @@ const Social = (() => {
         const card = document.querySelector('#lodge-friends .fr-share');
         if (card) { card.classList.add('opened'); setTimeout(() => card.classList.remove('opened'), 1400); }
       });
+    }
+    else if (act === 'cheer') {
+      const r = recent.get(b.dataset.code);
+      if (!r) return;
+      b.disabled = true; b.classList.add('busy');
+      cheer(b.dataset.code, r.c.k).then(said => { if (said) api.toast(said, '#ffcf9e', 3600); paintFriends(); });
     }
     else if (act === 'share') share();
     else if (act === 'copy') { const c = st().code; if (c) { publish(true); copy(linkFor(c)); } }
@@ -1054,6 +1175,8 @@ const Social = (() => {
 
   return {
     init, open, changed, publish, visit, paint, unseen, codeIn, dot,
+    // a fish just landed (js/game.js): a great one is told to your friends playing now
+    caught: f => { if (api) caught(f); },
     // friends, for their cards (js/profile.js) and the boards' Friends view (js/board.js)
     anglerData, friendsEntries, befriend, removeFriend, decline, stateOf: code => (api ? stateOf(code) : null),
     // an angler's card in the directory, by their uid (for a row on the leaderboards): null if their aquarium isn't open
@@ -1074,6 +1197,6 @@ const Social = (() => {
     refresh: () => { if (isOpen() && page === 'friends') renderFriends(); },
     isOpen: () => isOpen() && page === 'friends',
     get code() { return api ? st().code || null : null; },
-    _inbox: inbox, _all: () => (api ? st().friends : []), _beat: beat, _pres: pres, _gap: ms => { DIR_GAP = ms; },
+    _inbox: inbox, _cheer: cheer, _recent: recent, _all: () => (api ? st().friends : []), _beat: beat, _pres: pres, _gap: ms => { DIR_GAP = ms; },
   };
 })();

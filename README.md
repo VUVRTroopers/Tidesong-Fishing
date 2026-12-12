@@ -2059,6 +2059,41 @@ now, then **Find anglers**, your aquarium's link and your visitors' book.
   friends don't show as playing, and requests still arrive and can be accepted (the answer goes as a
   plain friend note, which still counts).
 
+### Great catches and cheers
+
+Fishing at the same moment as your friends, you hear about each other's best catches as they land,
+and can cheer them on.
+
+- **Which catches:** any Legendary or Extreme fish, and any shimmering fish of any rarity. An ordinary
+  Common, Rare or Epic stays quiet.
+- **What friends see:** a message with a **🎉 Cheer** button, in the rarity's colour (pale gold for a
+  shimmering fish): "🎣 Silver Gull just landed a Megalodon! Their first ever!" or "✨ Silver Gull just
+  landed a Jade Koi!". *Their first ever* appears when the kind (or that shimmer form) is new to their
+  journal. For five minutes the friend's row on the Friends page also says *Just landed a Megalodon!*,
+  with its own Cheer button (just 🎉 on a phone).
+- **Cheering:** pressing Cheer sends one of a dozen cheers, picked at random, and the message becomes
+  "🎉 You cheered on Silver Gull's Megalodon!". Each catch can be cheered once. The friend sees the
+  cheer at once, for example "🎉 Your friend Patient Pike says “Way to nab that Megalodon!”" or
+  "🎉 Your friend Patient Pike is cheering on your catch of a Megalodon!".
+- **Only for playing together:** catches are told only to friends playing at that moment, and only
+  catches made while they were watching (opening the game doesn't replay earlier ones). A cheer is
+  shown as it arrives and cleared from the cloud at once. A cheer that waited while you were away
+  (more than three minutes old when you open the game) is cleared without a word, and cheers are never
+  kept in the visitors' book. Cheers from anglers who aren't your friends are dropped.
+- **Keeping it to yourself:** with **Let friends see when I'm playing** off, your catches aren't told
+  either.
+- **In the cloud:** a great catch goes on your directory card as `c` (`i` its kind, `v` its shimmer
+  form, `n` 1 if new to your journal, `k` a random key that tells one catch from the next) with the
+  card's next write, so it reaches friends within about 40 seconds at most. It stays there until your
+  next great catch, or until the page is reloaded. A cheer is a note in your visitors' book,
+  `aquaria/{code}/notes/cheer-{their uid}` (`fish`, `sh` the shimmer form, `p` which cheer), one at a
+  time from each friend. `firestore.rules` checks the shape of both, and a friend can't replace a
+  cheer you haven't seen yet for ten minutes, so nobody can flood you with them.
+- **Setting it up in Firebase:** publish the updated `firestore.rules`. Until then the cloud refuses a
+  card with a catch on it, so the game writes the card without it: friends still see you playing, but
+  catches aren't told. Cheers can't be sent either, and the message says the cheer couldn't reach your
+  friend.
+
 ### A friend's card
 
 Tap a friend on the Friends page (or a visitor's picture in your visitors' book, or anyone's row on the

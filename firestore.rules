@@ -74,13 +74,19 @@ service cloud.firestore {
         && num(d, 'fish', 5000) && num(d, 'tanks', 20) && num(d, 'level', 10000);
     }
     // a note left by a visitor: a meal (fed), a friendship (friend: a friend request, or with yes, the answer
-    // to one) or a gift (a decoration or a sticker, by its id; each gift a note of its own,
-    // gift-{uid}-{a few letters})
+    // to one), a gift (a decoration or a sticker, by its id; each gift a note of its own,
+    // gift-{uid}-{a few letters}) or a cheer for a great catch (cheer: the fish's kind, its shimmer form and
+    // which of the cheers; one at a time from each friend, cheer-{uid})
     function note(d, id) {
-      return d.keys().hasOnly(['v', 'kind', 'by', 'name', 'av', 'code', 'tank', 'at', 'what', 'item', 'yes'])
+      return d.keys().hasOnly(['v', 'kind', 'by', 'name', 'av', 'code', 'tank', 'at', 'what', 'item', 'yes', 'fish', 'sh', 'p'])
         && (!('yes' in d) || (d.kind == 'friend' && d.yes == true))
         && d.v == 1 && d.by == request.auth.uid && anglerName(d.name) && av(d) && d.at == request.time
-        && (d.kind == 'fed' || d.kind == 'friend' || d.kind == 'gift')
+        && (d.kind == 'fed' || d.kind == 'friend' || d.kind == 'gift' || d.kind == 'cheer')
+        && (d.kind != 'cheer' || (id == 'cheer-' + request.auth.uid && code6(d.get('code', ''))
+          && d.get('fish', '') is string && d.get('fish', '').matches('^[a-z0-9-]{1,24}$')
+          && d.get('sh', -1) is int && d.get('sh', -1) >= 0 && d.get('sh', -1) <= 3
+          && d.get('p', -1) is int && d.get('p', -1) >= 0 && d.get('p', -1) <= 31))
+        && (d.kind == 'cheer' || (!('fish' in d) && !('sh' in d) && !('p' in d)))
         && (!('code' in d) || code6(d.code))
         && (d.kind != 'fed' || (d.tank is int && d.tank >= 0 && d.tank <= 9))
         && (d.kind != 'gift' || ((d.what == 'deco' || d.what == 'sticker') && d.item is string && d.item.matches('^[a-z0-9-]{1,24}$')))
@@ -132,10 +138,19 @@ service cloud.firestore {
     // aquarium is open to visitors, under their aquarium's code, so friends can find them by name and see
     // when they're playing: their name (and in nk the same in small letters, to search by), avatar, level,
     // fish and tanks, when this time at the game began (on), what they're doing (w: a water, their tank,
-    // visiting, or '' once gone) and when it was written (at). Anyone may read it; only the angler whose
-    // aquarium it is may make it, and only they change or remove it, at most every 40 seconds.
+    // visiting, or '' once gone), their latest great catch this time at the game (c: its kind i, shimmer
+    // form v, n 1 if new to their journal, and a key k of its own, so friends playing can cheer it) and when
+    // it was written (at). Anyone may read it; only the angler whose aquarium it is may make it, and only
+    // they change or remove it, at most every 40 seconds.
+    function greatCatch(c) {
+      return c is map && c.keys().hasOnly(['i', 'v', 'n', 'k'])
+        && c.i is string && c.i.matches('^[a-z0-9-]{1,24}$')
+        && c.v is int && c.v >= 0 && c.v <= 3 && c.n is int && c.n >= 0 && c.n <= 1
+        && c.k is string && c.k.matches('^[a-z0-9]{4,12}$');
+    }
     function dirCard(d) {
-      return d.keys().hasOnly(['v', 'uid', 'name', 'nk', 'av', 'level', 'fish', 'tanks', 'on', 'w', 'at'])
+      return d.keys().hasOnly(['v', 'uid', 'name', 'nk', 'av', 'level', 'fish', 'tanks', 'on', 'w', 'at', 'c'])
+        && (!('c' in d) || greatCatch(d.c))
         && d.v == 1 && d.uid == request.auth.uid && anglerName(d.name) && av(d) && d.at == request.time
         && (!('nk' in d) || d.nk == d.name.lower())
         && d.on is number && d.w is string && d.w.matches('^[a-z]{0,16}$')

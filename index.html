@@ -452,6 +452,10 @@
   .ff-who b { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ff-who small { font-size: 12px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ff-visit { flex: none; padding: 8px 15px; font-size: 13.5px; }
+  /* a friend's great catch, still fresh: cheer it from their row */
+  .fr-friend .ff-cheer { flex: none; padding: 8px 14px; font-size: 13.5px; box-shadow: var(--brass-edge), 0 6px 14px rgba(200, 150, 60, 0.2); }
+  @media (max-width: 480px) { .fr-friend .ff-cheer { padding: 8px 11px; } .ff-cheer-l { display: none; } .fr-friend.cheer .ff-chev { display: none; } }
+  .fr-friend .ff-who small.caught { color: #ffe39a; }
   .ff-x { flex: none; display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border: 0; border-radius: 999px; color: var(--ink-faint); background: transparent; font-size: 12px; font-weight: 700; }
   .ff-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .ff-x:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
@@ -1255,6 +1259,21 @@
     background-size: 250% 100%; background-position: 160% 0; animation: tstGlint 1.15s 0.6s cubic-bezier(.4, 0, .3, 1) both;
   }
   .tst-text { min-width: 0; padding: 4px 0; }
+  /* a message with something to do (Cheer a friend's catch): a little brass button at its end, the one
+     part of the messages layer that takes a press */
+  .toast.has-btn .tst-slab { padding-right: 7px; }
+  .tst-btn {
+    pointer-events: auto; position: relative; z-index: 1; flex: none; align-self: center; margin-left: 2px;
+    border: 0; border-radius: 999px; padding: 8px 15px; min-height: 34px; cursor: pointer;
+    font-family: var(--ui, inherit); font-weight: 800; font-size: 13.5px; letter-spacing: 0.02em; white-space: nowrap;
+    color: var(--on-brass); background: var(--brass-fill); text-shadow: var(--engrave);
+    box-shadow: var(--brass-edge), 0 6px 16px rgba(200, 150, 60, 0.25);
+  }
+  .tst-btn:hover { filter: brightness(1.06); }
+  .tst-btn:active { transform: translateY(1px); filter: brightness(0.96); }
+  .tst-btn:focus-visible { outline: none; box-shadow: var(--brass-edge), 0 0 0 3px rgba(232, 196, 108, 0.3); }
+  .tst-btn.busy { opacity: 0.7; cursor: default; }
+  @media (max-width: 420px) { .tst-btn { padding: 8px 12px; font-size: 13px; } }
   /* the porthole: a little well of night water under a few stars, its surface lit in the message's colour */
   .tst-well {
     position: relative; flex: none; align-self: center; width: 34px; height: 34px; border-radius: 50%; overflow: hidden;

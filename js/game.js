@@ -818,6 +818,7 @@
     const xp = Math.round(R.xp * (0.85 + 0.5 * fish.size) * Events.mod('xp'));
     const prev = save.caught[id];
     const first = !prev;
+    const newForm = !!fish.v && !(prev && prev.sh && prev.sh.includes(fish.v));
     const bonus = first ? R.xp : 0;
     save.caught[id] = {
       n: (prev ? prev.n : 0) + 1,
@@ -830,6 +831,8 @@
     // its shimmer form, found (the journal keeps every form you have caught or raised)
     if (fish.v) { formFound(id, fish.v); Badges.note('shinyWild', { id, v: fish.v }); }
     recordCatch(fish);
+    // a great catch (a Legendary or Extreme, or any shimmering fish): your friends playing now hear of it
+    try { Social.caught({ id, v: fish.v || 0, first: first || newForm }); } catch (e) { /* the catch goes on regardless */ }
     save.total += 1;
     Badges.note('land', { loc: save.loc, rarity, size: fish.size, bait: G.hooked.bait, slip: !!(G.reel && G.reel.slip), whisker: !!(G.reel && G.reel.low < REEL_ESCAPE + 0.035) });
     // the week's tasks and tournaments (js/events.js)
@@ -3496,8 +3499,10 @@
     + '<path d="M7 24.4v4" stroke="#f4efe3" stroke-width="1.3" stroke-linecap="round"/>'
     + '<path d="M1.2 17h11.6" stroke="rgba(8,18,28,.5)" stroke-width="1"/><ellipse cx="4.6" cy="14" rx="1.3" ry="1.6" fill="#fff" opacity=".7"/></svg></span>';
   const calm = () => document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function toast(text, color, ms = 3400) {
-    if (splashing()) { Splash.after(() => toast(text, color, ms)); return; }
+  // opt.btn: a button on the message ({ label, aria, run }): pressed, run() is done, and the words it gives
+  // back (if any) take the message's place for a moment before it goes
+  function toast(text, color, ms = 3400, opt = null) {
+    if (splashing()) { Splash.after(() => toast(text, color, ms, opt)); return; }
     const box = ui.toasts, up = [...box.children].filter(t => !t.classList.contains('out'));
     const same = up.find(t => t._text === text);
     if (same) {
@@ -3508,8 +3513,29 @@
     const el = document.createElement('div');
     el.className = 'toast'; el._text = text;
     if (color) el.style.setProperty('--tc', color);
-    el.innerHTML = `<i class="tst-ring" aria-hidden="true"></i><i class="tst-ring" aria-hidden="true"></i><div class="tst-slab">${TOAST_WELL}<span class="tst-text"></span></div>`;
+    const btn = opt && opt.btn;
+    el.innerHTML = `<i class="tst-ring" aria-hidden="true"></i><i class="tst-ring" aria-hidden="true"></i><div class="tst-slab">${TOAST_WELL}<span class="tst-text"></span>${btn ? '<button type="button" class="tst-btn"></button>' : ''}</div>`;
     el.querySelector('.tst-text').textContent = text;
+    if (btn) {
+      el.classList.add('has-btn');
+      const b = el.querySelector('.tst-btn');
+      b.textContent = btn.label;
+      if (btn.aria) b.setAttribute('aria-label', btn.aria);
+      b.addEventListener('click', async e => {
+        e.stopPropagation();
+        if (b.disabled) return;
+        b.disabled = true; b.classList.add('busy');
+        clearTimeout(el._t);
+        let said = null;
+        try { said = await btn.run(); } catch (err) { said = null; }
+        b.remove(); el.classList.remove('has-btn');
+        if (said) {
+          el._text = said; el.querySelector('.tst-text').textContent = said;
+          el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge');
+        }
+        el._t = setTimeout(() => sinkToast(el), said ? 3600 : 400);
+      });
+    }
     box.appendChild(el);
     if (up.length >= TOASTS_MAX) sinkToast(up[0]);
     el._t = setTimeout(() => sinkToast(el), ms);
