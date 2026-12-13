@@ -750,7 +750,7 @@ const Trade = (() => {
   function tell(t) {
     if (t.kind !== 'sold') return;
     api.play('coin', 3);
-    api.toast(`${t.who || 'Another angler'} accepted your offer: ${words(t.got)} ${t.got.length === 1 && t.got[0].k !== 'p' ? 'is' : 'are'} yours.${t.notes.length ? ` ${t.notes.join(' ')}` : ''}`, '#e8c46c', 5200);
+    api.toast(`${t.who || 'Another angler'} accepted your offer: ${words(t.got)} ${t.got.length === 1 && t.got[0].k !== 'p' ? 'is' : 'are'} yours.${t.notes.length ? ` ${t.notes.join(' ')}` : ''}`, '#e8c46c', 5600, { go: 'market:history' });
     if (api.flashWallet && t.got.some(it => it.k === 'p')) api.flashWallet();
   }
 
@@ -865,7 +865,7 @@ const Trade = (() => {
       const brand = fresh.filter(d => !heard.has(key(d)));
       if (brand.length && !(typeof Market !== 'undefined' && Market.showing('inbox'))) {
         api.play('mates');
-        api.toast(brand.length === 1 ? `${brand[0].fn} sent you a trade offer. See it in the Lodge's Marketplace.` : `${brand.length} new trade offers are waiting in the Lodge's Marketplace.`, '#ffcf9e', 4600);
+        api.toast(brand.length === 1 ? `${brand[0].fn} sent you a trade offer. See it in the Lodge's Marketplace.` : `${brand.length} new trade offers are waiting in the Lodge's Marketplace.`, '#ffcf9e', 5200, { go: 'market:inbox' });
       }
     }
     heard = ids;

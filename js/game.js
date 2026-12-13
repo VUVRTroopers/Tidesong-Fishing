@@ -466,7 +466,7 @@
     if (used <= cap * 0.75) save.fullWarned = 0;
     else if (used >= cap && save.fullWarned !== cap) {
       save.fullWarned = cap; persist();
-      toast(`Your ${save.netTier ? 'aquariums are' : 'aquarium is'} full. Sell a few fish, or buy another tank, to keep new catches.`, '#ff8c7c', 3800);
+      toast(`Your ${save.netTier ? 'aquariums are' : 'aquarium is'} full. Sell a few fish, or buy another tank, to keep new catches.`, '#ff8c7c', 4800, { go: 'tanks' });
     }
   }
 
@@ -846,7 +846,7 @@
       ...fish, rarity, xp, bonus, first, from, shown: false, decided: null,
       heavier: !!prev && fish.kg > (prev.best || 0),
       longer: !!prev && fish.cm > (prev.len || 0),
-      leveled: after > before ? after : 0,
+      leveled: after > before ? after : 0, lvFrom: before,
       unlocks: watersBetween(before, after),
       ft: G.t, calm: UIFX.reduced(), // its own clock (it thrashes faster on the line); reduced motion: the leap
       rt0: G.rt || 0, // when it was caught, in real time (see fastForward)
@@ -930,10 +930,10 @@
   function wearNews(w) {
     if (w.broke) {
       Sound.play('crack');
-      toast(`Oh no! Your scuffed ${w.g.name} broke. ${w.next.name} goes on in its place.`, '#ff8a7a', 6000);
+      toast(`Oh no! Your scuffed ${w.g.name} broke. ${w.next.name} goes on in its place.`, '#ff8a7a', 6000, { go: `shop:${w.kind}:${w.g.id}` });
     } else {
       Sound.play('scuff');
-      toast(`Oh no! Your ${w.g.name} got scuffed losing that one. Repair it at the Market.`, '#ffb46b', 5200);
+      toast(`Oh no! Your ${w.g.name} got scuffed losing that one. Repair it at the Market.`, '#ffb46b', 5200, { go: `shop:${w.kind}:${w.g.id}` });
     }
   }
 
@@ -1110,7 +1110,7 @@
     setPrompt(CAST_TEXT);
     ui.prompt.classList.add('breathe');
     if (G.baitRanOut) {
-      toast(`That was your last ${BAITS[G.baitRanOut].name.replace(/s$/, '')}. More are at the market.`, BAITS[G.baitRanOut].color, 3600);
+      toast(`That was your last ${BAITS[G.baitRanOut].name.replace(/s$/, '')}. More are at the market.`, BAITS[G.baitRanOut].color, 4400, { go: `shop:bait:${G.baitRanOut}` });
       G.baitRanOut = null;
     }
     updateHUD();
@@ -3491,6 +3491,7 @@
   // aquarium. The same words again while they are still up give that one a tug and a little longer,
   // rather than stacking a copy; past three at once, the oldest is drawn under early to make room.
   const TOASTS_MAX = 3;
+  let toastsBusy = false;
   // the porthole at a message's head: night water with a float on it (cap in the message's colour)
   const TOAST_WELL = '<span class="tst-well" aria-hidden="true"><i class="tst-ripple"></i><i class="tst-ripple"></i>'
     + '<svg class="tst-bob" viewBox="0 0 14 30"><path d="M7 3v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
@@ -3499,8 +3500,15 @@
     + '<path d="M7 24.4v4" stroke="#f4efe3" stroke-width="1.3" stroke-linecap="round"/>'
     + '<path d="M1.2 17h11.6" stroke="rgba(8,18,28,.5)" stroke-width="1"/><ellipse cx="4.6" cy="14" rx="1.3" ry="1.6" fill="#fff" opacity=".7"/></svg></span>';
   const calm = () => document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // a message that leads somewhere ends in a small chevron
+  const TOAST_GO = '<span class="tst-go" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4.4 2.6 7.8 6l-3.4 3.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+  // what a screen reader hears it opens
+  const GO_WORDS = { tank: 'your aquarium', tanks: 'your aquarium', gifts: 'your gift box', shop: 'the Market', map: 'the map', journal: 'the journal',
+    book: 'the scrapbook', cloud: 'the cloud', settings: 'Settings', lodge: "the Anglers' Lodge", market: 'the Lodge Marketplace' };
   // opt.btn: a button on the message ({ label, aria, run }): pressed, run() is done, and the words it gives
-  // back (if any) take the message's place for a moment before it goes
+  // back (if any) take the message's place for a moment before it goes.
+  // opt.go: where the message leads (goTo): tapped, it opens that place, and is drawn under. While a fish
+  // is on the line no message takes a tap (the layer is .busy): every tap goes to the fight.
   function toast(text, color, ms = 3400, opt = null) {
     if (splashing()) { Splash.after(() => toast(text, color, ms, opt)); return; }
     const box = ui.toasts, up = [...box.children].filter(t => !t.classList.contains('out'));
@@ -3513,9 +3521,24 @@
     const el = document.createElement('div');
     el.className = 'toast'; el._text = text;
     if (color) el.style.setProperty('--tc', color);
-    const btn = opt && opt.btn;
-    el.innerHTML = `<i class="tst-ring" aria-hidden="true"></i><i class="tst-ring" aria-hidden="true"></i><div class="tst-slab">${TOAST_WELL}<span class="tst-text"></span>${btn ? '<button type="button" class="tst-btn"></button>' : ''}</div>`;
+    const btn = opt && opt.btn, go = opt && opt.go;
+    el.innerHTML = `<i class="tst-ring" aria-hidden="true"></i><i class="tst-ring" aria-hidden="true"></i><div class="tst-slab">${TOAST_WELL}<span class="tst-text"></span>${go && !btn ? TOAST_GO : ''}${btn ? '<button type="button" class="tst-btn"></button>' : ''}</div>`;
     el.querySelector('.tst-text').textContent = text;
+    if (go) {
+      el.classList.add('go');
+      const slab = el.querySelector('.tst-slab');
+      slab.setAttribute('role', 'button'); slab.tabIndex = 0;
+      const where = typeof go === 'string' ? GO_WORDS[go.split(':')[0]] : null;
+      slab.setAttribute('aria-label', where ? `${text} Opens ${where}.` : text);
+      const follow = e => {
+        if (e.target.closest('.tst-btn') || el.classList.contains('out') || !canUseMenus()) return;
+        e.preventDefault();
+        const r = slab.getBoundingClientRect();
+        if (goTo(go, { x: r.left + r.width / 2, y: r.top + r.height / 2 })) sinkToast(el);
+      };
+      slab.addEventListener('click', follow);
+      slab.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') follow(e); });
+    }
     if (btn) {
       el.classList.add('has-btn');
       const b = el.querySelector('.tst-btn');
@@ -3835,7 +3858,7 @@
       if (!r) return;
       Badges.note('keepBred', { id: kid.id, v: kid.v || 0 });
       Sound.play('equip');
-      if (r.t !== kid.t) setTimeout(() => toast(`The ${TANKS[kid.t].name} is full, so your young ${SPECIES[kid.id].name} swims off to the ${TANKS[r.t].name}.`, '#9fe3b0', 3600), 400);
+      if (r.t !== kid.t) setTimeout(() => toast(`The ${TANKS[kid.t].name} is full, so your young ${SPECIES[kid.id].name} swims off to the ${TANKS[r.t].name}.`, '#9fe3b0', 3600, { go: `tank:${r.t}` }), 400);
     } else if (act === 'sell') {
       const got = Events.sale(kid);
       save.pearls += got;
@@ -3929,8 +3952,8 @@
       save.net.push(netRec(Ld, { fav: prized, t: home }));
       Badges.note('keep');
       Sound.play('equip');
-      if (save.netTier > 0) setTimeout(() => toast(`Your ${SPECIES[Ld.id].name} swims off to the ${TANKS[home].name}.`, '#9fe3b0', 2600), prized ? 4100 : 300);
-      if (prized) setTimeout(() => toast(`Your ${SPECIES[Ld.id].name} is starred, so “Sell all unstarred” will leave it alone.`, RARITIES[Ld.rarity].color, 3600), 400);
+      if (save.netTier > 0) setTimeout(() => toast(`Your ${SPECIES[Ld.id].name} swims off to the ${TANKS[home].name}.`, '#9fe3b0', 3200, { go: `tank:${home}` }), prized ? 4100 : 300);
+      if (prized) setTimeout(() => toast(`Your ${SPECIES[Ld.id].name} is starred, so “Sell all unstarred” will leave it alone.`, RARITIES[Ld.rarity].color, 3600, { go: `tank:${home}` }), 400);
     } else if (act === 'sell') {
       const got = Events.sale(Ld);
       save.pearls += got;
@@ -4082,6 +4105,13 @@
     x.restore();
   }
 
+  // a level reached: and, when it opens a tier of Heirloom gear, a word that leads to it in the Market
+  function levelNews(lv, from) {
+    const T = Gear.TIERS.filter(t => t.level && t.level > (from == null ? lv - 1 : from) && t.level <= lv).pop();
+    if (T) toast(`Level ${lv} reached! ${T.name} gear is open at the Market.`, '#e8c46c', 5200, { go: `shop:rods:#${T.n}` });
+    else toast(`Level ${lv} reached`, '#e8c46c');
+    Sound.play('levelUp');
+  }
   function afterReveal() {
     endFly();
     const st = revealState;
@@ -4093,7 +4123,7 @@
       updateHUD();
       let delay = 400;
       if (st.leveled) {
-        setTimeout(() => { toast(`Level ${st.leveled} reached`, '#e8c46c'); Sound.play('levelUp'); }, delay); delay += 900;
+        setTimeout(() => levelNews(st.leveled, st.before), delay); delay += 900;
         delay = announceWaters(watersBetween(st.before, st.leveled), delay);
       }
       if (st.decided) setTimeout(nextBirth, delay);
@@ -4111,7 +4141,7 @@
     Tides.afterCatch();
     let delay = 150;
     if (Ld.leveled) {
-      setTimeout(() => { toast(`Level ${Ld.leveled} reached`, '#e8c46c'); Sound.play('levelUp'); }, delay);
+      setTimeout(() => levelNews(Ld.leveled, Ld.lvFrom), delay);
       delay += 900;
     }
     announceWaters(Ld.unlocks, delay);
@@ -4126,11 +4156,11 @@
     for (const loc of list) {
       setTimeout(() => {
         if (loc.secret) {
-          toast(`New waters discovered: ${loc.name}! No map has ever shown it…`, '#ffb27a', 6500);
+          toast(`New waters discovered: ${loc.name}! No map has ever shown it…`, '#ffb27a', 6500, { go: 'map' });
           Sound.play('rumble');
           setTimeout(() => Sound.play('unlock'), 650);
         } else {
-          toast(`New waters discovered: ${loc.name}`, '#9fe3b0', 5200);
+          toast(`New waters discovered: ${loc.name}`, '#9fe3b0', 5200, { go: 'map' });
           Sound.play('unlock');
         }
         $('#btn-place').classList.add('pulse'); glow($('#btn-place'), loc.secret ? 'ember' : 'place');
@@ -5212,7 +5242,9 @@
     if (!n) return;
     updateHUD();
     if (Tank.isOpen) return;
-    toast(n === 1 ? 'A Moonlily has closed in your aquarium. Come and see what it brought.' : `${n} Moonlilies have closed in your aquariums. Come and see what they brought.`, '#e2cfff', 4600);
+    // (to the tank the lily is in)
+    const lily = Tank._breed.lilies().find(L => L.res && !L.res.shown);
+    toast(n === 1 ? 'A Moonlily has closed in your aquarium. Come and see what it brought.' : `${n} Moonlilies have closed in your aquariums. Come and see what they brought.`, '#e2cfff', 5200, { go: lily ? `tank:${lily.t}` : 'tank' });
     Sound.play('lilyClose');
   }
   setInterval(lilyWatch, 15000);
@@ -5222,22 +5254,61 @@
      Word on your phone, while the game is closed, that your fish are hungry, your Moonpearls are ready,
      a Moonlily has closed, or friends have stopped by; asked for only at a moment it makes sense. A
      notification tapped opens the game where it points. */
-  // somewhere a notification points: once the game is up and nothing is on the line
-  function notifyGo(w, tries = 0) {
-    if (!['bite', 'reeling', 'landing'].includes(G.phase) || tries > 60) {
-      const m = /^tank:(\d{1,2})$/.exec(w), o = m ? { tank: +m[1] } : w === 'gifts' ? { gifts: true } : null;
-      if (o && Tank.isOpen && Tank.goTo(o)) return;
-      if (wheel.open) closeWheel();
-      const open = [...openModals()];
-      open.forEach(el => closeModal('#' + el.id, true));
-      setTimeout(() => {
-        if (o) Tank.open(o);
-        else if (w === 'lodge') Social.open(null, 'friends');
-        else if (w === 'market') Social.market(null, {});
-      }, open.length ? 340 : 0);
-      return;
+  /* ================= Where a message leads =================
+     A message in the game, or a notification on the phone, can lead somewhere: a word for the place,
+     read here. Followed, the menus in front of you close and the place opens; if it is open already, it
+     changes there instead (another tank, another page). A catch still waiting for its answer, and the
+     welcome cards, stay where they are: the place opens over them.
+       tank, tank:N      the aquarium (at tank N)            tanks     every tank's fish, in a list
+       gifts             the aquarium's gift box
+       shop:TAB[:F]      the Market at a section; F an item's id, or # and a tier, to glow
+       map  journal  cloud  settings[:KEY]  book[:BADGE or PAGE]
+       lodge[:PAGE]      the Anglers' Lodge at a page (friends, events, boards)
+       market[:VIEW]     the Lodge Marketplace at a list (board, inbox, mine, history) */
+  const keeper = m => (m.id === 'm-reveal' ? catchPending(m) || !!(revealState && revealState.mode === 'birth' && !revealState.decided)
+    : ['m-intro', 'm-new', 'm-pre', 'm-heir', 'm-tide'].includes(m.id));
+  function placeOf(w) {
+    const [k, a = '', b = ''] = String(w).split(':');
+    const tank = o => ({ sel: '#m-tank', here: () => Tank.goTo(o), open: () => Tank.open({ check: true, ...o }) });
+    const view = a ? { view: a } : {};
+    switch (k) {
+      case 'tank': return tank(/^\d{1,2}$/.test(a) ? { tank: +a } : {});
+      case 'tanks': return { sel: '#m-tank', here: () => false, open: () => Tank.open({ check: true, list: true, all: true }) };
+      case 'gifts': return tank({ gifts: true });
+      case 'shop': return { sel: '#m-shop', here: () => { Shop.show(a, b); return true; }, open: () => Shop.open(a, b) };
+      // (not over a catch still to be answered: a journey with a fish in hand)
+      case 'map': return { sel: '#m-map', here: () => true, open: openMap, no: () => modalStack.some(catchPending) };
+      case 'journal': return { sel: '#m-journal', here: () => true, open: openJournal };
+      case 'book': return { sel: '#m-book', here: () => false, open: () => Badges.open(a || null) };
+      case 'cloud': return { sel: '#m-cloud', here: () => true, open: from => openModal('#m-cloud', from) };
+      case 'settings': return { sel: '#m-settings', here: () => false, open: from => (a ? openSettingsAt(a, from) : openSettings(from)) };
+      case 'lodge': return { sel: '#m-board', here: () => { Social.goto(a || 'friends'); return true; }, open: from => Social.open(from, a || 'friends') };
+      case 'market': return { sel: '#m-board', here: () => { Social.market(null, view); return true; }, open: from => Social.market(from, view) };
     }
-    setTimeout(() => notifyGo(w, tries + 1), 1000);
+    return null;
+  }
+  function goTo(w, from) {
+    if (typeof w === 'function') { w(from); return true; }
+    const P = w && placeOf(w);
+    if (!P || !canUseMenus() || splashing() || (P.no && P.no())) return false;
+    if (wheel.open) closeWheel();
+    const stack = modalStack.filter(m => !m.hidden && !m.classList.contains('closing'));
+    const keep = stack.reduce((at, m, i) => (keeper(m) ? i : at), -1);
+    const target = $(P.sel), at = stack.indexOf(target);
+    if (at >= 0 && at < keep) return false;
+    const shut = stack.slice((at >= 0 ? at : keep) + 1).reverse();
+    shut.forEach(m => closeModal(m, true));
+    if (at >= 0 && P.here()) return true;
+    if (at >= 0) closeModal(target, true);
+    // (a menu reopened waits for it to finish closing; another opens as the ones in front leave)
+    const wait = at >= 0 ? 320 : shut.length ? 160 : 0;
+    if (wait) setTimeout(() => P.open(from), wait); else P.open(from);
+    return true;
+  }
+  // a notification tapped: once the game is up and nothing is on the line
+  function notifyGo(w, tries = 0) {
+    if (canUseMenus() && !splashing()) { goTo(w); return; }
+    if (tries < 60) setTimeout(() => notifyGo(w, tries + 1), 1000);
   }
   // a calm moment for the invitation: nothing on the line, no other card, no catch or birth in front
   const notifyCalm = () => !splashing() && save.intro && !['bite', 'reeling', 'landing'].includes(G.phase)
@@ -5337,6 +5408,9 @@
     // (Settings › Frame rate: 30 a second skips every other screen refresh)
     if (settings.fps === 30 && now - last < 1000 / 34) return;
     const raw = Math.max(0, (now - last) / 1000);
+    // (while a fish is on the line, messages let every tap through to the fight)
+    const fightNow = G.phase === 'bite' || G.phase === 'reeling' || G.phase === 'landing';
+    if (fightNow !== toastsBusy) { toastsBusy = fightNow; ui.toasts.classList.toggle('busy', fightNow); }
     // (G.timeScale slows the lake, the fish and everything in it for the TA-DA; G.rdt is real time)
     const rdt = Math.min(0.05, raw);
     let dt = rdt * (G.timeScale || 1);
@@ -5382,7 +5456,9 @@
       G.aim = [fx, fy]; return `Next cast lands at ${fx.toFixed(2)}, ${fy.toFixed(2)}`;
     },
     // show a message (a toast), in any colour, to see how one lands, stacks and leaves
-    say(text = 'A message from the water.', color = '#9fe3b0', ms = 3400) { toast(text, color, ms); return 'Shown'; },
+    say(text = 'A message from the water.', color = '#9fe3b0', ms = 3400, go = null) { toast(text, color, ms, go ? { go } : null); return 'Shown'; },
+    // follow a message's destination (js/game.js goTo), as a tap on it would
+    goTo: w => goTo(w),
     // win the fight on the line now (to see a landing)
     land() { if (G.phase === 'reeling' && G.reel) { G.reel.progress = 2; return 'Landing'; } return 'No fish on the line'; },
     // the perfect catch: the fish bites now (while waiting), and how the moment went
@@ -5711,7 +5787,7 @@
     const gift = save.marketGift;
     delete save.marketGift;
     persist();
-    setTimeout(() => toast(`The Driftwood Market has opened. Your earlier catches sold for ${fmt(gift)} Moonpearls.`, '#e8c46c', 6000), 1200);
+    setTimeout(() => toast(`The Driftwood Market has opened. Your earlier catches sold for ${fmt(gift)} Moonpearls.`, '#e8c46c', 6000, { go: 'shop:bait' }), 1200);
   }
   requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
   // started: the splash waits for a few smooth frames (and the fonts, and the cloud) and lifts

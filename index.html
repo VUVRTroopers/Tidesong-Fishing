@@ -1099,6 +1099,14 @@
   .reduce-motion .sk-ring { animation: none !important; transform: scale(0.62); }
   /* the Settings opened from a card at the row it spoke of: the row glows twice */
   .set-row.spot { margin: 0 -10px; padding-left: 10px; padding-right: 10px; border-radius: 14px; animation: setSpot 2.2s ease 0.35s both; }
+  /* a piece in the Market a message pointed to (js/shop.js spotlight): a gold ring breathes round it */
+  :is(.item, .tier-group).spot { outline: 2px solid rgba(232, 196, 108, 0); outline-offset: 6px; animation: shopSpot 2.4s ease 0.35s both; }
+  :is(.item, .tier-group).spot.still { animation: none !important; outline-color: rgba(232, 196, 108, 0.75); outline-offset: 3px; }
+  @keyframes shopSpot {
+    0%, 100% { outline-color: rgba(232, 196, 108, 0); outline-offset: 6px; }
+    18%, 56% { outline-color: rgba(232, 196, 108, 0.9); outline-offset: 3px; }
+    37% { outline-color: rgba(232, 196, 108, 0.3); outline-offset: 4px; }
+  }
   .set-row.spot.still { animation: none !important; background: rgba(232, 196, 108, 0.1); box-shadow: inset 0 0 0 1.5px rgba(232, 196, 108, 0.5); }
   @keyframes setSpot {
     0%, 100% { background: rgba(232, 196, 108, 0); box-shadow: inset 0 0 0 1px rgba(232, 196, 108, 0); }
@@ -1273,6 +1281,23 @@
   .tst-btn:active { transform: translateY(1px); filter: brightness(0.96); }
   .tst-btn:focus-visible { outline: none; box-shadow: var(--brass-edge), 0 0 0 3px rgba(232, 196, 108, 0.3); }
   .tst-btn.busy { opacity: 0.7; cursor: default; }
+  /* a message that leads somewhere (js/game.js goTo): the whole slab takes a press and opens the place
+     it is about, and a small chevron at its end says so. While a fish is on the line the layer is .busy
+     and every tap goes through to the fight; the chevron dims to show it is resting. */
+  .toast.go .tst-slab { pointer-events: auto; cursor: pointer; padding-right: 10px; -webkit-tap-highlight-color: transparent; transition: filter 0.18s; }
+  .toast.go .tst-slab:hover { filter: brightness(1.1); }
+  .toast.go .tst-slab:active { filter: brightness(0.94); }
+  .toast.go .tst-slab:focus-visible { outline: 2px solid color-mix(in srgb, var(--tc) 70%, #fff); outline-offset: 3px; }
+  .tst-go {
+    flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-left: -2px; border-radius: 50%;
+    color: var(--tc); background: color-mix(in srgb, var(--tc) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent);
+    transition: transform 0.2s var(--ease), opacity 0.2s, background 0.2s;
+  }
+  .tst-go svg { width: 12px; height: 12px; display: block; }
+  .toast.go .tst-slab:hover .tst-go { transform: translateX(2px); background: color-mix(in srgb, var(--tc) 26%, transparent); }
+  .toasts.busy .toast .tst-slab, .toasts.busy .tst-btn { pointer-events: none; }
+  .toasts.busy .tst-go { opacity: 0.35; }
+  @media (hover: none) { .toast.go .tst-slab:hover { filter: none; } .toast.go .tst-slab:hover .tst-go { transform: none; } }
   @media (max-width: 420px) { .tst-btn { padding: 8px 12px; font-size: 13px; } }
   /* the porthole: a little well of night water under a few stars, its surface lit in the message's colour */
   .tst-well {

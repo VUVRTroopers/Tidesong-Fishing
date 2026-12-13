@@ -412,7 +412,7 @@ const Notify = (() => {
         const d = e.data || {};
         if (d.type === 'tidesong-go') go(d.go);
         // (one arriving while you play: a word in the game instead)
-        else if (d.type === 'tidesong-push' && d.d && d.d.title) api.toast(`${d.d.title}. ${d.d.body || ''}`, '#c8d8ff', 5200);
+        else if (d.type === 'tidesong-push' && d.d && d.d.title) api.toast(`${d.d.title}. ${d.d.body || ''}`, '#c8d8ff', 5600, d.d.go ? { go: d.d.go } : null);
       });
     }
     document.addEventListener('visibilitychange', () => {

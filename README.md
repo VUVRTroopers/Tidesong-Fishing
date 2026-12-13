@@ -2432,6 +2432,36 @@ sit above them. The same words again while they are up give the float a nibble a
 longer instead of stacking a copy, and no more than three show at once (the oldest is drawn under
 early to make room). With reduced motion, a message simply fades in and out in place.
 
+**Tap a message to go where it's about.** A message that is about somewhere ends in a small chevron
+(›), and tapping it (or pressing Enter on it) opens that place straight away. The menus in front
+close first; if the place is already open, it changes there instead, to another tank, section or
+page. The Market scrolls to the piece the message means, and it glows gold for a moment.
+
+| The message | Tapping it opens |
+|---|---|
+| That was your last bait | The Market's Bait section, at that bait |
+| A piece of gear got scuffed, or broke | The Market at that rod, bobber or line, to repair or buy it again |
+| Level 18, 22 or 26 reached (Heirloom gear opens) | The Market's Rods section, at the new Heirloom tier |
+| New waters discovered | The map, where the new water opens before your eyes |
+| A fish swims off to another tank, or is starred | The aquarium, at that tank |
+| Your aquariums are full | The aquarium's list of every fish, to choose some to sell |
+| A Moonlily has closed | The aquarium, at the lily's tank |
+| A new tank, a decoration or a Moonlily bought | The aquarium, where it went |
+| A sticker bought, a friend request sent or answered, a friend fishing or landing a great catch, a cheer | The Anglers' Lodge's Friends page |
+| A friend fed your fish, or sent a gift | That tank, or the aquarium's gift box |
+| An event task done, or a new best in a tournament | The Lodge's Events page |
+| A trade offer for you, or your offer accepted | The Lodge Marketplace, at your offers or your trade history |
+| Sign in to send a friend request | The cloud sheet |
+| No problem: Install is in the Settings | Settings, at Install |
+| A phone notification that arrives while you're playing | Wherever the notification itself leads |
+
+A badge's pop-up already opened the scrapbook at that badge, and still does. While a fish is on the
+line, from the bite until the catch is answered, no message takes a tap: every tap goes through to
+the fight, and the chevron dims until it's over. The message stays up, so it can still be tapped
+afterwards if it hasn't sunk yet. A message with nowhere to go (a sale, an error) has no chevron and
+lets taps through as before. Phone notifications use the same destinations (`goTo` in
+`js/game.js`).
+
 **Type.** Two typefaces, both from Google Fonts:
 - **Fraunces** gives the game its voice: names, titles, the prompt, the catch card and the
   scrapbook. It is a warm old-style serif with its soft axis turned right up, which rounds its
@@ -3026,7 +3056,8 @@ In the browser console:
 | `Tidesong.hook('dolphin')` | The next bite is that species (any id from `SPECIES`) |
 | `Tidesong.hookRarity('epic')` | The next bite is a random species of that rarity |
 | `Tidesong.land()` | Wins the fight on the line now, to see a landing |
-| `Tidesong.say('Hello')` | Shows a message (a toast), to see how one lands, stacks and leaves; a colour such as `'#ff9a8a'` and a time in ms may follow |
+| `Tidesong.say('Hello')` | Shows a message (a toast), to see how one lands, stacks and leaves; a colour such as `'#ff9a8a'` and a time in ms may follow, then where tapping it leads, such as `'shop:bait'` |
+| `Tidesong.goTo('lodge:events')` | Goes where a message would lead: `tank`, `tank:2`, `tanks`, `gifts`, `shop:rods:#6` (a tier) or `shop:bait:worm` (an item), `map`, `journal`, `book`, `book:tides`, `cloud`, `settings:app`, `lodge:friends`, `lodge:events`, `market:inbox`, `market:history` |
 | `Tidesong.__bite()` | While waiting, the fish bites now (with Heirloom gear, the perfect catch's moment opens); `Tidesong.__bite(3000)` holds the moment open 3 seconds |
 | `Tidesong.__snap()` | The perfect catch: Heirloom ranks on, the moment's state, the run and lesson, the window for each rarity, and in `save` the Settings switch (`off`), the bites let go by in a row (`quiet`) and whether the reminder has been seen (`told`) |
 | `Tidesong.__scuff('rods')` | Scuffs the rod you have on (or `'bobbers'`, `'lines'`), which then looks worn on the water; with nothing, lists what is scuffed |

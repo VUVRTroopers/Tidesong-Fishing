@@ -245,8 +245,10 @@ const Social = (() => {
     if (!wasFirst) {
       const n = fresh[0];
       api.toast(n.kind === 'fed' ? `🐟 ${n.name} just fed your fish in the ${tankName(n.tank)}!` : n.kind === 'gift' ? `🎁 ${n.name} sent you ${giftName(n.what, n.item)}! It's waiting in your aquarium's gift box.`
-        : n.sub === 'ok' ? `💛 ${n.name} accepted your friend request! You'll see when they're fishing.` : `💛 ${n.name} wants to be friends! Answer in the Anglers' Lodge.`, '#ffcf9e', 5600);
-    } else api.toast(awayWords(fresh), '#ffcf9e', 6000);
+        : n.sub === 'ok' ? `💛 ${n.name} accepted your friend request! You'll see when they're fishing.` : `💛 ${n.name} wants to be friends! Answer in the Anglers' Lodge.`, '#ffcf9e', 5600,
+        // (tapped: to the tank they fed, the gift box, or the Lodge's Friends page)
+        { go: n.kind === 'fed' ? (Number.isInteger(n.tank) ? `tank:${n.tank}` : 'tank') : n.kind === 'gift' ? 'gifts' : 'lodge:friends' });
+    } else api.toast(awayWords(fresh), '#ffcf9e', 6000, { go: 'lodge:friends' });
     if (isOpen() && page === 'friends') renderFriends();
     if (fresh.some(n => n.kind === 'friend')) { watch(); if (Tank.visiting) Tank.refreshVisit(); }
   }
@@ -461,7 +463,7 @@ const Social = (() => {
     const S = st();
     if (!CODE_RE.test(code || '') || code === S.code) return false;
     if (!signedIn()) {
-      api.toast(`Sign in to send ${name} a friend request, so they know who it's from.`, '#ffcf9e', 4600);
+      api.toast(`Sign in to send ${name} a friend request, so they know who it's from.`, '#ffcf9e', 5200, { go: 'cloud' });
       if (Sync.enabled && !Sync.inApp) Sync.signIn(Sync.providers.includes('google') ? 'google' : Sync.providers[0]);
       return false;
     }
@@ -477,7 +479,7 @@ const Social = (() => {
     api.persist();
     api.note('friend');
     const opened = !S.code;
-    api.toast(ask ? `💛 You and ${name} are friends now! You'll see when they're fishing.` : `💛 Friend request sent to ${name}. You can visit their aquarium while you wait.`, '#ffcf9e', 4800);
+    api.toast(ask ? `💛 You and ${name} are friends now! You'll see when they're fishing.` : `💛 Friend request sent to ${name}. You can visit their aquarium while you wait.`, '#ffcf9e', 4800, { go: 'lodge:friends' });
     watch();
     dot();
     // they hear of it, with your own code so they can answer (and visit back)
@@ -701,7 +703,7 @@ const Social = (() => {
       if (on.length && Date.now() - last > 30 * 60e3) {
         try { sessionStorage.setItem('tidesong.liveSaid', String(Date.now())); } catch (e) { /* storage unavailable */ }
         const names = on.map(f => f.name);
-        setTimeout(() => api.toast(on.length === 1 ? `🎣 ${names[0]} is ${doingWords(pres.get(on[0].code).w)} right now.` : `🎣 ${listWords(names)} are playing right now.`, '#9fe3b0', 5200), 2500);
+        setTimeout(() => api.toast(on.length === 1 ? `🎣 ${names[0]} is ${doingWords(pres.get(on[0].code).w)} right now.` : `🎣 ${listWords(names)} are playing right now.`, '#9fe3b0', 5200, { go: 'lodge:friends' }), 2500);
       }
     }
     if (startedQ.length) { clearTimeout(startedT); startedT = setTimeout(saidStarted, 2500); }
@@ -714,7 +716,7 @@ const Social = (() => {
     const names = [...new Set(q.map(x => x.name))];
     if (!names.length) return;
     api.play('select');
-    api.toast(names.length === 1 ? `🎣 ${names[0]} just started ${startWords(q[0].w)}!` : `🎣 ${listWords(names)} just started playing!`, '#9fe3b0', 5600);
+    api.toast(names.length === 1 ? `🎣 ${names[0]} just started ${startWords(q[0].w)}!` : `🎣 ${listWords(names)} just started playing!`, '#9fe3b0', 5600, { go: 'lodge:friends' });
   }
   const listWords = xs => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, 2).join(', ')} and ${xs.length - 2} more`);
   // a water's name, unless it's one you haven't found yet
@@ -768,7 +770,7 @@ const Social = (() => {
       api.play('select');
       api.toast(`${c.v ? '✨' : '🎣'} ${name} just landed ${an(fish)} ${fish}!${c.n ? ' Their first ever!' : ''}`,
         c.v ? '#ffe39a' : RARITIES[SPECIES[c.i].rarity].color, 12000,
-        { btn: { label: '🎉 Cheer', aria: `Cheer ${name} on`, run: () => cheer(code, c.k) } });
+        { btn: { label: '🎉 Cheer', aria: `Cheer ${name} on`, run: () => cheer(code, c.k) }, go: 'lodge:friends' });
     }
     if (isOpen() && page === 'friends') paintFriends();
   }
@@ -815,7 +817,7 @@ const Social = (() => {
     if (!f || !fresh || !SPECIES[n.fish] || p < 0 || p >= CHEERS.length) return;
     if (Avatars.valid(n.av)) f.av = n.av;
     api.play('bond');
-    api.toast(`🎉 ${CHEERS[p](`Your friend ${f.name}`, fishWords(n.fish, n.sh | 0))}`, '#ffcf9e', 7000);
+    api.toast(`🎉 ${CHEERS[p](`Your friend ${f.name}`, fishWords(n.fish, n.sh | 0))}`, '#ffcf9e', 7000, { go: 'lodge:friends' });
   }
 
   /* ---------- finding anglers ---------- */

@@ -719,6 +719,8 @@ const Badges = (() => {
     if (!api) return;
     state();
     if (id && BY[id]) { page = BY[id].p; detail = id; }
+    // (or at a page: the tides, from a tide's message)
+    else if (id && PAGES.some(p => p.id === id)) { page = id; detail = null; }
     else {
       detail = null;
       const A = state();

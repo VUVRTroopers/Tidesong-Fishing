@@ -69,7 +69,7 @@ const App = (() => {
         await ev.prompt();
         const r = await ev.userChoice;
         if (r && r.outcome === 'accepted') { installedNow = true; if (isOpen()) api.closeModal('#m-app'); }
-        else if (api) api.toast('No problem: Install is in the Settings whenever you like.', '#e8c46c', 3600);
+        else if (api) api.toast('No problem: Install is in the Settings whenever you like.', '#e8c46c', 4200, { go: 'settings:app' });
       } catch (e) { open(from); }
       changed();
       return;

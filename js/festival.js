@@ -423,7 +423,8 @@ const Festival = (() => {
     if (!toastQ.length || !api) return;
     if (api.busyToast()) { qT = setTimeout(flush, 1200); return; }
     const t = toastQ.shift();
-    api.toast(t.text, t.color, t.ms);
+    // (tapped: the Lodge's Events page, where the tasks and standings are)
+    api.toast(t.text, t.color, t.ms, { go: 'lodge:events' });
     if (t.sound) api.play(...t.sound);
     if (toastQ.length) qT = setTimeout(flush, 1400);
   }

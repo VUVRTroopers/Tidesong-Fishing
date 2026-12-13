@@ -51,14 +51,43 @@ const Shop = (() => {
     Tank.tipsOn($('#m-shop'));
   }
 
-  function open(which) {
+  function open(which, focus) {
     if (which && TABS.some(t => t.id === which)) tab = which;
+    if (focus) theme = 'all';
     render();
     // (it opens at the top of its section, every time: or, for gear on a phone, at your next upgrade)
     $('#m-shop .card').scrollTop = 0;
     api.openModal('#m-shop');
     api.play('open');
-    nextUp();
+    if (focus) spotlight(focus); else nextUp();
+  }
+  /* Opened from a message (the bait that ran out, the rod that got scuffed or broke, the Heirloom tier a
+     level opened): the section it means, scrolled to the piece, which glows a moment so the eye finds it.
+     focus is an item's id, or '#' and a tier's number. Already open, it changes section in place. */
+  function show(which, focus) {
+    if (!isOpen()) { open(which, focus); return; }
+    if (focus) theme = 'all';
+    if (which && TABS.some(t => t.id === which)) tab = which;
+    markTabs();
+    UIFX.morph($('#shop-panel').closest('.card'), render);
+    if (focus) spotlight(focus); else { $('#shop-panel').closest('.card').scrollTop = 0; nextUp(); }
+  }
+  function spotlight(focus) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const panel = $('#shop-panel'), card = panel.closest('.card');
+      const tier = /^#(\d)$/.exec(focus);
+      const hit = tier ? null : [...panel.querySelectorAll('.item [data-id]')].find(x => x.dataset.id === focus);
+      const el = tier ? document.getElementById(`tier-${tab}-${tier[1]}`) : hit && hit.closest('.item');
+      if (!el || !card) return;
+      // (measured by layout, not on screen: the menu may still be growing open from the message)
+      const at = n => { let y = 0; for (; n; n = n.offsetParent) y += n.offsetTop; return y; };
+      const tabsH = $('#shop-tabs').offsetHeight, y = at(el) - at(card) - card.clientTop;
+      card.scrollTo({ top: Math.max(0, y - pinned() - tabsH - 12), behavior: UIFX.reduced() ? 'auto' : 'smooth' });
+      const still = UIFX.reduced();
+      el.classList.remove('spot', 'still'); void el.offsetWidth;
+      el.classList.add('spot'); if (still) el.classList.add('still');
+      setTimeout(() => el.classList.remove('spot', 'still'), still ? 3500 : 2800);
+    }));
   }
   /* On a phone the market's header is pinned (its height, when it is); and a gear section opens scrolled
      to your next upgrade, the tier after the gear you're using, so buying the next rod is the same few
@@ -460,7 +489,7 @@ const Shop = (() => {
         s.netTier += 1;
         s.tank.at = s.netTier;
         api.play('buy');
-        api.toast(`The ${next.name} is yours: room for ${next.cap} more fish, ${tanksRoom(s.netTier)} in all. Move fish in from your other tanks whenever you like.`, '#9fe3b0', 4200);
+        api.toast(`The ${next.name} is yours: room for ${next.cap} more fish, ${tanksRoom(s.netTier)} in all. Move fish in from your other tanks whenever you like.`, '#9fe3b0', 4800, { go: `tank:${s.netTier}` });
         break;
       }
       case 'buy-deco': {
@@ -469,7 +498,7 @@ const Shop = (() => {
         const t = Tank.addDecor(id);
         api.play('buy');
         if (api.note) api.note('decorBuy', { id });
-        api.toast(t >= 0 ? `${D.name} → ${TANKS[t].name}` : `${D.name} → storeroom (your tanks are full)`, '#9fe3b0', 3200);
+        api.toast(t >= 0 ? `${D.name} → ${TANKS[t].name}` : `${D.name} → storeroom (your tanks are full)`, '#9fe3b0', 3600, t >= 0 ? { go: `tank:${t}` } : null);
         break;
       }
       case 'buy-sticker': {
@@ -479,7 +508,7 @@ const Shop = (() => {
         s.stickers[id] = (s.stickers[id] || 0) + 1;
         api.play('buy');
         if (api.note) api.note('stickerBuy');
-        api.toast(`${D.name} sticker: ${s.stickers[id]} to give. Visit a friend and tap Gift.`, '#ffcf9e', 3400);
+        api.toast(`${D.name} sticker: ${s.stickers[id]} to give. Visit a friend and tap Gift.`, '#ffcf9e', 4000, { go: 'lodge:friends' });
         break;
       }
       case 'lodge': api.closeModal('#m-shop'); setTimeout(() => document.querySelector('#btn-board').click(), 330); return;
@@ -489,7 +518,7 @@ const Shop = (() => {
         api.play('lilyPlant');
         if (api.note) api.note('lilyBuy');
         const P = Tank.pairs();
-        api.toast(P.free ? 'A Moonlily is yours. Plant it from a mated fish\'s card in the aquarium.' : 'A Moonlily is yours, for when two of your fish become mates.', '#e2cfff', 3800);
+        api.toast(P.free ? 'A Moonlily is yours. Plant it from a mated fish\'s card in the aquarium.' : 'A Moonlily is yours, for when two of your fish become mates.', '#e2cfff', 4400, { go: 'tank' });
         break;
       }
       case 'visit':
@@ -501,5 +530,5 @@ const Shop = (() => {
     settle();
   }
 
-  return { init, open, render, isOpen, paint, get tab() { return tab; } };
+  return { init, open, show, render, isOpen, paint, get tab() { return tab; } };
 })();
