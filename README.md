@@ -705,6 +705,16 @@ home there as well, so its map card counts 24.
 | Legendary | **Dunkleosteus**, **Ichthyosaur** (Big-Eyed), **Plesiosaur** (Long-Necked) | Coelacanth |
 | Extreme | **Megalodon** | |
 
+**How they're drawn.** Each has a colour of its own taken from the caldera: bronze and verdigris, cobalt
+glaze, sulfur, obsidian, ember, fern. Their markings are laid out on purpose (bands, saddles, rows of
+spots, ringed plates), never scattered, and armour is painted inside the fish's own outline, not set on
+top of it. Their faces carry the character: a slit-eyed Dunkleosteus, a Helicoprion with its tooth-whorl
+set in a deep jaw, a Megalodon with a mouthful of great teeth. The Legendaries and the Megalodon bring the
+caldera's fire with them: the Dunkleosteus's bronze helmet glows at its seams, and the Megalodon's gills
+and mouth glow like a furnace, its belly lit warm from below. They were redrawn in December 2026, when the
+first versions read as muddy and alike. Every shimmering one kept the form it already had (`PINNED` in
+`js/fish-gl.js`), so nobody's shimmering fish changed its name.
+
 The **Megalodon** is the game's third Extreme catch: 11 to 18 metres and 25 to 60 tonnes of shark,
 with its own Extreme light. Bites come at Common 43%, Rare 31%, Epic 19.5%, Legendary 5.3% and Extreme
 1.2%, so roughly one catch in 83 there is a Megalodon. They bite a little more slowly than in Sirensong
