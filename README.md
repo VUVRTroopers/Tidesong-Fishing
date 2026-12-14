@@ -1465,10 +1465,32 @@ make the standings. The Lodge's Events page shows the top ten, how many have ent
 | Major cup | 6,000, 2 Moonlilies and the Champion's Cup avatar | 4,000, a Moonlily and the Silver Cup | 2,500, 3 Ember Roe and the Bronze Cup | 300 Moonpearls and 5 Glow Worms |
 | Grand Tournament | 12,000, 3 Moonlilies, the Champion's Cup and the season's Laurels | 8,000, 2 Moonlilies, the Silver Cup and the Laurels | 5,000, a Moonlily, the Bronze Cup and the Laurels | 600 Moonpearls and 5 Moon Shrimp |
 
-Five minutes after the week ends, the game reads the final standings, gives the prizes and shows a
-results card with the podium, your place and what you have won. Tournament prizes are the same for
-everyone; task gifts grow with the finest water you have reached, as the daily tides do. Taking part
-needs a sign-in (without one, your best still counts for your tasks, and the toast says how to enter).
+Only Major cups and the Grand Tournament give avatars; a Weekly cup's prizes are Moonpearls, a Moonlily
+and bait.
+
+**When a cup closes.** The moment it closes, the game says so, and when your result will arrive. At
+the end of a week, the new week's card carries it as a line ("The Longest Aurora Trout has closed! Your
+place and prizes arrive in about 2 minutes"); a cup that closes mid-week brings a message (tap it for
+the Lodge). The Lodge's Events page says the same under last week. Two minutes after the close, the
+game reads the final standings, gives the prizes and shows a results card with the podium, your place
+and what you have won. It reads them right on time while you play, and as soon as you come back if
+the game was away. Those two minutes let the last entries in: a best caught in a cup's last seconds,
+still waiting on the 21-second spacing between sends, goes up in that time and counts. Signed out,
+the message asks you to sign in, and signing in reads your result.
+
+Whether you entered is the cloud's to say, not the device's: a phone whose save hadn't yet caught up
+with the device that sent the entry would otherwise think it was never sent. So, signed in, the game
+asks the cloud for your entry, and a result already put down as "not entered in the cloud" is looked
+at again once a session (if the entry is there, the results card and prizes follow).
+
+If the standings can't be read (offline, say), the game tries again every half a minute, and the
+Lodge says it keeps trying. After three failures in a row it files a problem report ("tournament
+results", with the cup and which step failed), so a lasting failure shows up in
+[Problem reports](#problem-reports) instead of passing unseen.
+
+Tournament prizes are the same for everyone; task gifts grow with the finest water you have reached,
+as the daily tides do. Taking part needs a sign-in (without one, your best still counts for your tasks,
+and the toast says how to enter).
 
 **The referee.** Each angler's game writes its own entry, so the cloud's rules can check an entry's
 shape but not that its fish was ever caught. A referee looks over last week's, this week's and next
@@ -1513,7 +1535,8 @@ Lantern. They have their own section in Your angler; tapping a locked one says w
   event (snow, lanterns, petals, embers, fireworks, aurora and more), the ribbon drops in, the title
   letters in, and each part of the week follows with its fish drawn in. "Let's fish!" closes it; "See
   it in the Lodge" goes to the details. A holiday's card has a brighter, gilded edge. When a
-  tournament you entered has finished, its results card comes first.
+  tournament you entered has finished, its results card comes first; while its results are still on
+  the way, the card says when they'll arrive, and the results card follows.
 - **The medallion.** A small medallion under the helm wears the week's emblem and its time left (it
   turns warm in the last two days). It glows when there is news: a new week, results, or tasks done
   since you last looked. Tapping it opens the Lodge's Events page.
@@ -3005,7 +3028,8 @@ can be found and fixed without the player having to describe it (`js/report.js`)
   that throws a dozen frames in a row, which would look frozen (`freeze`), and a game that never
   started (`boot`, from the [splash](#starting-up), with which scripts never came), and one of the
   game's own scripts that didn't arrive (`load`, with what the site said when asked for it again: a
-  status such as 200 or 404, or that it couldn't be reached). The browser's own noise
+  status such as 200 or 404, or that it couldn't be reached), and a tournament result that couldn't be
+  read three times running (`error` in "tournament results", with the cup and the step that failed). The browser's own noise
   (a `ResizeObserver` loop, other people's scripts such as extensions) is left out.
 - **What a report says:** the kind of problem, where, the message and the top of the stack (this
   game's files only), how many times it happened, which copy of the game it was (when the site was
@@ -3081,7 +3105,7 @@ In the browser console:
 | `Splash.state()` | Where the splash is: how full the bar is, scripts arrived, and whether the game has started, its frames are smooth, the fonts are in and the cloud has answered |
 | `Tidesong.phase()` | What the game is doing: `idle`, `casting`, `waiting`, `bite`, `reeling`, `landing` or `escaped` |
 | `Tidesong.event('yule')` | Brings a weekly event on now (any id from `js/events-data.js`) and shows its card; `Tidesong.event()` goes back to the calendar. A cup tried this way measures your catches as usual but keeps them apart from your real entries and never sends them; they are let go on going back |
-| `Tidesong.eventShift(7)` | Moves the events' clock on by days, to see the next weeks and the end of a tournament; catches made meanwhile are kept apart and never sent, as above |
+| `Tidesong.eventShift(7)` | Moves the events' clock on by days, to see the next weeks and the end of a tournament; catches made meanwhile are kept apart and never sent, as above, and no real cup is settled (paid out) on the moved clock |
 | `Tidesong.eventCard()` | Shows this week's card again |
 | `Tidesong.events(12)` | Lists this week's event and the next ones |
 | `Tidesong.reset()` | Wipes the save |

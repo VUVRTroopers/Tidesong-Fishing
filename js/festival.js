@@ -41,6 +41,23 @@ const Festival = (() => {
     return d >= DAY ? `${Math.floor(d / DAY)}d` : d >= 36e5 ? `${Math.floor(d / 36e5)}h` : `${Math.max(1, Math.floor(d / 6e4))}m`;
   }
   const wrapping = E => E.end - Events.now() < 2 * DAY;
+  // when a closed cup's results arrive: "in about 2 minutes", "in about a minute", "any moment now"
+  function soonText(due) {
+    const d = due - Events.now();
+    return d <= 20e3 ? 'any moment now' : d < 90e3 ? 'in about a minute' : `in about ${Math.round(d / 6e4)} minutes`;
+  }
+  /* The cups you entered that have closed, while their results are on the way: a line for the week's
+     card and the Lodge ('' if there are none, or none of yours can place). */
+  function pendText(list) {
+    const mine = list.filter(x => x.how !== 'out');
+    if (!mine.length) return '';
+    const what = mine.length === 1 ? `${cap(Events.cupName(mine[0].part))} has closed` : `${mine.length} cups have closed`;
+    if (mine.every(x => x.how === 'signin')) return `${esc(what)}: sign in to see where you finished.`;
+    if (mine.some(x => x.tries >= 3)) return `${esc(what)}. Your result can't be read just now; the game keeps trying.`;
+    // (the game is starting and the cloud hasn't said yet whether you're signed in)
+    if (mine.every(x => x.how === 'wait')) return `${esc(what)}! Your result is on its way.`;
+    return `${esc(what)}! Your place and prizes arrive <b>${soonText(Math.min(...mine.map(x => x.due)))}</b>.`;
+  }
   const waterName = id => { const L = LOCATIONS.find(l => l.id === id); return L ? L.name : id; };
   const waters = at => (!at || at === '*' ? 'every water' : (Array.isArray(at) ? at : [at]).map(waterName).join(', ').replace(/, ([^,]*)$/, ' and $1'));
   const names = (ids, max = 4) => {
@@ -303,12 +320,13 @@ const Festival = (() => {
     return t.split(' ').map(w => `<span class="ev-word">${[...w].map(ch => `<span class="ev-l" style="--l:${n++}">${esc(ch)}</span>`).join('')}</span>`).join(' ');
   }
   function weekHTML(E) {
-    const e = E.e, left = leftText(E.end);
+    const e = E.e, left = leftText(E.end), pend = pendText(Events.closed());
     return `<div class="ev-ribbon"><span>${e.tag ? esc(e.tag) : E.holiday ? 'Festival' : 'This week'}</span></div>
       <p class="ev-dates">${span(E)}</p>
       <h2 class="ev-title" id="ev-title">${titleHTML(e.name)}</h2>
       <p class="ev-blurb">${esc(e.blurb || '')}</p>
       <p class="ev-left${wrapping(E) ? ' soon' : ''}">${ico('clock')}<span>${wrapping(E) ? 'Wrapping up: ' : 'On for '}<b data-ev-left>${left}</b>${wrapping(E) ? ' left' : ''}</span></p>
+      ${pend ? `<p class="ev-pend">${ico('cup')}<span>${pend}</span></p>` : ''}
       <ul class="ev-tiles">${tilesHTML(E)}</ul>
       <div class="ev-actions"><button type="button" class="primary-btn ev-go" data-ev="go" data-autofocus>Let's fish!</button><button type="button" class="secondary-btn" data-ev="lodge">See it in the Lodge</button></div>`;
   }
@@ -414,8 +432,8 @@ const Festival = (() => {
   }
 
   /* ================= Toasts: a task done, a new best ================= */
-  function queue(text, color, sound, ms = 4200) {
-    toastQ.push({ text, color, sound, ms });
+  function queue(text, color, sound, ms = 4200, go = 'lodge:events') {
+    toastQ.push({ text, color, sound, ms, go });
     flush();
   }
   function flush() {
@@ -424,7 +442,7 @@ const Festival = (() => {
     if (api.busyToast()) { qT = setTimeout(flush, 1200); return; }
     const t = toastQ.shift();
     // (tapped: the Lodge's Events page, where the tasks and standings are)
-    api.toast(t.text, t.color, t.ms, { go: 'lodge:events' });
+    api.toast(t.text, t.color, t.ms, { go: t.go });
     if (t.sound) api.play(...t.sound);
     if (toastQ.length) qT = setTimeout(flush, 1400);
   }
@@ -438,6 +456,21 @@ const Festival = (() => {
     else queue(`Task done: ${d.text}.${g ? ` You've won ${g}.` : ''}`, E.e.c[1], ['coin']);
     api.flashWallet();
     if (d.gift && d.gift.av) api.avatarNews();
+    dot();
+    if (lodgeOpen()) render();
+  }
+  /* A cup you entered has closed (js/events.js says so once a session): when your result arrives, or
+     what stands in its way. Tapped: the Lodge's Events page (or the cloud sheet, to sign in). */
+  function cupClosed(x) {
+    const E = Events.at(Events.idStart(x.key.slice(0, 8))), name = cap(Events.cupName(x.part));
+    // the week's over: its new card (about to show, or showing) says so, so it comes now instead (a
+    // message still offers signing in, which a tap on it opens)
+    const card = waitingWeek() || (isOpen() && mode === 'week');
+    if (card && waitingWeek() && !isOpen()) offer(1200);
+    if (card && x.how === 'in') { dot(); if (lodgeOpen()) render(); return; }
+    if (x.how === 'in') queue(`${name} has closed! Your place and prizes arrive ${soonText(x.due)}.`, E.e.c[1], ['select'], 6200);
+    else if (x.how === 'signin') queue(`${name} has closed! Sign in to see where you finished.`, E.e.c[1], ['select'], 6200, 'cloud');
+    else queue(`${name} has closed. Your best never reached the cloud's standings, so it can't place this time.`, E.e.c[1], null, 6200);
     dot();
     if (lodgeOpen()) render();
   }
@@ -468,7 +501,7 @@ const Festival = (() => {
     const signedIn = typeof Sync !== 'undefined' && !!Sync.uid, cloud = typeof Sync !== 'undefined' && Sync.enabled;
     const rows = S && S.top ? S.top.map((r, i) => `<li class="${signedIn && r.uid === Sync.uid ? 'me' : ''}${i < 3 ? ` pd-${i + 1}` : ''}"><i>${i + 1}</i>${Avatars.html(Avatars.of(r), 'av-row')}<b>${esc(r.name || 'An angler')}</b><small>${SPECIES[r.id] ? esc(SPECIES[r.id].name) : ''}</small><em>${valText(p, r.val)}</em></li>`).join('') : '';
     const meRow = mine && S && S.rank > S.top.length ? `<li class="me gap"><i>${fmt(S.rank)}</i>${Avatars.html(Avatars.mine(), 'av-row')}<b>You${S.inCloud ? '' : ' (not sent yet)'}</b><small>${esc(SPECIES[mine.id].name)}</small><em>${valText(p, mine.val)}</em></li>` : '';
-    const state = !live(p) ? (Events.now() < p.from ? `Opens ${dayName(p.from)}.` : 'Closed: results soon.') : `Closes in ${leftText(p.to)}.`;
+    const state = !live(p) ? (Events.now() < p.from ? `Opens ${dayName(p.from)}.` : o.res[p.key] ? 'Closed.' : `Closed: results ${soonText(p.to + Events.WAIT)}.`) : `Closes in ${leftText(p.to)}.`;
     const prizes = P.places.map((g, i) => `<li><b class="medal m${i + 1}">${PLACE[i]}</b><span>${esc(Events.giftWords(g, false, true))}${g.av || p.av ? ` ${Avatars.html(g.av || p.av, 'av-xs')}` : ''}</span></li>`).join('');
     return `<section class="ev-cup" data-cup="${p.key}">
       <h4>${ico('cup')}<span>${esc(Events.cupName(p))}</span><small>${state}</small></h4>
@@ -499,8 +532,10 @@ const Festival = (() => {
     const h = o.hist.find(x => x.wk === E.wk);
     const cups = keys.map(k => { const R = o.res[k], p = Events.cupPart(k); if (!p || !R || R.gone) return ''; return `<li>${ico('cup')}<span><b>${esc(Events.cupName(p))}</b>${R.local ? 'Not entered in the cloud' : `${ordinal(R.rank)} of ${fmt(R.n || R.rank)}`}</span>${R.rank && R.rank <= 3 ? `<b class="medal m${R.rank}">${PLACE[R.rank - 1]}</b>` : ''}</li>`; }).join('');
     const pend = Object.keys(o.cups).filter(k => k.slice(0, 8) === E.wk && !o.res[k]).length;
+    // (plain here: this list sets a bold word on a line of its own)
+    const when = pendText(Events.closed().filter(x => x.key.slice(0, 8) === E.wk)).replace(/<\/?b>/g, '');
     return `<div class="ev-last" style="--ev:${E.e.c[1]};--evd:${E.e.c[0]}"><p><b>${esc(E.e.name)}</b> <small>${span(E)}</small></p>
-      <ul>${cups}${pend ? `<li>${ico('clock')}<span>${pend === 1 ? 'A result is' : `${pend} results are`} on the way.</span></li>` : ''}${h ? `<li>${ico('tasks')}<span>${h.done ? `${h.done} ${h.done === 1 ? 'task' : 'tasks'} done` : 'No tasks done'}</span></li>` : ''}
+      <ul>${cups}${pend ? `<li>${ico('clock')}<span>${when || `${pend === 1 ? 'A result is' : `${pend} results are`} on the way.`}</span></li>` : ''}${h ? `<li>${ico('tasks')}<span>${h.done ? `${h.done} ${h.done === 1 ? 'task' : 'tasks'} done` : 'No tasks done'}</span></li>` : ''}
       ${!cups && !pend && !h ? `<li>${ico('star')}<span>You weren't fishing that week.</span></li>` : ''}</ul></div>`;
   }
   function trophiesHTML() {
@@ -596,7 +631,7 @@ const Festival = (() => {
   }
 
   return {
-    init, open, offer, onClosed, waiting, dot, medal, taskDone, cupBest, whenText, avWhen, show, hide, render, journalHTML,
+    init, open, offer, onClosed, waiting, dot, medal, taskDone, cupBest, cupClosed, whenText, avWhen, show, hide, render, journalHTML,
     refresh: () => { dot(); if (lodgeOpen()) render(); },
     results: () => { dot(); offer(1600, 'results'); },
     get isOpen() { return isOpen(); },

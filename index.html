@@ -3310,6 +3310,10 @@
   .ev-left { margin: 2px 0 4px; display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px 6px 8px; border-radius: 999px; font-size: 13.5px; color: var(--ink-soft); background: var(--panel-fill); box-shadow: var(--panel-edge); }
   .ev-left b { color: var(--ink); font-variant-numeric: tabular-nums; }
   .ev-left .ev-ico { width: 22px; height: 22px; }
+  /* last week's cup has closed and its results are on the way (js/festival.js, pendText) */
+  .ev-pend { margin: 6px auto 2px; max-width: 34em; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 7px 14px 7px 9px; border-radius: 14px; font-size: 13.5px; line-height: 1.35; color: var(--ink-soft); text-align: left; background: linear-gradient(90deg, rgba(255, 214, 120, 0.14), rgba(255, 214, 120, 0.05)); box-shadow: var(--panel-edge), inset 0 0 0 1px rgba(255, 214, 120, 0.32); }
+  .ev-pend b { color: #ffe39a; }
+  .ev-pend .ev-ico { width: 22px; height: 22px; flex: none; }
   .ev-left.soon { color: #ffd2c4; box-shadow: var(--panel-edge), inset 0 0 0 1px rgba(255, 150, 120, 0.5); animation: evSoon 2.4s ease-in-out infinite; }
   @keyframes evSoon { 50% { box-shadow: var(--panel-edge), inset 0 0 0 1px rgba(255, 150, 120, 0.9), 0 0 16px rgba(255, 140, 110, 0.35); } }
   .ev-ico { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: color-mix(in srgb, var(--ev) 70%, white);
@@ -3327,7 +3331,7 @@
   .ev-go { min-width: 150px; }
   /* the entrance */
   .ev-card.play .ev-ribbon { animation: evDrop 0.7s 0.1s cubic-bezier(.2, .9, .3, 1.35) both; }
-  .ev-card.play .ev-dates, .ev-card.play .ev-blurb, .ev-card.play .ev-left, .ev-card.play .ev-rank { animation: evFade 0.6s 0.6s var(--ease) both; }
+  .ev-card.play .ev-dates, .ev-card.play .ev-blurb, .ev-card.play .ev-left, .ev-card.play .ev-pend, .ev-card.play .ev-rank { animation: evFade 0.6s 0.6s var(--ease) both; }
   .ev-card.play .ev-blurb { animation-delay: 0.75s; }
   .ev-card.play .ev-left { animation-delay: 0.9s; }
   .ev-card.play .ev-l { animation: evLetter 0.75s calc(0.22s + var(--l) * 32ms) cubic-bezier(.2, .9, .3, 1.35) both; }

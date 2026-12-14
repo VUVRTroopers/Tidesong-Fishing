@@ -362,12 +362,18 @@ const Events = (() => {
   const trying = () => !!forced || !!shift;
   const hidden = () => typeof Board !== 'undefined' && Board.angler && Board.angler.hidden;
   let sendT = 0, sentAt = 0, sending = null;
-  // send any entry the cloud hasn't had (at most every 21 seconds, as the rules allow)
+  /* How long after a cup closes its results are read: long enough for the last entries to reach the
+     cloud (a best caught in the cup's last seconds waits up to 21 seconds to be sent, and a device's
+     clock may be a little behind), short enough that the podium doesn't keep anyone waiting. */
+  const WAIT = 2 * 60e3;
+  const fails = new Map(); // results that couldn't be read this session: key → times tried
+  // send any entry the cloud hasn't had (at most every 21 seconds, as the rules allow); a best caught
+  // before a cup closed may still go up in the moments after, until its results are read
   function send() {
     clearTimeout(sendT);
     if (!api || trying() || !signedIn() || hidden() || sending) return;
-    const o = st(), E = current();
-    const due = E.parts.filter(p => p.k === 'cup' && best(p.key) && best(p.key).val > (best(p.key).sent || 0) && now() < p.to);
+    const o = st(), t = now();
+    const due = Object.keys(o.cups).map(cupPart).filter(p => p && !o.res[p.key] && best(p.key) && best(p.key).val > (best(p.key).sent || 0) && t < p.to + WAIT - 20e3);
     if (!due.length) return;
     const wait = 21000 - (Date.now() - sentAt);
     if (wait > 0) { sendT = setTimeout(send, wait + 50); return; }
@@ -415,27 +421,70 @@ const Events = (() => {
     return out;
   }
 
-  /* After a week: where you finished in each cup you entered, and the prizes. Read a few minutes after
-     the week ends (so the last entries are in), and again later if the cloud can't be reached. */
-  let settling = null;
-  function settle() {
-    if (!api || settling) return settling;
+  /* The cups you entered that have closed and wait for their results: [{ key, part, due (when the
+     results are read), how: 'in' (your best is in the cloud, or still goes up before then), 'signin'
+     (it is, but you've signed out since: signing in reads your result), 'out' (it never reached the
+     cloud: signed out, or kept off the standings) or 'wait' (the game is starting, and the cloud hasn't
+     yet said whether you're signed in) }]. */
+  function closed() {
+    if (!api || trying()) return [];
     const o = st(), t = now();
-    const keys = Object.keys(o.cups).filter(k => !o.res[k] && cupEnd(k) + 5 * 60e3 < t);
+    return Object.keys(o.cups).filter(k => !o.res[k] && cupEnd(k) <= t).map(k => ({ key: k, part: cupPart(k), B: best(k) }))
+      .filter(x => x.part && x.B).map(x => ({ key: x.key, part: x.part, due: x.part.to + WAIT, tries: fails.get(x.key) || 0,
+        how: signedIn() ? (x.B.sent || !hidden() ? 'in' : 'out') : typeof Sync !== 'undefined' && Sync.known === false ? 'wait' : x.B.sent ? 'signin' : 'out' }));
+  }
+  // as each cup you entered closes, say so (once a session), and read its results the moment they're due
+  const told = new Set();
+  let dueT = 0;
+  function watch() {
+    if (!api) return;
+    const list = closed(), t = now();
+    for (const x of list) {
+      if (told.has(x.key) || x.how === 'wait') continue;
+      told.add(x.key);
+      // (once its results are due, the results card says it all; this is for the wait, or what to do)
+      if (t < x.due || (x.how !== 'in' && t < x.due + 3 * DAY)) api.cupClosed({ part: x.part, key: x.key, due: x.due, how: x.how });
+    }
+    // the next moment one is due: a closed cup's results, or a cup still open closing
+    const o = st();
+    const next = Object.keys(o.cups).filter(k => !o.res[k]).map(k => { const e = cupEnd(k); return t < e ? e : e + WAIT; }).filter(m => m > t).sort((a, b) => a - b)[0];
+    clearTimeout(dueT);
+    if (next && next - t < 3600e3) dueT = setTimeout(() => { watch(); settle(); send(); }, next - t + 1500);
+  }
+
+  /* After a week: where you finished in each cup you entered, and the prizes. Read two minutes after
+     the cup closes (so the last entries are in), and again every half a minute if the cloud can't be
+     reached; a failure that lasts is reported (js/report.js), never just dropped. */
+  /* Whether you entered is the cloud's to say, not this device's: a device whose save hadn't caught up
+     with the one that sent the entry would think it never went. So signed in, the cloud is asked; and a
+     result already put down as "not entered in the cloud" is looked at again, once a session. */
+  let settling = null;
+  const rechecked = new Set();
+  function settle() {
+    // (never on a clock moved from the console: a try must not close a real cup early and pay it out)
+    if (!api || settling || trying()) return settling;
+    const o = st(), t = now();
+    const keys = Object.keys(o.cups).filter(k => cupEnd(k) + WAIT < t && (!o.res[k] || (o.res[k].local && signedIn() && !rechecked.has(k))));
     if (!keys.length) return null;
     settling = (async () => {
       let changed = false;
+      const local = (key, B) => { if (!o.res[key]) { o.res[key] = { rank: 0, local: true, val: B.val }; changed = true; } };
       for (const key of keys) {
         const B = best(key), part = cupPart(key);
-        if (!part || !B) { o.res[key] = { rank: 0, gone: true }; changed = true; continue; }
-        if (!B.sent) { o.res[key] = { rank: 0, local: true, val: B.val }; changed = true; continue; }
-        if (!signedIn()) continue;
+        if (!part || !B) { if (!o.res[key]) { o.res[key] = { rank: 0, gone: true }; changed = true; } continue; }
+        if (!signedIn()) { if (!B.sent) local(key, B); continue; }
+        if (o.res[key]) rechecked.add(key);
+        let step = 'the cloud';
         try {
           const C = await Sync.cups();
-          if (!C) continue;
+          if (!C) { failed(key, new Error('The cloud cups are not available'), step); continue; }
+          step = 'your entry';
           const me = await C.get(key, Sync.uid);
+          if (!me && !B.sent) { local(key, B); continue; }
           const v = me ? me.val : B.sent;
+          step = 'the standings';
           const [above, count, top] = await Promise.all([C.above(key, v), C.count(key), C.top(key, 3)]);
+          step = 'the prizes';
           const rank = above + 1, P = PRIZES[part.prize] || PRIZES.minor;
           const gifts = [P.entry];
           if (rank <= 3) { gifts.push(P.places[rank - 1]); if (part.av) gifts.push({ av: part.av }); }
@@ -444,8 +493,9 @@ const Events = (() => {
           o.show.push(key);
           const h = o.hist.find(x => x.wk === key.slice(0, 8));
           if (h) h.rank = rank;
+          fails.delete(key);
           changed = true;
-        } catch (e) { /* try again later */ }
+        } catch (e) { failed(key, e, step); }
       }
       // keep only the last few weeks' entries
       for (const k of Object.keys(o.cups)) if (o.res[k] && cupEnd(k) < t - 6 * WEEK) { delete o.cups[k]; }
@@ -453,6 +503,13 @@ const Events = (() => {
       if (changed) { api.persist(); api.refresh(); api.results(); }
     })().finally(() => { settling = null; });
     return settling;
+  }
+  // a result that couldn't be read: tried again in half a minute; reported once it has failed three
+  // times running (a moment offline is not worth a report)
+  function failed(key, e, step) {
+    const n = (fails.get(key) || 0) + 1;
+    fails.set(key, n);
+    if (n === 3 && typeof Report !== 'undefined') Report.error('tournament results', e, { cup: key, step, online: navigator.onLine, signedIn: signedIn() });
   }
   // a cup's part and end, from its key (2026-W52-2)
   /* Your best in a cup, if it was made for the event that week holds (a week's cups are numbered by
@@ -481,16 +538,18 @@ const Events = (() => {
     api = a;
     st();
     // the week turns over while you play: a fresh card at the next calm moment
-    setInterval(() => { if (!api) return; const o = st(); if (o.wk !== current().wk) api.refresh(); settle(); send(); }, 30000);
-    setTimeout(() => { settle(); send(); }, 4000);
-    if (typeof Sync !== 'undefined' && Sync.onChange) Sync.onChange(() => setTimeout(() => { settle(); send(); }, 1500));
+    setInterval(() => { if (!api) return; const o = st(); if (o.wk !== current().wk) api.refresh(); watch(); settle(); send(); }, 30000);
+    setTimeout(() => { watch(); settle(); send(); }, 4000);
+    if (typeof Sync !== 'undefined' && Sync.onChange) Sync.onChange(() => setTimeout(() => { watch(); settle(); send(); }, 1500));
+    // (a timer may sleep while the game is put away: look again as it comes back)
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && api) setTimeout(() => { watch(); settle(); send(); }, 800); });
   }
 
   return {
     init, now, weekStart, weekId, idStart, isoWeek, at, current, upcoming, past, entryAt, byId, live, active,
     guest, guestsAt, weights, mod, bloom, premium, sale, tag, off, cost, covers,
     tasks, taskText, note, caught, giftWords, pearlsOf, scoreOf, cupName, cupPart,
-    standings, settle, send, best,
+    standings, settle, send, best, closed, WAIT,
     get state() { return api ? st() : null; },
     // tests and the dev tools: bring an entry on now, or move the clock
     _force(id) { forced = id ? byId(id) : null; cache.clear(); if (api) { untry(); api.refresh(); } return forced ? forced.id : null; },

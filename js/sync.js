@@ -41,6 +41,7 @@ const Sync = (() => {
   const META_KEY = 'tidesong.sync.v1', NOTE_KEY = 'tidesong.sync.note';
 
   let api = null, be = null, beP = null, listening = false, user = null;
+  let told = false; // whether Firebase has said who is signed in yet (on a slow start, it takes a while)
   let pushT = 0, busy = false, lastPull = 0, failed = false, popOpen = false;
   const sub = new Set();
   /* In step: as far as this device last knew, its save is the account's latest (the cloud had what it
@@ -347,6 +348,7 @@ const Sync = (() => {
     api.toast('Signed out. Your progress stays on this device.', '#9fe3b0', 3600);
   }
   function onUser(u) {
+    told = true;
     if (!u) {
       // signed out (here or elsewhere): this device keeps its save, and stops syncing
       if (meta.uid || meta.pending) { meta = { dev: meta.dev }; writeMeta(); }
@@ -691,6 +693,9 @@ const Sync = (() => {
     reports: () => (enabled() ? ready().then(b => b.reports) : Promise.resolve(null)),
     // the account signed in on this device right now (its uid), once Firebase has confirmed it
     get uid() { return user ? user.uid : null; },
+    // whether that is known yet: false while the game is starting and Firebase hasn't said (signed in
+    // or not), so "signed out" can't yet be told from "not confirmed yet"
+    get known() { return !enabled() || told; },
     // a sign-in button of the house style, for elsewhere in the game (the reminder)
     button: (p, text, attr = '') => PROVIDERS[p] ? `<button type="button" class="sync-prov ${p}" ${attr}>${{ google: G_LOGO, facebook: F_LOGO, apple: A_LOGO }[p]}<span>${esc(text)}</span></button>` : '',
     get providers() { return Object.keys(PROVIDERS).filter(k => PROVIDERS[k]); },

@@ -5188,6 +5188,7 @@
     loc: () => save.loc,
     taskDone: d => Festival.taskDone(d),
     cupBest: x => Festival.cupBest(x),
+    cupClosed: x => Festival.cupClosed(x),
     results: () => Festival.results(),
   });
   Festival.init({
