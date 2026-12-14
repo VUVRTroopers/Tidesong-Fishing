@@ -555,34 +555,74 @@ friends, never mates.
 
 Anglers who played before Series 2 are greeted once, on their next visit, with a card that it has
 arrived (150 species to collect and a brand-new fishing hole, without giving away what they are),
-and the new water's card on the map says **Brand new** until they first travel there. Weights under
+and the new water says **Brand new** on the map until they first travel there. Weights under
 100 g read in grams (a coin-sized jellyfish weighs a few grams, not "0.00 kg").
 
 Most signature fish are found only in their home water. You can fish your way through the six waters
 quickly, but every one of them keeps something you will have missed, so the journal keeps calling you
-back. On the map, each water's card shows how many of its fish you have found (see The map, below).
+back. On the map, each water's ring shows how many of its fish you have found (see The map, below).
 
 ### The map
 
-The map (the place name, top left) shows each water as a card with a living picture of it: the same
-renderer as the game, running in the card, so each water's sky, scenery swaying in the wind and
-reflecting water move just as they do when you are there, with its own mist, fireflies, gulls and
-clouds, snow and aurora, or lanterns. Its name and hour sit over the picture. **Tap the picture** (or
-Travel here) to go there; tapping the water you are at simply takes you back to fishing. A water not
-yet open is grey and still under a lock, with the level it opens at.
+The map (the place name, top left) is a painted island, every water a corner of it, with the
+biomes flowing into one another: Frostveil's snowfields and fjord in the north, Dragonmere's red
+maples in the east, Lanternfen's marsh in the middle, Mistwillow's meadows and willows to the
+south-west, Coralspire's lagoon on the southern shore and Sirensong's cove out on the western cliffs,
+with rivers running between them down to the sea. Each water is a round porthole on the map with a
+small picture of it, a ring round it filling as you find its fish, and its name on a tag beside it.
+A bobber marks where you are fishing.
 
-**New waters open before your eyes.** The first time you open the map after reaching a new water, its
-card starts grey and still under the lock; then the lock wiggles and springs open, light sweeps across
-the picture, the colour floods in and the world starts to move, slowly at first, with a chime, and a
-"Newly opened" badge. (A save from before this has seen every water it had already reached.)
+![The map at level 19: on a desktop, five waters open and Sirensong Cove under fog, with Dragonmere Sanctum chosen in the panel; on a phone, Mistwillow Pond chosen in the card at the bottom, then the card pulled up to show its fish](docs/screenshots/world-map.jpg)
 
-**Its fish, on hover or tap.** Below each picture, a ring and a count show how many of the water's fish
-you have found. Hover over it (or tap it) for a panel with the bite odds by rarity and every fish that
-lives there, grouped by rarity: the ones you have caught as themselves, lit as in the journal (tap one
-for its page), and the rest as silhouettes. It stays compact however many fish a water holds.
+**It's alive.** The sea moves, a sailing boat tacks about the north-east and now and then a whale
+surfaces and blows. Each open water has its own hour on it: the aurora over Frostveil, fireflies and
+lantern posts in the fen, Dragonmere's floating lanterns, the lighthouse beam sweeping out from
+Sirensong, mist lying on Mistwillow Pond and glitter on the lagoon. With Reduce motion on, the map
+holds still with its lights lit.
 
-The pictures move at 30 frames a second (15 with the 2D painter alone), only while they are on screen,
-and the lake behind the map rests while it is open.
+**Two taps to travel.** Tap a water to choose it: the panel beside the map (on a phone, the card at
+the bottom) shows it. Tap it again, or **Travel here**, to go there. Tapping the water you are at
+again takes you back to fishing. A water not yet open gives a little wiggle of its lock instead.
+
+**The panel** has the water's living picture (the same renderer as the game, with its own sky,
+scenery and light), its name and hour, its description, a ring with how many of its fish you have
+found and the bite odds by rarity, and every fish that lives there, grouped by rarity: the ones you
+have caught lit as in the journal (tap one for its page), the rest as silhouettes. At the bottom is
+**Travel here**, **You are fishing here**, or, for a water still closed, the level it opens at, how
+much XP you still need and a bar of the way there. The header counts the waters open and the fish
+found across all of them. On a phone the card shows just the water's name, hour and count until you
+pull it up (or tap **Fish**); swipe it down, or press Escape, to put it away again.
+
+**Waters not yet open lie under fog.** Their part of the island is greyed and cold, with soft fog
+drifting over it in two layers of mist and wisps, cast as a shadow on the ground below. Their
+portholes are fogged over with a lock, and their tags give their name and the level they open at.
+
+**New waters open before your eyes.** The first time you open the map after reaching a new water, the
+map leans in on it. The lock wiggles and springs open with a chime, the fog breaks up and blows
+outward, holes opening in it wider and wider, and the colour floods back into the land under it. Then
+its lights come on, the porthole clears, its ring fills to what you have found, and a **Newly opened**
+badge sits over it. The map leans back out and the panel shows the new water, ready to travel to.
+(With Reduce motion on, the fog simply fades.) A newer water you have not fished yet says **Brand new**
+until you first travel there.
+
+**The names never crowd.** Each tag is placed by the game each time the map is laid out: it tries
+below its porthole first, then above, to either side, then the four corners, and takes the place that
+overlaps nothing (the other tags, the portholes, the bobber, the badges, the compass and the legend)
+and stays inside the map. Then any that still touch are nudged apart. A tag keeps its place while the
+map moves, so names don't jump about. On a small screen the portholes shrink with the map and the
+tags shorten (a closed water's tag gives only its level).
+
+**How it's drawn.** The island is painted once, offline, by `tools/worldmap` (see below) into the
+pictures in `img/map/` (about 360 KB), so a phone only draws pictures and light. The fog, the
+lights, the sea life and the moments are drawn live over it by `js/worldmap.js`, at 30 frames a
+second (every frame while something is opening), and the lake behind rests while the map is open.
+The panel's picture moves at 30 frames a second (15 with the 2D painter alone). The map's pictures are
+let go when it closes.
+
+**Changing the island.** The painter is `tools/worldmap/paint.js`. To bake it again, run
+`node tools/worldmap/bake.js` (it needs Playwright): it paints the layers in a browser, writes them to
+`img/map/` and prints the layout; copy those numbers to the top of `js/worldmap.js` if they have
+changed. Where each water sits on the map is `SPOTS` in `js/worldmap.js`.
 
 <details>
 <summary>All 150 species by rarity</summary>
@@ -613,8 +653,8 @@ about it is below, folded away.
 ![Emberfern Caldera's rare moments: the Megalodon's fin crossing the lake, an eruption, a plesiosaur's neck rising from the water, and a pterosaur skimming the surface](docs/screenshots/emberfern.jpg)
 
 **Emberfern Caldera** (level 32, primeval dawn) is a drowned volcano where time forgot to move on.
-Until you reach level 32 the game gives nothing away: its card isn't on the map (not even greyed out
-and locked, as other waters are before they open), its fish aren't in the journal (not even as
+Until you reach level 32 the game gives nothing away: it isn't on the map at all, just open sea off the
+island's eastern shore (not even under fog, as other waters are before they open), its fish aren't in the journal (not even as
 silhouettes), and its badges aren't in the scrapbook. The species count reads 150 and the badges
 still speak of six waters. The only clue is other anglers: visit a friend who fishes there and you
 may find a fish you have never heard of swimming in their tanks. You can tap it and read its card,
@@ -629,16 +669,20 @@ other fish from then on.
 
 **When it opens.** On reaching level 32 the usual "Level 32 reached" message is followed by "New
 waters discovered: Emberfern Caldera! No map has ever shown it…", with a deep rumble, and the map
-button glows ember. Open the map and a new card rises into place out of an ember glow, shaking off a
-blur, grey and locked; then it unlocks as every new water does, the lock springing open and the colour
-flooding in, under a "Newly opened" badge. Anglers already at level 32 or above when it arrives are
+button glows ember. Open the map and, with a deep rumble, the sea off the eastern shore starts to glow
+from below, rings spreading and bubbles rising, until it boils. Wet black rock breaks the surface and
+spreads out from the middle, foam where its new shore meets the sea; the volcano pushes up out of it
+through rock dust and steam; steam boils off all of it; then the fire comes, lava running down to the
+sea, the crater lit, the ash plume rolling up and away east, as ferns green the new island. Its
+porthole rises in under a **New water discovered** badge, the map widens to show both islands, and
+the panel shows it, ready to travel to. (With Reduce motion on, the island simply fades in.) Anglers already at level 32 or above when it arrives are
 greeted once, at their next visit, by a card of its own, **Something ancient stirs**: a volcanic dawn
 with the shapes of ancient fish gliding under the water and a great fin cutting across it, the
-species count climbing from 150 to 169, and **Show me**, which opens the map for that reveal, or
+species count climbing from 150 to 169, and **Show me**, which opens the map for the island's rise, or
 **Later**. The day's tide card comes after it as usual. (With reduced motion on, the card simply
 appears and the count doesn't climb.)
 
-![The welcome card, Something ancient stirs, beside the map card rising in locked and then opened](docs/screenshots/emberfern-welcome.jpg)
+![The welcome card, Something ancient stirs, then Emberfern Caldera rising on the map: the sea glowing and boiling, the volcano pushing up, and the new island with its porthole and the New water discovered badge](docs/screenshots/emberfern-welcome.jpg)
 
 **The water.** A great dark cone stands over the lake, smoking: a plume of ash lit from below by the
 fire in its crater, which breathes brighter and dimmer, and a river of lava winding down its flank,
@@ -693,7 +737,7 @@ plays one now):
 Fish leap there too, and on arriving you are greeted by one of its own moments.
 
 **Its fish.** Nineteen species live nowhere else, and five living fossils from the other waters feel at
-home there as well, so its map card counts 24.
+home there as well, so its ring on the map counts 24.
 
 ![The 19 species of Emberfern Caldera, from the Knightia to the Megalodon](docs/screenshots/prehistoric-fish.jpg)
 
@@ -2647,6 +2691,8 @@ js/
   water-gl.js       WebGL sky and water, underwater fish shadow, bloom, god rays, haze
   fog-gl.js         WebGL volumetric sea fog (Sirensong Cove, Rich graphics only)
   snapart.js        The perfect catch's tapping hand (the lesson, and the introduction card's loop)
+  worldmap.js       The map of waters, living: the painted island, fog over closed waters, each water's lights,
+                    life at sea, a water's fog lifting and the seventh water rising (game.js builds its markers and panel)
   gear.js           Rod, bobber and line catalogue, and the code that draws and lights bobbers and lines
   rods.js           Rod modelling: materials, baked surfaces, lighting, guides, reels, ornaments, effects
   ui.js             Interface motion: cards glide to new sizes, new sections slide in, panels come and go, places are visited
@@ -2677,6 +2723,8 @@ manifest.webmanifest  The app's name, colours, icons and store-style screenshots
 sw.js               The service worker: the game's files kept for offline play, fonts kept, the cloud left alone;
                     notifications shown, and a tap opening the game where it points
 icons/              The app icon (any, maskable, Apple), the notification badge, the favicon and the install screenshots
+img/map/            The map's island, painted offline: the whole map, its fog, and the seventh water's island and volcano
+tools/worldmap/     The map's painter (paint.js) and the script that bakes it into img/map/ (bake.js)
 notifier/           The notification sender, run by GitHub Actions (.github/workflows/notify.yml): what is due,
                     what to say (logic.mjs, tested in test.mjs) and sending it by Web Push (run.mjs, send.mjs);
                     then the tournaments' referee (referee.mjs, tested in test-referee.mjs; judge.mjs) and

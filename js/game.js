@@ -310,7 +310,8 @@
       if (wheelKey(e) || HOLD_KEYS.has(e.key)) return;
     }
     if (e.key === 'Escape') {
-      if (mapView.pop && modalStack[modalStack.length - 1] === $('#m-map')) { closeFishPop(); return; }
+      // (on a phone, the map's card pulled up for the fish goes back down first)
+      if (mapView.open && mapView.expanded && MAP_COMPACT.matches && modalStack[modalStack.length - 1] === $('#m-map')) { setExpanded(false); return; }
       const top = modalStack[modalStack.length - 1];
       if (top && !catchPending(top)) closeModal(top, true);
       return;
@@ -4172,126 +4173,416 @@
   const watersBetween = (a, b) => LOCATIONS.filter(l => l.level > a && l.level <= b);
 
   /* ---------- map ---------- */
-  /* The map of waters. Each water is a card with a living picture of it: the same renderer as the game
-     (its own sky, scenery swaying in the wind, reflecting water, its mist, fireflies, gulls, snow or
-     lanterns), running in the card, its name and hour over the picture. Tap the picture, or the button,
-     to travel there (tapping where you are just closes the map). A water not yet open is grey and still
-     under a lock; the first time you look at one after it opens, it opens before your eyes: the lock
-     springs open, light sweeps across, the colour floods in and the world starts to move. Below each
-     picture, a line about the water and how many of its fish you have found; tap that (or hover over it)
-     for the bite odds and every fish there, by rarity: the ones you have caught as themselves (tap one
-     for its page in the journal), the rest as silhouettes.
-     The pictures run at 30 frames a second, only while they are on screen, and the lake behind the map
-     rests meanwhile. */
+  /* The map of waters: the island the game is set on, painted (its ground is baked into img/map/ by
+     tools/worldmap) and drawn living by WorldMap (js/worldmap.js): waves, a sail, a whale, fireflies,
+     Dragonmere's lanterns, the lighthouse's beam, the aurora, and fog lying over every water not open
+     yet. Each water is a porthole on the map, with a ring of how many of its fish you have found and its
+     name on a tag; the tags are placed clear of each other and of every porthole, however small the
+     screen (placeTags). Tap a water to pick it: the panel beside the map (on phones and tall screens, a
+     card at its foot, pulled up for the fish) shows a living picture of it, its blurb, the bite odds and
+     every fish there, the ones you have caught as themselves (tap one for its page in the journal), the
+     rest as outlines. Tap it again, or Travel here, to go; tapping where you are again closes the map.
+     A water opened since you last looked opens before your eyes: the map leans in, the lock on its
+     porthole springs, and its fog breaks up and blows away as the colour comes back. Emberfern Caldera
+     is not on the map at all (not even a name under fog) until it opens, when it rises out of the sea.
+     The map runs at 30 frames a second (every frame while something moves); the lake behind it rests. */
   const VISTA = { w: 960, h: 600 }; // the view each picture shows, in the game's own units (16:10)
-  const mapView = { open: false, cards: [], gl: null, glTried: false, obs: null, acc: 0, built: new Map(), pop: null };
-  // phones and tablets: no hover, and a sheet scrolled only by dragging
-  const TOUCH_UI = window.matchMedia('(hover: none), (pointer: coarse)');
-  const LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-  const FISH_SVG = '<svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12c2.6-3.6 7.4-4.6 11.2-1.6l3.8-2.6v8.4l-3.8-2.6C10.9 16.6 6.1 15.6 3.5 12z"/><circle cx="7.4" cy="11.4" r=".9"/></svg>';
+  const mapView = {
+    open: false, gl: null, glTried: false, acc: 0, built: new Map(), R: null, W: [], thumbs: new Map(), spots: new Map(),
+    sel: null, expanded: false, banner: null, seq: null, pending: [], ember: 'hidden', ro: null, size: '', place: true, token: 0, miniH: 0,
+  };
+  // phones and tall screens: the map fills the sheet and the water picked is a card at its foot
+  const MAP_COMPACT = window.matchMedia('(max-width: 760px), (max-aspect-ratio: 1/1)');
+  const LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path class="shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  const CHEV_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  const PLACE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-7.5-7-12a7 7 0 0 1 14 0c0 4.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>';
+  const BOBBER_SVG = '<svg class="wm-pin" viewBox="0 0 22 30" aria-hidden="true"><path d="M11 1v6" stroke="#f4efe3" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="11" cy="15" rx="7.5" ry="8.5" fill="#f4f1ea" stroke="#1a1410" stroke-width="1.3"/><path d="M3.6 14.2a7.5 8.5 0 0 1 14.8 0z" fill="#e2463e"/><ellipse cx="8.4" cy="10.6" rx="1.8" ry="1.2" fill="rgba(255,255,255,.7)"/><path d="M11 23.5v5" stroke="#1a1410" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const speciesAt = loc => { const out = []; for (const r of RARITY_ORDER) for (const id in (loc.fish[r] || {})) out.push(id); return out; };
   function oddsText(loc) {
     const odds = rarityOdds(loc, null);
     return RARITY_ORDER.filter(r => odds[r]).map(r => ({ r, pct: odds[r], label: odds[r] >= 1 ? Math.round(odds[r]) + '%' : odds[r].toFixed(1) + '%' }));
   }
+  // a ring of n of `of`: the track, then the part done
+  function ringSVG(n, of, r, w, cls) {
+    const L = 2 * Math.PI * r, c = r + w / 2 + 1, s = 2 * c;
+    return `<svg class="${cls || ''}" viewBox="0 0 ${s} ${s}" aria-hidden="true"><circle class="track" cx="${c}" cy="${c}" r="${r}" stroke-width="${w}"/><circle class="done" cx="${c}" cy="${c}" r="${r}" stroke-width="${w}" style="stroke-dasharray:${(of ? n / of * L : 0).toFixed(1)} ${L.toFixed(1)}"/></svg>`;
+  }
+  // a water's own colours (sky over water), shown while its picture is made
+  function tintOf(id) {
+    const pal = Scenes.palette(id), sky = pal.sky.map(s => s[1]), water = pal.water.map(s => s[1]);
+    return `linear-gradient(to bottom, ${sky[0]}, ${sky[sky.length - 1]} 47%, ${water[0]} 47%, ${water[water.length - 1]})`;
+  }
+  const mapLocked = w => !w.open || mapView.pending.includes(w.id);
 
-  function buildMap() {
-    const root = $('#places');
-    root.innerHTML = '';
+  // every water the map shows, and how far along you are in each
+  function mapWaters() {
     const level = lvl().level;
     if (!Array.isArray(save.mapSeen)) save.mapSeen = LOCATIONS.filter(l => !l.secret && level >= l.level).map(l => l.id);
-    if (mapView.obs) mapView.obs.disconnect();
-    mapView.cards = [];
-    // (a water no map shows, Emberfern Caldera, is not on the map at all until it opens)
-    for (const loc of shownWaters(level)) {
-      const open = level >= loc.level, here = loc.id === save.loc;
-      // opened since you last looked at the map: it opens before your eyes (a secret one first rises out of
-      // nothing, as if the map were drawing itself)
-      const fresh = open && !save.mapSeen.includes(loc.id), emerge = fresh && !!loc.secret;
-      const species = speciesAt(loc), found = species.filter(id => save.caught[id]).length;
-      const card = document.createElement('article');
-      card.className = 'place' + (open && !fresh ? '' : ' locked') + (here ? ' here' : '') + (fresh ? ' fresh' : '') + (emerge ? ' emerge' : '') + (loc.secret ? ' secret' : '');
-      card.dataset.loc = loc.id;
-      const say = here ? `${loc.name}: you are fishing here` : open ? `Travel to ${loc.name}` : `${loc.name}: opens at level ${loc.level}`;
-      const ring = 2 * Math.PI * 7, frac = species.length ? found / species.length : 0;
-      const pal = Scenes.palette(loc.id), sky = pal.sky.map(s => s[1]), water = pal.water.map(s => s[1]);
-      const tint = `linear-gradient(to bottom, ${sky[0]}, ${sky[sky.length - 1]} 47%, ${water[0]} 47%, ${water[water.length - 1]})`;
-      card.innerHTML = `
-        <div class="vista" role="button" tabindex="0" aria-label="${say}" style="background:${tint}">
-          <canvas class="vista-cv" aria-hidden="true"></canvas>
-          <div class="vista-shade" aria-hidden="true"></div>
-          <div class="vista-title"><h3>${loc.name}</h3><span>${loc.time}</span></div>
-          ${here ? '<span class="vista-badge here">You are here</span>' : loc.series >= 2 && open && !fresh && !(save.newSeen || []).includes(loc.id) ? '<span class="vista-badge new">Brand new</span>' : ''}
-          ${!open || fresh ? `<span class="vista-lock" aria-hidden="true">${LOCK_SVG}</span>` : ''}
-          ${open && !here ? '<span class="vista-go" aria-hidden="true">Travel<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>' : ''}
-        </div>
-        <div class="place-body">
-          <p class="place-blurb">${loc.blurb}</p>
-          <div class="place-foot">
-            <button type="button" class="fish-pill" aria-haspopup="dialog" aria-expanded="false" aria-label="Fish of ${loc.name}: ${found} of ${species.length} found. Show the fish and bite odds">
-              <svg class="fp-ring" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7"/><circle class="fp-done" cx="9" cy="9" r="7" style="stroke-dasharray:${(frac * ring).toFixed(2)} ${ring.toFixed(2)}"/></svg>
-              <span><b>${found}</b>/${species.length} fish found</span>
-            </button>
-            <span class="place-act"></span>
-          </div>
-        </div>`;
-      const act = card.querySelector('.place-act');
-      if (here) act.innerHTML = '<span class="here-pill">You are fishing here</span>';
-      else if (open) {
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'secondary-btn'; b.textContent = 'Travel here';
-        b.setAttribute('aria-label', `Travel to ${loc.name}`);
-        b.addEventListener('click', () => travel(loc.id));
-        act.appendChild(b);
-      } else act.innerHTML = `<span class="lock-pill">${LOCK_SVG}Level ${loc.level} · ${fmt(Math.max(0, xpToReach(loc.level) - save.xp))} XP to go</span>`;
-      const C = { loc, el: card, cv: card.querySelector('.vista-cv'), open, here, fresh, emerge, visible: false, t: 8 + Math.random() * 20, rate: open && !fresh ? 1 : 0, drawn: false, v: null };
-      const vista = card.querySelector('.vista');
-      vista.addEventListener('click', () => onVista(C));
-      vista.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onVista(C); } });
-      fishPill(card.querySelector('.fish-pill'), C);
-      mapView.cards.push(C);
-      root.appendChild(card);
-    }
-    // only the pictures on screen are kept moving
-    const sheet = $('#m-map .sheet');
-    mapView.obs = 'IntersectionObserver' in window ? new IntersectionObserver(es => {
-      for (const e of es) { const C = mapView.cards.find(c => c.el.querySelector('.vista') === e.target); if (C) C.visible = e.isIntersecting; }
-    }, { root: sheet, threshold: 0.01 }) : null;
-    for (const C of mapView.cards) { if (mapView.obs) mapView.obs.observe(C.el.querySelector('.vista')); else C.visible = true; }
+    return shownWaters(level).map(loc => {
+      const open = level >= loc.level, species = speciesAt(loc);
+      return { loc, id: loc.id, open, here: loc.id === save.loc, fresh: open && !save.mapSeen.includes(loc.id), species, found: species.filter(id => save.caught[id]).length };
+    });
   }
+  // (Emberfern while it is still under the sea, waiting to rise)
+  const mapHidden = w => !!w.loc.secret && mapView.ember === 'rise';
 
-  // the picture: travel there; where you are, back to fishing; a closed water's lock gives a little shake
-  function onVista(C) {
-    if (C.unlocking) return;
-    if (!C.open || C.el.classList.contains('locked')) {
-      const lk = C.el.querySelector('.vista-lock');
-      if (lk && lk.animate && !UIFX.reduced()) lk.animate([{ rotate: '0deg' }, { rotate: '-12deg' }, { rotate: '10deg' }, { rotate: '-6deg' }, { rotate: '0deg' }], { duration: 420, easing: 'ease-out' });
-      Sound.play('deny');
-      return;
-    }
-    if (C.here) { closeModal('#m-map'); return; }
-    travel(C.loc.id);
-  }
-
-  function openMap() {
+  function openMap(from) {
     if (!canUseMenus()) return;
     $('#btn-place').classList.remove('pulse'); glow($('#btn-place'), null);
-    buildMap();
-    openModal('#m-map');
+    const M = mapView;
+    M.W = mapWaters(); M.token++; M.seq = null; M.expanded = false; M.banner = null; M.size = '';
+    const fresh = M.W.filter(w => w.fresh);
+    M.pending = fresh.filter(w => !w.loc.secret).map(w => w.id);
+    M.ember = M.W.some(w => w.loc.secret) ? (fresh.some(w => w.loc.secret) ? 'rise' : 'shown') : 'hidden';
+    M.sel = save.loc;
+    $('#wm-panel').classList.remove('expanded');
+    buildMapHead(); buildSpots(); renderPanel(M.sel);
+    openModal('#m-map', from);
     Sound.play('open');
-    mapView.open = true; mapView.acc = 1;
-    // waters opened since you last looked open before your eyes, one after another
-    const fresh = mapView.cards.filter(c => c.fresh);
-    if (fresh.length) setTimeout(() => unlockNext(fresh), 650);
+    M.open = true; M.acc = 1;
+    const cv = $('#wm-cv');
+    if (!M.R) M.R = WorldMap.create(cv);
+    M.R.calm = UIFX.reduced();
+    M.R.state({ locked: M.W.filter(w => !w.open).map(w => w.id), fresh: M.pending.slice(), ember: M.ember === 'shown' ? 'shown' : 'hidden', here: save.loc });
+    if (!M.ro && 'ResizeObserver' in window) M.ro = new ResizeObserver(() => { if (M.open) layoutMap(); });
+    if (M.ro) { M.ro.observe($('#wm-box')); M.ro.observe($('#wm-panel')); }
+    layoutMap();
+    const tk = M.token, go = () => {
+      if (!M.open || tk !== M.token) return;
+      cv.classList.add('live');
+      // waters opened since you last looked open before your eyes, one after another
+      if (fresh.length) setTimeout(() => { if (M.open && tk === M.token) runFresh(); }, M.R.calm ? 150 : 550);
+    };
+    // (without its painted island, the map still works: the waters over a plain sea)
+    WorldMap.load().then(go, go);
   }
   function mapClosed() {
-    mapView.open = false;
-    closeFishPop(true);
-    if (mapView.obs) mapView.obs.disconnect();
-    for (const C of mapView.cards) C.visible = false;
+    const M = mapView;
+    M.open = false; M.token++; M.seq = null; M.banner = null;
+    if (M.ro) M.ro.disconnect();
+    if (M.R) M.R.dispose();
+    $('#wm-cv').classList.remove('live');
+  }
+  const onCompact = () => {
+    if (!mapView.open) return;
+    if (!MAP_COMPACT.matches) setExpanded(false, true);
+    buildMapHead(); labelSpots(); mapView.size = ''; layoutMap(); fillFish();
+  };
+  if (MAP_COMPACT.addEventListener) MAP_COMPACT.addEventListener('change', onCompact); else if (MAP_COMPACT.addListener) MAP_COMPACT.addListener(onCompact);
+
+  // the title's line: how many waters are open, and when the next one opens; and every fish found
+  function buildMapHead() {
+    const M = mapView, level = lvl().level, shown = M.W.filter(w => !mapHidden(w));
+    const open = shown.filter(w => w.open).length, compact = MAP_COMPACT.matches;
+    const next = LOCATIONS.filter(l => !l.secret && l.level > level).sort((a, b) => a.level - b.level)[0];
+    $('#wm-sub').textContent = `${open} of ${shown.length} waters open` + (next ? (compact ? ` · next at level ${next.level}` : ` · the next opens at level ${next.level}`) : (compact ? '' : ' · every water is open'));
+    const all = new Set(shown.flatMap(w => w.species)), got = [...all].filter(id => save.caught[id]).length;
+    $('#wm-chip').innerHTML = `${ringSVG(got, all.size, 7, 2.4)}<span><b>${fmt(got)}</b> of ${fmt(all.size)} fish found</span>`;
   }
 
-  /* ---------- the living pictures ---------- */
+  /* ---------- the waters on the map ---------- */
+  function buildSpots() {
+    const M = mapView, root = $('#wm-spots'), tags = $('#wm-tags');
+    root.innerHTML = ''; tags.innerHTML = ''; M.spots.clear();
+    for (const w of M.W) {
+      const el = document.createElement('button'), locked = mapLocked(w);
+      el.type = 'button';
+      el.className = 'wm-spot' + (locked ? ' locked' : '') + (w.here ? ' here' : '') + (w.id === M.sel ? ' sel' : '') + (mapHidden(w) ? ' hide' : '');
+      el.dataset.loc = w.id;
+      el.innerHTML = `<span class="wm-port"><span class="wm-pic" style="--tint:${tintOf(w.id)}"><canvas></canvas></span>${ringSVG(locked ? 0 : w.found, w.species.length, 34, 3.6, 'wm-ring')}<span class="wm-fog">${LOCK_SVG}</span>${w.here ? BOBBER_SVG : ''}</span>`;
+      const tag = document.createElement('span');
+      tag.className = 'wm-tag' + (locked ? ' locked' : '') + (w.id === M.sel ? ' sel' : '') + (mapHidden(w) ? ' hide' : '');
+      tag.style.visibility = 'hidden'; // (until it has a place)
+      const S = { w, el, tag, cv: el.querySelector('.wm-pic canvas'), x: -999, y: -999, tw: 0, th: 0, slot: -1, r: null, thumb: false, hidden: mapHidden(w), badge: null };
+      el.addEventListener('click', () => onSpot(w.id));
+      tag.addEventListener('click', () => onSpot(w.id));
+      // a newer water you are yet to fish says so until you have been there
+      if (!locked && !w.here && !S.hidden && w.loc.series >= 2 && !(save.newSeen || []).includes(w.id)) {
+        S.badge = document.createElement('span');
+        S.badge.className = 'wm-badge new';
+        S.badge.textContent = 'Brand new';
+        el.querySelector('.wm-port').appendChild(S.badge);
+      }
+      M.spots.set(w.id, S);
+      root.appendChild(el); tags.appendChild(tag);
+    }
+    labelSpots();
+  }
+  // each water's tag and spoken name
+  function labelSpots() {
+    const M = mapView, compact = M.small;
+    for (const S of M.spots.values()) {
+      const w = S.w, loc = w.loc, n = w.species.length, locked = mapLocked(w);
+      const small = locked ? `Level ${loc.level}`
+        : w.here ? (compact ? '<i class="here">You are here</i>' : `<i class="here">You are here</i> · ${w.found}/${n}`)
+        : compact ? '' : `<i>${w.found}</i>/${n} fish`;
+      S.tag.innerHTML = `<b>${loc.name}</b><small>${small}</small>`;
+      S.tag.classList.toggle('locked', locked);
+      S.el.setAttribute('aria-label', w.here ? `${loc.name}: you are fishing here. ${w.found} of ${n} fish found`
+        : locked ? `${loc.name}: opens at level ${loc.level}` : `${loc.name}: ${w.found} of ${n} fish found`);
+      S.el.setAttribute('aria-pressed', w.id === M.sel ? 'true' : 'false');
+    }
+    M.measure = true;
+  }
+
+  // the map's size: the island fitted into it (on a phone, into what the card at its foot leaves)
+  function layoutMap() {
+    const M = mapView, box = $('#wm-box');
+    if (!M.R || !M.open) return;
+    const w = box.clientWidth, h = box.clientHeight;
+    if (w < 20 || h < 20) return;
+    const compact = MAP_COMPACT.matches, panel = $('#wm-panel');
+    if (compact && !M.expanded) M.miniH = panel.offsetHeight;
+    const bottom = compact ? M.miniH + 6 : 0, dpr = Math.min(2, window.devicePixelRatio || 1);
+    const key = `${w}x${h}|${bottom}|${dpr}`;
+    if (key !== M.size) { M.size = key; M.R.layout(w, h, dpr, { bottom }); }
+    M.measure = true;
+    placeSpots();
+  }
+  function placeSpots() {
+    const M = mapView, R = M.R;
+    if (!R) return;
+    // the portholes' size suits the map's (so that on a small map they don't crowd each other)
+    const ps = Math.round(clamp(R.rest.k * 86, 28, MAP_COMPACT.matches ? 40 : 54)), small = ps < 46;
+    if (ps !== M.ps) {
+      M.ps = ps;
+      $('#wm-spots').style.setProperty('--ps', `${ps}px`);
+      $('#m-map .wmap').classList.toggle('small', small);
+      if (small !== M.small) { M.small = small; labelSpots(); }
+      M.measure = true;
+    }
+    if (M.measure) {
+      M.measure = false;
+      for (const S of M.spots.values()) { S.tw = S.tag.offsetWidth; S.th = S.tag.offsetHeight; }
+      const lg = $('#m-map .wm-legend');
+      M.legend = lg && lg.offsetWidth ? { w: lg.offsetWidth, h: lg.offsetHeight } : null;
+    }
+    for (const S of M.spots.values()) {
+      const p = WorldMap.SPOTS[S.w.id];
+      if (!p) continue;
+      const [x, y] = R.toScreen(p.x, p.y);
+      S.x = x; S.y = y;
+      S.el.style.left = `${x.toFixed(1)}px`; S.el.style.top = `${y.toFixed(1)}px`;
+      // a badge over a porthole near the edge slides along to stay on the map
+      if (S.badge) {
+        const bw = S.bw || (S.bw = S.badge.offsetWidth);
+        S.bx = clamp(x - bw / 2, 6, Math.max(6, R.w - bw - 6));
+        S.badge.style.marginLeft = `${Math.round(S.bx - (x - bw / 2))}px`;
+      }
+    }
+    placeTags();
+  }
+
+  /* The tags: each water's name goes below its porthole if it can, or above, beside or at a corner of
+     it, wherever it covers no other tag, porthole, bobber or badge (nor the compass and the legend) and
+     stays on the map; the water you fish is placed first, then the open ones, then the rest. Whatever
+     still touches is then pushed apart. Each keeps its place while the map moves unless another is
+     clearly better, so the names don't flicker from side to side as it leans in. */
+  function placeTags() {
+    const M = mapView, R = M.R, compact = M.small;
+    const W = R.w, H = R.h - R.bottom, pad = 5, ps = M.ps || 54, pr = ps / 2 + (compact ? 5 : 7);
+    // (a water the map has leaned away from, off its edge, keeps its name out of sight too)
+    const seen = S => S.x > -pr && S.x < W + pr && S.y > -pr && S.y < R.h + pr;
+    for (const S of M.spots.values()) if (!S.hidden && S.tw && !seen(S)) S.tag.style.visibility = 'hidden';
+    const list = [...M.spots.values()].filter(S => !S.hidden && S.tw && seen(S));
+    const area = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+    const obs = [];
+    for (const S of list) {
+      obs.push({ x0: S.x - pr, y0: S.y - pr, x1: S.x + pr, y1: S.y + pr });
+      if (S.w.here) obs.push({ x0: S.x - 11, y0: S.y - pr - (compact ? 22 : 28), x1: S.x + 11, y1: S.y - pr });
+      if (S.badge) { const bw = S.bw || 120, bh = S.badge.offsetHeight || 22, top = S.y - ps / 2 - (S.w.here ? (compact ? 34 : 42) : (compact ? 9 : 12)) - bh, x0 = S.bx != null ? S.bx : S.x - bw / 2; obs.push({ x0, y0: top, x1: x0 + bw, y1: top + bh }); }
+    }
+    if (M.legend) {
+      obs.push({ x0: 8, y0: H - 76, x1: 78, y1: H - 6 });
+      if (M.legend) obs.push({ x0: W - 14 - M.legend.w, y0: H - 14 - M.legend.h, x1: W - 14, y1: H - 14 });
+    }
+    const rank = S => (S.w.here ? 0 : !mapLocked(S.w) ? 1 : 2) * 100 + S.w.loc.level;
+    const order = list.sort((a, b) => rank(a) - rank(b));
+    const placed = [];
+    for (const S of order) {
+      const w = S.tw, h = S.th, g = ps / 2 + (compact ? 6 : 8), up = S.w.here ? (compact ? 22 : 28) : 0, d = g * 0.72;
+      const C = [
+        [S.x - w / 2, S.y + g], [S.x - w / 2, S.y - g - up - h], [S.x + g, S.y - h / 2], [S.x - g - w, S.y - h / 2],
+        [S.x + d, S.y + d], [S.x - d - w, S.y + d], [S.x + d, S.y - d - h], [S.x - d - w, S.y - d - h],
+      ];
+      let best = null, bs = Infinity;
+      C.forEach(([x, y], i) => {
+        const cx = clamp(x, pad, Math.max(pad, W - w - pad)), cy = clamp(y, pad, Math.max(pad, H - h - pad));
+        const r = { x0: cx, y0: cy, x1: cx + w, y1: cy + h };
+        let sc = i * 3 + (Math.abs(cx - x) + Math.abs(cy - y)) * 0.6;
+        for (const o of placed) sc += area(r, o) / 6;
+        for (const o of obs) sc += area(r, o) / 10;
+        if (S.slot === i) sc -= 8;
+        if (sc < bs) { bs = sc; best = { r, i }; }
+      });
+      S.slot = best.i; S.r = best.r;
+      placed.push(best.r);
+    }
+    // what still touches is pushed apart, along the way that frees it soonest (the later one moves)
+    const shift = (r, dx, dy) => {
+      const nx = clamp(r.x0 + dx, pad, Math.max(pad, W - (r.x1 - r.x0) - pad)), ny = clamp(r.y0 + dy, pad, Math.max(pad, H - (r.y1 - r.y0) - pad));
+      const mx = nx - r.x0, my = ny - r.y0;
+      r.x0 += mx; r.x1 += mx; r.y0 += my; r.y1 += my;
+      return Math.abs(mx) + Math.abs(my);
+    };
+    for (let it = 0; it < 12; it++) {
+      let moved = false;
+      for (let a = 0; a < order.length; a++) {
+        for (let b = a + 1; b < order.length; b++) {
+          const A = order[a].r, B = order[b].r;
+          const ox = Math.min(A.x1, B.x1) - Math.max(A.x0, B.x0), oy = Math.min(A.y1, B.y1) - Math.max(A.y0, B.y0);
+          if (ox <= 0 || oy <= 0) continue;
+          moved = true;
+          const vert = oy <= ox, dist = (vert ? oy : ox) + 3;
+          const dir = vert ? ((B.y0 + B.y1) >= (A.y0 + A.y1) ? 1 : -1) : ((B.x0 + B.x1) >= (A.x0 + A.x1) ? 1 : -1);
+          const done = shift(B, vert ? 0 : dist * dir, vert ? dist * dir : 0);
+          // (held by the edge of the map: the other one makes room instead)
+          if (done < dist - 0.5) shift(A, vert ? 0 : -(dist - done) * dir, vert ? -(dist - done) * dir : 0);
+        }
+      }
+      if (!moved) break;
+    }
+    for (const S of order) { S.tag.style.transform = `translate(${Math.round(S.r.x0)}px, ${Math.round(S.r.y0)}px)`; S.tag.style.visibility = ''; }
+  }
+
+  /* ---------- picking a water, and going there ---------- */
+  function onSpot(id) {
+    const M = mapView, S = M.spots.get(id);
+    if (!S || S.hidden || M.seq) return;
+    const w = S.w, locked = mapLocked(w);
+    if (M.sel !== id) { selectWater(id); if (locked) wiggle(S); return; }
+    // the second tap: go (or, where you are, back to fishing)
+    if (locked) { wiggle(S); Sound.play('deny'); return; }
+    if (w.here) { closeModal('#m-map'); return; }
+    travel(id);
+  }
+  function wiggle(S) {
+    if (UIFX.reduced()) return;
+    S.el.classList.remove('wiggle'); void S.el.offsetWidth; S.el.classList.add('wiggle');
+    setTimeout(() => S.el.classList.remove('wiggle'), 450);
+  }
+  function selectWater(id, quiet) {
+    const M = mapView;
+    if (M.sel === id) return;
+    const was = M.spots.get(M.sel);
+    if (was) { was.el.classList.remove('sel'); was.tag.classList.remove('sel'); was.el.setAttribute('aria-pressed', 'false'); }
+    M.sel = id;
+    const S = M.spots.get(id);
+    if (S) { S.el.classList.add('sel'); S.tag.classList.add('sel'); S.el.setAttribute('aria-pressed', 'true'); }
+    renderPanel(id, true);
+    if (!quiet) Sound.play('click');
+  }
+
+  /* ---------- the panel: the water picked ---------- */
+  function panelFoot(w) {
+    const loc = w.loc;
+    if (mapView.pending.includes(w.id)) return `<span class="lock-pill">${LOCK_SVG}Opening…</span>`;
+    if (w.here) return `<span class="here-pill">${PLACE_SVG}You are fishing here</span><span class="hint">Tap another water to travel</span>`;
+    if (w.open) return `<span class="hour">${loc.time}</span><button type="button" class="primary-btn wm-go" aria-label="Travel to ${loc.name}">Travel here${CHEV_SVG}</button>`;
+    const need = xpToReach(loc.level), left = Math.max(0, need - save.xp), pct = need ? clamp(save.xp / need, 0, 1) * 100 : 0;
+    return `<div><span class="lock-pill">${LOCK_SVG}Level ${loc.level} · ${fmt(left)} XP to go</span><div class="wm-xp" role="img" aria-label="${Math.floor(pct)}% of the way"><i style="width:${pct.toFixed(1)}%"></i></div></div><span class="hint">You're level ${lvl().level}</span>`;
+  }
+  function renderPanel(id, swap) {
+    const M = mapView, w = M.W.find(x => x.id === id), panel = $('#wm-panel');
+    if (!w) return;
+    const loc = w.loc, n = w.species.length, locked = mapLocked(w), odds = oddsText(loc), tint = tintOf(id);
+    let fish = '';
+    for (const r of RARITY_ORDER) {
+      const ids = Object.keys(loc.fish[r] || {});
+      if (!ids.length) continue;
+      const got = ids.filter(f => save.caught[f]).length;
+      fish += `<section class="fp-group" style="--rc:${RARITIES[r].color}"><h4><i></i>${RARITIES[r].name}<span>${got} of ${ids.length}</span></h4><div class="fp-grid">`;
+      for (const f of ids) {
+        fish += save.caught[f]
+          ? `<button type="button" class="fp-fish caught" data-id="${f}" title="${SPECIES[f].name}"><canvas width="1" height="1"></canvas><span>${SPECIES[f].name}</span></button>`
+          : `<div class="fp-fish unknown" data-id="${f}" title="Not caught yet"><canvas width="1" height="1"></canvas><span>???</span></div>`;
+      }
+      fish += '</div></section>';
+    }
+    panel.innerHTML = `
+      <button type="button" class="wm-grab" aria-label="${M.expanded ? 'Show less' : `Show the fish of ${loc.name}`}" aria-expanded="${M.expanded}"></button>
+      <div class="wm-pscroll">
+        <button type="button" class="wm-mini" aria-label="${loc.name}: ${w.found} of ${n} fish found. Show its fish">
+          <span class="th${locked ? ' locked' : ''}" style="--tint:${tint}"><canvas></canvas></span>
+          <span class="mt"><b class="nm">${loc.name}</b><span class="hr">${loc.time}</span><span class="ct">${ringSVG(w.found, n, 7, 2.4)}<span><b>${w.found}</b>/${n} fish found</span></span></span>
+          <span class="more">Fish${CHEV_SVG}</span>
+        </button>
+        <div class="wm-banner${locked ? ' locked' : ''}" style="--tint:${tint}"><canvas aria-hidden="true"></canvas>${w.here ? '<span class="vb">You are here</span>' : ''}${locked ? `<div class="wm-bfog">${LOCK_SVG}</div>` : ''}<div class="t"><h3>${loc.name}</h3><span>${loc.time}</span></div></div>
+        <p class="wm-blurb">${loc.blurb}</p>
+        <div class="wm-stats">
+          <div class="wm-bigring">${ringSVG(w.found, n, 21, 5)}<b>${w.found}</b></div>
+          <div class="wm-st"><div class="lbl"><b>${w.found} of ${n}</b> fish found here</div>
+            <div class="odds" role="img" aria-label="Bite odds: ${odds.map(o => `${RARITIES[o.r].name} ${o.label}`).join(', ')}">${odds.map(o => `<i style="flex:${Math.max(o.pct, 1.5)};background:${RARITIES[o.r].color}"></i>`).join('')}</div>
+            <div class="odds-legend">${odds.map(o => `<span><b style="color:${RARITIES[o.r].color}">${o.label}</b> ${RARITIES[o.r].name}</span>`).join('')}</div></div>
+        </div>
+        <div class="wm-fish">${fish}</div>
+      </div>
+      <div class="wm-pfoot">${panelFoot(w)}</div>`;
+    if (swap && !UIFX.reduced()) { const sc = panel.querySelector('.wm-pscroll'); sc.classList.add('swap-in'); setTimeout(() => sc.classList.remove('swap-in'), 360); }
+    M.banner = { loc, cv: panel.querySelector('.wm-banner canvas'), t: 8 + Math.random() * 20, drawn: false, still: locked, acc: 1 };
+    M.fishDone = false; M.miniDone = false;
+    fillFish();
+  }
+  // the panel's buttons (bound once: the panel is redrawn for every water picked)
+  $('#wm-panel').addEventListener('click', e => {
+    const M = mapView;
+    if (!M.open) return;
+    const t = e.target;
+    if (t.closest('.wm-go')) { if (!M.seq) travel(M.sel); return; }
+    if (t.closest('.wm-grab')) { setExpanded(!M.expanded); return; }
+    if (t.closest('.wm-mini')) { setExpanded(true); return; }
+    const f = t.closest('.fp-fish.caught');
+    if (f) { Sound.play('open'); openReveal({ id: f.dataset.id }, 'view', 'map'); }
+  });
+  // a swipe on the card's handle or its head pulls it up or lets it down
+  (() => {
+    let y0 = null;
+    const panel = $('#wm-panel');
+    panel.addEventListener('pointerdown', e => { y0 = MAP_COMPACT.matches && e.target.closest('.wm-grab, .wm-mini') ? e.clientY : null; });
+    panel.addEventListener('pointerup', e => {
+      if (y0 == null) return;
+      const dy = e.clientY - y0;
+      y0 = null;
+      if (Math.abs(dy) < 28) return;
+      setExpanded(dy < 0);
+      panel.addEventListener('click', ev => ev.stopPropagation(), { capture: true, once: true });
+    });
+  })();
+  function setExpanded(on, instant) {
+    const M = mapView, panel = $('#wm-panel');
+    if (!!M.expanded === on) return;
+    const top0 = panel.getBoundingClientRect().top;
+    M.expanded = on;
+    panel.classList.toggle('expanded', on);
+    const g = panel.querySelector('.wm-grab');
+    if (g) { g.setAttribute('aria-expanded', String(on)); g.setAttribute('aria-label', on ? 'Show less' : 'Show the fish of this water'); }
+    if (on) { const sc = panel.querySelector('.wm-pscroll'); if (sc) sc.scrollTop = 0; fillFish(); }
+    if (!instant && MAP_COMPACT.matches && !UIFX.reduced() && panel.animate) {
+      const dy = top0 - panel.getBoundingClientRect().top;
+      panel.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2, .9, .3, 1)' });
+    }
+    Sound.play('click');
+  }
+  // the fish: caught ones lit, as in the journal; the rest as outlines (drawn only once they can be seen)
+  function fillFish() {
+    const M = mapView, panel = $('#wm-panel');
+    if (M.fishDone || (MAP_COMPACT.matches && !M.expanded)) return;
+    M.fishDone = true;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    panel.querySelectorAll('.fp-fish').forEach(t => {
+      const cv = t.querySelector('canvas'), cw = 52, ch = 30;
+      cv.width = cw * dpr; cv.height = ch * dpr;
+      const x = cv.getContext('2d'), id = t.dataset.id;
+      if (t.classList.contains('caught')) x.drawImage(FishGL.render(id, 2, cw * dpr, ch * dpr, { fit: 0.96, still: true }), 0, 0);
+      else {
+        FishArt.drawFitted(x, id, 2, cw * dpr / 2, ch * dpr / 2, cw * dpr * 0.94, ch * dpr * 0.94);
+        x.globalCompositeOperation = 'source-in';
+        x.fillStyle = 'rgba(128,150,172,0.26)'; x.fillRect(0, 0, cv.width, cv.height);
+      }
+    });
+  }
+
+  /* ---------- the pictures: each porthole's (still) and the panel's (living) ---------- */
   function mapGL() {
     if (!settings.gl) return null;
     if (mapView.glTried) return mapView.gl && mapView.gl.ok ? mapView.gl : null;
@@ -4302,6 +4593,50 @@
       if (inst.init(c)) mapView.gl = inst;
     } catch (e) { mapView.gl = null; }
     return mapView.gl;
+  }
+  // a small still of a water (made once a visit to the game: making one takes a moment)
+  function thumbOf(id) {
+    let c = mapView.thumbs.get(id);
+    if (c) return c;
+    const tw = 240, th = 150, s = tw / VISTA.w, t = 9;
+    const v = Scenes.vista(id, VISTA.w, VISTA.h, s, false);
+    c = document.createElement('canvas'); c.width = tw; c.height = th;
+    const x = c.getContext('2d');
+    v.step(0.05, t);
+    x.setTransform(s, 0, 0, s, 0, 0);
+    v.back(x, t); v.front(x, t);
+    mapView.thumbs.set(id, c);
+    return c;
+  }
+  // a still painted into a canvas, filling it (a porthole sees the middle of the view, a little closer)
+  function paintThumb(id, cv, zoom) {
+    const src = thumbOf(id), r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (r.width < 2) return false;
+    const pw = Math.round(r.width * dpr), ph = Math.round(r.height * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    const a = pw / ph, base = src.width / src.height > a ? [src.height * a, src.height] : [src.width, src.width / a];
+    const sw = base[0] / zoom, sh = base[1] / zoom;
+    const x = cv.getContext('2d');
+    x.drawImage(src, (src.width - sw) / 2, (src.height - sh) * 0.42, sw, sh, 0, 0, pw, ph);
+    cv.classList.add('live');
+    return true;
+  }
+  function thumbStep() {
+    const M = mapView;
+    // one picture a frame: the card's own first (on a phone), then the portholes
+    if (MAP_COMPACT.matches && !M.miniDone) {
+      const cv = $('#wm-panel .wm-mini .th canvas');
+      if (cv && paintThumb(M.sel, cv, 1.1)) { M.miniDone = true; return; }
+    }
+    for (const S of M.spots.values()) {
+      if (S.thumb || S.hidden) continue;
+      S.thumb = true;
+      // (a water under fog shows only the fog, until it opens)
+      if (!S.w.open) continue;
+      if (paintThumb(S.w.id, S.cv, 2)) return;
+      S.thumb = false;
+      return;
+    }
   }
   // the picture of a water at this size, built once and kept (building one is a little slow: at most one a frame)
   function vistaFor(C, mayBuild) {
@@ -4315,8 +4650,7 @@
       v = Scenes.vista(C.loc.id, VISTA.w, VISTA.h, pw / VISTA.w, gl);
       v.key = key; v.pw = pw; v.ph = ph;
       mapView.built.set(key, v);
-      mapView.builds = (mapView.builds || 0) + 1;
-      if (mapView.built.size > 12) mapView.built.delete(mapView.built.keys().next().value);
+      if (mapView.built.size > 6) mapView.built.delete(mapView.built.keys().next().value);
     }
     if (C.cv.width !== pw || C.cv.height !== ph) { C.cv.width = pw; C.cv.height = ph; C.drawn = false; }
     return v;
@@ -4339,204 +4673,124 @@
     if (!C.drawn) C.cv.classList.add('live');
     C.drawn = true;
   }
+  // the panel's picture: alive at 30 frames a second (15 with the 2D painter); a water under fog, still
+  function bannerStep(dt) {
+    const M = mapView, C = M.banner;
+    if (!C || !C.cv.isConnected || (MAP_COMPACT.matches && !M.expanded)) return;
+    C.acc += dt;
+    const gpu = !!mapGL();
+    if (C.drawn && (C.still || C.acc < (gpu ? 1 / 30 : 1 / 15))) return;
+    const step = Math.min(0.15, C.acc);
+    C.acc = 0;
+    const v = vistaFor(C, true);
+    if (!v) return;
+    if (!C.still || !C.drawn) { C.t += step; v.step(step, C.t); }
+    paintVista(C, v);
+  }
   function mapFrame(rdt) {
     const M = mapView;
-    if (!M.open || $('#m-map').hidden) return;
-    M.acc += rdt;
-    const gpu = !!mapGL();
-    if (M.acc < (gpu ? 1 / 30 : 1 / 15)) return;
-    const step = Math.min(0.15, M.acc);
-    M.acc = 0;
-    // (while something is open over the map, such as a fish's page, the pictures rest)
+    if (!M.open || !M.R || $('#m-map').hidden) return;
+    // (while something is open over the map, such as a fish's page, it rests)
     if (modalStack[modalStack.length - 1] !== $('#m-map')) return;
-    const builds = M.builds || 0;
-    // (the 2D painter is slower: there, the pictures take turns, two at a time)
-    const due = M.cards.filter(C => C.visible && !(C.drawn && C.rate <= 0));
-    let turn = due;
-    if (!gpu && due.length > 2) {
-      M.turn = ((M.turn || 0) + 2) % due.length;
-      turn = [due[M.turn], due[(M.turn + 1) % due.length]];
-      for (const C of due) if (!C.drawn && !turn.includes(C)) turn.push(C);
-    }
-    for (const C of due) {
-      // a closed water is drawn once, still; an open one lives (its clock runs even on the ticks it rests)
-      const dt = step * C.rate;
-      if (!turn.includes(C)) { C.lag = (C.lag || 0) + dt; continue; }
-      const v = vistaFor(C, (M.builds || 0) === builds);
-      if (!v) continue;
-      const d = dt + (C.lag || 0);
-      C.lag = 0;
-      if (d > 0) { C.t += d; v.step(Math.min(0.2, d), C.t); }
-      paintVista(C, v);
-    }
+    M.R.calm = UIFX.reduced();
+    const lively = M.R.busy();
+    M.acc += rdt;
+    if (!lively && M.acc < 1 / 30) return;
+    const dt = Math.min(0.1, M.acc);
+    M.acc = 0;
+    M.R.frame(dt);
+    if (lively || M.place) { M.place = false; placeSpots(); }
+    thumbStep();
+    bannerStep(dt);
   }
 
-  /* ---------- a water opening before your eyes ---------- */
-  function unlockNext(list) {
-    const C = list.shift();
-    if (!C || !mapView.open) return;
-    const go = () => {
-      // a water no map showed: its card rises out of the dark with a rumble and a glow of embers first
-      const lead = C.emerge ? emergeCard(C) : 0;
-      setTimeout(() => unlockCard(C), lead);
-      if (list.length) setTimeout(() => unlockNext(list), lead + 1900);
+  /* ---------- waters opening before your eyes ---------- */
+  function runFresh() {
+    const M = mapView, tk = M.token, ok = () => M.open && tk === M.token;
+    const list = M.pending.slice(), rise = M.ember === 'rise';
+    let last = null;
+    M.seq = true;
+    const next = () => {
+      if (!ok()) return;
+      const id = list.shift();
+      if (id) { last = id; liftFog(id, () => setTimeout(next, M.R.calm ? 100 : 350)); return; }
+      if (rise) { last = 'emberfern'; riseEmber(finish); return; }
+      finish();
     };
-    // brought into view first if it is further down
-    const sheet = $('#m-map .sheet'), r = C.el.getBoundingClientRect(), s = sheet.getBoundingClientRect();
-    if (r.top < s.top + 40 || r.bottom > s.bottom - 20) {
-      C.el.scrollIntoView({ behavior: UIFX.reduced() ? 'auto' : 'smooth', block: 'center' });
-      setTimeout(go, UIFX.reduced() ? 50 : 700);
-    } else go();
+    const finish = () => {
+      if (!ok()) return;
+      M.seq = null;
+      if (last && M.sel !== last) selectWater(last, true);
+    };
+    next();
   }
-  function emergeCard(C) {
-    const el = C.el;
-    if (UIFX.reduced()) { el.classList.remove('emerge'); return 0; }
-    el.classList.add('emerging');
+  function markSeen(id) {
+    if (!Array.isArray(save.mapSeen)) save.mapSeen = [];
+    if (!save.mapSeen.includes(id)) { save.mapSeen.push(id); persist(); }
+  }
+  // a water's fog lifting: the lock springs, the fog breaks up and blows away, the colour comes back
+  function liftFog(id, then) {
+    const M = mapView, tk = M.token, ok = () => M.open && tk === M.token, S = M.spots.get(id);
+    if (!S) { then(); return; }
+    markSeen(id);
+    selectWater(id, true);
+    S.el.classList.add('fresh');
+    const lock = () => {
+      if (!ok()) return;
+      Sound.play('unlock');
+      S.el.classList.add('opening');
+      const bn = $('#wm-panel .wm-banner');
+      if (bn && M.sel === id) { bn.classList.remove('locked'); const f = bn.querySelector('.wm-bfog'); if (f) f.style.opacity = '0'; if (M.banner) M.banner.still = false; }
+      setTimeout(() => {
+        if (!ok()) return;
+        S.el.classList.remove('locked', 'opening');
+        M.pending = M.pending.filter(p => p !== id);
+        const done = S.el.querySelector('.wm-ring .done'), L = 2 * Math.PI * 34;
+        if (done) done.style.strokeDasharray = `${(S.w.found / S.w.species.length * L).toFixed(1)} ${L.toFixed(1)}`;
+        labelSpots(); placeSpots();
+      }, UIFX.reduced() ? 0 : 1000);
+    };
+    const end = () => {
+      if (!ok()) return;
+      M.pending = M.pending.filter(p => p !== id);
+      if (S.badge) S.badge.remove();
+      S.bw = 0; S.badge = document.createElement('span');
+      S.badge.className = 'wm-badge';
+      S.badge.textContent = 'Newly opened';
+      S.el.querySelector('.wm-port').appendChild(S.badge);
+      M.measure = true; M.place = true;
+      if (M.sel === id) { const f = $('#wm-panel .wm-pfoot'); if (f) f.innerHTML = panelFoot(S.w); }
+      then();
+    };
+    if (WorldMap.ready && M.R) M.R.unlock(id, { lock, done: end });
+    else { setTimeout(lock, 300); setTimeout(end, 1500); }
+  }
+  // Emberfern rising out of the sea: the water glows and boils, then the rock, the volcano, green and fire
+  function riseEmber(then) {
+    const M = mapView, tk = M.token, ok = () => M.open && tk === M.token, S = M.spots.get('emberfern');
+    markSeen('emberfern');
+    if (!S) { then(); return; }
     Sound.play('rumble');
-    setTimeout(() => el.classList.remove('emerge', 'emerging'), 1500);
-    return 1300;
-  }
-  function unlockCard(C) {
-    const el = C.el;
-    C.unlocking = true;
-    if (!save.mapSeen.includes(C.loc.id)) { save.mapSeen.push(C.loc.id); persist(); }
-    const done = () => {
-      el.classList.remove('locked', 'unlocking', 'fresh');
-      const lk = el.querySelector('.vista-lock');
-      if (lk) lk.remove();
-      if (!el.querySelector('.vista-badge')) el.querySelector('.vista').insertAdjacentHTML('beforeend', '<span class="vista-badge new">Newly opened</span>');
-      C.unlocking = false; C.rate = 1;
+    const reveal = () => {
+      if (!ok()) return;
+      M.ember = 'shown';
+      S.hidden = false;
+      S.el.classList.remove('hide'); S.tag.classList.remove('hide');
+      if (!UIFX.reduced()) S.el.classList.add('rise');
+      S.el.classList.add('ember');
+      if (S.badge) S.badge.remove();
+      S.bw = 0; S.badge = document.createElement('span');
+      S.badge.className = 'wm-badge ember';
+      S.badge.textContent = 'New water discovered';
+      S.el.querySelector('.wm-port').appendChild(S.badge);
+      Sound.play('unlock');
+      buildMapHead();
+      M.measure = true; M.place = true;
+      selectWater('emberfern', true);
     };
-    if (UIFX.reduced()) { done(); Sound.play('unlock'); return; }
-    el.classList.add('unlocking');
-    // the lock wiggles and springs open; then light sweeps across as the colour floods in and the world
-    // begins to move, slowly at first
-    setTimeout(() => { Sound.play('unlock'); el.classList.remove('locked'); }, 520);
-    const t0 = performance.now();
-    const ramp = () => {
-      const k = (performance.now() - t0 - 520) / 1400;
-      C.rate = k <= 0 ? 0 : Math.min(1, k * k);
-      if (k < 1 && mapView.open) requestAnimationFrame(ramp);
-    };
-    requestAnimationFrame(ramp);
-    setTimeout(done, 1900);
+    if (WorldMap.ready && M.R) M.R.emerge({ reveal, done: () => { if (ok()) then(); } });
+    else { reveal(); setTimeout(then, 400); }
   }
-
-  /* ---------- the fish of a water, on hover or tap ---------- */
-  function fishPill(btn, C) {
-    let hoverT = null;
-    btn.addEventListener('click', e => {
-      e.stopPropagation();
-      const P = mapView.pop;
-      if (P && P.C === C && P.pinned) { closeFishPop(); return; }
-      if (P && P.C === C) { P.pinned = true; return; }
-      openFishPop(C, btn, true);
-    });
-    // with a mouse, hovering is enough
-    btn.addEventListener('pointerenter', e => {
-      if (e.pointerType !== 'mouse') return;
-      clearTimeout(hoverT);
-      hoverT = setTimeout(() => { if (!mapView.pop || mapView.pop.C !== C) openFishPop(C, btn, false); }, 160);
-    });
-    btn.addEventListener('pointerleave', e => {
-      if (e.pointerType !== 'mouse') return;
-      clearTimeout(hoverT);
-      scheduleHoverClose(C);
-    });
-  }
-  function scheduleHoverClose(C) {
-    const P = mapView.pop;
-    if (!P || P.C !== C || P.pinned) return;
-    clearTimeout(P.closeT);
-    P.closeT = setTimeout(() => { if (mapView.pop === P && !P.pinned && !P.inside) closeFishPop(); }, 260);
-  }
-  function openFishPop(C, anchor, pinned) {
-    closeFishPop(true);
-    const loc = C.loc, sheet = $('#m-map .sheet'), odds = oddsText(loc), species = speciesAt(loc);
-    const found = species.filter(id => save.caught[id]).length;
-    const el = document.createElement('div');
-    el.className = 'fish-pop';
-    el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-label', `Fish of ${loc.name}`);
-    let h = `<div class="fp-head"><b>Fish of ${loc.name}</b><span>${found} of ${species.length} found</span></div>
-      <div class="odds" role="img" aria-label="Bite odds: ${odds.map(o => `${RARITIES[o.r].name} ${o.label}`).join(', ')}">${odds.map(o => `<i style="flex:${Math.max(o.pct, 1.5)};background:${RARITIES[o.r].color}"></i>`).join('')}</div>
-      <div class="odds-legend">${odds.map(o => `<span><b style="color:${RARITIES[o.r].color}">${RARITIES[o.r].name}</b> ${o.label}</span>`).join('')}</div>`;
-    for (const r of RARITY_ORDER) {
-      const ids = Object.keys(loc.fish[r] || {});
-      if (!ids.length) continue;
-      const got = ids.filter(id => save.caught[id]).length;
-      h += `<section class="fp-group" style="--rc:${RARITIES[r].color}"><h4><i></i>${RARITIES[r].name}<span>${got} of ${ids.length}</span></h4><div class="fp-grid">`;
-      for (const id of ids) {
-        const known = !!save.caught[id];
-        h += known
-          ? `<button type="button" class="fp-fish caught" data-id="${id}" title="${SPECIES[id].name}"><canvas width="1" height="1"></canvas><span>${SPECIES[id].name}</span></button>`
-          : `<div class="fp-fish unknown" data-id="${id}" title="Not caught yet"><canvas width="1" height="1"></canvas><span>???</span></div>`;
-      }
-      h += '</div></section>';
-    }
-    el.innerHTML = h;
-    sheet.appendChild(el);
-    // placed just below the pill, within the sheet, growing out of it
-    const a = anchor.getBoundingClientRect(), s = sheet.getBoundingClientRect();
-    const w = el.offsetWidth, left = clamp(a.left - s.left + sheet.scrollLeft - 6, 10, sheet.clientWidth - w - 10);
-    el.style.left = `${left}px`;
-    let top = a.bottom - s.top + sheet.scrollTop + 8;
-    // On a touchscreen the sheet can't be dragged while the panel is open (a touch anywhere else closes it),
-    // so the panel opens where it is seen whole: above the pill when there's no room below. The last water's
-    // pill sits at the very foot of the sheet, where the panel would otherwise open off the screen.
-    if (TOUCH_UI.matches) {
-      const head = sheet.querySelector(':scope > .sheet-head'), hb = head ? head.getBoundingClientRect().bottom : s.top;
-      const lo = Math.max(s.top, hb, 0) + 8, hi = Math.min(s.bottom, innerHeight) - 10;
-      const below = hi - (a.bottom + 8), above = a.top - 8 - lo, h = el.offsetHeight;
-      if (h > below) {
-        const up = above > below, room = Math.max(up ? above : below, 160);
-        if (h > room) el.style.maxHeight = `${room}px`;
-        if (up) { top = a.top - s.top + sheet.scrollTop - 8 - Math.min(h, room); el.classList.add('up'); }
-      }
-    }
-    el.style.top = `${top}px`;
-    el.style.setProperty('--ox', `${Math.round(a.left - s.left - left + a.width / 2)}px`);
-    // the fish: caught ones lit, as in the journal; the rest as silhouettes
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    el.querySelectorAll('.fp-fish').forEach(t => {
-      const cv = t.querySelector('canvas'), cw = 52, ch = 30;
-      cv.width = cw * dpr; cv.height = ch * dpr;
-      const x = cv.getContext('2d'), id = t.dataset.id;
-      if (t.classList.contains('caught')) x.drawImage(FishGL.render(id, 2, cw * dpr, ch * dpr, { fit: 0.96, still: true }), 0, 0);
-      else {
-        FishArt.drawFitted(x, id, 2, cw * dpr / 2, ch * dpr / 2, cw * dpr * 0.94, ch * dpr * 0.94);
-        x.globalCompositeOperation = 'source-in';
-        x.fillStyle = 'rgba(128,150,172,0.26)'; x.fillRect(0, 0, cv.width, cv.height);
-      }
-    });
-    el.addEventListener('click', e => {
-      const b = e.target.closest('.fp-fish.caught');
-      if (b) { Sound.play('open'); openReveal({ id: b.dataset.id }, 'view', 'map'); }
-    });
-    const P = { el, C, anchor, pinned, inside: false, closeT: null };
-    el.addEventListener('pointerenter', () => { P.inside = true; clearTimeout(P.closeT); });
-    el.addEventListener('pointerleave', e => { P.inside = false; if (e.pointerType === 'mouse') scheduleHoverClose(C); });
-    mapView.pop = P;
-    anchor.setAttribute('aria-expanded', 'true');
-    anchor.classList.add('on');
-    if (pinned) Sound.play('click');
-  }
-  function closeFishPop(instant) {
-    const P = mapView.pop;
-    if (!P) return;
-    mapView.pop = null;
-    clearTimeout(P.closeT);
-    P.anchor.setAttribute('aria-expanded', 'false');
-    P.anchor.classList.remove('on');
-    if (instant || UIFX.reduced()) { P.el.remove(); return; }
-    P.el.classList.add('out');
-    setTimeout(() => P.el.remove(), 190);
-  }
-  // a tap anywhere else closes it
-  document.addEventListener('pointerdown', e => {
-    const P = mapView.pop;
-    if (P && !P.el.contains(e.target) && !P.anchor.contains(e.target) && !e.target.closest('#m-reveal')) closeFishPop();
-  }, true);
 
   function travel(id) {
     if (id === save.loc) return;

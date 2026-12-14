@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Bake the waters map</title></head>
+<body style="margin:0;background:#08111c">
+<!-- Opened by bake.js (never by the game): paints each layer of the waters map and hands it back. -->
+<script src="paint.js"></script>
+<script>
+'use strict';
+const sstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const blob = (c, type, q) => new Promise(res => c.toBlob(b => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.readAsDataURL(b); }, type, q));
+
+// the island that rises at level 32 fades out into the sea round it, so it lays over the base map
+const EMBER_BOX = { x0: 730, y0: 505, w: 270, h: 405 };
+function featherEmber(g, view) {
+  const img = g.getImageData(0, 0, view.w, view.h), D = img.data;
+  for (let j = 0; j < view.h; j++) for (let i = 0; i < view.w; i++) {
+    const x = view.x0 + (i + 0.5) / view.k, y = view.y0 + (j + 0.5) / view.k;
+    const r = Math.hypot((x - 886) / 120, (y - 708) / 158);
+    D[(j * view.w + i) * 4 + 3] = Math.round(255 * (1 - sstep(1.0, 1.25, r)));
+  }
+  g.putImageData(img, 0, 0);
+}
+
+async function bake(K, Q) {
+  const out = {}, meta = { k: K, W: WorldMap.W, H: WorldMap.H };
+  const t0 = performance.now();
+  // the whole island, without Emberfern
+  {
+    const view = { x0: 0, y0: 0, k: K, w: Math.round(WorldMap.W * K), h: Math.round(WorldMap.H * K) };
+    const c = canvasOf(view.w, view.h), g = c.getContext('2d');
+    const T = WorldMap.terrain(view, { emerge: 0 });
+    g.putImageData(T.img, 0, 0);
+    WorldMap.details(g, T, view, { noGlow: true });
+    const px = g.getImageData(1, Math.round(view.h / 2), 1, 1).data;
+    meta.edge = `rgb(${px[0]},${px[1]},${px[2]})`;
+    out['map-base.webp'] = await blob(c, 'image/webp', Q);
+  }
+  // Emberfern: bare wet rock, then the island as it stays
+  for (const [name, opts] of [['map-ember-wet.webp', { emerge: 1, wet: true }], ['map-ember.webp', { emerge: 1 }]]) {
+    const view = { x0: EMBER_BOX.x0, y0: EMBER_BOX.y0, k: K, w: Math.round(EMBER_BOX.w * K), h: Math.round(EMBER_BOX.h * K) };
+    const c = canvasOf(view.w, view.h), g = c.getContext('2d');
+    const T = WorldMap.terrain(view, opts);
+    g.putImageData(T.img, 0, 0);
+    if (!opts.wet) WorldMap.details(g, T, view, { emerge: 1, only: 'ember', noGlow: true });
+    featherEmber(g, view);
+    out[name] = await blob(c, 'image/webp', Q);
+  }
+  meta.ember = { ...EMBER_BOX };
+  // its volcano
+  {
+    const KC = Math.max(2, K * 2), box = { x0: 805, y0: 598, w: 180, h: 114 };
+    const view = { ...box, k: KC, w: Math.round(box.w * KC), h: Math.round(box.h * KC) };
+    const c = canvasOf(view.w, view.h);
+    WorldMap.cone(c.getContext('2d'), view);
+    out['map-cone.webp'] = await blob(c, 'image/webp', Q);
+    meta.cone = box;
+  }
+  // the fog masks, one under another, in the alpha of a white picture
+  {
+    const KM = 0.2, mw = Math.round(WorldMap.W * KM), mh = Math.round(WorldMap.H * KM), ids = WorldMap.BIOMES.map(b => b.id).filter(id => id !== 'emberfern');
+    const c = canvasOf(mw, mh * ids.length), g = c.getContext('2d'), img = g.createImageData(mw, mh * ids.length), D = img.data;
+    meta.masks = { k: KM, w: mw, h: mh, regions: {} };
+    ids.forEach((id, n) => {
+      const m = WorldMap.mask(id, { x0: 0, y0: 0, k: KM, w: mw, h: mh });
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, sx = 0, sy = 0, sw = 0;
+      for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) {
+        const v = m[j * mw + i], o = ((n * mh + j) * mw + i) * 4;
+        D[o] = D[o + 1] = D[o + 2] = 255; D[o + 3] = Math.round(v * 255);
+        if (v > 0.02) { x0 = Math.min(x0, i); y0 = Math.min(y0, j); x1 = Math.max(x1, i + 1); y1 = Math.max(y1, j + 1); sx += i * v; sy += j * v; sw += v; }
+      }
+      // (its box with room round it, for the fog that spills a little past the outline)
+      const pad = 40, box = [Math.max(0, x0 / KM - pad), Math.max(0, y0 / KM - pad), Math.min(WorldMap.W, x1 / KM + pad), Math.min(WorldMap.H, y1 / KM + pad)].map(Math.round);
+      meta.masks.regions[id] = { row: n, box, c: [Math.round(sx / sw / KM), Math.round(sy / sw / KM)] };
+    });
+    g.putImageData(img, 0, 0);
+    out['map-fog.png'] = await blob(c, 'image/png');
+  }
+  meta.ms = Math.round(performance.now() - t0);
+  return { out, meta };
+}
+window.bake = bake;
+document.title = 'ready';
+</script>
+</body></html>

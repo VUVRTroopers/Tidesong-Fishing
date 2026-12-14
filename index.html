@@ -1735,108 +1735,132 @@
   .text-btn:hover { color: var(--ink); }
 
   /* map */
-  /* the map of waters: a card for each, with a living picture of it (see buildMap) */
-  .places { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
-  .place { position: relative; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: var(--panel-fill); box-shadow: var(--panel-edge); }
-  .place.here { box-shadow: var(--panel-edge), var(--jade-ring); }
-  .vista { position: relative; aspect-ratio: 16 / 10; overflow: hidden; cursor: pointer; background: #0c1824; outline: none; -webkit-tap-highlight-color: transparent; }
-  .vista:focus-visible { box-shadow: inset 0 0 0 2px var(--brass); }
-  .vista-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: transform 0.7s cubic-bezier(.2, .8, .2, 1), filter 1.3s ease, opacity 0.45s ease; }
-  .vista-cv.live { opacity: 1; }
-  .place:not(.locked) .vista:hover .vista-cv, .place:not(.locked) .vista:focus-visible .vista-cv { transform: scale(1.035); }
-  .place:not(.locked) .vista:active .vista-cv { transform: scale(1.015); transition-duration: 0.15s; }
-  .vista-shade { position: absolute; inset: auto 0 0 0; height: 58%; pointer-events: none; background: linear-gradient(to top, rgba(4, 9, 16, 0.8), rgba(4, 9, 16, 0.32) 48%, rgba(4, 9, 16, 0)); }
-  .vista-title { position: absolute; left: 14px; right: 14px; bottom: 10px; display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; pointer-events: none; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65); }
-  .vista-title h3 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 22px; line-height: 1.1; color: #fff; }
-  .vista-title span { font-family: var(--display); font-style: italic; font-size: 13.5px; color: rgba(236, 242, 250, 0.82); white-space: nowrap; }
-  .vista-badge { position: absolute; top: 10px; left: 10px; padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.02em; pointer-events: none; }
-  .vista-badge.here { color: #d9ffe6; background: rgba(30, 90, 60, 0.72); box-shadow: inset 0 0 0 1px rgba(150, 226, 168, 0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-  .vista-badge.new { color: var(--on-brass); background: var(--brass-fill); box-shadow: var(--brass-edge); animation: newBadge 0.5s cubic-bezier(.2, .9, .3, 1.3) both; }
-  @keyframes newBadge { from { opacity: 0; transform: scale(0.6); } }
-  .vista-go {
-    position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 3px; padding: 6px 8px 6px 12px; border-radius: 999px; pointer-events: none;
-    font-size: 12.5px; font-weight: 800; color: var(--on-brass); background: var(--brass-fill); box-shadow: var(--brass-edge), 0 4px 12px rgba(0, 0, 0, 0.3); text-shadow: var(--engrave);
-    opacity: 0; transform: translateY(-4px); transition: opacity 0.22s ease, transform 0.22s ease;
-  }
-  .vista-go svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-  .vista:hover .vista-go, .vista:focus-visible .vista-go { opacity: 1; transform: none; }
-  @media (hover: none) { .vista-go { opacity: 0.94; transform: none; } }
-  /* a water not yet open: grey and still, under a lock */
-  .place.locked .vista { cursor: default; background: #1a2129 !important; }
-  .place.locked .vista-cv { filter: grayscale(1) brightness(0.48) contrast(0.92); }
-  .place.locked .vista-title h3 { color: rgba(236, 240, 248, 0.72); }
-  .vista-lock {
-    position: absolute; left: 50%; top: 42%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; display: grid; place-items: center;
-    background: rgba(8, 14, 22, 0.55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 6px 18px rgba(0, 0, 0, 0.4); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
-  }
-  .vista-lock svg, .lock-pill svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .vista-lock svg { width: 26px; height: 26px; color: rgba(236, 240, 248, 0.88); overflow: visible; }
-  /* ...opening before your eyes: the lock wiggles, springs open and is gone; light sweeps across as the
-     colour floods in (the world starts to move as it does, from the script) */
-  .place.unlocking .vista-lock { animation: lockOpen 1s cubic-bezier(.3, .7, .3, 1) both; }
-  .place.unlocking .vista-lock .shackle { animation: shackleUp 0.22s ease-out 0.42s both; transform-box: fill-box; transform-origin: 85% 100%; }
-  @keyframes lockOpen { 8%, 24% { transform: rotate(-9deg); } 16%, 32% { transform: rotate(9deg); } 42% { transform: none; } 55% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.7); } }
-  @keyframes shackleUp { to { transform: translateY(-3.5px) rotate(28deg); } }
-  .place.unlocking .vista-cv { transition: filter 1.5s ease 0.05s, transform 0.7s ease, opacity 0.45s ease; }
-  .place.unlocking .vista::after {
-    content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(circle at 50% 42%, rgba(255, 246, 214, 0.55), rgba(255, 246, 214, 0) 45%), linear-gradient(105deg, transparent 32%, rgba(255, 250, 232, 0.4) 48%, rgba(255, 250, 232, 0.12) 54%, transparent 66%);
-    background-size: 100% 100%, 260% 100%; animation: unlockLight 1.4s ease-out 0.45s both;
-  }
-  @keyframes unlockLight { from { opacity: 0; background-position: 0 0, 120% 0; } 18% { opacity: 1; } to { opacity: 0; background-position: 0 0, -60% 0; } }
-  .place.fresh .place-act { opacity: 0; }
-  /* a water no map showed: until it opens its card is not there at all; then it rises out of the dark,
-     shaking, embers glowing at its edges, before it unlocks like any other */
-  .place.emerge { opacity: 0; transform: translateY(26px) scale(0.84); }
-  .place.emerge.emerging { animation: placeEmerge 1.35s cubic-bezier(.2, .8, .25, 1) both; }
-  @keyframes placeEmerge {
-    0% { opacity: 0; transform: translateY(26px) scale(0.84); filter: blur(8px) brightness(2); box-shadow: 0 0 0 0 rgba(255, 140, 70, 0); }
-    30% { opacity: 1; filter: blur(2px) brightness(1.5); box-shadow: 0 0 0 2px rgba(255, 150, 80, 0.75), 0 0 46px 6px rgba(255, 110, 50, 0.55); }
-    38%, 54% { transform: translate(-3px, 2px) scale(0.98) rotate(-0.6deg); }
-    46%, 62% { transform: translate(3px, -1px) scale(0.99) rotate(0.6deg); }
-    70% { transform: none; filter: none; box-shadow: 0 0 0 1px rgba(255, 150, 80, 0.5), 0 0 30px 4px rgba(255, 110, 50, 0.35); }
-    100% { opacity: 1; transform: none; filter: none; box-shadow: 0 0 0 0 rgba(255, 140, 70, 0); }
-  }
-  .place.secret .vista-badge.new { background: linear-gradient(135deg, #ffb27a, #e0663a); color: #2a1208; }
-  .place-act { transition: opacity 0.5s ease 0.3s; }
-  .place-body { padding: 12px 14px 14px; display: grid; gap: 11px; align-content: start; flex: 1; }
-  .place-blurb { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-soft); }
-  .place-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap; margin-top: auto; }
-  .place-act .secondary-btn { padding: 8px 15px; }
-  /* how many of its fish you have found (tap or hover for all of them, and the bite odds) */
-  .fish-pill {
-    display: inline-flex; align-items: center; gap: 7px; border: 0; padding: 6px 12px 6px 7px; border-radius: 999px; cursor: pointer;
-    font-size: 12.5px; font-weight: 700; color: var(--ink-soft); font-variant-numeric: tabular-nums; background: var(--well-fill); box-shadow: var(--well-edge);
-    transition: background-color 0.2s ease, color 0.2s ease;
-  }
-  .fish-pill b { color: var(--ink); font-size: 13.5px; font-weight: 800; }
-  .fish-pill:hover, .fish-pill.on { color: var(--ink); background-color: rgba(232, 196, 108, 0.1); }
-  .fp-ring { width: 18px; height: 18px; flex: none; transform: rotate(-90deg); }
-  .fp-ring circle { fill: none; stroke-width: 2.4; stroke: rgba(255, 255, 255, 0.12); }
-  .fp-ring .fp-done { stroke: var(--brass); stroke-linecap: round; }
-  .here-pill { font-size: 13px; font-weight: 800; color: var(--reed); letter-spacing: 0.02em; }
+  /* the map of waters: the island, painted, with each water a porthole on it (see openMap); beside it (on
+     phones, a card pulled up from the bottom) the water picked, its fish and the way there */
+  .card.sheet.wmap { width: min(100%, 1240px); height: min(100%, 800px); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 14px; overflow: hidden; padding: 20px 22px 22px;
+    /* (no frosted glass: the sheet covers the lake, and blurring it again under a living map every frame costs too much) */
+    -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--grain), linear-gradient(180deg, rgb(24, 37, 49), rgb(10, 18, 27)); }
+  #m-map { -webkit-backdrop-filter: none; backdrop-filter: none; background: radial-gradient(ellipse 120% 90% at 50% 45%, rgba(3, 8, 14, 0.4), rgba(3, 8, 14, 0.72)); }
+  .wmap .sheet-head { gap: 14px; }
+  .wm-titles { min-width: 0; flex: 1; }
+  .wm-sub { margin: 3px 0 0; color: var(--ink-soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .wm-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 13px; border-radius: 999px; background: var(--pebble-fill); box-shadow: var(--pebble-edge); font-size: 13px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .wm-chip b { color: var(--ink); }
+  .wm-chip svg { width: 16px; height: 16px; transform: rotate(-90deg); flex: none; }
+  .wm-chip circle { fill: none; stroke-width: 2.4; stroke: rgba(255, 255, 255, 0.14); }
+  .wm-chip circle + circle { stroke: var(--brass); stroke-linecap: round; }
+  .wm-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 16px; min-height: 0; }
+  .wm-box { position: relative; min-height: 0; border-radius: 20px; overflow: hidden; background: #0a162e; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(2, 7, 12, 0.5); }
+  .wm-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.5s ease; }
+  .wm-cv.live { opacity: 1; }
+  .wm-box::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; box-shadow: inset 0 0 44px rgba(3, 10, 18, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.05); z-index: 4; }
+  .wm-spots, .wm-tags { position: absolute; inset: 0; pointer-events: none; }
+  .wm-spots { --ps: 54px; } /* (the portholes' size: set to suit the map's, see placeSpots) */
+  .wm-tags { z-index: 2; }
+  .wm-spots { z-index: 3; }
+  /* a water on the map: a porthole with a living picture of it and a ring of the fish found there */
+  .wm-spot { position: absolute; left: 0; top: 0; width: var(--ps); height: var(--ps); margin: calc(var(--ps) / -2) 0 0 calc(var(--ps) / -2); padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; outline: none; }
+  .wm-spot.hide { visibility: hidden; }
+  .wm-port { position: absolute; inset: 0; border-radius: 50%; overflow: visible; transition: transform 0.35s cubic-bezier(.2, .9, .3, 1.3), box-shadow 0.35s ease;
+    box-shadow: 0 0 0 2.5px rgba(10, 16, 24, 0.85), 0 0 0 3.5px rgba(255, 255, 255, 0.22), 0 6px 14px rgba(0, 0, 0, 0.5); }
+  .wm-pic { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: var(--tint, #1b3346); }
+  .wm-pic canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.4s ease; }
+  .wm-pic canvas.live { opacity: 1; }
+  .wm-pic::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 -2px 6px rgba(255, 255, 255, 0.12); }
+  /* under fog: frosted, a lock on it */
+  .wm-fog { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; color: #2a3444; opacity: 0; pointer-events: none; transition: opacity 0.9s ease;
+    background: radial-gradient(circle at 40% 35%, #dfe4ec, #9aa5b6 62%, #7d889a); }
+  .wm-fog svg { width: 46%; height: 46%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+  .wm-spot.locked .wm-fog { opacity: 1; }
+  .wm-ring { position: absolute; inset: -7px; width: calc(100% + 14px); height: calc(100% + 14px); transform: rotate(-90deg); overflow: visible; pointer-events: none; }
+  .wm-ring circle { fill: none; stroke-width: 3.6; }
+  .wm-ring .track { stroke: rgba(8, 14, 22, 0.78); }
+  .wm-ring .done { stroke: var(--brass); stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(232, 196, 108, 0.7)); transition: stroke-dasharray 1.1s cubic-bezier(.3, .7, .3, 1); }
+  .wm-spot.locked .wm-ring .done { opacity: 0; }
+  .wm-spot:hover .wm-port, .wm-spot:focus-visible .wm-port { transform: scale(1.08); }
+  .wm-spot:focus-visible .wm-port { box-shadow: 0 0 0 2.5px rgba(10, 16, 24, 0.85), 0 0 0 4px var(--ink), 0 6px 14px rgba(0, 0, 0, 0.5); }
+  .wm-spot.here .wm-port { box-shadow: 0 0 0 2.5px rgba(10, 16, 24, 0.85), 0 0 0 4px var(--reed), 0 0 22px rgba(150, 226, 168, 0.55), 0 6px 14px rgba(0, 0, 0, 0.5); }
+  .wm-spot.sel { z-index: 2; }
+  .wm-spot.sel .wm-port { transform: scale(1.14); box-shadow: 0 0 0 2.5px rgba(10, 16, 24, 0.85), 0 0 0 4px var(--brass), 0 0 26px rgba(232, 196, 108, 0.6), 0 8px 16px rgba(0, 0, 0, 0.5); }
+  .wm-spot.locked.sel .wm-port { box-shadow: 0 0 0 2.5px rgba(10, 16, 24, 0.85), 0 0 0 4px rgba(214, 222, 234, 0.85), 0 0 22px rgba(214, 222, 234, 0.4), 0 8px 16px rgba(0, 0, 0, 0.5); }
+  .wm-spot.fresh .wm-port { box-shadow: 0 0 0 2.5px rgba(10, 16, 24, 0.85), 0 0 0 4px var(--reed), 0 0 34px 8px rgba(150, 226, 168, 0.55), 0 6px 14px rgba(0, 0, 0, 0.5); }
+  .wm-spot.ember .wm-port { box-shadow: 0 0 0 2.5px rgba(10, 16, 24, 0.85), 0 0 0 4px #ff9a54, 0 0 40px 10px rgba(255, 140, 70, 0.6), 0 6px 14px rgba(0, 0, 0, 0.5); }
+  /* the bobber over the water you fish */
+  .wm-pin { position: absolute; left: 50%; top: -31px; width: 22px; height: 30px; margin-left: -11px; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5)); animation: wmBob 2.6s ease-in-out infinite; pointer-events: none; }
+  @keyframes wmBob { 50% { transform: translateY(-3px) rotate(4deg); } }
+  .wm-badge { position: absolute; top: -12px; left: 50%; transform: translate(-50%, -100%); padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; pointer-events: none;
+    color: #10261a; background: linear-gradient(180deg, #c8f5d2, #8ad8a0); box-shadow: 0 0 0 1px rgba(20, 60, 36, 0.5), 0 0 18px rgba(150, 226, 168, 0.6), 0 4px 10px rgba(0, 0, 0, 0.35); animation: wmBadge 0.55s cubic-bezier(.2, .9, .3, 1.4) both; }
+  .wm-badge.ember { color: #2a1206; background: linear-gradient(180deg, #ffd2a8, #ff9a5a); box-shadow: 0 0 0 1px rgba(90, 30, 10, 0.5), 0 0 20px rgba(255, 140, 70, 0.7), 0 4px 10px rgba(0, 0, 0, 0.35); }
+  .wm-badge.new { color: var(--on-brass); background: var(--brass-fill); box-shadow: var(--brass-edge); }
+  .wm-spot.here .wm-badge { top: -42px; }
+  @keyframes wmBadge { from { opacity: 0; transform: translate(-50%, -60%) scale(0.6); } }
+  /* a lock springing open, then the fog leaving the porthole */
+  .wm-spot.opening .wm-fog { animation: wmLockGo 1.1s cubic-bezier(.3, .7, .3, 1) both; }
+  .wm-spot.opening .wm-fog .shackle { animation: wmShackle 0.24s ease-out both; transform-box: fill-box; transform-origin: 85% 100%; }
+  @keyframes wmShackle { to { transform: translateY(-3px) rotate(-28deg); } }
+  @keyframes wmLockGo { 0% { opacity: 1; } 30% { opacity: 1; transform: scale(1.06); } 100% { opacity: 0; transform: scale(1.2); } }
+  .wm-spot.wiggle .wm-fog svg { animation: wmWiggle 0.42s ease-out; }
+  @keyframes wmWiggle { 25% { transform: rotate(-12deg); } 50% { transform: rotate(10deg); } 75% { transform: rotate(-6deg); } }
+  .wm-spot.rise { animation: wmRise 1.1s cubic-bezier(.2, .9, .3, 1.25) both; }
+  @keyframes wmRise { from { opacity: 0; transform: translateY(16px) scale(0.5); } }
+  /* a water's name, placed clear of every other (see placeTags) */
+  .wm-tag { position: absolute; left: 0; top: 0; display: grid; justify-items: center; padding: 4px 10px 5px; border-radius: 10px; background: rgba(8, 15, 23, 0.86);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 4px 10px rgba(0, 0, 0, 0.35); white-space: nowrap; line-height: 1.15; pointer-events: auto; cursor: pointer; transition: opacity 0.3s ease, background-color 0.3s ease; will-change: transform; }
+  .wm-tag b { font-family: var(--display); font-weight: 600; font-size: 14px; letter-spacing: 0.005em; }
+  .wm-tag small { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .wm-tag small:empty { display: none; }
+  .wm-tag small i { font-style: normal; color: var(--brass); }
+  .wm-tag small i.here { color: var(--reed); }
+  .wm-tag.locked b { color: rgba(244, 239, 227, 0.84); }
+  .wm-tag.sel { background: rgba(30, 24, 10, 0.9); box-shadow: 0 0 0 1px rgba(232, 196, 108, 0.5), 0 4px 12px rgba(0, 0, 0, 0.4); }
+  .wm-tag.hide { opacity: 0; pointer-events: none; }
+  .wm-compass { position: absolute; left: 16px; bottom: 14px; width: 54px; height: 54px; opacity: 0.8; z-index: 1; pointer-events: none; }
+  .wm-legend { position: absolute; right: 14px; bottom: 14px; z-index: 1; display: flex; gap: 12px; padding: 7px 12px; border-radius: 12px; background: rgba(8, 15, 23, 0.8); font-size: 12px; font-weight: 700; color: var(--ink-soft); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06); pointer-events: none; }
+  .wm-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .wm-legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  /* the water picked */
+  .wm-panel { position: relative; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; border-radius: 20px; background: var(--well-fill); box-shadow: var(--well-edge); overflow: hidden; }
+  .wm-pscroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 14px 12px; scrollbar-width: thin; }
+  .wm-grab, .wm-mini { display: none; }
+  .wm-banner { position: relative; aspect-ratio: 16 / 8; border-radius: 14px; overflow: hidden; background: var(--tint, #10202e); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 8px 18px rgba(0, 0, 0, 0.35); }
+  .wm-banner canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.4s ease, filter 1.2s ease; }
+  .wm-banner canvas.live { opacity: 1; }
+  .wm-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(4, 10, 16, 0.82)); pointer-events: none; }
+  .wm-banner .t { position: absolute; left: 14px; right: 14px; bottom: 11px; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .wm-banner h3 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 23px; line-height: 1.1; color: #fff; }
+  .wm-banner .t span { font-family: var(--display); font-style: italic; font-size: 14px; color: rgba(236, 242, 250, 0.82); white-space: nowrap; }
+  .wm-banner .vb { position: absolute; top: 10px; left: 10px; z-index: 1; padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #10261a; background: linear-gradient(180deg, #c8f5d2, #8ad8a0); }
+  .wm-banner.locked canvas { filter: grayscale(0.9) brightness(0.62) blur(1.5px); }
+  .wm-bfog { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 55%, rgba(214, 222, 234, 0.5), rgba(140, 152, 170, 0.16) 72%); transition: opacity 1.2s ease; }
+  .wm-bfog svg { width: 40px; height: 40px; fill: none; stroke: #f4efe3; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
+  .wm-blurb { margin: 11px 2px 10px; font-size: 13.5px; line-height: 1.45; color: var(--ink-soft); }
+  .wm-stats { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.03); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+  .wm-bigring { position: relative; width: 52px; height: 52px; }
+  .wm-bigring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .wm-bigring circle { fill: none; stroke-width: 5; }
+  .wm-bigring .track { stroke: rgba(255, 255, 255, 0.1); }
+  .wm-bigring .done { stroke: var(--brass); stroke-linecap: round; }
+  .wm-bigring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .wm-st { display: grid; gap: 6px; min-width: 0; }
+  .wm-st .lbl { font-size: 13px; color: var(--ink-soft); }
+  .wm-st .lbl b { color: var(--ink); font-size: 14px; }
+  .wm-st .odds-legend { gap: 1px 10px; font-size: 11.5px; }
+  .wm-pfoot { padding: 12px 14px 14px; border-top: 1px solid rgba(255, 255, 255, 0.06); background: rgba(6, 12, 19, 0.5); display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 70px; }
+  .wm-pfoot .primary-btn { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 13px 24px; }
+  .wm-pfoot .primary-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .wm-pfoot .hint { font-size: 12.5px; color: var(--ink-faint); font-weight: 700; text-align: right; line-height: 1.3; min-width: 0; }
+  .wm-pfoot .here-pill, .wm-pfoot .lock-pill { white-space: nowrap; flex: none; }
+  .wm-pfoot .hour { font-family: var(--display); font-style: italic; font-size: 14px; color: var(--ink-soft); }
+  .here-pill { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: var(--reed); letter-spacing: 0.02em; }
+  .here-pill svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .lock-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
-  .lock-pill svg { width: 15px; height: 15px; }
-  /* the fish of a water: the bite odds, then every fish there by rarity */
-  .fish-pop {
-    position: absolute; z-index: 6; box-sizing: border-box; width: min(372px, calc(100% - 20px)); max-height: min(60vh, 520px); overflow: auto; overscroll-behavior: contain;
-    padding: 14px 14px 16px; border-radius: 18px; background: var(--grain), var(--slab-deep); background-color: rgba(13, 21, 31, 0.94);
-    -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 0 0 1px rgba(2, 7, 12, 0.55), 0 18px 44px rgba(0, 0, 0, 0.5);
-    transform-origin: var(--ox, 30px) 0; animation: fpIn 0.26s cubic-bezier(.2, .9, .3, 1.08) both;
-  }
-  .fish-pop.out { animation: fpOut 0.18s ease-in both; }
-  @keyframes fpIn { from { opacity: 0; transform: translateY(-6px) scale(0.92); } }
-  @keyframes fpOut { to { opacity: 0; transform: translateY(-4px) scale(0.96); } }
-  /* on a touchscreen, opened above the pill when there's no room below it (js/game.js openFishPop) */
-  .fish-pop.up { transform-origin: var(--ox, 30px) 100%; animation-name: fpInUp; }
-  .fish-pop.up.out { animation-name: fpOutUp; }
-  @keyframes fpInUp { from { opacity: 0; transform: translateY(6px) scale(0.92); } }
-  @keyframes fpOutUp { to { opacity: 0; transform: translateY(4px) scale(0.96); } }
-  .fp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; margin-bottom: 10px; }
-  .fp-head b { font-family: var(--display); font-size: 17px; font-weight: 600; }
-  .fp-head span { font-size: 12.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-  .fish-pop .odds-legend { margin-top: 6px; }
+  .lock-pill svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .wm-pfoot .lock-pill { gap: 7px; font-size: 13.5px; color: var(--ink-soft); }
+  .wm-pfoot .lock-pill svg { width: 16px; height: 16px; }
+  .wm-xp { height: 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.35); overflow: hidden; margin-top: 7px; width: min(190px, 100%); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); }
+  .wm-xp i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #3e9c68, var(--reed)); }
+  .wm-panel .swap-in { animation-duration: 0.3s; }
   .odds { display: flex; gap: 2px; height: 7px; border-radius: 4px; overflow: hidden; padding: 1px; background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05); }
   .odds i:first-child { border-radius: 3px 0 0 3px; } .odds i:last-child { border-radius: 0 3px 3px 0; }
   .odds i { display: block; height: 100%; }
@@ -1853,8 +1877,76 @@
   .fp-fish.caught { cursor: pointer; transition: background-color 0.15s ease, transform 0.15s ease; }
   .fp-fish.caught:hover { background-color: rgba(255, 255, 255, 0.05); transform: translateY(-1px); }
   .fp-fish.unknown { color: var(--ink-faint); }
-  @media (max-width: 600px) { .sheet { padding: 18px 16px 20px; } .vista-title h3 { font-size: 20px; } }
-  @media (prefers-reduced-motion: reduce) { .vista-cv, .place.unlocking .vista-cv { transition: none; } .fish-pop, .fish-pop.up, .vista-badge.new { animation: none; } }
+  /* phones and tall screens: the map fills the sheet; the water picked is a card over its foot, pulled up for its fish */
+  @media (max-width: 760px), (max-aspect-ratio: 1/1) {
+    #m-map { padding-block: calc(env(safe-area-inset-top, 0px) + 8px) calc(env(safe-area-inset-bottom, 0px) + 8px); padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+    .card.sheet.wmap { width: min(100%, 760px); height: 100%; padding: 14px 12px 12px; gap: 10px; border-radius: 22px; }
+    .card.sheet.wmap > .sheet-head { position: static; margin: 0; padding: 0 2px; background: none; box-shadow: none; }
+    .card.sheet.wmap > .sheet-head h2 { font-size: 22px; }
+    .wm-sub { font-size: 12.5px; margin-top: 1px; }
+    .wm-chip, .wm-legend, .wm-compass { display: none; }
+    .wm-body { grid-template-columns: minmax(0, 1fr); }
+    .wm-box { border-radius: 18px; }
+    .wm-panel { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; max-height: 100%; border-radius: 20px; background: rgba(12, 21, 31, 0.97); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 0 1px rgba(2, 7, 12, 0.6), 0 -12px 34px rgba(0, 0, 0, 0.5); grid-template-rows: auto minmax(0, 1fr) auto; top: auto; }
+    .wm-panel.expanded { top: 6%; }
+    .wm-grab { display: block; height: 18px; width: 100%; border: 0; padding: 0; background: none; cursor: pointer; position: relative; -webkit-tap-highlight-color: transparent; touch-action: none; }
+    .wm-grab::before { content: ""; position: absolute; top: 7px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: rgba(255, 255, 255, 0.24); }
+    .wm-panel:not(.expanded) .wm-pscroll > :not(.wm-mini) { display: none; }
+    .wm-panel:not(.expanded) .wm-pscroll { overflow: hidden; padding: 0 12px 2px; }
+    .wm-panel.expanded .wm-mini { display: none; }
+    .wm-panel.expanded .wm-pscroll { padding-top: 0; }
+    .wm-mini { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 11px; align-items: center; width: 100%; border: 0; padding: 0 0 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .wm-mini .th { position: relative; width: 62px; height: 62px; border-radius: 14px; overflow: hidden; background: var(--tint, #1b3346); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); }
+    .wm-mini .th canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .wm-mini .th.locked canvas { filter: grayscale(0.9) brightness(0.7) blur(1px); }
+    .wm-mini .th.locked::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 55%, rgba(214, 222, 234, 0.45), rgba(140, 152, 170, 0.12) 75%); }
+    .wm-mini .mt { display: grid; min-width: 0; }
+    .wm-mini .nm { display: block; font-family: var(--display); font-weight: 600; font-size: 19px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wm-mini .hr { display: block; font-family: var(--display); font-style: italic; font-size: 13px; color: var(--ink-soft); }
+    .wm-mini .ct { font-size: 12.5px; color: var(--ink-soft); margin-top: 3px; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+    .wm-mini .ct b { color: var(--ink); }
+    .wm-mini .ct svg { width: 16px; height: 16px; transform: rotate(-90deg); flex: none; }
+    .wm-mini .ct circle { fill: none; stroke-width: 2.4; stroke: rgba(255, 255, 255, 0.14); }
+    .wm-mini .ct circle + circle { stroke: var(--brass); stroke-linecap: round; }
+    .wm-mini .more { font-size: 12.5px; font-weight: 800; color: var(--brass); display: inline-flex; align-items: center; gap: 3px; }
+    .wm-mini .more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); }
+    .wm-banner { aspect-ratio: 16 / 7; }
+    .wm-pfoot { padding: 10px 12px 12px; min-height: 68px; }
+    .wm-pfoot .primary-btn { padding: 12px 20px; font-size: 14.5px; }
+    .wm-pfoot .hour { display: none; }
+  }
+  /* a small map (a phone, a short screen): smaller portholes, names and badges */
+  .wmap.small .wm-ring { inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); }
+  .wmap.small .wm-ring circle { stroke-width: 3.4; }
+  .wmap.small .wm-pin { top: -25px; width: 17px; height: 24px; margin-left: -8.5px; }
+  .wmap.small .wm-spot.here .wm-badge { top: -34px; }
+  .wmap.small .wm-badge { font-size: 9.5px; padding: 4px 8px; top: -9px; }
+  .wmap.small .wm-tag { padding: 3px 7px 3px; border-radius: 8px; }
+  .wmap.small .wm-tag b { font-size: 11.5px; }
+  .wmap.small .wm-tag small { font-size: 10px; }
+  /* a short screen (a phone on its side): a slimmer head and panel, so the map keeps its height */
+  @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+    #m-map { padding-block: calc(env(safe-area-inset-top, 0px) + 6px) calc(env(safe-area-inset-bottom, 0px) + 6px); }
+    .card.sheet.wmap { height: 100%; padding: 10px 14px 12px; gap: 8px; border-radius: 20px; }
+    .card.sheet.wmap > .sheet-head { position: static; margin: 0; padding: 0; background: none; box-shadow: none; }
+    .card.sheet.wmap > .sheet-head h2 { font-size: 20px; }
+    .wm-titles { display: flex; align-items: baseline; gap: 12px; }
+    .wm-sub { font-size: 12.5px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wm-chip, .wm-legend, .wm-compass { display: none; }
+    .wmap .close-btn { width: 34px; height: 34px; border-radius: 11px; }
+    .wm-body { grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); gap: 10px; }
+    .wm-box, .wm-panel { border-radius: 16px; }
+    .wm-pscroll { padding: 8px 10px; }
+    .wm-banner { aspect-ratio: 16 / 6; }
+    .wm-banner h3 { font-size: 19px; }
+    .wm-pfoot { padding: 8px 10px 10px; min-height: 0; }
+    .wm-pfoot .primary-btn { padding: 10px 18px; font-size: 14px; }
+    .wm-pfoot .hour { display: none; }
+  }
+  @media (max-width: 760px) and (max-height: 640px), (max-height: 460px) { .wm-mini .th { width: 50px; height: 50px; } .wm-mini { grid-template-columns: 50px minmax(0, 1fr) auto; } }
+  @media (max-width: 600px) { .sheet { padding: 18px 16px 20px; } }
+  @media (prefers-reduced-motion: reduce) { .wm-pin, .wm-badge, .wm-spot.rise, .wm-spot.opening .wm-fog, .wm-spot.wiggle .wm-fog svg { animation: none; } .wm-ring .done, .wm-panel { transition: none; } }
 
   /* journal */
   .journal { display: grid; gap: 20px; }
@@ -3245,11 +3337,6 @@
     .jmeta { font-size: 10.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .jgroup { margin-bottom: 14px; }
 
-    /* the map: shorter views of each water */
-    .places { gap: 10px; }
-    .vista { aspect-ratio: 16 / 8; }
-    .place-body { padding: 10px 12px 12px; gap: 8px; }
-    .place-blurb { font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   }
   /* the journal's row of rarities (on every screen): each jumps to its fish */
   .jgroup { scroll-margin-top: 64px; }
@@ -4009,14 +4096,23 @@
   </div>
 
   <!-- map -->
-  <div class="modal" id="m-map" hidden role="dialog" aria-modal="true" aria-labelledby="map-title">
-    <div class="card sheet">
+  <div class="modal" id="m-map" hidden role="dialog" aria-modal="true" aria-labelledby="map-title" aria-describedby="wm-sub">
+    <div class="card sheet wmap">
       <div class="sheet-head">
-        <h2 id="map-title">Fishing waters</h2>
+        <div class="wm-titles"><h2 id="map-title">Fishing waters</h2><p class="wm-sub" id="wm-sub"></p></div>
+        <span class="wm-chip" id="wm-chip"></span>
         <button class="close-btn" type="button" data-close aria-label="Close map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
-      <p class="sheet-sub">New waters open as your fishing level rises. Rarer fish live further afield.</p>
-      <div class="places" id="places"></div>
+      <div class="wm-body">
+        <div class="wm-box" id="wm-box">
+          <canvas class="wm-cv" id="wm-cv" aria-hidden="true"></canvas>
+          <div class="wm-tags" id="wm-tags" aria-hidden="true"></div>
+          <div class="wm-spots" id="wm-spots" role="group" aria-label="Waters on the map"></div>
+          <svg class="wm-compass" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27" fill="rgba(8,15,23,.55)" stroke="rgba(232,196,108,.5)"/><path d="M30 8l5 22-5 22-5-22z" fill="rgba(244,239,227,.25)"/><path d="M30 8l5 22h-10z" fill="#e8c46c"/><text x="30" y="7" text-anchor="middle" font-size="7" font-weight="800" fill="#e8c46c" font-family="Livvic, sans-serif">N</text></svg>
+          <div class="wm-legend" aria-hidden="true"><span><i style="background:radial-gradient(circle at 40% 35%,#dfe4ec,#8d99ab)"></i>In fog: opens later</span><span><i style="box-shadow:0 0 0 2px #96e2a8 inset"></i>You are here</span></div>
+        </div>
+        <aside class="wm-panel" id="wm-panel" aria-label="The water picked"></aside>
+      </div>
     </div>
   </div>
 
@@ -4260,7 +4356,7 @@ window.Splash = (() => {
   if (!el) { api.done = true; return api; }
   const MIN = 900;
   // the game's scripts and their sizes (KB, roughly): the first 70% of the bar fills by these
-  const W = { 'report.js': 11, 'data.js': 58, 'deco.js': 82, 'stickers.js': 12, 'audio.js': 106, 'voices.js': 45, 'fish-art.js': 187, 'fish-art2.js': 215, 'fish-art3.js': 90, 'fish-gl.js': 34, 'flourish.js': 76, 'docks.js': 52, 'scenes.js': 85, 'water-gl.js': 25, 'fog-gl.js': 9, 'snapart.js': 2, 'gear.js': 96, 'rods.js': 95, 'ui.js': 5, 'badges.js': 66, 'tides.js': 46, 'shop.js': 27, 'tank-env.js': 150, 'tank-gl.js': 17, 'tank.js': 286, 'haptics.js': 6, 'sync.js': 33, 'board.js': 31, 'social.js': 30, 'notify.js': 16, 'app.js': 11, 'game.js': 280 };
+  const W = { 'report.js': 11, 'data.js': 58, 'deco.js': 82, 'stickers.js': 12, 'audio.js': 106, 'voices.js': 45, 'fish-art.js': 187, 'fish-art2.js': 215, 'fish-art3.js': 90, 'fish-gl.js': 34, 'flourish.js': 76, 'docks.js': 52, 'scenes.js': 85, 'worldmap.js': 23, 'water-gl.js': 25, 'fog-gl.js': 9, 'snapart.js': 2, 'gear.js': 96, 'rods.js': 95, 'ui.js': 5, 'badges.js': 66, 'tides.js': 46, 'shop.js': 27, 'tank-env.js': 150, 'tank-gl.js': 17, 'tank.js': 286, 'haptics.js': 6, 'sync.js': 33, 'board.js': 31, 'social.js': 30, 'notify.js': 16, 'app.js': 11, 'game.js': 280 };
   let total = 0;
   for (const k in W) total += W[k];
   const got = new Set(), file = u => String(u).split(/[?#]/)[0].split('/').pop();
@@ -4417,6 +4513,7 @@ window.Splash = (() => {
 <script src="js/water-gl.js"></script>
 <script src="js/fog-gl.js"></script>
 <script src="js/snapart.js"></script>
+<script src="js/worldmap.js"></script>
 <script src="js/gear.js"></script>
 <script src="js/rods.js"></script>
 <script src="js/ui.js"></script>
