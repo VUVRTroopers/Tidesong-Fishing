@@ -9,6 +9,9 @@
    a shaft of light swinging through it. It starts a little way out, builds toward the horizon, and
    rises a short way above it, so the far rocks stand in it with their feet hidden. It is drawn at a
    fraction of the screen's resolution (it is soft) and with more or fewer steps, by the settings.
+   The march is dithered against banding, and then softened by a second, tiny pass (a 3×3 tent, from four
+   in-between samples), so the dither melts into the fog however coarse it is drawn: without it, drawn
+   at a third or a quarter of the screen and stretched, the dither showed as a fine pattern of scales.
    create() returns { render(o) → the canvas to drawImage, or null without WebGL }. */
 'use strict';
 
@@ -88,6 +91,19 @@ void main() {
   gl_FragColor = vec4(L, 1.0 - T);
 }`;
 
+  // the softening pass: the marched fog, read back four times between its pixels
+  const VS_SOFT = `attribute vec2 aPos; varying vec2 vT;
+void main() { vT = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
+  const FS_SOFT = `precision mediump float;
+varying vec2 vT;
+uniform sampler2D uF;
+uniform vec2 uPx;
+void main() {
+  vec2 o = uPx * 0.5;
+  gl_FragColor = 0.25 * (texture2D(uF, vT + vec2(-o.x, -o.y)) + texture2D(uF, vT + vec2(o.x, -o.y))
+    + texture2D(uF, vT + vec2(-o.x, o.y)) + texture2D(uF, vT + vec2(o.x, o.y)));
+}`;
+
   function noiseTex() {
     // a tiling value noise, a few octaves, 256 square
     const S = 256, out = new Uint8Array(S * S * 4);
@@ -110,6 +126,8 @@ void main() {
 
   function create() {
     let canvas = null, gl = null, ok = false, buf = null, tex = null;
+    // (the softening pass: the fog is marched into rt, then drawn soft to the canvas; soft: false without it)
+    let rt = null, rtTex = null, rtW = 0, rtH = 0, soft = null;
     const progs = {};
     function init() {
       if (gl) return ok;
@@ -135,11 +153,34 @@ void main() {
       if (progs[n]) return progs[n];
       const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
       const p = gl.createProgram();
-      gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS(n)));
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, n === 'soft' ? VS_SOFT : VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, n === 'soft' ? FS_SOFT : FS(n)));
       gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
       const u = {}; const U = name => (u[name] !== undefined ? u[name] : (u[name] = gl.getUniformLocation(p, name)));
       return (progs[n] = { p, U, a: gl.getAttribLocation(p, 'aPos') });
+    }
+    // the texture the fog is marched into, at the canvas's size (false if this device can't draw into one)
+    function target(w, h) {
+      if (soft === false) return false;
+      if (!rt) {
+        rt = gl.createFramebuffer(); rtTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, rtTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      }
+      if (rtW !== w || rtH !== h) {
+        gl.bindTexture(gl.TEXTURE_2D, rtTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, rt);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, rtTex, 0);
+        const fine = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        if (!fine) return (soft = false);
+        rtW = w; rtH = h;
+      }
+      return (soft = true);
     }
     /* o: { w, h (CSS px), scale, steps, t, hor (0..1 down the screen), K (perspective), dens, hs, haze, near,
            moon: [x, y] (0..1), moonCol, amb, beam: { at: [x, y] (0..1), dist, turn, col, k } } */
@@ -149,7 +190,8 @@ void main() {
         const w = Math.max(16, Math.round(o.w * o.scale)), h = Math.max(16, Math.round(o.h * o.scale));
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         const steps = Math.max(6, Math.min(40, Math.round(o.steps)));
-        const P = program(steps);
+        const P = program(steps), into = target(w, h);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, into ? rt : null);
         gl.viewport(0, 0, w, h);
         gl.useProgram(P.p);
         gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -181,6 +223,18 @@ void main() {
         } else gl.uniform1f(P.U('uBeam'), 0);
         gl.disable(gl.BLEND);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        if (into) {
+          // softened onto the canvas
+          const S = program('soft');
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.useProgram(S.p);
+          gl.enableVertexAttribArray(S.a);
+          gl.vertexAttribPointer(S.a, 2, gl.FLOAT, false, 0, 0);
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, rtTex);
+          gl.uniform1i(S.U('uF'), 0);
+          gl.uniform2f(S.U('uPx'), 1 / w, 1 / h);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
         return canvas;
       } catch (e) {
         ok = false;

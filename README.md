@@ -2393,7 +2393,10 @@ The sky and water render in WebGL behind a 2D canvas:
   settings: at Full sharpness with Lighter scenery off, half the screen's resolution and 28 steps
   along each ray; otherwise a third and 16 steps; and once the governor has stepped down four times,
   a quarter and 10 steps. It is never more than about 300,000 pixels, and the sky well above the
-  horizon, where there is no fog, is skipped.
+  horizon, where there is no fog, is skipped. Each ray starts a slightly different distance in (a
+  fixed dither), which keeps the fog from banding; a second, tiny pass then softens the result (four
+  samples between neighbouring pixels), so that when the fog is stretched up to the screen the
+  dither melts into it instead of showing as a fine pattern of scales.
 
 Each water has its own light (direction, key and ambient colour, rim colour), and the gear and the
 leaping fish are lit by it:
@@ -2424,7 +2427,11 @@ Phones render the scene at reduced resolution, and a governor lowers it further 
 stays under about 42 frames a second (under about 26 for a player who chose 30 in the settings):
 first the GPU scene's resolution, then the 2D canvas's (the only canvas without WebGL), and from the
 second step the snow thins a little and the live sky layer is refreshed every other frame. It never
-acts while the aquarium is open. Without WebGL, with **Rich graphics** off in the settings, or with
+acts while the aquarium or the map is open. It judges each two seconds by the typical frame (the
+median), not the average, so a moment's work, such as painting a water's scenery on arriving, can't
+pass for a slow device; and it waits a few seconds after arriving at a water, after any change of
+size (its own steps down included), and after coming back from the aquarium, the map or another tab,
+before it watches again. Without WebGL, with **Rich graphics** off in the settings, or with
 `#nogl` in the URL, the game uses a 2D renderer, which paints the aurora at half resolution a dozen
 times a second and draws the snow in four batches. Measured with software rendering (where the
 shaders' cost shows most, as on an older phone's GPU), Frostveil runs about twice as fast as before

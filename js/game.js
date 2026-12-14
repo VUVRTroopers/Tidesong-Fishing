@@ -49,6 +49,8 @@
   let glScale = 1, dynScale = 1, sceneGL = null;
   // ceilings the quality governor has set on the GPU scene's and the 2D canvas's resolution
   const qual = { gl: Infinity, dpr: Infinity };
+  // how the quality governor is getting on (see governQuality)
+  const perf = { acc: 0, dts: [], lowered: 0, hold: 0, away: true };
   let frameNo = 0;
   let W = 0, H = 0, DPR = 1, L = null;
 
@@ -5612,6 +5614,7 @@
       WaterGL.auroraDetail = settings.sharp !== 'low' && !Scenes.lite;
     }
     syncScene(true);
+    settleQuality();
     // the fish below keep their places on the water
     if (!was) resetShoal();
     else {
@@ -5625,6 +5628,7 @@
   function syncScene(force) {
     const useGL = useGPU();
     const rebuilt = Scenes.ensure(save.loc, W, H, useGL ? glScale : DPR, useGL);
+    if (rebuilt) settleQuality();
     if (useGL && (rebuilt || force || sceneGL !== true)) WaterGL.setScene(Scenes.bg, Scenes.mask, Scenes.glMeta(L));
     sceneGL = useGL;
   }
@@ -5637,17 +5641,27 @@
 
   /* Adaptive quality: if the game keeps missing ~42 fps, it renders the GPU scene at a lower resolution,
      then the 2D canvas (the only canvas without WebGL); from the second step down, the snow thins a
-     little and the live sky layer is refreshed every other frame. Each step waits two seconds to see. */
-  const perf = { acc: 0, n: 0, lowered: 0 };
+     little and the live sky layer is refreshed every other frame. Each step waits two seconds to see.
+     It judges by the typical frame of those two seconds (the median), not the average, so a moment's
+     work (painting a water's scenery on arriving, say) can't pass for a slow device; and it lets the game
+     settle for a few seconds before it watches again: after arriving at a water, after any resize
+     (its own steps down among them, which repaint the scenery), and after the aquarium, the map or a
+     hidden tab, while it wasn't watching. */
+  function settleQuality(ms = 2500) {
+    perf.acc = 0; perf.dts.length = 0;
+    perf.hold = Math.max(perf.hold, performance.now() + ms);
+  }
   function governQuality(rawDt) {
-    // (not while the aquarium is open: it covers the lake, and its own cost is not the lake's)
-    if (document.hidden || Tank.isOpen || mapView.open || rawDt <= 0 || rawDt > 0.25) return;
-    perf.acc += rawDt; perf.n += 1;
+    // (not while the aquarium or the map is open: they cover the lake, and their own cost is not the lake's)
+    if (document.hidden || Tank.isOpen || mapView.open) { perf.away = true; return; }
+    if (perf.away) { perf.away = false; settleQuality(); }
+    if (performance.now() < perf.hold || rawDt <= 0 || rawDt > 0.25) return;
+    perf.acc += rawDt; perf.dts.push(rawDt);
     if (perf.acc < 2) return;
-    const avg = perf.acc / perf.n;
-    perf.acc = 0; perf.n = 0;
+    const typical = perf.dts.sort((a, b) => a - b)[perf.dts.length >> 1];
+    perf.acc = 0; perf.dts.length = 0;
     // (a player who chose 30 frames a second is judged against 30: only under about 26 is it struggling)
-    if (avg <= 1 / (settings.fps === 30 ? 26 : 42) || perf.lowered >= 7) return;
+    if (typical <= 1 / (settings.fps === 30 ? 26 : 42) || perf.lowered >= 7) return;
     if (useGPU() && glScale > 0.72) qual.gl = Math.max(0.7, glScale * 0.82);
     else if (DPR > 1.05) qual.dpr = Math.max(1, DPR * 0.8);
     else return;
