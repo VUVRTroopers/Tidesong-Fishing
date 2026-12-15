@@ -2424,14 +2424,29 @@ leaping fish are lit by it:
   when deep and seen through the reflections. It is the same shape for every fish.
 
 Phones render the scene at reduced resolution, and a governor lowers it further if the frame rate
-stays under about 42 frames a second (under about 26 for a player who chose 30 in the settings):
+stays under about 28 frames a second (under about 26 for a player who chose 30 in the settings):
 first the GPU scene's resolution, then the 2D canvas's (the only canvas without WebGL), and from the
-second step the snow thins a little and the live sky layer is refreshed every other frame. It never
-acts while the aquarium or the map is open. It judges each two seconds by the typical frame (the
-median), not the average, so a moment's work, such as painting a water's scenery on arriving, can't
-pass for a slow device; and it waits a few seconds after arriving at a water, after any change of
-size (its own steps down included), and after coming back from the aquarium, the map or another tab,
-before it watches again. Without WebGL, with **Rich graphics** off in the settings, or with
+second step the snow thins a little and the live sky layer is refreshed every other frame. A steady
+30 is left alone. A phone in Low Power Mode, or on some battery savers, keeps every web page to 30
+frames a second however little it draws, so lowering the resolution there only blurred the picture;
+before this, such a phone was stepped down seven times in its first minute, every time the game was
+opened, to about a fifth of the lake's pixels. It never acts while the aquarium or the map is open.
+It judges each two seconds by the typical frame (the median), not the average, so a moment's work,
+such as painting a water's scenery on arriving, can't pass for a slow device; and it waits a few
+seconds after arriving at a water, after any change of size (its own steps down included), and after
+coming back from the aquarium, the map or another tab, before it watches again. A step that brings no
+faster frames is undone, and the governor stops. What it learns is kept on the device for a week
+(`tidesong.quality.v1` in local storage): the steps that helped, so the next visit starts there rather
+than sliding down again in front of the player, or that stepping down doesn't help on this device, so
+it isn't tried again. Changing a graphics setting (Rich graphics, frame rate, sharpness, Lighter
+scenery, or resetting the settings) starts it afresh.
+
+A phone can take the GPU back while the game is put away or when memory runs short. The game's WebGL
+contexts are then lost, and the simpler 2D look fills in until the device restores them. When they
+come back, the lake, the fog, the fish's and floats' lighting and the aquarium all rebuild themselves.
+If a fish-lighting context still hasn't come back a few seconds after the game is shown again, it is
+replaced with a new one. Meanwhile the Settings page says that Rich graphics are paused, with the
+switch left as the player set it, rather than that the device can't show them. Without WebGL, with **Rich graphics** off in the settings, or with
 `#nogl` in the URL, the game uses a 2D renderer, which paints the aurora at half resolution a dozen
 times a second and draws the snow in four batches. Measured with software rendering (where the
 shaders' cost shows most, as on an older phone's GPU), Frostveil runs about twice as fast as before
@@ -2461,7 +2476,8 @@ and then lit on the GPU by `js/tank-gl.js`:
   leaf tips, and motes drift in the water.
 
 Without WebGL (or with Rich graphics off, or `#nogl`) the tanks keep their 2D light shafts, caustics and glass. Like the
-lake, a tank that keeps missing about 38 frames a second renders at a lower resolution.
+lake, a tank that keeps running under about 28 frames a second (judged by its typical frame) renders
+at a lower resolution, and a steady 30 is left sharp.
 
 ### Interface
 

@@ -129,12 +129,21 @@ void main() {
     // (the softening pass: the fog is marched into rt, then drawn soft to the canvas; soft: false without it)
     let rt = null, rtTex = null, rtW = 0, rtH = 0, soft = null;
     const progs = {};
+    // (a phone that takes the GPU back loses the context; when it is restored, empty, all is made again)
     function init() {
       if (gl) return ok;
       canvas = document.createElement('canvas');
       canvas.width = canvas.height = 4;
       gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false });
       if (!gl) return (ok = false);
+      canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; });
+      canvas.addEventListener('webglcontextrestored', () => { try { setup(); ok = true; } catch (e) { ok = false; } });
+      setup();
+      return (ok = true);
+    }
+    function setup() {
+      for (const k of Object.keys(progs)) delete progs[k];
+      rt = rtTex = null; rtW = rtH = 0; soft = null;
       buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -146,8 +155,6 @@ void main() {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-      canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; });
-      return (ok = true);
     }
     function program(n) {
       if (progs[n]) return progs[n];

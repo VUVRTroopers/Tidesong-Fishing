@@ -47,10 +47,21 @@
   FishGL.enabled = settings.gl;
   UIFX.setReduced(settings.motion === 'reduce');
   let glScale = 1, dynScale = 1, sceneGL = null;
-  // ceilings the quality governor has set on the GPU scene's and the 2D canvas's resolution
+  // ceilings the quality governor has set on the GPU scene's and the 2D canvas's resolution; kept on this
+  // device for a week (see governQuality), so a device that needs them starts with them, rather than the
+  // picture changing step by step a little way into every visit
+  const QUAL_KEY = 'tidesong.quality.v1', QUAL_DAYS = 7;
   const qual = { gl: Infinity, dpr: Infinity };
   // how the quality governor is getting on (see governQuality)
-  const perf = { acc: 0, dts: [], lowered: 0, hold: 0, away: true };
+  const perf = { acc: 0, dts: [], lowered: 0, hold: 0, away: true, trial: null, done: false };
+  try {
+    const k = JSON.parse(localStorage.getItem(QUAL_KEY));
+    if (k && Date.now() - k.at < QUAL_DAYS * 864e5) {
+      qual.gl = k.gl == null ? Infinity : k.gl; qual.dpr = k.dpr == null ? Infinity : k.dpr; perf.lowered = Math.min(7, k.lowered || 0);
+      // (a device on which a step down brought no faster frames isn't tried again for the week)
+      perf.done = !!k.done;
+    }
+  } catch (e) { /* storage unavailable */ }
   let frameNo = 0;
   let W = 0, H = 0, DPR = 1, L = null;
 
@@ -4979,9 +4990,11 @@
   const row = (key, title, note, ctrl, cls = '') => `<div class="set-row ${cls}"><span class="set-text"><b id="set-${key}">${title}</b><small>${note}</small></span>${ctrl}</div>`;
   function settingsHTML() {
     const seg = (key, opts, val, dis) => `<div class="seg" role="radiogroup" aria-labelledby="set-${key}" data-seg="${key}" style="--n:${opts.length};--at:${Math.max(0, opts.findIndex(o => o[0] === val))}">${opts.map(([v, label]) => `<button type="button" role="radio" aria-checked="${v === val}" data-set="${key}" data-v="${v}"${dis ? ' disabled' : ''}>${label}</button>`).join('')}</div>`;
-    const gpu = canGPU();
+    // (away: the device can show them, but has taken the GPU back for now, and the 2D look fills in until it
+    // returns; the player's choice stands and the switch says so)
+    const gpu = canGPU(), away = GLON && !gpu;
     return `${fishingHTML()}<section class="set-group"><h3>Graphics</h3><div class="set-list">
-        ${row('gl', 'Rich graphics', gpu ? 'Shimmering water, glowing light and glassy fish. Turn off for the simpler 2D look: lighter on your phone and its battery.' : 'This device can’t show them, so the simpler 2D look is used.', sw('gl', gpu && settings.gl, !gpu), gpu ? '' : 'off')}
+        ${row('gl', 'Rich graphics', gpu ? 'Shimmering water, glowing light and glassy fish. Turn off for the simpler 2D look: lighter on your phone and its battery.' : away ? 'Paused for a moment: your device has taken the graphics back (the app was put away, or memory ran short). The simpler 2D look fills in until they return on their own. Your choice is kept.' : 'This device can’t show them, so the simpler 2D look is used.', sw('gl', GLON && settings.gl, !GLON), GLON ? '' : 'off')}
         ${row('fps', 'Frame rate', '30 a second saves battery', seg('fps', [[60, '60'], [30, '30']], settings.fps), 'stack')}
         ${row('sharp', 'Sharpness', 'Lower draws fewer pixels: smoother on older phones', seg('sharp', [['auto', 'Full'], ['low', 'Lower']], settings.sharp), 'stack')}
         ${row('lite', 'Lighter scenery', 'Less work for the moving sky and weather', sw('lite', settings.lite))}
@@ -5028,7 +5041,7 @@
   // the switches and choices follow the settings in place (so each slides rather than redraws)
   function syncSettingsUI() {
     if ($('#m-settings').hidden) return;
-    const val = { gl: canGPU() && settings.gl, lite: settings.lite, motion: settings.motion === 'reduce', shake: settings.shake, sound: save.sound, reports: !Report.off, snap: !(save.snap && save.snap.off) };
+    const val = { gl: GLON && settings.gl, lite: settings.lite, motion: settings.motion === 'reduce', shake: settings.shake, sound: save.sound, reports: !Report.off, snap: !(save.snap && save.snap.off) };
     setBody.querySelectorAll('.switch').forEach(b => { if (b.dataset.set in val) b.setAttribute('aria-checked', String(!!val[b.dataset.set])); });
     setBody.querySelectorAll('.seg').forEach(g => {
       const opts = [...g.querySelectorAll('button')], cur = g.dataset.seg === 'haptics' && !Haptics.supported ? 'off' : String(settings[g.dataset.seg]);
@@ -5074,6 +5087,8 @@
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied: paste it wherever you send it.', '#9fe3b0', 3000), () => toast('Couldn\'t copy here.', '#ff9a8a', 3000));
       return;
     }
+    // (a change to the graphics starts the automatic quality afresh)
+    if (['gl', 'fps', 'sharp', 'lite', 'reset'].includes(k)) resetQuality();
     if (k === 'reset') Object.assign(settings, SET_DEFAULT);
     else if (b.dataset.v !== undefined) settings[k] = k === 'fps' ? Number(b.dataset.v) : b.dataset.v;
     else if (k === 'motion') settings.motion = settings.motion === 'reduce' ? 'device' : 'reduce';
@@ -5583,7 +5598,7 @@
     refreshSettings: refreshNotify,
   });
   Tank.setGL(settings.gl);
-  Scenes.lite = settings.lite;
+  Scenes.lite = settings.lite || perf.lowered >= 2;
 
   function applySettings() {
     Haptics.level = settings.haptics;
@@ -5639,14 +5654,31 @@
     return useGL;
   }
 
-  /* Adaptive quality: if the game keeps missing ~42 fps, it renders the GPU scene at a lower resolution,
-     then the 2D canvas (the only canvas without WebGL); from the second step down, the snow thins a
-     little and the live sky layer is refreshed every other frame. Each step waits two seconds to see.
+  /* Adaptive quality: if the game keeps running under about 28 frames a second, it renders the GPU scene
+     at a lower resolution, then the 2D canvas (the only canvas without WebGL); from the second step down,
+     the snow thins a little and the live sky layer is refreshed every other frame. Each step waits two
+     seconds to see. A steady 30 is left alone: this is a calm game, and a sharp picture at 30 is better
+     than a blurred one chasing 60 (a phone in Low Power Mode, or on some battery savers, keeps every page
+     to 30 however little it draws, so lowering the resolution would only blur it).
      It judges by the typical frame of those two seconds (the median), not the average, so a moment's
      work (painting a water's scenery on arriving, say) can't pass for a slow device; and it lets the game
      settle for a few seconds before it watches again: after arriving at a water, after any resize
      (its own steps down among them, which repaint the scenery), and after the aquarium, the map or a
-     hidden tab, while it wasn't watching. */
+     hidden tab, while it wasn't watching. A step that brings no faster frames is undone, and the governor
+     stops. What it learns is kept on the device for a week (QUAL_KEY): the steps that helped, so the next
+     visit starts at them instead of sliding down again, or that stepping down doesn't help here, so it
+     isn't tried again. Changing a graphics setting starts afresh. */
+  function keepQuality() {
+    try {
+      if (perf.lowered > 0 || perf.done) localStorage.setItem(QUAL_KEY, JSON.stringify({ gl: isFinite(qual.gl) ? qual.gl : null, dpr: isFinite(qual.dpr) ? qual.dpr : null, lowered: perf.lowered, done: perf.done, at: Date.now() }));
+      else localStorage.removeItem(QUAL_KEY);
+    } catch (e) { /* storage unavailable */ }
+  }
+  function resetQuality() {
+    qual.gl = qual.dpr = Infinity;
+    perf.lowered = 0; perf.trial = null; perf.done = false;
+    keepQuality();
+  }
   function settleQuality(ms = 2500) {
     perf.acc = 0; perf.dts.length = 0;
     perf.hold = Math.max(perf.hold, performance.now() + ms);
@@ -5655,16 +5687,31 @@
     // (not while the aquarium or the map is open: they cover the lake, and their own cost is not the lake's)
     if (document.hidden || Tank.isOpen || mapView.open) { perf.away = true; return; }
     if (perf.away) { perf.away = false; settleQuality(); }
-    if (performance.now() < perf.hold || rawDt <= 0 || rawDt > 0.25) return;
+    if (perf.done || performance.now() < perf.hold || rawDt <= 0 || rawDt > 0.25) return;
     perf.acc += rawDt; perf.dts.push(rawDt);
     if (perf.acc < 2) return;
     const typical = perf.dts.sort((a, b) => a - b)[perf.dts.length >> 1];
     perf.acc = 0; perf.dts.length = 0;
-    // (a player who chose 30 frames a second is judged against 30: only under about 26 is it struggling)
-    if (typical <= 1 / (settings.fps === 30 ? 26 : 42) || perf.lowered >= 7) return;
+    // the last step: kept if the frames came faster, undone if not
+    if (perf.trial) {
+      const T = perf.trial;
+      perf.trial = null;
+      if (typical > T.before * 0.9) {
+        qual.gl = T.gl; qual.dpr = T.dpr; perf.lowered = T.lowered; perf.done = true;
+        Scenes.lite = settings.lite || perf.lowered >= 2;
+        resize();
+        keepQuality();
+        return;
+      }
+      keepQuality();
+    }
+    // (a player who chose 30 frames a second is judged against 30 too: only under about 26 is it struggling)
+    if (typical <= 1 / (settings.fps === 30 ? 26 : 28) || perf.lowered >= 7) return;
+    const T = { before: typical, gl: qual.gl, dpr: qual.dpr, lowered: perf.lowered };
     if (useGPU() && glScale > 0.72) qual.gl = Math.max(0.7, glScale * 0.82);
     else if (DPR > 1.05) qual.dpr = Math.max(1, DPR * 0.8);
     else return;
+    perf.trial = T;
     perf.lowered += 1;
     Scenes.lite = settings.lite || perf.lowered >= 2;
     resize();

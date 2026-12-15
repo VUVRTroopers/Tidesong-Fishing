@@ -4183,14 +4183,17 @@ const Tank = (() => {
 
   /* ================= Opening and closing ================= */
   let rT = 0, idleT = 0;
-  /* If the tank keeps missing about 38 frames a second, it renders at a lower resolution (up to three times). */
-  const perf = { acc: 0, n: 0, k: 1, cuts: 0 };
+  /* If the tank keeps running under about 28 frames a second, it renders at a lower resolution (up to three
+     times). It judges by the typical frame (the median), so the moment's work of opening or switching tanks
+     can't pass for a slow device, and a steady 30 is left sharp: a phone in Low Power Mode keeps every page
+     to 30 however little it draws, so a lower resolution would only blur the fish. */
+  const perf = { acc: 0, dts: [], k: 1, cuts: 0 };
   function govern(dt) {
-    perf.acc += dt; perf.n += 1;
+    perf.acc += dt; perf.dts.push(dt);
     if (perf.acc < 2.5) return;
-    const avg = perf.acc / perf.n;
-    perf.acc = 0; perf.n = 0;
-    if (avg > 1 / 38 && perf.cuts < 3 && DPR > 1.01) { perf.cuts += 1; perf.k *= 0.8; sc = null; layout(); }
+    const typical = perf.dts.sort((a, b) => a - b)[perf.dts.length >> 1];
+    perf.acc = 0; perf.dts.length = 0;
+    if (typical > 1 / 28 && perf.cuts < 3 && DPR > 1.01) { perf.cuts += 1; perf.k *= 0.8; sc = null; layout(); }
   }
   function layout() {
     const stage = $('#tank-stage'), card = stage.closest('.card'), w = Math.max(200, stage.clientWidth);

@@ -149,6 +149,23 @@ void main() {
       return { t, f, w, h };
     }
 
+    // the programs, the triangle and the textures: made on starting, and made again when a lost context returns
+    function setup() {
+      const hf = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+      precision = hf && hf.precision > 0 ? 'highp' : 'mediump';
+      P = { blur: program(FS_BLUR), light: program(FS_LIGHT) };
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      texSrc = newTex();
+      hA = hB = null; cw = ch = 0;
+    }
+    /* A phone can take the GPU back (the app put away, memory running short) and give it back later: the
+       context is lost and then restored, empty. The fish go unlit meanwhile and are lit again once it is
+       back; one that hasn't come back a few seconds after the page is shown again is replaced. */
+    let lostAt = 0;
     function init() {
       tried = true;
       if (/nogl/.test(location.hash)) return false;
@@ -156,20 +173,21 @@ void main() {
         canvas = document.createElement('canvas');
         gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false });
         if (!gl) return false;
-        const hf = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
-        precision = hf && hf.precision > 0 ? 'highp' : 'mediump';
-        P = { blur: program(FS_BLUR), light: program(FS_LIGHT) };
-        const buf = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-        gl.enableVertexAttribArray(0);
-        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-        texSrc = newTex();
-        canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; });
+        setup();
+        const mine = canvas;
+        canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; lostAt = performance.now(); });
+        canvas.addEventListener('webglcontextrestored', () => {
+          if (canvas !== mine) return;
+          try { setup(); ok = true; } catch (e) { ok = false; }
+        });
         ok = true;
       } catch (e) { ok = false; gl = null; }
       return ok;
     }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || !tried) return;
+      setTimeout(() => { if (!document.hidden && !ok && gl && gl.isContextLost() && performance.now() - lostAt > 2500) init(); }, 3000);
+    });
 
     function size(w, h) {
       if (!ok || (w === cw && h === ch)) return;
