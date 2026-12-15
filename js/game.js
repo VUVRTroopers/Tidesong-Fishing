@@ -3687,9 +3687,10 @@
     if (top && back && top.contains(back)) back.focus({ preventScroll: true });
     else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (m.id === 'm-reveal') afterReveal();
-    if (m.id === 'm-intro') { save.intro = true; persist(); unlockAudio(); if (giftWelcome) setTimeout(openNews, 450); else Festival.offer(1100); }
-    if (m.id === 'm-new') { save.s2 = true; persist(); unlockAudio(); newsArt.stop(); if (needPre()) setTimeout(openPre, 450); else Festival.offer(1100); }
-    if (m.id === 'm-pre') { save.s3 = true; persist(); unlockAudio(); preArt.stop(); Festival.offer(1100); }
+    // (one card on arriving: closing it opens no other; see greet. Only a gift's own card follows the welcome)
+    if (m.id === 'm-intro') { save.intro = true; persist(); unlockAudio(); if (giftWelcome) setTimeout(openNews, 450); }
+    if (m.id === 'm-new') { save.s2 = true; persist(); unlockAudio(); newsArt.stop(); }
+    if (m.id === 'm-pre') { save.s3 = true; persist(); unlockAudio(); preArt.stop(); }
     if (m.id === 'm-event') Festival.onClosed();
     if (m.id === 'm-board') Festival.hide();
     if (m.id === 'm-tide') Tides.onClosed();
@@ -5118,7 +5119,8 @@
     openModal,
     canUse: canUseMenus,
     // badges wait while a fish is on the line, and until the welcome card is closed
-    busy: () => splashing() || ['bite', 'reeling'].includes(G.phase) || !$('#m-intro').hidden || !$('#m-pre').hidden,
+    // (and while the day's tide card is up, or about to follow the catch card: see Tides.holding)
+    busy: () => splashing() || ['bite', 'reeling'].includes(G.phase) || !$('#m-intro').hidden || !$('#m-pre').hidden || Tides.holding(),
   });
 
   Sync.init({
@@ -5443,12 +5445,27 @@
     lilyIcon: () => Tank.lilyIcon,
     walletEl: () => (Tank.isOpen ? $('#tank-pearls') : Shop.isOpen() ? $('#shop-pearls') : shownBtn(ui.pearlBtn)),
     // the tide's card waits for a calm moment: the line in (not mid-cast, not waiting on a bite), no menu
-    // open, and no tap in the last moment (so it never appears under a finger on its way to the water)
-    busy: () => splashing() || modalOpen() || wheel.open || G.phase !== 'idle' || Tank.isOpen || mapView.open || (lastPress && Date.now() - lastPress.at < 1500),
+    // open, no note on screen, and no tap in the last moment (so it never appears under a finger on its
+    // way to the water). Just after the catch card is answered (soon), that answering tap doesn't count,
+    // and a badge's moment waits for the card (Tides.holding); later on, the card waits for the badge's.
+    busy: soon => splashing() || modalOpen() || wheel.open || G.phase !== 'idle' || Tank.isOpen || mapView.open || !!document.querySelector(soon ? '.callout' : '.callout, .badge-pop')
+      || (lastPress && Date.now() - lastPress.at < (soon ? 450 : 1500)),
+    // (nothing under way: the line in, no menu open)
+    calm: () => !splashing() && !modalOpen() && !wheel.open && G.phase === 'idle' && !Tank.isOpen && !mapView.open,
     // a note under the scrapbook's button (or the wheel's, while it is folded away)
     remind: (text, sub) => { const b = shownBtn($('#btn-book')); if (b && !modalOpen()) callout(b, text, sub, 5600); },
   });
 
+  /* One card on arriving. Whatever greets you (the welcome, what is new, Emberfern's word, a cup's
+     results or the week's card) comes one at a time, one each time you arrive: on opening the game, or
+     on coming back to it after a quarter of an hour away. A card that has to wait shows on a later
+     arrival, its button glowing meanwhile. (A cup's results that arrive while you play still come at
+     the next calm moment: they are news of the moment. The daily tide comes with the day's first catch.) */
+  const arrival = { used: false, hidAt: 0 };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) arrival.hidAt = Date.now();
+    else if (arrival.hidAt && Date.now() - arrival.hidAt > 15 * 60e3) arrival.used = false;
+  });
   // the weekly events (js/events.js), and their screens (js/festival.js)
   const calmFor = () => splashing() || modalOpen() || wheel.open || G.phase !== 'idle' || Tank.isOpen || mapView.open || (lastPress && Date.now() - lastPress.at < 1500);
   Events.init({
@@ -5472,8 +5489,9 @@
     busyToast: () => splashing() || ['bite', 'reeling', 'landing'].includes(G.phase) || modalOpen() || Tank.isOpen,
     openLodge: pg => Social.open(null, pg),
     avatarNews: () => Social.dot(),
-    // after the week's card (or with none to show): the daily tide
-    afterCard: () => Tides.offer(1100),
+    // one card on arriving (see arrival): may the week's card show now, and it has
+    mayGreet: () => !arrival.used,
+    greeted: () => { arrival.used = true; },
   });
 
   Shop.init({
@@ -5760,7 +5778,7 @@
     phase: () => G.phase,
     /* the weekly events: bring an entry on now (its id from js/events-data.js; none: the calendar's own),
        move the clock by days, see the week's card again, or list the weeks to come */
-    event(id) { const r = Events._force(id || null); if (Events.state) Events.state.seen = null; Festival.offer(300); return r ? `This week is now ${Events.current().e.name}` : `Back to the calendar: ${Events.current().e.name}`; },
+    event(id) { const r = Events._force(id || null); if (Events.state) Events.state.seen = null; arrival.used = false; Festival.offer(300); return r ? `This week is now ${Events.current().e.name}` : `Back to the calendar: ${Events.current().e.name}`; },
     eventShift(days) { return Events._shift((days || 0) * 864e5); },
     eventCard() { return Festival.open('week') ? 'Shown' : 'Not now'; },
     events(n = 8) { return [Events.current(), ...Events.upcoming(n)].map(E => `${E.wk}  ${E.e.name}${E.holiday ? ` (${E.e.tag})` : ''}`).join('\n'); },
@@ -5813,7 +5831,7 @@
       return `${n} bloom${n === 1 ? '' : 's'} closed`;
     },
     // the daily tides as if a day had passed (gathered yesterday), or a day missed (skip: true)
-    tideDay(skip) { const T = Tides.state, d = new Date(); d.setDate(d.getDate() - (skip ? 2 : 1)); if (T.last) { T.last = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; T.shown = null; } persist(); updateHUD(); Badges.dot(); return Tides.status(); },
+    tideDay(skip) { const T = Tides.state, d = new Date(); d.setDate(d.getDate() - (skip ? 2 : 1)); T.in = null; if (T.last) { T.last = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; T.shown = null; } persist(); updateHUD(); Badges.dot(); return Tides.status(); },
     // the next wild catch shimmers (form v)
     shiny(v = 1) { G.forcedV = v; return `Next catch shimmers (form ${v})`; },
     get state() { return { t: G.t, phase: G.phase, save: JSON.parse(JSON.stringify(save)), reel: G.reel && { progress: G.reel.progress, band: G.reel.band.x, width: G.reel.band.w, mods: G.reel.mods, fish: G.reel.fish.shown, inBand: G.reel.inBand, el: G.reel.el, best: G.reel.best, strain: G.reel.strain }, shadow: FS && { ...FS }, shoal: SHOAL.map(S => ({ x: S.x, y: S.y, k: +S.k.toFixed(3), mode: S.mode, alpha: +S.alpha.toFixed(3), taker: S.taker })), wait: G.wait && { eager: G.wait.eager, spooked: G.wait.spooked, taker: !!G.wait.taker, next: G.wait.next && { id: G.wait.next.id, cm: G.wait.next.fish.cm } }, lastBite: G.lastBite, bob: G.phase === 'reeling' ? { ...G.entry } : bobPos(), tip: rodTip(), cast: G.cast && { k: G.cast.k, struck: G.cast.obj ? G.cast.obj.kind : null, hit: G.cast.hit ? G.cast.hit.t : -1 } }; },
@@ -6089,11 +6107,12 @@
   Flourish.setLocation(save.loc, 0);
   updateHUD();
   toIdle();
-  // what greets you (the welcome, what is new, the daily tides) comes as the splash lifts
+  // what greets you (the welcome, what is new, Emberfern's word, a cup's results or the week's card) comes as the splash lifts
+  // (one of them, the first that applies: see arrival)
   const greet = () => {
-    if (!save.intro) { openModal('#m-intro'); Sync.warm(); }
-    else if (!save.s2 || giftWelcome) openNews();
-    else if (needPre()) openPre();
+    if (!save.intro) { openModal('#m-intro'); Sync.warm(); arrival.used = true; }
+    else if (!save.s2 || giftWelcome) { openNews(); arrival.used = true; }
+    else if (needPre()) { openPre(); arrival.used = true; }
     else Festival.offer(1600);
   };
   // a water no map showed, open and not yet looked at: the map button glows the colour of embers until you do

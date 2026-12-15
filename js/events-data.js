@@ -670,7 +670,7 @@ const WEEKS = [
     ] },
   // ---------- winter ----------
   { w: 49, id: 'advent', name: 'Advent Lights', fx: 'lanterns', c: ['#2a0e1a', '#ffd080'],
-    blurb: 'A candle in the window for every night until Christmas. Come back each day: this week\'s tasks reward the daily tides.',
+    blurb: 'A candle in the window for every night until Christmas. Fish each day: this week\'s tasks reward the daily tides.',
     parts: [
       { k: 'tasks', list: [
         { do: 'tide', n: 5, gift: { lily: 1 } },

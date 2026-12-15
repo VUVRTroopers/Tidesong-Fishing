@@ -21,8 +21,8 @@ wait for a bite, then hold to keep the gold fish marker inside your green band u
 - **Shimmering fish and breeding.** Every species has a rare shimmer form (Legendary and Extreme fish
   have several), carried hidden from parent to young. Plant a Moonlily beside a mated pair and, if
   they are happy, it brings them a young one, perhaps one that shimmers.
-- **Daily tides:** a gift for every day you visit, grander for each day in a row, with Moonlilies on
-  the fourth and seventh.
+- **Daily tides:** a gift for every day you fish, brought in by the day's first catch, grander for
+  each day in a row, with Moonlilies on the fourth and seventh.
 - **Friends' aquariums.** Share a link to your aquarium (on a phone, straight from the share sheet),
   look round your friends' tanks, feed their fish while you're there, and find in your visitors' book
   who came by and fed yours.
@@ -679,7 +679,8 @@ the panel shows it, ready to travel to. (With Reduce motion on, the island simpl
 greeted once, at their next visit, by a card of its own, **Something ancient stirs**: a volcanic dawn
 with the shapes of ancient fish gliding under the water and a great fin cutting across it, the
 species count climbing from 150 to 169, and **Show me**, which opens the map for the island's rise, or
-**Later**. The day's tide card comes after it as usual. (With reduced motion on, the card simply
+**Later**. It's the only card that visit: the week's card waits for the next one, and the day's tide
+comes with the first catch. (With reduced motion on, the card simply
 appears and the count doesn't climb.)
 
 ![The welcome card, Something ancient stirs, then Emberfern Caldera rising on the map: the sea glowing and boiling, the volcano pushing up, and the new island with its porthole and the New water discovered badge](docs/screenshots/emberfern-welcome.jpg)
@@ -1395,9 +1396,11 @@ and "Show me" opens their card.
 
 ## The daily tides
 
-Each day you visit, a tide comes in with a gift. Seven days in a row make a full round, each day's
-gift grander than the last; miss a day and the round begins again. Pearls grow with the finest water
-you have reached, so the gift keeps pace with the game.
+Each day you fish, a tide comes in with a gift. It comes in with the day's first catch, once you sell,
+keep or release that fish, so the round is a fishing streak rather than a visiting one. Seven days of
+fishing in a row make a full round, each day's gift grander than the last; a day without a catch and
+the round begins again. Pearls grow with the finest water you have reached, so the gift keeps pace
+with the game.
 
 | Day | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -1422,15 +1425,27 @@ wears a slowly turning corona.
 
 Pearls scale by the finest water reached: ×1.15 at Lanternfen, ×1.68 Coralspire, ×1.83 Frostveil,
 ×2.44 Dragonmere and ×2.86 Sirensong (a full round there brings about 10,900 Moonpearls, 10 bait and
-three Moonlilies). The tide's card offers itself once a day: after the welcome card for a new angler
-and after the news for a returning one, otherwise soon after the game opens or when you come back to
-it on a new day. It always waits for a calm moment (the line in, no menu open, no tap a moment ago), so
-it never comes up over a cast or under a finger on its way to the water, and a tap outside it does
-not close it. Only "Gather the tide" gives the gift (closing the card during the wave keeps it). If the
+three Moonlilies). The tide's card opens once a day, as the day's first catch card closes, never as the
+game opens. Until then the scrapbook's Daily Tides page says the day's tide comes in with your first
+catch. The card waits for a calm moment (the line in, no menu open, no note on screen, no tap a moment
+ago, though the tap that answered the catch card doesn't count), so it never comes up over a cast or
+under a finger on its way to the water, and a tap outside it does not close it. If you cast again
+before it opens, it waits until your line is back in. A badge earned with that catch shows after the
+card closes. On a new angler's first catch it follows the note pointing at the aquarium. Only "Gather the tide" gives the gift (closing the card during the wave keeps it). If the
 card is closed without gathering, a note under the wheel says the tide is waiting in the Scrapbook until
 midnight, and the card comes back once more after the next catch. The scrapbook's first page, **Daily Tides**, shows the round at any time: what came
 in, what is coming, when the next tide arrives, your run and best run, and the tide badges. While a
 tide waits, the scrapbook's button glows sea-blue. A day is your own calendar day.
+
+### One card on arriving
+
+Opening the game shows one card at most: the first of the welcome (for a new angler), what's new,
+**Something ancient stirs** (Emberfern's word), a tournament's results, or the week's card. Closing it
+opens nothing else. A card that has to wait shows the next time you arrive, its button glowing
+meanwhile (the week's card behind the event medallion). Coming back to the game after a quarter of an
+hour or more away counts as arriving again; a quicker return shows nothing. A tournament's results
+that arrive while you play are news of the moment, and come at the next calm moment whatever came
+before. If the week's card has to wait while a cup closes, the close is said in a message instead.
 
 ## Weekly events
 
@@ -1574,13 +1589,14 @@ Lantern. They have their own section in Your angler; tapping a locked one says w
 
 ### Where you see it
 
-- **The week's card.** The first time you play in a new week, once the game is calm (after the welcome
-  and before the daily tide), the week arrives in its own card. Its colours and weather match the
+- **The week's card.** The first time you arrive in a new week with no other card to show (see
+  [One card on arriving](#one-card-on-arriving)), the week arrives in its own card once the game is calm. Its colours and weather match the
   event (snow, lanterns, petals, embers, fireworks, aurora and more), the ribbon drops in, the title
   letters in, and each part of the week follows with its fish drawn in. "Let's fish!" closes it; "See
   it in the Lodge" goes to the details. A holiday's card has a brighter, gilded edge. When a
-  tournament you entered has finished, its results card comes first; while its results are still on
-  the way, the card says when they'll arrive, and the results card follows.
+  tournament you entered has finished, its results card comes first and the week's card waits for your
+  next arrival; while its results are still on the way, the week's card says when they'll arrive, and
+  the results card follows when they do.
 - **The medallion.** A small medallion under the helm wears the week's emblem and its time left (it
   turns warm in the last two days). It glows when there is news: a new week, results, or tasks done
   since you last looked. Tapping it opens the Lodge's Events page.

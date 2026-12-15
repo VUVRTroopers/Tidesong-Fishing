@@ -383,27 +383,29 @@ const Festival = (() => {
     fxRun = weather($('#m-event .ev-fx'), fxKind, cols);
     api.play('unlock');
     setTimeout(() => { if (isOpen()) api.play('badge', mode === 'results' ? 5 : E.holiday ? 5 : 3); }, 650);
-    if (mode === 'week') { o.seen = E.wk; api.persist(); }
+    if (mode === 'week') { o.seen = E.wk; api.persist(); held = []; }
     else { o.show = o.show.filter(k => !shownKeys.includes(k)); api.persist(); }
     dot();
     return true;
   }
   function onClosed() {
     if (fxRun) { fxRun.stop(); fxRun = null; }
-    // results next, then the daily tide
-    if (waitingResults()) offer(900, 'results');
-    else api.afterCard();
+    // (no card follows: one card on arriving, and a card still waiting shows on a later one)
   }
-  /* Offered at a calm moment (as the daily tide is): the week's card once a week, results once. */
+  /* Offered at a calm moment: the week's card once a week, results once. Arriving shows one card at
+     most (api.mayGreet, see arrival in js/game.js): a cup's results first, as they carry prizes, and the
+     week's card on a later arrival, the medallion glowing meanwhile. Results that come in while you
+     play are news of the moment, and show at the next calm moment whatever came before. */
   let offerT = 0;
   function offer(delay = 1400, m) {
     clearTimeout(offerT);
     offerT = setTimeout(() => {
       if (!api) return;
       const want = m || (waitingResults() ? 'results' : waitingWeek() ? 'week' : null);
-      if (!want) { api.afterCard(); return; }
+      if (want === 'week' && !api.mayGreet()) { const h = held; held = []; h.forEach(cupWord); return; }
+      if (!want) return;
       if (api.busy()) { offer(2000, m); return; }
-      open(want);
+      if (open(want)) api.greeted();
     }, delay);
   }
   const waiting = () => waitingWeek() || waitingResults();
@@ -461,13 +463,18 @@ const Festival = (() => {
   }
   /* A cup you entered has closed (js/events.js says so once a session): when your result arrives, or
      what stands in its way. Tapped: the Lodge's Events page (or the cloud sheet, to sign in). */
+  // closes the week's card is about to tell of (said as messages after all if it can't show now)
+  let held = [];
   function cupClosed(x) {
-    const E = Events.at(Events.idStart(x.key.slice(0, 8))), name = cap(Events.cupName(x.part));
     // the week's over: its new card (about to show, or showing) says so, so it comes now instead (a
     // message still offers signing in, which a tap on it opens)
-    const card = waitingWeek() || (isOpen() && mode === 'week');
-    if (card && waitingWeek() && !isOpen()) offer(1200);
-    if (card && x.how === 'in') { dot(); if (lodgeOpen()) render(); return; }
+    const showing = isOpen() && mode === 'week', due = !showing && waitingWeek() && api.mayGreet();
+    if (due && !isOpen()) offer(1200);
+    if ((showing || due) && x.how === 'in') { if (due) held.push(x); dot(); if (lodgeOpen()) render(); return; }
+    cupWord(x);
+  }
+  function cupWord(x) {
+    const E = Events.at(Events.idStart(x.key.slice(0, 8))), name = cap(Events.cupName(x.part));
     if (x.how === 'in') queue(`${name} has closed! Your place and prizes arrive ${soonText(x.due)}.`, E.e.c[1], ['select'], 6200);
     else if (x.how === 'signin') queue(`${name} has closed! Sign in to see where you finished.`, E.e.c[1], ['select'], 6200, 'cloud');
     else queue(`${name} has closed. Your best never reached the cloud's standings, so it can't place this time.`, E.e.c[1], null, 6200);

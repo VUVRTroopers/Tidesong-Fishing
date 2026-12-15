@@ -1,13 +1,16 @@
 /* Tidesong — the daily tides.
-   Each day you visit, a tide comes in with a gift: Moonpearls, and on some days bait or Moonlilies (see
-   TIDES in js/data.js). Seven days in a row make a full round, each day's gift a little grander than the
-   last, the fourth and seventh bringing Moonlilies; miss a day and the round starts again from the first.
+   Each day you fish, a tide comes in with a gift: Moonpearls, and on some days bait or Moonlilies (see
+   TIDES in js/data.js). It comes in with the day's first catch, once that fish is sold, kept or let go,
+   so the round is a fishing streak, not a visiting one. Seven days of fishing in a row make a full
+   round, each day's gift a little grander than the last, the fourth and seventh bringing Moonlilies;
+   a day without a catch and the round starts again from the first.
    Pearls grow with the finest water you have reached (TIDE_SCALE), so the gift keeps pace with the game.
 
    A day is the angler's own calendar day. save.tides keeps the last day gathered (as YYYY-MM-DD), the day
-   of the round it was, the run of days in a row, the best run, how many tides in all, and the day the
-   tide's card was last offered. The card offers itself once a day, after the welcome or the news; the
-   scrapbook's first page, Daily Tides, shows the round any time: what came in, what is coming, and when.
+   of the round it was, the run of days in a row, the best run, how many tides in all, the day the tide
+   last came in (in: the day's first catch answered) and the day the tide's card was last offered. The
+   card opens as the day's first catch card closes; the scrapbook's first page, Daily Tides, shows the
+   round any time: what came in, what is coming, and when.
    game.js hands init() an api object. */
 'use strict';
 
@@ -29,11 +32,12 @@ const Tides = (() => {
      the run so far, and whether a run was broken by a missed day. */
   function status() {
     const T = st(), now = today();
-    if (T.last === now) return { claimed: true, day: T.day, run: T.run, next: (T.day % 7) + 1 };
+    if (T.last === now) return { claimed: true, came: true, day: T.day, run: T.run, next: (T.day % 7) + 1 };
     const cont = T.last === yesterday();
-    return { claimed: false, day: cont ? (T.day % 7) + 1 : 1, run: cont ? T.run : 0, broke: !!T.last && !cont && T.run >= 2 };
+    return { claimed: false, came: T.in === now, day: cont ? (T.day % 7) + 1 : 1, run: cont ? T.run : 0, broke: !!T.last && !cont && T.run >= 2 };
   }
-  const waiting = () => !!api && !status().claimed;
+  // today's tide is in (the day's first catch answered) and not yet gathered
+  const waiting = () => !!api && (S => !S.claimed && S.came)(status());
   // the finest water reached, which sets how many pearls a tide brings
   function water() {
     const lv = api.level();
@@ -57,7 +61,7 @@ const Tides = (() => {
   /* Gather today's tide. */
   function claim() {
     const S = status();
-    if (S.claimed) return null;
+    if (S.claimed || !S.came) return null;
     const G = gift(S.day), T = st(), s = api.save;
     T.last = today(); T.day = S.day; T.run = S.run + 1; T.best = Math.max(T.best || 0, T.run); T.total = (T.total || 0) + 1;
     s.pearls += G.pearls;
@@ -88,7 +92,7 @@ const Tides = (() => {
     'One night from the full moon. Don’t miss tomorrow’s tide.',
     'The moon is full: the grandest tide of the round.',
   ];
-  const ABOUT = 'A new tide comes in every day. Seven days in a row make a full round, each gift grander than the last, with Moonlilies on the fourth and seventh. Miss a day and the round begins again.';
+  const ABOUT = 'Each day, your first catch brings in a tide once you sell or keep it. Fish seven days in a row for a full round, each gift grander than the last, with Moonlilies on the fourth and seventh. Miss a day and the round begins again.';
   // the lit part of a moon of radius r at (cx, cy), lit fraction k waxing from the right
   function litPath(cx, cy, r, k) {
     if (k <= 0.001) return '';
@@ -144,7 +148,7 @@ const Tides = (() => {
       : S.claimed ? 'Today’s Tide Is In' : first ? 'The Daily Tide' : S.broke ? 'The Tide Went Out' : day === 7 ? 'The Full Moon Tide' : 'The Tide Has Come In';
     const run = res ? res.run : S.claimed ? S.run : S.run + 1;
     const ribbon = `Day ${day} of 7${run > 1 ? ` · ${run} days running` : ''}`;
-    const sub = res ? NIGHT[day - 1] : first ? ABOUT : S.broke ? 'A day was missed, so a new round begins tonight. Come back each day to keep the moon waxing.' : NIGHT[day - 1];
+    const sub = res ? NIGHT[day - 1] : first ? ABOUT : S.broke ? 'A day went by without a catch, so a new round begins tonight. Catch a fish each day to keep the moon waxing.' : NIGHT[day - 1];
     return { title, ribbon, sub, first };
   }
   function cardHTML() {
@@ -683,8 +687,8 @@ const Tides = (() => {
   function pageHTML() {
     const S = status(), T = st();
     let h = '<div class="tide-page">';
-    h += `<div class="tp-head"><div><b>${S.claimed ? `Day ${S.day} gathered` : `Day ${S.day} is waiting`}</b><small>${S.claimed ? `Next tide in <span data-tide-left>${leftText()}</span>` : 'Gather it any time today'}</small></div>`;
-    h += S.claimed ? '' : '<button type="button" class="primary-btn tide-claim" data-tide-book="claim">Gather the tide</button>';
+    h += `<div class="tp-head"><div><b>${S.claimed ? `Day ${S.day} gathered` : S.came ? `Day ${S.day} is waiting` : `Day ${S.day} comes in with your first catch`}</b><small>${S.claimed ? `Next tide in <span data-tide-left>${leftText()}</span>` : S.came ? 'Gather it any time today' : 'Sell or keep a fish today to bring in the tide'}</small></div>`;
+    h += S.claimed || !S.came ? '' : '<button type="button" class="primary-btn tide-claim" data-tide-book="claim">Gather the tide</button>';
     h += '</div>';
     h += arcSVG(S, { paper: true });
     h += `<dl class="tp-stats"><div><dt>Days running</dt><dd>${S.run}</dd></div><div><dt>Best run</dt><dd>${T.best || 0}</dd></div><div><dt>Tides gathered</dt><dd>${fmt(T.total || 0)}</dd></div></dl>`;
@@ -703,26 +707,43 @@ const Tides = (() => {
   }
 
   /* ---------- offering the card ----------
-     Once a day, when the tide is waiting: after the welcome card or the news for a newcomer or a
-     returning angler, else soon after the game opens, or on coming back to the game on a new day. It
-     waits for a calm moment (api.busy: no line out, no menu open, no tap a moment ago), however long
-     that takes, so it never comes up over a cast or under a finger.
+     Once a day, as the day's first catch card closes (the fish sold, kept or let go): the tide comes in
+     with it, and its card follows the catch's. Never as the game opens, so arriving shows one card at
+     most (see greet in js/game.js). It waits for a calm moment (api.busy: no line out, no menu open, no
+     note on screen, no tap a moment ago, though the tap that answered the catch card doesn't count),
+     however long that takes, so it never comes up over a cast or under a finger.
      Closed without being gathered, it says where the tide waits (the scrapbook, until midnight) and
      comes back once more, after the next catch. Only "Gather the tide" gives the gift. */
-  let offerT = 0;
-  function offer(delay = 1400) {
+  let offerT = 0, soonTill = 0;
+  function offer(delay = 1400, soon = false) {
     clearTimeout(offerT);
     offerT = setTimeout(() => {
       if (!api || !waiting() || st().shown === today()) return;
-      if (api.busy()) { offer(2000); return; }
+      if (api.busy(soon)) {
+        // (still calm, just a note on screen or a tap a moment ago: it keeps its turn ahead of a badge's)
+        if (soon && api.calm()) { soonTill = Date.now() + 2500; offer(600, true); } else offer(2000);
+        return;
+      }
+      soonTill = 0;
       open();
     }, delay);
   }
-  // after a catch: a tide closed earlier without being gathered is offered once more
+  // the card is up, or about to follow a catch card: a badge's moment waits for it (see js/game.js)
+  const holding = () => Date.now() < soonTill || !$('#m-tide').hidden;
+  // a catch answered: the day's first brings the tide in, and its card; a tide closed earlier without
+  // being gathered is offered once more
   function afterCatch() {
-    const T = api && st();
-    if (!T || !waiting() || T.later !== today() || T.again === today()) return;
-    T.again = today(); T.shown = null;
+    const T = api && st(), now = today();
+    if (!T || T.last === now) return;
+    if (T.in !== now) {
+      T.in = now; T.shown = null;
+      api.persist(); api.refresh();
+      soonTill = Date.now() + 2500; offer(650, true);
+      return;
+    }
+    if (T.shown !== now) { soonTill = Date.now() + 2500; offer(650, true); return; }
+    if (T.later !== now || T.again === now) return;
+    T.again = now; T.shown = null;
     api.persist();
     offer(1800);
   }
@@ -731,11 +752,12 @@ const Tides = (() => {
     api = a;
     st();
     $('#tide-card').addEventListener('click', onCard);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { api.refresh(); offer(1200); } });
+    // (coming back to the game shows no card: a tide that came in unseen is offered after the next catch)
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) api.refresh(); });
     // the countdowns, while they are on screen
     setInterval(() => { document.querySelectorAll('[data-tide-left]').forEach(el => { el.textContent = leftText(); }); if (api) api.refresh(); }, 30000);
     api.refresh();
   }
 
-  return { init, open, onClosed, offer, afterCatch, waiting, status, claim, gift, pageHTML, bookClaim, leftText, get state() { return st(); } };
+  return { init, open, onClosed, offer, afterCatch, waiting, holding, status, claim, gift, pageHTML, bookClaim, leftText, get state() { return st(); } };
 })();
