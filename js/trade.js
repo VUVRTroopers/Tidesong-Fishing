@@ -65,7 +65,12 @@ const Trade = (() => {
     for (const k in T.seen) if (!cur.has(k) && !T.done[k]) delete T.seen[k];
   }
   const dot = () => { if (typeof Social !== 'undefined') Social.dot(); };
-  const save = () => { api.persist(); if (api.refresh) api.refresh(); emit(); dot(); };
+  /* A trade's settling is the angler's own change wherever it happens, even on a copy of the game left
+     open that nobody is using (js/sync.js sends only those by themselves): what it collects or pays
+     back is settled in the cloud's offer at the same moment, so no other device will do it again, and
+     it has to reach the account. */
+  const mine = () => { try { if (typeof Sync !== 'undefined') Sync.changed(true); } catch (e) { /* no cloud */ } };
+  const save = () => { api.persist(); mine(); if (api.refresh) api.refresh(); emit(); dot(); };
   function logIt(e) {
     const T = st();
     T.log.unshift(Object.assign({ at: Date.now(), new: 1 }, e));
@@ -618,8 +623,8 @@ const Trade = (() => {
     const T = st(), p = T.pend[id];
     if (!p || p.st !== 'got' || inflight.has(id)) return;
     inflight.add(id);
-    try { await be.got(id, p.n); delete T.pend[id]; api.persist(); }
-    catch (e) { if (sure(e)) { delete T.pend[id]; api.persist(); } }
+    try { await be.got(id, p.n); delete T.pend[id]; api.persist(); mine(); }
+    catch (e) { if (sure(e)) { delete T.pend[id]; api.persist(); mine(); } }
     finally { inflight.delete(id); }
   }
   async function decline(d, cr) {

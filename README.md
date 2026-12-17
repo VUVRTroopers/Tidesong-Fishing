@@ -2924,18 +2924,31 @@ sign-in window) is picked up when the page comes back.
   `js/game.js`, `Tank.reload()` for the aquarium). While the splash is up it happens at once. In play
   it waits for a calm moment: no menu, catch card, wheel, map or aquarium open, not visiting, no fish
   on the line, and no tap in the last moment. A line waiting for a bite stays out when the water is
-  the same. The message "Your progress from your other device is here." says it has happened. If the
-  swap can't be made, the game falls back to reloading with the cloud's progress.
+  the same. The message "Your progress from your other device (Windows, in a browser) is here." says
+  it has happened, naming where that progress was made (each save carries it, `sum.from`: the kind of
+  device and whether it is the installed app or a browser, nothing more), so a copy left open
+  somewhere can be found. If the swap can't be made, the game falls back to reloading with the cloud's
+  progress.
 - **Live follow.** While the game is open it listens to the cloud (`onSnapshot`), so progress made on
   another device arrives within moments, and on coming back to the game it looks again. The splash
   waits up to 15 seconds for the cloud's answer (2.5 offline) so the game normally opens on the newest
   progress; the Firebase scripts are fetched early for players who have signed in before
   (`modulepreload` in the page's head).
-- **What gets sent.** A change the player made (a sale, a catch, a purchase, anything after a tap or a
-  key in the last 20 seconds) goes up two seconds later, and again when the game is hidden or closed.
-  Changes the game makes by itself while left alone (the aquarium's clock: pearls, moods, Moonlilies)
-  go up with the player's next change rather than on their own, so an idle device writes nothing and
-  can't race a device that is being played.
+- **What gets sent.** A change is the player's own when someone has tapped or pressed a key in that
+  copy of the game in the last 20 seconds (a sale, a catch, a purchase, a setting), or it settles a
+  trade (collecting or paying back, which the cloud's offer records at the same moment). It goes up two
+  seconds after the last such change, so a run of them goes together, but never more than six seconds
+  after the first; the game's own saves never put it off. Everything the game does by itself (the
+  aquarium's clock, a friend's note or cheer taken in, a badge, an event's results) is the same on
+  every device signed in, and goes up with the player's next change rather than on its own. So a copy
+  left open and untouched (a tab on a computer, Safari beside the installed app on an iPhone, which
+  keep separate storage) writes nothing, and can't send its progress over the device being played.
+- **Late answers are passed over.** The cloud's version time only ever grows, so a copy older than the
+  one this device last sent or took is not news: a look at the cloud that answered late, or a live
+  update that arrived after the device's next save had already gone up (on a phone's connection, a
+  second or two). Taking it would undo what the player had just done (a setting changed back) and
+  claim it came from another device; the game ignores it (`Sync.stales` counts them, for the tests).
+  Only a copy read inside a send's own transaction, which is the cloud as it is now, can move it on.
 - **Signing in on a device with its own game.** When a device that was played signed out signs in to
   an account that already has progress, a card says so: the account's progress (level, pearls, fish
   kept, kinds found, when it was last played) and that this device's game, played signed out, can't
@@ -3166,7 +3179,10 @@ can be found and fixed without the player having to describe it (`js/report.js`)
   started (`boot`, from the [splash](#starting-up), with which scripts never came), and one of the
   game's own scripts that didn't arrive (`load`, with what the site said when asked for it again: a
   status such as 200 or 404, or that it couldn't be reached), and a tournament result that couldn't be
-  read three times running (`error` in "tournament results", with the cup and the step that failed). The browser's own noise
+  read three times running (`error` in "tournament results", with the cup and the step that failed),
+  and a device's own changes being set aside for newer progress from another device (`error` in
+  "sync", with where each was made, whether the newer one came from this same device, and how far
+  ahead it was). The browser's own noise
   (a `ResizeObserver` loop, other people's scripts such as extensions) is left out.
 - **What a report says:** the kind of problem, where, the message and the top of the stack (this
   game's files only), how many times it happened, which copy of the game it was (when the site was
