@@ -165,7 +165,7 @@ const Badges = (() => {
     [10, 1, 'Nibbles'], [25, 1, 'Getting the Hang of It'], [50, 1, 'Steady Hands'], [100, 2, 'Century'], [250, 2, 'Old Hand'],
     [500, 3, 'Seasoned Angler'], [1000, 3, 'A Thousand Tides'], [2500, 4, 'Master Angler'], [5000, 5, 'Tidesong Legend'],
   ], n => `Catch ${fmt(n)} fish.`);
-  add('line', 'Feats', 2, 'target', 'flawless', 'Flawless', 'Land a fish without it ever slipping out of your band.', 'flawless');
+  add('line', 'Feats', 2, 'target', 'flawless', 'Flawless', 'Land a fish without it slipping out of your band (a flicker at the edge is forgiven).', 'flawless');
   add('line', 'Feats', 2, 'hourglass', 'whisker', 'By a Whisker', 'Land a fish when the reel was a hair from letting it go.', 'whisker');
   add('line', 'Feats', 2, 'trophy', 'trophy-1', 'Trophy Catch', 'Land a fish at the very top of its size range.', 'trophies', 1, { ser: 'trophy' });
   add('line', 'Feats', 3, 'trophy', 'trophy-25', 'Trophy Wall', 'Land 25 trophy-sized fish.', 'trophies', 25, { ser: 'trophy', n: 25 });
@@ -174,7 +174,7 @@ const Badges = (() => {
   add('line', 'Feats', 2, 'tiny', 'tiny-25', 'Small Fry Society', 'Land 25 of the tiniest fish.', 'tinies', 25, { ser: 'tiny', n: 25 });
   ladder('line', 'Feats', 'streak', 'flame', 'best', [[10, 2, 'On a Roll'], [50, 3, 'Steady as a Rock'], [200, 4, 'Unbreakable']],
     n => `Land ${n} fish in a row without one getting away.`);
-  add('line', 'Feats', 4, 'target', 'flawless-legend', 'Untouchable', 'Land a Legendary or Extreme fish without it ever slipping out of your band.', 'flawlessLegend', 1, { face: 'legendary' });
+  add('line', 'Feats', 4, 'target', 'flawless-legend', 'Untouchable', 'Land a Legendary or Extreme fish without it slipping out of your band (a flicker at the edge is forgiven).', 'flawlessLegend', 1, { face: 'legendary' });
   // the perfect catch, with Heirloom gear (heir: kept out of the scrapbook until an Heirloom is owned,
   // so the game never mentions it before then)
   add('line', 'Perfect catches', 3, 'bolt', 'perfect-1', 'Quick Draw', 'Snatch a fish out of the water the instant it bites.', 'perfect', 1, { ser: 'perfect', heir: true });

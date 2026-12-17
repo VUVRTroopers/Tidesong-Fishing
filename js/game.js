@@ -586,7 +586,8 @@
   function stageReel() {
     if (G.staged) return;
     G.staged = true;
-    const D = REEL[G.hooked.rarity], P = gearPerks(), w = D.band * P.band;
+    // (the band is the same width for every fish: only the rod changes it, so it never gives the rarity away)
+    const P = gearPerks(), w = REEL_BAND * P.band;
     ui.reelHint.hidden = save.total >= 3;
     ui.reel.classList.toggle('perk-band', P.heir.rod);
     ui.reel.classList.toggle('perk-meter', P.heir.bobber || P.heir.line);
@@ -619,9 +620,9 @@
     setPhase('reeling');
     G.reel = {
       mods: P,
-      band: { x: 0.5, v: 0, w: D.band * P.band },
+      band: { x: 0.5, v: 0, w: REEL_BAND * P.band },
       fish: { p: 0.5, v: 0, target: 0.5, k: D.stiff[0], timer: 0.45, mode: 'move', ph1: rand(0, TAU), ph2: rand(0, TAU), shown: 0.5, tt: 0, anchor: 0.5 },
-      progress: REEL_START, inBand: true, el: 0, splashT: 0, best: REEL_START, stall: 0, strain: 0, strainShown: 0, toldStrain: false,
+      progress: REEL_START, inBand: true, el: 0, splashT: 0, best: REEL_START, stall: 0, strain: 0, strainShown: 0, toldStrain: false, out: 0,
     };
     G.acc = 0;
     G.entry = bobPos();
@@ -757,7 +758,7 @@
       f.mode = 'thrash'; f.anchor = f.p; f.target = f.p; f.tt = 0; f.k = D.stiff[1] * 1.6; f.timer = rand(0.5, 0.9);
     } else {
       f.mode = 'move';
-      let d = rand(0.12, 0.5) * (Math.random() < 0.5 ? -1 : 1);
+      let d = rand(D.reach[0], D.reach[1]) * (Math.random() < 0.5 ? -1 : 1);
       if (f.p + d < 0.05 || f.p + d > 0.95) d = -d;
       f.target = clamp(f.p + d, 0.04, 0.96);
       f.k = rand(D.stiff[0], D.stiff[1]);
@@ -765,6 +766,10 @@
     }
   }
 
+  /* Flawless (and Untouchable): a fish landed without slipping out of the band. A flicker at the band's
+     edge, under SLIP_FORGIVE seconds outside in all, is forgiven: set so the badge is as hard to earn as
+     it was when Common fish had a wider band than they do now (REEL_BAND). */
+  const SLIP_FORGIVE = 0.4;
   function stepReel(dt) {
     const R = G.reel, D = REEL[G.hooked.rarity];
     R.el += dt;
@@ -780,7 +785,7 @@
     if (f.timer <= 0) chooseMove(f, D);
     if (f.mode === 'thrash') {
       f.tt -= dt;
-      if (f.tt <= 0) { f.target = clamp(f.anchor + (f.target > f.anchor ? -1 : 1) * rand(0.05, 0.1), 0.03, 0.97); f.tt = rand(0.08, 0.14); }
+      if (f.tt <= 0) { f.target = clamp(f.anchor + (f.target > f.anchor ? -1 : 1) * rand(D.shake[0], D.shake[1]), 0.03, 0.97); f.tt = rand(0.08, 0.14); }
     }
     const c = 2 * D.zeta * Math.sqrt(f.k);
     f.v += (f.k * (f.target - f.p) - c * f.v) * dt;
@@ -794,7 +799,7 @@
     if (R.progress > R.best + 0.01) { R.best = R.progress; R.stall = 0; } else R.stall += dt;
     R.strain = Math.max(0, Math.min(R.el - REEL_STRAIN.after, R.stall - REEL_STRAIN.stall)) / REEL_STRAIN.per;
     if (R.inBand) R.progress += D.fill * R.mods.fill * dt;
-    else if (R.el > REEL_GRACE) { R.progress -= D.drain * R.mods.drain * (1 + R.strain) * dt; R.slip = true; }
+    else if (R.el > REEL_GRACE) { R.progress -= D.drain * R.mods.drain * (1 + R.strain) * dt; R.out += dt; R.slip = R.out > SLIP_FORGIVE; }
     if (R.el > REEL_GRACE) R.low = Math.min(R.low ?? 1, R.progress);
   }
 

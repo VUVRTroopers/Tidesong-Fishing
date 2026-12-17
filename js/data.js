@@ -14,26 +14,38 @@ const RARITIES = {
   extreme:   { id: 'extreme',   name: 'Extreme',   color: '#ff6f86', deep: '#c0123a', xp: 1200, tier: 4 },
 };
 
+/* The green band: its width with the starter rod (a fraction of the slider). It is the same for every
+   fish, so the band never tells you what is on the line; only your rod widens it (js/gear.js). A fish's
+   rarity shows only in how it fights. (It is the width Legendary fish always had; every rarity below
+   was retuned to it in simulation, so the odds and the length of a fight are what they were.) */
+const REEL_BAND = 0.226;
+
 /* Reel fight tuning per rarity.
    fill/drain: meter change per second inside/outside the band.
-   band: width of the green control band (fraction of the slider).
    interval: seconds between the fish choosing a new destination.
    stiff: spring stiffness range (how violently the fish moves to its destination).
    zeta: damping ratio (lower = more overshoot and twitchiness).
    hold/dart/thrash: probabilities of pausing, dashing to the far side, or thrashing in place.
+   reach: how far one move takes it (a fraction of the slider); shake: how far each jerk of a thrash goes.
    wiggle: amplitude of constant small jitter.
    Legendary and extreme fish are tuned against the gear ladder in js/gear.js: with the starter kit they
    are a long shot, every tier of rod, bobber and line lifts the odds, and only a full Heirloom kit makes
    the Dragon Fish a likely catch. Epic fish sit about two tiers of gear below legendary ones (most of the
    way from rare to legendary in every setting): with the starter kit only a patient, practised angler
    lands them (about half the time, in a fight of about a minute; a hurried one hardly ever), Tier I
-   makes them likely for most, and from Tier III nearly certain. */
+   makes them likely for most, and from Tier III nearly certain.
+   When the band became one width for all (REEL_BAND), each rarity was refitted against the fights it had
+   before, for three kinds of player at every tier of gear: Epic fish a shade calmer (their band was a
+   little wider), Extreme fish quicker and reaching further (theirs was narrower), Legendary fish
+   unchanged, and Common and Rare fish moving as they did, with a ring that fills a little faster and
+   drains more slowly to make up for the narrower band. Catch odds came out within a point or two
+   of what they were, and fights within a few percent of their length. */
 const REEL = {
-  common:    { fill: 0.16,  drain: 0.07,  band: 0.30, interval: [1.2, 2.5],  stiff: [3, 6],    zeta: 0.9,  hold: 0.32, dart: 0.04, thrash: 0,    wiggle: 0.006 },
-  rare:      { fill: 0.14,  drain: 0.08,  band: 0.27, interval: [0.9, 1.9],  stiff: [5, 10],   zeta: 0.78, hold: 0.26, dart: 0.1,  thrash: 0.03, wiggle: 0.01 },
-  epic:      { fill: 0.112, drain: 0.087, band: 0.233, interval: [0.6, 1.28],  stiff: [8.4, 15.8], zeta: 0.61, hold: 0.18, dart: 0.205, thrash: 0.08, wiggle: 0.0185 },
-  legendary: { fill: 0.106, drain: 0.088, band: 0.226, interval: [0.55, 1.2],  stiff: [9, 17],   zeta: 0.58, hold: 0.17, dart: 0.22, thrash: 0.09, wiggle: 0.02 },
-  extreme:   { fill: 0.092, drain: 0.084, band: 0.212, interval: [0.5, 1.1],   stiff: [10, 19],  zeta: 0.52, hold: 0.15, dart: 0.24, thrash: 0.11, wiggle: 0.024 },
+  common:    { fill: 0.19,  drain: 0.021, interval: [1.2, 2.5],  stiff: [3, 6],      zeta: 0.9,  hold: 0.32, dart: 0.04,  thrash: 0,    reach: [0.12, 0.5],   shake: [0.05, 0.1],    wiggle: 0.006 },
+  rare:      { fill: 0.157, drain: 0.05,  interval: [0.9, 1.9],  stiff: [5, 10],     zeta: 0.78, hold: 0.26, dart: 0.1,   thrash: 0.03, reach: [0.12, 0.5],   shake: [0.05, 0.1],    wiggle: 0.01 },
+  epic:      { fill: 0.112, drain: 0.087, interval: [0.6, 1.28], stiff: [6.7, 12.6], zeta: 0.61, hold: 0.18, dart: 0.205, thrash: 0.08, reach: [0.115, 0.48], shake: [0.048, 0.096], wiggle: 0.0178 },
+  legendary: { fill: 0.106, drain: 0.088, interval: [0.55, 1.2], stiff: [9, 17],     zeta: 0.58, hold: 0.17, dart: 0.22,  thrash: 0.09, reach: [0.12, 0.5],   shake: [0.05, 0.1],    wiggle: 0.02 },
+  extreme:   { fill: 0.092, drain: 0.084, interval: [0.5, 1.1],  stiff: [13.5, 25.7], zeta: 0.52, hold: 0.15, dart: 0.24, thrash: 0.11, reach: [0.127, 0.53], shake: [0.053, 0.106], wiggle: 0.0254 },
 };
 
 /* The player's band: holding accelerates it right, releasing lets it sink left; drag keeps it responsive. */

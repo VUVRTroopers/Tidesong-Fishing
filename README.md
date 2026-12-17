@@ -163,7 +163,10 @@ to the hand differs by phone, and the game evens it out:
 3. **Fight.** A slider appears with a gold line (the fish) and a green band (your control). Hold to
    push the band right and release to let it drift left. While the gold line is inside the band, the
    ring fills. When it is outside, the ring drains. Fill the ring to land the fish. If it drops
-   below the red mark, the fish gets away. A fight can't stall for minutes: after the first minute,
+   below the red mark, the fish gets away. The band is the same width whatever is on the line: only
+   your rod widens it (22.6% of the track with the starter rod). So the band never gives away what
+   you've hooked; a fish's rarity shows only in how it fights. A Common drifts slowly and holds
+   still, while an Extreme darts and thrashes across the track several times as fast. A fight can't stall for minutes: after the first minute,
    if the ring hasn't reached a new high for 20 seconds, your line starts to tire. While it's tired,
    the ring drains faster whenever the fish is outside your band: twice as fast after 30 seconds of
    stalling, three times after a minute, and so on. An ember glow creeps into the meter, the red mark
@@ -804,9 +807,13 @@ the catch screen or later from your aquarium, and spend them on:
 - **Rods, bobbers and lines:** 27 rods, 31 bobbers and 28 lines in seven themes (Classic, Cosmic,
   Blossom, Critters, Beach, Mountain and Bakery), from a dog-leash line and a French Bulldog float
   to a baguette rod with a wheel of brie for a reel. Each slot helps a different part of the fight:
-  - **Rods** widen the green band.
+  - **Rods** widen the green band. The band is the same for every fish, so a better rod always looks
+    and feels the same, whatever bites.
   - **Bobbers** make the ring fill faster while the fish is in the band.
   - **Lines** slow the ring's drain when it slips out.
+
+  None of these changes with the fish: each piece's boost is the same percentage for every rarity.
+  Bobbers and lines change no sizes on screen, only how fast the ring moves.
 - **Aquariums:** six tanks, bought in order. Every tank you buy is kept and adds its room to the
   others, from 8 fish with the first up to 80 with all six, and each is more elaborate than the last
   (see [The aquarium](#the-aquarium)). When every tank is full, keeping a new fish means selling or
@@ -897,6 +904,25 @@ careers, with three models of human play (casual, steady and focused):
 - The Dragon Fish is the real test. A steady player lands it about a quarter of the time with a full
   Tier V kit and two thirds of the time with Heirloom I. Only a full Heirloom III kit makes it close
   to certain, and a casual player still finds it a challenge even then.
+
+**One band for every fish.** The green band used to narrow with the fish's rarity, from 30% of the
+track for a Common to 21.2% for an Extreme, so you could tell what you'd hooked the moment the meter
+appeared. Now every fish gets the same band, 22.6% (the width Legendary fish always had), times your
+rod's boost. Each rarity was refitted to it in simulation against the old fights, with the same
+three player models and every gear tier, rod-only and bobber-and-line-only upgrades included:
+
+- **Epic** fish move a shade more calmly, and **Extreme** fish move faster and further, to make up
+  for the band they lost or gained. **Legendary** fights are untouched.
+- **Common** and **Rare** fish lost the most band, so their ring fills faster and drains more slowly.
+  They're still landed every time, as before.
+- **The result:** catch odds are within about a point of the old ones on average (3 points at
+  worst), and fights last within about 3% as long.
+- **Flawless:** with a narrower band, the gold line flicks past its edge more often. A fish now
+  counts as flawless if it spent under 0.4 seconds outside the band in all, which keeps the badge as
+  hard to earn as before. By a Whisker is unchanged.
+
+A wider shared band was tried first: rare fish then have to move so fast that casual players gain
+and practised ones lose, flattening the reward for skill. The narrow band keeps that gap as it was.
 
 The aquariums' pearls were tuned the same way, over 30-day careers for players who fish for 30
 minutes, an hour or two hours a day and look in two to four times a day, keep their best fish, feed
@@ -1713,7 +1739,7 @@ recorded (fish lost, meals served, streaks, trophy and tiddler sizes, days playe
 | A Thousand Tides | Gold | Catch 1,000 fish. |
 | Master Angler | Pearl | Catch 2,500 fish. |
 | Tidesong Legend | Moon | Catch 5,000 fish. |
-| Flawless | Silver | Land a fish without it ever slipping out of your band. |
+| Flawless | Silver | Land a fish without it slipping out of your band (a flicker at the edge is forgiven). |
 | By a Whisker | Silver | Land a fish when the reel was a hair from letting it go. |
 | Trophy Catch | Silver | Land a fish at the very top of its size range. |
 | Trophy Wall | Gold | Land 25 trophy-sized fish. |
@@ -1722,7 +1748,7 @@ recorded (fish lost, meals served, streaks, trophy and tiddler sizes, days playe
 | On a Roll | Silver | Land 10 fish in a row without one getting away. |
 | Steady as a Rock | Gold | Land 50 fish in a row without one getting away. |
 | Unbreakable | Pearl | Land 200 fish in a row without one getting away. |
-| Untouchable | Pearl | Land a Legendary or Extreme fish without it ever slipping out of your band. |
+| Untouchable | Pearl | Land a Legendary or Extreme fish without it slipping out of your band (a flicker at the edge is forgiven). |
 
 Under **Perfect catches** on the same page (8), shown once you own an Heirloom piece:
 
@@ -2807,7 +2833,7 @@ Most balance lives in `js/data.js`:
 | --- | --- |
 | Bite odds per water | `LOCATIONS[].rarity` (which rarity bites) and `LOCATIONS[].fish` (which species) |
 | Unlock levels and XP curve | `LOCATIONS[].level` and `xpForLevel()` |
-| Fight difficulty | `REEL`, per rarity: fill and drain rates, band width, and how fast and erratically the fish moves |
+| Fight difficulty | `REEL`, per rarity: fill and drain rates, and how fast, how far and how erratically the fish moves (`reach`, `shake`). The band's width is `REEL_BAND`, the same for every fish |
 | Band feel | `BAND_PHYS`: acceleration while holding, sink speed, drag |
 | The ring | `REEL_START` (starting fill), `REEL_ESCAPE` (the red mark), `REEL_GRACE` |
 | Fish prices | `VALUE` (base price per rarity) and each species' `worth`, `kg` and `cm` ranges |
