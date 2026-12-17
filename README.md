@@ -2678,24 +2678,24 @@ before `#app`, and its script, `window.Splash`, just before the game's scripts).
   starting fills 8% more (`Splash.booted()`, the last line of `game.js`'s start); its first frames 10%
   (three smooth ones in a row, or 1.6 seconds at most, since the first frames are the heaviest); the
   fonts 6% (at most 2.5 seconds after the start); and the first look at the cloud the last 6% (at once
-  for a player who isn't signed in, at most 6 seconds otherwise). It edges on a little while it waits,
+  for a player who isn't signed in; for one who is, at most 15 seconds online and 2.5 seconds offline). It edges on a little while it waits,
   never past the next step, and never goes back. It stays up at least 0.9 seconds, so a quick load
   doesn't flash it. The line under it says **Gathering the tackle…**, then **Painting the water…**,
-  **Bringing your catch from the cloud…** while the cloud is slow, and **Still on its way: the
-  connection is slow…** after nine seconds without the game.
+  **Bringing your catch from the cloud…** while the cloud is slow (**Still bringing your catch from the
+  cloud…** after six and a half seconds of it), and **Still on its way: the connection is slow…** after
+  nine seconds without the game.
 - **Nothing gets through.** Taps, clicks, wheel and keys are stopped before anything in the game hears
   them (listeners added before any game script runs), and the page behind is `inert`, so nothing can be
   focused. The browser's own keys (reload and the like) still work.
 - **What waits for it.** Whatever the game shows on arriving (the welcome card for a new player, the
   news, the daily tides' card, toasts, badges) waits until it has lifted: `Splash.after(fn)` runs `fn`
   then (at once if it already has).
-- **A newer save from another device** is taken behind it: the page reloads with the cloud's progress
-  while the splash is still up, and the splash comes back where it was (no entrance, the bar from where
-  it had got to) rather than showing the game and then reloading it. Until the splash lifts, the saves
-  the game makes by itself as it starts (the tanks catching up on the time away) don't count as this
-  device's own changes, so a device that is simply behind takes the newer progress instead of asking
-  which to keep (see [Playing on every device](#playing-on-every-device); `Sync.settled` is the
-  promise the splash waits for).
+- **A newer save from another device** is put in place behind it, without reloading the page, so the
+  game is shown with the player's latest progress from the start. If the cloud answers only after the
+  splash has gone, the progress is swapped in place at the next calm moment (see
+  [Playing on every device](#playing-on-every-device); `Sync.settled` is the promise the splash waits
+  for). The saves the game makes by itself as it starts (the tanks catching up on the time away) don't
+  count as the player's own changes.
 - **If the game doesn't start** (a script failed to arrive, or one threw before the game could start),
   the splash says **Tidesong couldn't finish starting.** with **Try again** (reloads) and **Carry on**
   (lifts it anyway), and sends a `boot` [problem report](#problem-reports) with which scripts never
@@ -2880,8 +2880,7 @@ in the settings, and as a cloud button in the headers of the market, the aquariu
 sign in, the **Sign in with Google** button and the pearls, or, once signed in, the account, when it
 last synced and a **Sign out** button, with a note once the thank-you pearls have arrived. Signing in
 gives **1,500 Moonpearls**, once. They belong to the account's progress, whichever device it comes from: every save
-the cloud keeps has had them, so a save sent up without them (a first sign-in, or another device's
-progress chosen over the one that had them) gets them then, and a save that has had them never gets
+the cloud keeps has had them, so a save sent up without them (a first sign-in) gets them then, and a save that has had them never gets
 them again, from any account. A sign-in that had to go by redirect (a browser that blocks the
 sign-in window) is picked up when the page comes back.
 
@@ -2889,15 +2888,38 @@ sign-in window) is picked up when the page comes back.
   only by that player (`firestore.rules`), plus the leaderboard entries (`board/{uid}`) and the
   aquariums open to visitors (`aquaria/{code}`, see [Visiting friends](#visiting-friends)). Firebase is loaded from Google's CDN only when a sign-in
   button is on screen or for a player who has signed in before, so nobody else downloads it.
-- **Keeping devices together:** the cloud copy carries the time it was written; each device remembers
-  the version it last saw and whether it has changed the save since. On opening the game, on coming
-  back to it, and a few seconds after any change, a device sends its changes if the cloud still holds
-  what it last saw, takes the cloud's progress if only the cloud has moved on (the page reloads with
-  it, behind the splash when the game is opening, and says so), and otherwise asks the player which to keep, with two cards (level, pearls, fish
-  kept, kinds found, when). A device that has hardly been played simply takes the cloud's progress.
-  Writes are transactions that only replace the version the device last saw, so a device never
-  overwrites newer progress from another without asking, and the question never interrupts a catch.
+- **The cloud is the one true copy.** A signed-in player's progress is whatever the cloud holds, and
+  the game never asks which copy to keep. A device sends its changes only on top of the version it last
+  saw (writes are transactions that refuse to replace anything newer), so nothing done on one device
+  can be undone by going back to another: a device that was left behind, or played offline on an older
+  copy, carries on from the cloud's newer progress, and says so ("What you did here since was on an
+  older copy of your game, so it carries on from the newer one.").
+- **No reloads.** The cloud's progress is put in place in the running game (`swapSave` in
+  `js/game.js`, `Tank.reload()` for the aquarium). While the splash is up it happens at once. In play
+  it waits for a calm moment: no menu, catch card, wheel, map or aquarium open, not visiting, no fish
+  on the line, and no tap in the last moment. A line waiting for a bite stays out when the water is
+  the same. The message "Your progress from your other device is here." says it has happened. If the
+  swap can't be made, the game falls back to reloading with the cloud's progress.
+- **Live follow.** While the game is open it listens to the cloud (`onSnapshot`), so progress made on
+  another device arrives within moments, and on coming back to the game it looks again. The splash
+  waits up to 15 seconds for the cloud's answer (2.5 offline) so the game normally opens on the newest
+  progress; the Firebase scripts are fetched early for players who have signed in before
+  (`modulepreload` in the page's head).
+- **What gets sent.** A change the player made (a sale, a catch, a purchase, anything after a tap or a
+  key in the last 20 seconds) goes up two seconds later, and again when the game is hidden or closed.
+  Changes the game makes by itself while left alone (the aquarium's clock: pearls, moods, Moonlilies)
+  go up with the player's next change rather than on their own, so an idle device writes nothing and
+  can't race a device that is being played.
+- **Signing in on a device with its own game.** When a device that was played signed out signs in to
+  an account that already has progress, a card says so: the account's progress (level, pearls, fish
+  kept, kinds found, when it was last played) and that this device's game, played signed out, can't
+  join it. **Play my account** puts the account's progress here; **Stay signed out** keeps this
+  device's game and signs out again. A device with hardly any play, or an account with no progress
+  yet, simply goes ahead.
 - **Signing out** keeps the progress on that device and stops syncing it.
+- **The one way to lose a change:** if the game is closed within about two seconds of a change, before
+  it was sent, and another device then plays first, that change is gone, because the other device's
+  newer progress wins.
 - **A reminder:** a player who has fished a good while without signing in is reminded, gently. At a
   calm moment (no fish on the line, no menu open) a card slips down from beside the wheel with the
   pearls on it ("Keep your catch safe … We'll add 1,500 Moonpearls to your purse as a thank-you"), a
@@ -2945,7 +2967,9 @@ Google asks for in its place sits at the foot of the account sheet. The tourname
 Google won't sign in inside an app's own browser (Snapchat's, Instagram's, Facebook's, TikTok's and
 the like), so a game opened from a link in one of those apps can't be saved to an account there. The
 account sheet has **Copy save** and **Paste a save** for that, and in an app's browser
-it says so in place of the sign-in buttons (the welcome card offers **Open in browser**).
+it says so in place of the sign-in buttons (the welcome card offers **Open in browser**). Signed in,
+the sheet offers only **Copy save**: the account's progress lives in the cloud, so loading a save
+code is refused until the player signs out.
 
 - **Copy save** shows the whole save as one dense code (compressed and written in letters and
   digits, starting `TS1.`) and copies it; where an app's browser won't let a page copy, the code is
@@ -2954,8 +2978,8 @@ it says so in place of the sign-in buttons (the welcome card offers **Open in br
   on Android).
 - **Paste a save**, in the other browser, reads the code, shows the progress it holds beside what is
   here (level, pearls, fish), and loads it with **Load this save**. A code that was cut short is
-  caught and you are asked to copy it again. Once loaded, signing in keeps it safe in the cloud; if
-  that browser is already signed in, the loaded save goes up to the account at once.
+  caught and you are asked to copy it again. Once loaded, signing in keeps it safe in the cloud (to
+  an account with no progress of its own yet).
 
 ## Gift links
 

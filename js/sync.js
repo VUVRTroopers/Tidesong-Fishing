@@ -4,15 +4,25 @@
    Nothing loads for players who never sign in: Firebase is fetched only once a sign-in button is in
    view, or for a player who signed in before.
 
+   The cloud is the one true copy of a signed-in angler's progress. There is no choosing between this
+   device's game and the cloud's: an older copy can never be put back over newer progress (which would
+   undo a trade, a sale or a catch made since), and nothing ever asks.
    How the two copies stay together: the cloud document carries the save and the time it was written
-   (`at`). This device remembers the `at` it last saw (`base`) and whether it has changed the save since
-   (`dirty`). On opening, on coming back to the game, and a few seconds after any change:
-   - the cloud has what this device last saw: send this device's changes, if any;
-   - the cloud has moved on and this device has not: take the cloud's (the page reloads with it);
-   - both have moved on (or a device with its own progress signs in for the first time): the player
-     picks which to keep, from two cards (level, pearls, fish, when).
+   (`at`) by which device (`dev`). This device remembers the `at` it last saw (`base`), whether it has
+   changed the save since (`dirty`), and whether any of that was the angler's own doing (`own`) rather
+   than the game's bookkeeping by itself (the aquarium's clock, see changed). It looks at the cloud on
+   opening and on coming back to the game, and follows it live while it plays (watch):
+   - the cloud has what this device last saw: this device's changes go up (an angler's own change goes
+     up two seconds after it is made, and at once when the game is put away);
+   - the cloud has moved on (another device played): the cloud's save is taken, in place, while the
+     game plays on (Game's swap: no reload, nothing to answer). It waits for a calm moment, never with a
+     fish on the line or a card open; a cast still waiting for a bite carries on. On opening, the splash
+     waits for this (index.html), so the game is shown with the newest save from the start;
+   - a device that has its own game and signs in for the first time to an account that already has
+     progress: it is told so, and plays the account's progress, or stays signed out with its own
+     (#sync-link). Its own game never goes up over the account's.
    Writes go through a transaction that only replaces the version this device last saw, so one device
-   never overwrites another's newer progress without asking.
+   never overwrites another's newer progress; finding the cloud moved on, it takes the cloud's.
 
    Signing in gives a bonus of Moonpearls, once. It belongs to the account's progress, whichever device
    that comes from: every save the cloud keeps has had it (its gifts list says so), so a save sent up
@@ -42,7 +52,19 @@ const Sync = (() => {
 
   let api = null, be = null, beP = null, listening = false, user = null;
   let told = false; // whether Firebase has said who is signed in yet (on a slow start, it takes a while)
-  let pushT = 0, busy = false, lastPull = 0, failed = false, popOpen = false;
+  let pushT = 0, busy = false, pushing = false, lastPull = 0, failed = false, popOpen = false;
+  /* The angler's own changes against the game's bookkeeping (changed): a change counts as their own
+     unless the game marks it as its own background work (the aquarium's clock, every few seconds) and
+     nobody has touched the game for a while. Only their own changes are sent by themselves; the
+     bookkeeping goes up with the next of them, and a device left open never sends a stream of saves
+     over another device's play. */
+  const OWN_MS = 20000, PUSH_MS = 2000;
+  let lastInput = 0, gen = 0;
+  for (const t of ['pointerdown', 'keydown']) window.addEventListener(t, () => { lastInput = Date.now(); }, { capture: true, passive: true });
+  /* What the cloud has that is waiting: a newer save to be taken (at a calm moment: take), or, on a first
+     sign-in from a device with its own game, the angler's answer (ask). While either waits, nothing goes
+     up from here. `watching` follows the account's save live (the backend's watch). */
+  let swapDoc = null, linkDoc = null, calmT = 0, swapping = false, watchStop = null, lastSnap = null;
   const sub = new Set();
   /* In step: as far as this device last knew, its save is the account's latest (the cloud had what it
      had, or took what it sent). Off while the cloud turns out to be ahead (another device played since),
@@ -54,20 +76,20 @@ const Sync = (() => {
   const savedSubs = new Set();
   /* Settled: this device knows where it stands with the cloud, so the splash can lift (see index.html).
      At once for an angler who isn't signed in; otherwise once the first look at the cloud is done
-     (or failed, or they turned out to be signed out). Taking a newer save from the cloud reloads the
-     page instead, still behind the splash. */
+     (or failed, or they turned out to be signed out). A newer save found in the cloud is put in place
+     before then, so the game is first shown with it. */
   let settleP = null, booting = true, missed = false;
   const settled = new Promise(r => { settleP = r; });
   /* Until then (the splash is up, so nobody has played yet), the saves the game makes by itself as it
-     starts (the tanks catching up on the time away and the like) don't count as this device's own
-     changes: if another device saved since, its save is simply taken, rather than asking which to keep
-     over changes the cloud's save makes for itself once it is loaded. A deliberate change (a gift
-     claimed from a link) counts (changed(true)). Once settled, anything skipped counts after all. */
+     starts (the tanks catching up on the time away and the like) don't count: the cloud's save, if
+     newer, makes those for itself once it is in place. A deliberate change (a gift claimed from a
+     link) is this device's own (changed(true)). Once settled, anything skipped is marked as the game's
+     own bookkeeping, which goes up with the angler's next change. */
   function settle() {
     if (!booting) return;
     booting = false;
     settleP();
-    if (missed) { missed = false; changed(); }
+    if (missed) { missed = false; changed(false, true); }
   }
   // (if the cloud never answers, the splash lifts anyway after a few seconds, and from then on it all counts)
   if (window.Splash) Splash.after(settle); else setTimeout(settle, 8000);
@@ -75,6 +97,8 @@ const Sync = (() => {
   /* ---------- what this device remembers ---------- */
   const readMeta = () => { try { return JSON.parse(localStorage.getItem(META_KEY)) || {}; } catch (e) { return {}; } };
   let meta = readMeta();
+  // (a device's changes left unsent by the game before own changes were told apart count as its own)
+  if (meta.dirty && meta.own === undefined) meta.own = true;
   const writeMeta = () => { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) { /* storage unavailable */ } };
   if (!meta.dev) { meta.dev = Math.random().toString(36).slice(2, 10); writeMeta(); }
 
@@ -111,6 +135,8 @@ const Sync = (() => {
         },
         signOut: () => A.signOut(auth),
         get: async uid => { const s = await F.getDoc(ref(uid)); return s.exists() ? s.data() : null; },
+        // the account's save as it is now and every time it changes (another device saved); returns a function that stops
+        watch: (uid, cb, onErr) => F.onSnapshot(ref(uid), s => cb(s.exists() ? s.data() : null), onErr),
         tx: (uid, fn) => F.runTransaction(db, async t => {
           const s = await t.get(ref(uid)), next = fn(s.exists() ? s.data() : null);
           if (next) t.set(ref(uid), next);
@@ -342,9 +368,10 @@ const Sync = (() => {
     if (!be) return;
     api.play('click');
     await Promise.race([Promise.all(outHooks.map(f => Promise.resolve().then(f).catch(() => {}))), new Promise(r => setTimeout(r, 1500))]);
+    unwatch();
     be.signOut().catch(() => {});
     meta = { dev: meta.dev }; writeMeta();
-    user = null; render();
+    user = null; swapDoc = null; linkDoc = null; render();
     api.toast('Signed out. Your progress stays on this device.', '#9fe3b0', 3600);
   }
   function onUser(u) {
@@ -352,12 +379,14 @@ const Sync = (() => {
     if (!u) {
       // signed out (here or elsewhere): this device keeps its save, and stops syncing
       if (meta.uid || meta.pending) { meta = { dev: meta.dev }; writeMeta(); }
+      unwatch(); swapDoc = null; linkDoc = null; clearTimeout(calmT);
+      if (!document.getElementById('sync-link')?.hidden) api.closeModal('#sync-link', true);
       user = null; inStep = false; render(); settle(); return;
     }
-    if (!user || user.uid !== u.uid) inStep = false;
+    if (!user || user.uid !== u.uid) { inStep = false; unwatch(); }
     user = u;
     delete meta.pending;
-    if (meta.uid !== u.uid) { meta = { dev: meta.dev, uid: u.uid, base: null, dirty: true }; }
+    if (meta.uid !== u.uid) { meta = { dev: meta.dev, uid: u.uid, base: null, dirty: true, own: true }; }
     meta.name = u.name; meta.provider = u.provider; writeMeta();
     render();
     pull(true);
@@ -369,100 +398,212 @@ const Sync = (() => {
   // a device that has hardly been played yet simply takes the cloud's save
   const slight = s => (s.total || 0) <= 3 && !(s.netTier > 0);
 
+  // a look at the cloud (on opening, on coming back to the game)
   async function pull(force) {
     if (!user || !be || busy) return;
     if (!force && Date.now() - lastPull < 15000) return;
     busy = true; lastPull = Date.now();
-    try {
-      const doc = await be.get(user.uid), local = api.getSave();
-      if (!doc) { await push(); return; }
-      // up to date: send any changes, and a save that has never had the thank-you gets it now
-      if (meta.base && doc.at === meta.base) { if (meta.dirty || !hasBonus(local)) await push(); else inStep = true; return; }
-      // the cloud has moved on since this device last looked
-      if (doc.save === JSON.stringify(local)) { meta.base = doc.at; meta.dirty = false; writeMeta(); inStep = true; render(); return; }
-      inStep = false;
-      if (meta.base ? !meta.dirty : slight(local)) { adopt(doc); return; }
-      choose(doc);
-    } catch (e) { failed = true; render(); }
-    finally { busy = false; if (!Sync.frozen) settle(); }
+    try { await consider(await be.get(user.uid)); }
+    catch (e) { failed = true; render(); }
+    finally { busy = false; if (!Sync.frozen) settle(); watch(); again(); }
   }
-  // send this device's save, replacing only the version it last saw (unless the player chose this one)
-  async function push(overwrite) {
-    if (!user || !be) return;
+  // what the cloud has, against what this device last saw
+  async function consider(doc) {
+    if (!user) return;
+    const local = api.getSave();
+    // the account has no save yet: this device's goes up (with the thank-you)
+    if (!doc) { await push(); return; }
+    // nothing new: send any changes, and a save that has never had the thank-you gets it now
+    if (meta.base && doc.at === meta.base) { if ((meta.dirty && meta.own) || !hasBonus(local)) await push(); else inStep = true; return; }
+    // the newest in the cloud is this device's own (sent as the game was put away, before it could note
+    // it): this save carries on from it
+    if (meta.base && doc.dev === meta.dev && doc.at > meta.base) { meta.base = doc.at; writeMeta(); if (meta.dirty) await push(); else inStep = true; return; }
+    // the same save (opened elsewhere, and nothing changed there)
+    if (doc.save === JSON.stringify(local)) { meta.base = doc.at; meta.dirty = false; meta.own = false; writeMeta(); inStep = true; render(); return; }
+    inStep = false;
+    // a device with a game of its own, signing in to an account that has progress: it is told, and answers
+    if (!meta.base && !slight(local)) { ask(doc); return; }
+    // the cloud has moved on (another device played): its save is taken
+    take(doc, meta.base ? 'moved' : 'link');
+  }
+  // send this device's save, replacing only the version it last saw; finding the cloud moved on, take that
+  async function push() {
+    if (!user || !be || pushing || swapDoc || linkDoc) return;
     clearTimeout(pushT);
-    const readAt = Date.now(), s = api.getSave(), uid = user.uid;
-    let grant = false, sent = null;
-    const ok = await be.tx(uid, cur => {
-      if (cur && !overwrite && cur.at !== meta.base) return null;
-      // every save the cloud keeps has had the thank-you: this one gets it now if it never has
-      grant = !hasBonus(s);
-      const copy = JSON.parse(JSON.stringify(s));
-      if (grant) { copy.pearls = (copy.pearls || 0) + BONUS; copy.gifts = (copy.gifts || []).concat(BONUS_ID); }
-      sent = { v: 1, save: JSON.stringify(copy), at: Math.max(Date.now(), (cur && cur.at || 0) + 1), dev: meta.dev, bonus: true, sum: summary(copy) };
-      return sent;
-    });
-    if (!ok) { busy = false; lastPull = 0; return pull(true); } // someone else wrote first: look again
-    meta.base = sent.at; meta.dirty = false; meta.syncedAt = Date.now(); failed = false; inStep = true; writeMeta();
-    if (grant) api.grant(BONUS, BONUS_ID);
-    render();
-    for (const f of savedSubs) { try { f(readAt); } catch (e) { /* theirs */ } }
+    pushing = true;
+    const readAt = Date.now(), g0 = gen, s = api.getSave(), uid = user.uid;
+    let grant = false, sent = null, moved = null, retry = 0;
+    try {
+      let ok = false;
+      try {
+        ok = await be.tx(uid, cur => {
+        moved = null;
+        if (cur && cur.at !== meta.base) { moved = cur; return null; }
+        // every save the cloud keeps has had the thank-you: this one gets it now if it never has
+        grant = !hasBonus(s);
+        const copy = JSON.parse(JSON.stringify(s));
+        if (grant) { copy.pearls = (copy.pearls || 0) + BONUS; copy.gifts = (copy.gifts || []).concat(BONUS_ID); }
+        sent = { v: 1, save: JSON.stringify(copy), at: Math.max(Date.now(), (cur && cur.at || 0) + 1), dev: meta.dev, bonus: true, sum: summary(copy) };
+        return sent;
+        });
+      } catch (e) {
+        // (no connection, or the cloud didn't answer: it is tried again in a little while)
+        failed = true; render(); retry = 15000; return;
+      }
+      if (!user || user.uid !== uid) return;
+      if (!ok) { pushing = false; if (moved) await consider(moved); return; }
+      meta.base = sent.at; meta.syncedAt = Date.now(); failed = false; inStep = true;
+      // (changes made while it was on its way go up next)
+      if (gen === g0) meta.dirty = false;
+      if (ownGen <= g0) meta.own = false;
+      writeMeta();
+      if (grant) api.grant(BONUS, BONUS_ID);
+      render();
+      for (const f of savedSubs) { try { f(readAt); } catch (e) { /* theirs */ } }
+    } finally {
+      pushing = false;
+      if (meta.dirty && meta.own && user && !swapDoc && !linkDoc) soon(retry || PUSH_MS);
+      again();
+    }
   }
-  // take the cloud's save: write it where the game keeps its save and start again with it
+  const soon = (ms = PUSH_MS) => {
+    clearTimeout(pushT);
+    pushT = setTimeout(() => { if (busy || pushing) soon(600); else push().catch(() => { failed = true; render(); }); }, ms);
+  };
+  /* Taking the cloud's save: in place, while the game plays on (api.swap), as soon as it is calm: at
+     once while the splash is up, otherwise with no fish on the line and nothing open (api.calm). Should
+     that fail, the page reloads with it, the way it used to. */
+  let takeWhy = 'moved';
+  function take(doc, why) {
+    swapDoc = doc; takeWhy = why || takeWhy; inStep = false;
+    clearTimeout(pushT); clearTimeout(calmT);
+    if (booting) swapNow(); else whenCalm();
+  }
+  function whenCalm() {
+    clearTimeout(calmT);
+    if (!swapDoc || !user) return;
+    if (!api.calm()) { calmT = setTimeout(whenCalm, 500); return; }
+    swapNow();
+  }
+  function swapNow() {
+    const doc = swapDoc, why = takeWhy, boot = booting;
+    swapDoc = null; clearTimeout(calmT);
+    if (!doc || !user) return;
+    // changes of the angler's own here, made since this device last met the cloud, were made on an older
+    // copy of the game: they go with it (never over the newer one)
+    const lost = why === 'moved' && meta.own && !boot;
+    let ok = false;
+    swapping = true;
+    try { ok = api.swap(doc.save) !== false; } catch (e) { ok = false; if (typeof Report !== 'undefined' && Report.caught) Report.caught('sync', e); }
+    finally { swapping = false; }
+    if (!ok) { adopt(doc); return; }
+    meta.base = doc.at; meta.dirty = false; meta.own = false; meta.syncedAt = Date.now(); failed = false; writeMeta();
+    gen++; inStep = true;
+    render();
+    const words = why === 'link' ? 'Your account’s progress is here.'
+      : lost ? 'Your progress from your other device is here. What you did here since was on an older copy of your game, so it carries on from the newer one.'
+        : 'Your progress from your other device is here.';
+    const say = () => api.toast(words, '#9fe3b0', lost ? 7000 : 4200);
+    if (window.Splash && !Splash.done) Splash.after(() => setTimeout(say, 900)); else say();
+  }
+  // the old way: write it where the game keeps its save and start again with it (behind the splash)
   function adopt(doc) {
     Sync.frozen = true;
     try {
       localStorage.setItem(api.saveKey, doc.save);
-      meta.base = doc.at; meta.dirty = false; meta.syncedAt = Date.now(); writeMeta();
+      meta.base = doc.at; meta.dirty = false; meta.own = false; meta.syncedAt = Date.now(); writeMeta();
       sessionStorage.setItem(NOTE_KEY, 'loaded');
     } catch (e) { Sync.frozen = false; return; }
     location.reload();
   }
-  // the game saved: mark it, and send it a few seconds later (sooner if the game is put away)
-  function changed(real) {
-    if (Sync.frozen || !meta.uid) return;
-    if (booting && !real) { missed = true; return; }
-    if (!meta.dirty) { meta.dirty = true; writeMeta(); }
-    clearTimeout(pushT);
-    pushT = setTimeout(() => { if (!busy) push().catch(() => { failed = true; render(); }); }, 4000);
+  /* Following the account live, while signed in: each time its save changes in the cloud (another device
+     sent one), this device takes it, without waiting to be put away and opened again. Its own sends come
+     back too, and are passed over (the same `at` it noted). */
+  function watch() {
+    if (watchStop || !user || !be || !be.watch) return;
+    const uid = user.uid;
+    try { watchStop = be.watch(uid, doc => { if (user && user.uid === uid) seen(doc); }, () => { watchStop = null; }) || null; }
+    catch (e) { watchStop = null; }
   }
+  function unwatch() { if (watchStop) { try { watchStop(); } catch (e) { /* gone already */ } } watchStop = null; lastSnap = null; }
+  function seen(doc) {
+    if (!doc || doc.at === meta.base || (swapDoc && swapDoc.at === doc.at)) return;
+    // (in the middle of a look or a send: looked at once that is done)
+    if (busy || pushing) { lastSnap = doc; return; }
+    if (linkDoc) { linkDoc = doc; return; }
+    busy = true;
+    consider(doc).catch(() => { failed = true; render(); }).finally(() => { busy = false; again(); });
+  }
+  function again() { const d = lastSnap; lastSnap = null; if (d && user) seen(d); }
+  /* The game saved: mark it, and send it two seconds later (at once if the game is put away). bg: the game's
+     own bookkeeping by the clock (js/tank.js), which goes up with the angler's next change unless they
+     have touched the game in the last little while. */
+  let ownGen = 0;
+  function changed(real, bg) {
+    if (Sync.frozen || swapping || !meta.uid) return;
+    gen++;
+    if (booting && !real) { missed = true; return; }
+    const own = !!real || !bg || Date.now() - lastInput < OWN_MS;
+    if (own) ownGen = gen;
+    if (!meta.dirty || (own && !meta.own)) { meta.dirty = true; if (own) meta.own = true; writeMeta(); }
+    if (meta.own && user && !swapDoc && !linkDoc) soon();
+  }
+  let hidAt = 0;
+  const away = () => { hidAt = Date.now(); if (user && meta.dirty && meta.own && !busy) push().catch(() => {}); };
   document.addEventListener('visibilitychange', () => {
     if (!user) return;
-    if (document.hidden) { if (meta.dirty && !busy) push().catch(() => {}); }
-    else pull();
+    if (document.hidden) away();
+    // back after a while: look at once (another device may have played meanwhile)
+    else pull(Date.now() - hidAt > 4000);
   });
+  window.addEventListener('pagehide', () => { if (!document.hidden) away(); });
 
-  /* ---------- choosing between two saves ---------- */
+  /* ---------- a first sign-in, on a device with a game of its own ----------
+     The account already has progress: signed in, this device plays that. Its own game (played while
+     signed out) can't be put over the account's, so the angler either plays their account here or stays
+     signed out with this device's game. Closed any other way, it stays signed out: nothing changes. */
   const ago = ms => {
     const m = Math.round((Date.now() - ms) / 60000);
     return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 48 * 60 ? `${Math.round(m / 60)} hours ago` : `${Math.round(m / 1440)} days ago`;
   };
-  function choose(doc) {
-    // never in the middle of a catch: ask once things are calm
-    if (api.busy()) { setTimeout(() => choose(doc), 4000); return; }
-    const card = (which, s, when) => `
-      <button type="button" class="sync-save" data-keep="${which}">
-        <span class="ss-where">${which === 'here' ? DEVICE : CLOUD}<b>${which === 'here' ? 'This device' : 'Your other device'}</b></span>
+  function ask(doc) {
+    linkDoc = doc; clearTimeout(pushT);
+    const show = () => {
+      if (linkDoc !== doc || !user) return;
+      if (api.busy()) { setTimeout(show, 1500); return; }
+      const a = doc.sum || summary(JSON.parse(doc.save)), h = summary(api.getSave());
+      const el = document.getElementById('sync-link');
+      el.querySelector('.sync-acct').innerHTML = `
+        <span class="ss-where">${CLOUD}<b>${esc(meta.name || 'Your account')}</b></span>
         <span class="ss-stats">
-          <span><small>Level</small><b>${s.level}</b></span>
-          <span><small>Moonpearls</small><b><i class="pearl" aria-hidden="true"></i>${api.fmt(s.pearls)}</b></span>
-          <span><small>Fish kept</small><b>${s.fish}</b></span>
-          <span><small>Kinds found</small><b>${s.kinds}</b></span>
+          <span><small>Level</small><b>${a.level}</b></span>
+          <span><small>Moonpearls</small><b><i class="pearl" aria-hidden="true"></i>${api.fmt(a.pearls)}</b></span>
+          <span><small>Fish kept</small><b>${a.fish}</b></span>
+          <span><small>Kinds found</small><b>${a.kinds}</b></span>
         </span>
-        <span class="ss-when">${when}</span>
-        <span class="ss-keep">Keep this one</span>
-      </button>`;
-    const el = document.getElementById('sync-choose');
-    el.querySelector('.sync-saves').innerHTML = card('here', summary(api.getSave()), 'Playing now') + card('cloud', doc.sum || summary(JSON.parse(doc.save)), `Played ${ago(doc.at)}`);
-    el._doc = doc;
-    api.openModal('#sync-choose');
+        <span class="ss-when">Played ${ago(doc.at)}</span>`;
+      el.querySelector('.sync-here').innerHTML = `${DEVICE}<span>The game on this device (level ${h.level}, ${h.fish} ${h.fish === 1 ? 'fish' : 'fish'} kept) was played signed out, so it can’t join your account. Signed in, this device plays your account.</span>`;
+      api.openModal('#sync-link');
+    };
+    if (window.Splash && !Splash.done) Splash.after(() => setTimeout(show, 400)); else show();
   }
-  function onChoose(e) {
-    const b = e.target.closest('[data-keep]'), el = document.getElementById('sync-choose');
-    if (!b || !el._doc) return;
-    const doc = el._doc; el._doc = null;
-    api.closeModal('#sync-choose');
-    if (b.dataset.keep === 'cloud') adopt(doc);
-    else push(true).catch(() => { failed = true; render(); });
+  function onLink(e) {
+    const b = e.target.closest('[data-link]');
+    if (!b || !linkDoc) return;
+    const doc = linkDoc;
+    linkDoc = null;
+    api.closeModal('#sync-link');
+    if (b.dataset.link === 'load') take(doc, 'link');
+    else stayOut();
+  }
+  // (closed by Escape or the like: stays signed out)
+  function linkClosed() { if (linkDoc) { linkDoc = null; stayOut(); } }
+  function stayOut() {
+    unwatch();
+    if (be) be.signOut().catch(() => {});
+    meta = { dev: meta.dev }; writeMeta();
+    user = null; inStep = false; render();
+    api.toast('Still signed out: this device’s game carries on here.', '#9fe3b0', 4200);
   }
 
   /* ---------- moving a save by hand ----------
@@ -556,11 +697,11 @@ const Sync = (() => {
         status.classList.remove('ok');
       }
     } else if (b.dataset.io === 'load' && ioSave) {
+      // (signed in, the account's progress is the game here: a code can't be put over it)
+      if (meta.uid) { status.textContent = 'You’re signed in, so this device plays your account. Sign out to load a save code.'; return; }
       Sync.frozen = true;
       try {
         localStorage.setItem(api.saveKey, JSON.stringify(ioSave));
-        // signed in here: the loaded save goes up to the account next
-        if (meta.uid) { meta.dirty = true; writeMeta(); }
         sessionStorage.setItem(NOTE_KEY, 'imported');
       } catch (err) { Sync.frozen = false; status.textContent = 'Couldn’t save it here.'; return; }
       location.reload();
@@ -593,7 +734,9 @@ const Sync = (() => {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const bonusOpen = () => !hasBonus(api.getSave());
 
-  const SAVE_ROW = `<div class="sp-save"><button type="button" class="text-btn" data-sync="copy">${'<svg class="ln-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2a1.7 1.7 0 0 0-1.7-1.7H6.2a1.7 1.7 0 0 0-1.7 1.7v7.6a1.7 1.7 0 0 0 1.7 1.7h2.3"/></svg>'}Copy save</button><button type="button" class="text-btn" data-sync="paste">${'<svg class="ln-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5h6v2.5H9z"/><path d="M15 5.5h1.8a1.7 1.7 0 0 1 1.7 1.7v11.6a1.7 1.7 0 0 1-1.7 1.7H7.2a1.7 1.7 0 0 1-1.7-1.7V7.2a1.7 1.7 0 0 1 1.7-1.7H9"/><path d="M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5"/></svg>'}Paste a save</button></div>`;
+  // (signed in, only the copy: the account's progress is the game here, and a code can't be put over it)
+  const COPY_BTN = `<button type="button" class="text-btn" data-sync="copy">${'<svg class="ln-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2a1.7 1.7 0 0 0-1.7-1.7H6.2a1.7 1.7 0 0 0-1.7 1.7v7.6a1.7 1.7 0 0 0 1.7 1.7h2.3"/></svg>'}Copy save</button>`, PASTE_BTN = `<button type="button" class="text-btn" data-sync="paste">${'<svg class="ln-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5h6v2.5H9z"/><path d="M15 5.5h1.8a1.7 1.7 0 0 1 1.7 1.7v11.6a1.7 1.7 0 0 1-1.7 1.7H7.2a1.7 1.7 0 0 1-1.7-1.7V7.2a1.7 1.7 0 0 1 1.7-1.7H9"/><path d="M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5"/></svg>'}Paste a save</button>`;
+  const SAVE_ROW = `<div class="sp-save">${COPY_BTN}${PASTE_BTN}</div>`, SAVE_ROW_IN = `<div class="sp-save">${COPY_BTN}</div>`;
   // inside an app's own browser, Google won't sign in: say so, and show the way out
   const IN_APP = `<p class="sp-inapp">Sign-in doesn't work inside this app's browser. Copy your save, open the game in your phone's browser, and paste it there.</p>`;
   function render() {
@@ -634,7 +777,7 @@ const Sync = (() => {
     if (signedIn) return `<div class="sp-who">${CLOUD_OK}<span><b>${esc(meta.name || 'Signed in')}</b><small>${failed ? 'Can’t reach the cloud right now: your progress is safe here and will sync later' : meta.syncedAt ? `Synced ${ago(meta.syncedAt)}` : 'Syncing…'}</small></span></div>
            <p class="sp-why">Your fish, pearls and progress are kept in your account, and follow you to any phone or computer you sign in on.</p>
            ${hasBonus(api.getSave()) ? `<p class="sp-got"><i class="pearl" aria-hidden="true"></i>+${(BONUS).toLocaleString('en-US')} thank-you pearls received</p>` : ''}
-           <button type="button" class="secondary-btn sp-out" data-sync="out">Sign out</button>${SAVE_ROW}${RC_NOTE}`;
+           <button type="button" class="secondary-btn sp-out" data-sync="out">Sign out</button>${SAVE_ROW_IN}${RC_NOTE}`;
     return `<div class="sp-lead">${CLOUD}<b>Play on all your devices</b></div>
            <p class="sp-why">Sign in to keep your fish, pearls and progress safe, and pick up where you left off on any phone or computer.</p>
            ${inApp ? IN_APP + `<a class="secondary-btn sync-out" href="${esc(outHref())}">${OUT_ICO}Open in browser</a>` : `<span class="sync-provs">${buttons(true)}</span>${bonusOpen() ? `<p class="sp-bonus">${BONUS_CHIP}<span>a thank-you, the first time you sign in</span></p>` : ''}`}${SAVE_ROW}${RC_NOTE}`;
@@ -658,7 +801,7 @@ const Sync = (() => {
       const cb = e.target.closest('.cloud-btn');
       if (cb) { e.stopPropagation(); warm(); api.openAccount(cb); }
     });
-    document.getElementById('sync-choose')?.addEventListener('click', onChoose);
+    document.getElementById('sync-link')?.addEventListener('click', onLink);
     document.getElementById('save-io')?.addEventListener('click', onIO);
     document.getElementById('save-io')?.addEventListener('input', onIOInput);
     render();
@@ -668,11 +811,11 @@ const Sync = (() => {
     let note = null;
     try { note = sessionStorage.getItem(NOTE_KEY); sessionStorage.removeItem(NOTE_KEY); } catch (e) { /* storage unavailable */ }
     if (note === 'loaded') setTimeout(() => api.toast('Your progress from your other device is here.', '#9fe3b0', 4200), 900);
-    if (note === 'imported') setTimeout(() => api.toast(meta.uid ? 'Your save is loaded, and is going up to your account.' : 'Your save is loaded. Sign in from the cloud in the menu to keep it safe.', '#9fe3b0', 5200), 900);
+    if (note === 'imported') setTimeout(() => api.toast(meta.uid ? 'Your save is loaded.' : 'Your save is loaded. Sign in from the cloud in the menu to keep it safe.', '#9fe3b0', 5200), 900);
   }
 
   return {
-    init, changed, warm, render, encode, decode, inApp, signIn, outHref, settled,
+    init, changed, warm, render, encode, decode, inApp, signIn, outHref, settled, linkClosed,
     // the leaderboards' way in: the backend's board (loading Firebase if need be), or null without one
     board: () => (enabled() ? ready().then(b => b.board || null) : Promise.resolve(null)),
     // friends' aquariums and their inboxes (js/social.js), the same way
@@ -706,6 +849,8 @@ const Sync = (() => {
     onSaved: f => savedSubs.add(f),
     // this device's save is in the cloud as it stands: in step with it, and nothing changed since
     get clean() { return !!user && inStep && !booting && !Sync.frozen && !meta.dirty; },
+    // a newer save from another device is on its way in (waiting for a calm moment)
+    get arriving() { return !!swapDoc; },
     // signed in, and this device's save is the account's latest (it may have changes still to send):
     // safe to make changes that the cloud must agree with (js/trade.js)
     get steady() { return !!user && inStep && !booting && !Sync.frozen; },

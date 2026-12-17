@@ -32,6 +32,22 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%2312303a'/%3E%3Cpath d='M14 32c6-9 16-13 26-10 4 1 7 4 9 6l6-6v20l-6-6c-2 2-5 5-9 6-10 3-20-1-26-10z' fill='%23e8c46c'/%3E%3Ccircle cx='22' cy='30' r='2.4' fill='%2312303a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>
+/* An angler signed in on this device: the first look at the cloud (js/sync.js) starts as early as it can,
+   with Firebase's files fetched alongside the game's own instead of after them, and the cloud's hosts
+   already reached. (The SDK's version is js/sync.js's: keep the two in step.) */
+(() => {
+  try {
+    const m = JSON.parse(localStorage.getItem('tidesong.sync.v1') || '{}');
+    if (!m.uid && !m.pending) return;
+    const add = (rel, href, cors) => { const l = document.createElement('link'); l.rel = rel; l.href = href; if (cors) l.crossOrigin = 'anonymous'; document.head.appendChild(l); };
+    const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    for (const f of ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js', 'firebase-app-check.js']) add('modulepreload', SDK + f, true);
+    add('preconnect', 'https://firestore.googleapis.com', true);
+    add('preconnect', 'https://www.google.com');
+  } catch (e) { /* storage unavailable */ }
+})();
+</script>
 <!-- (the fonts' stylesheet doesn't hold up the first paint: the splash is up until they are here) -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,500..600,0..100;1,9..144,400..500,0..100&family=Livvic:ital,wght@0,500;0,600;0,700;1,500&display=swap" media="print" onload="this.media='all';document.documentElement.dataset.fonts='1'" onerror="document.documentElement.dataset.fonts='0'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,500..600,0..100;1,9..144,400..500,0..100&family=Livvic:ital,wght@0,500;0,600;0,700;1,500&display=swap"></noscript>
@@ -3212,11 +3228,13 @@
   .sio-cmp i { font-style: normal; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
   .sio-cmp .pearl { width: 12px; height: 12px; }
   .sio-cmp > span.sio-arrow { flex: none; align-self: center; padding: 0; background: none; box-shadow: none; color: var(--ink-faint); font-size: 18px; }
-  .sync-card { width: min(100%, 560px); padding: 24px; text-align: center; }
+  .sync-card { width: min(100%, 440px); padding: 24px; text-align: center; }
   .sync-card h2 { margin: 0 0 16px; font-family: var(--display); font-weight: 600; font-size: 22px; }
-  .sync-saves { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-  .sync-save { display: grid; gap: 10px; padding: 14px; border: 0; border-radius: 18px; font: inherit; color: var(--ink); text-align: left; cursor: pointer; background: var(--well-fill); box-shadow: var(--well-edge); transition: box-shadow 0.15s ease, transform 0.15s var(--ease); }
-  .sync-save:hover, .sync-save:focus-visible { transform: translateY(-1px); box-shadow: var(--well-edge), inset 0 0 0 2px rgba(232, 196, 108, 0.55); }
+  .sync-acct { display: grid; gap: 10px; padding: 14px; border-radius: 18px; text-align: left; background: var(--well-fill); box-shadow: var(--well-edge); }
+  .sync-here { display: flex; align-items: flex-start; gap: 10px; margin: 14px 2px 0; font-size: 14px; line-height: 1.45; text-align: left; color: var(--ink-soft); }
+  .sync-here .sync-ico { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+  .sync-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
+  .sync-acts > button { flex: 1 1 180px; }
   .ss-where { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--ink-soft); }
   .ss-where b { color: var(--ink); }
   .ss-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -3225,7 +3243,6 @@
   .ss-stats b { display: inline-flex; align-items: center; gap: 5px; font-size: 18px; font-variant-numeric: tabular-nums; }
   .ss-stats .pearl { width: 13px; height: 13px; }
   .ss-when { font-size: 12.5px; font-weight: 700; color: var(--ink-faint); }
-  .ss-keep { justify-self: stretch; text-align: center; padding: 9px; border-radius: 12px; font-weight: 800; color: var(--on-brass, #2a1606); background: var(--brass-fill, #e8c46c); box-shadow: var(--brass-edge, none); }
 
   /* ================= Phones: every menu in reach =================
      On a phone each menu fits the screen, and its header (title, wallet, close) stays pinned at the top
@@ -4318,11 +4335,16 @@
     </div>
   </div>
 
-  <!-- two saves for one account: which to keep -->
-  <div class="modal" id="sync-choose" hidden role="dialog" aria-modal="true" aria-labelledby="sync-choose-title">
+  <!-- a first sign-in on a device with a game of its own, to an account that has progress (js/sync.js) -->
+  <div class="modal" id="sync-link" hidden role="dialog" aria-modal="true" aria-labelledby="sync-link-title">
     <div class="card sync-card">
-      <h2 id="sync-choose-title">Which progress to keep?</h2>
-      <div class="sync-saves"></div>
+      <h2 id="sync-link-title">Your account has its own progress</h2>
+      <div class="sync-acct"></div>
+      <p class="sync-here"></p>
+      <div class="sync-acts">
+        <button type="button" class="primary-btn" data-link="load">Play my account</button>
+        <button type="button" class="secondary-btn" data-link="stay">Stay signed out</button>
+      </div>
     </div>
   </div>
 </div>
@@ -4335,8 +4357,9 @@
    - the game starting (game.js calls Splash.booted() at the end of its boot);
    - its first frames running smoothly (the first frames paint the water, bake the rod and so on);
    - the fonts (the stylesheet no longer holds up the first paint, so this waits for its faces);
-   - for an angler who is signed in, the first look at the cloud: a newer save from another device
-     reloads the page, and that now happens behind the splash instead of after the game appears.
+   - for an angler who is signed in, the first look at the cloud: a newer save from another device is
+     put in place behind it (js/sync.js), so the game is first shown with the angler's latest progress.
+     Online, it waits up to CLOUD_WAIT for that; offline, a moment.
    While it is up, taps, clicks and keys go nowhere and the page behind it is inert. It lifts (a
    fade) once all are done and at least MIN has passed, so a quick load still shows it for a moment
    rather than flashing it. Whatever the game wants to show on arriving (the welcome, the daily tides,
@@ -4362,7 +4385,8 @@ window.Splash = (() => {
   const got = new Set(), file = u => String(u).split(/[?#]/)[0].split('/').pop();
   const arrived = u => { const f = file(u); if (W[f]) got.add(f); };
   let booted = 0, warm = false, fonts = false, cloud = false, failed = false;
-  let gameRan = 0, lostAt = 0, fontsP = null, cloudP = null;
+  let gameRan = 0, lostAt = 0, fontsP = null, cloudP = null, cloudAt = 0;
+  const CLOUD_WAIT = 15000;
   // a script is here once it has downloaded (in any order), or run
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) arrived(e.name); }).observe({ type: 'resource', buffered: true }); } catch (e) { /* counted as each runs */ }
   document.addEventListener('load', e => { const s = e.target; if (s && s.tagName === 'SCRIPT' && s.src) { arrived(s.src); if (file(s.src) === 'game.js') gameRan = now(); } }, true);
@@ -4421,9 +4445,10 @@ window.Splash = (() => {
       }
       if (booted && T - booted > 2500) fonts = true;
     }
-    // the cloud, for an angler who is signed in (at most a few seconds)
+    // the cloud, for an angler who is signed in (on a slow phone its first answer can take a while)
     if (booted && !cloudP) {
-      cloudP = typeof Sync !== 'undefined' && Sync.settled ? Promise.race([Sync.settled, wait(6000)]) : Promise.resolve();
+      cloudAt = T;
+      cloudP = typeof Sync !== 'undefined' && Sync.settled ? Promise.race([Sync.settled, wait(navigator.onLine === false ? 2500 : CLOUD_WAIT)]) : Promise.resolve();
       cloudP.then(() => { cloud = true; });
     }
     const g = goal(), ready = booted && warm && fonts && cloud && T - t0 >= MIN;
@@ -4437,7 +4462,7 @@ window.Splash = (() => {
     if (p !== pct) { pct = p; bar.setAttribute('aria-valuenow', p); }
     if (!failed) {
       if (!booted) say(T - t0 > 9000 ? 'Still on its way: the connection is slow…' : said.startsWith('Bringing') ? said : 'Gathering the tackle…');
-      else if (!cloud && warm && T - booted > 700) say('Bringing your catch from the cloud…');
+      else if (!cloud && warm && T - booted > 700) say(T - cloudAt > 6500 ? 'Still bringing your catch from the cloud…' : 'Bringing your catch from the cloud…');
       else say('Painting the water…');
       // it never started: say so, with a way out
       if (!booted && ((gameRan && T - gameRan > 2500) || (lostAt && T - lostAt > 8000) || T - t0 > 60000)) fail();

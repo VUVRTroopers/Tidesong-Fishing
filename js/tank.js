@@ -4637,7 +4637,8 @@ const Tank = (() => {
       renderTabs();
       renderCool();
     }
-    if (dirty && (saveT -= dt) <= 0) { saveT = 5; dirty = false; api.persist(); }
+    // (the aquarium's own keeping by the clock: it goes up to the cloud with your next change, see js/sync.js)
+    if (dirty && (saveT -= dt) <= 0) { saveT = 5; dirty = false; api.persist(true); }
   }
   function onResize() { if (isOpen) { clearTimeout(rT); rT = setTimeout(() => { layout(); renderCard(true); }, 140); } }
   /* What is waiting in the aquariums, in all and tank by tank: pearls you can go and gather, whether a
@@ -4897,8 +4898,20 @@ const Tank = (() => {
       if (!isOpen) { tickLilies(Date.now()); tickRubs(); }
       let n = 0;
       for (const L of lilies()) if (L.res && !L.res.shown && !L.res.told) { L.res.told = 1; n++; }
-      if (n || dirty) api.persist();
+      if (n || dirty) { api.persist(!n); dirty = false; }
       return n;
+    },
+    /* A newer save put in place while the game plays on (js/sync.js, by game.js's swap): everything
+       remembered of the old one goes, as when leaving a friend's aquarium, and the tanks catch up on the
+       time since that save was last played. Only while the aquarium is shut (Sync waits for that). */
+    reload() {
+      if (isOpen || GV) return false;
+      S = api.save.tank;
+      swapClean();
+      fresh = []; hatch = null; spotFor = null; spots.clear();
+      settle();
+      here = clamp(S.at | 0, 0, api.save.netTier); drops = sandOf(here);
+      return true;
     },
     // mated pairs sharing a tank (each pair once), and those with a Moonlily already
     pairs: () => { if (!S || GV) return { n: 0, free: 0 }; let n = 0, free = 0; for (const r of api.save.net) { const m = mateRec(r); if (m && r.uid < m.uid && tankOf(m) === tankOf(r)) { n++; if (!lilyOf(r.uid)) free++; } } return { n, free }; },

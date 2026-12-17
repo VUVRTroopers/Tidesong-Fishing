@@ -189,16 +189,17 @@
     homeFish(s);
     return s;
   }
-  function persistRaw() {
+  // (bg: the game's own keeping by the clock, the aquarium's, rather than the angler's doing: see js/sync.js)
+  function persistRaw(bg) {
     if (Sync.frozen) return; // a save from another device is being put in place
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ }
-    Sync.changed();
+    Sync.changed(false, bg === true);
     Board.changed();
     Social.changed();
     Notify.changed();
   }
   // every change to the save is a chance to have earned a badge
-  function persist() { persistRaw(); Badges.poke(); }
+  function persist(bg) { persistRaw(bg); Badges.poke(); }
   let save = load();
 
   const locById = id => LOCATIONS.find(l => l.id === id) || LOCATIONS[0];
@@ -3700,12 +3701,13 @@
     if (m.id === 'm-tank') { Tank.onClosed(); updateHUD(); if (revealOpen()) renderRevealActions(); }
     if (m.id === 'm-book') Badges.onClosed();
     if (m.id === 'm-map') mapClosed();
+    if (m.id === 'sync-link') Sync.linkClosed();
     if (!quiet) Sound.play('click');
   }
   const revealOpen = () => !$('#m-reveal').hidden && revealState && revealState.mode === 'catch';
   document.querySelectorAll('.modal').forEach(m => {
     // (the welcome and the daily tide's card close only by their buttons: a tap meant for the water must not)
-    m.addEventListener('pointerdown', e => { if (e.target === m && m.id !== 'm-intro' && m.id !== 'm-tide' && !catchPending(m)) closeModal(m); });
+    m.addEventListener('pointerdown', e => { if (e.target === m && m.id !== 'm-intro' && m.id !== 'm-tide' && m.id !== 'sync-link' && !catchPending(m)) closeModal(m); });
     m.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(m)));
   });
 
@@ -5132,6 +5134,11 @@
     openAccount: el => { if (canUseMenus()) openModal('#m-cloud', el); },
     play: (name, ...a) => Sound.play(name, ...a),
     busy: () => ['bite', 'reeling'].includes(G.phase) || (revealState && !$('#m-reveal').hidden),
+    // a moment a newer save can be put in place: nothing open, and no fish on the line (a cast still
+    // waiting for a bite carries on)
+    calm: () => !splashing() && !modalOpen() && !wheel.open && !Tank.isOpen && !Tank.visiting && !mapView.open && !births
+      && ['idle', 'casting', 'waiting', 'retrieving'].includes(G.phase) && !(lastPress && Date.now() - lastPress.at < 400),
+    swap: swapSave,
     // the thank-you for signing in, once
     grant: (n, id) => {
       save.pearls += n;
@@ -6102,6 +6109,37 @@
   $('#pre-later').addEventListener('click', () => closeModal('#m-pre'));
   $('#pre-map').addEventListener('click', () => { closeModal('#m-pre', true); setTimeout(openMap, 320); });
 
+  /* ================= A newer save from the cloud =================
+     Another device played since this one last met the cloud: its save is put in place while the game
+     plays on (js/sync.js says when: behind the splash, or at a calm moment with nothing open and no fish
+     on the line), the same as opening the game with it, but without reloading. Everything that shows
+     the save is drawn from it again; a cast still waiting for a bite carries on at the same water.
+     Returns false if it can't be done here (Sync then reloads the page with it). */
+  function swapSave(json) {
+    if (Tank.isOpen || Tank.visiting) return false;
+    let d = null;
+    try { d = JSON.parse(json); } catch (e) { return false; }
+    if (!d || typeof d !== 'object' || !Array.isArray(d.net)) return false;
+    try { localStorage.setItem(SAVE_KEY, json); } catch (e) { return false; }
+    const was = save.loc;
+    save = load();
+    if (!isUnlocked(locById(save.loc))) save.loc = 'mistwillow';
+    Tank.reload();
+    if (save.loc !== was) {
+      // (another water: the line comes in, and the new water is set out as on arriving)
+      if (G.phase !== 'idle') toIdle();
+      syncScene(true); resetShoal();
+      Flourish.setLocation(save.loc, G.t);
+      if (Sound.ready) Sound.startAmbient(save.loc);
+    }
+    secretGlow();
+    updateHUD();
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ }
+    // (the Lodge, the boards, the week's chip, the scrapbook's dot: each looks at the save again)
+    Festival.refresh(); Social.refresh(); Board.refresh(); Badges.dot(); Badges.poke();
+    return true;
+  }
+
   /* ================= Boot ================= */
   resize();
   Flourish.setLocation(save.loc, 0);
@@ -6116,7 +6154,8 @@
     else Festival.offer(1600);
   };
   // a water no map showed, open and not yet looked at: the map button glows the colour of embers until you do
-  { const S = LOCATIONS.find(l => l.secret); if (S && lvl().level >= S.level && Array.isArray(save.mapSeen) && !save.mapSeen.includes(S.id)) { $('#btn-place').classList.add('pulse'); glow($('#btn-place'), 'ember'); } }
+  function secretGlow() { const S = LOCATIONS.find(l => l.secret); if (S && lvl().level >= S.level && Array.isArray(save.mapSeen) && !save.mapSeen.includes(S.id)) { $('#btn-place').classList.add('pulse'); glow($('#btn-place'), 'ember'); } }
+  secretGlow();
   if (window.Splash) Splash.after(greet); else greet();
   if (save.marketGift) {
     const gift = save.marketGift;
