@@ -2893,6 +2893,15 @@ offline. It is the same game, updated the moment the site is.
   of `sw.js` only needs changing to throw every kept copy away.
 - **Links:** a friend's aquarium link opens in the installed app on Android (it is within the app's
   scope), and opening the app again brings back the running one (`launch_handler`).
+- **Its identity** (`id` in `manifest.webmanifest`) is `/Tidesong-Fishing/`. Browsers resolve a
+  manifest's `id` against the site's origin, not the manifest's folder, so `"./"` or `"/"` would mean
+  `https://vuvrtroopers.github.io/`, the same identity as every other app on that address that does
+  the same, and the browser would take them for one app (installing one over the other, or opening
+  the wrong one). The `id` must never change again: a browser treats a new one as a different app,
+  and a copy installed under the old one stops receiving the manifest's updates until it is
+  uninstalled and installed again. Everything else on the address is still shared with the other
+  apps: storage (every key here starts `tidesong.`), and the offline caches (the worker only ever
+  clears its own, `tidesong-…`); the worker itself only covers `/Tidesong-Fishing/`.
 - **The app stores:** the same app can be packaged for Google Play and the Microsoft Store with
   PWABuilder (pwabuilder.com), from the live site's address.
 
