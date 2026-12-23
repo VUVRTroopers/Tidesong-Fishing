@@ -5020,6 +5020,7 @@
         ${row('replog', 'Problems on this device', `${Report.log().length ? `${Report.log().length} noted. Copy them to send by hand.` : 'None noted.'}`, `<button type="button" class="secondary-btn set-app" data-set="replog"${Report.log().length ? '' : ' disabled'}>Copy</button>`)}
       </div></section>
       ${Sync.enabled ? '<section class="set-group"><h3>Account</h3><div class="set-list set-acct"><div class="sync-pane"></div></div></section>' : ''}
+      ${tipHTML()}
       <div class="set-foot"><button type="button" class="text-btn" data-set="reset">Back to the defaults</button></div>`;
   }
   // the perfect catch, for anyone who owns Heirloom gear: on or off, kept in the save (so on every device)
@@ -5040,7 +5041,41 @@
       : row('app', 'Install as an app', App.mobile ? 'Its own icon on your home screen, full screen with no browser bars, and it plays offline' : 'Its own window and a place in your Start menu or dock, and it plays offline', `<button type="button" class="primary-btn set-app" data-set="app">${APP_DL}Install</button>`);
     return `<section class="set-group"><h3>App</h3><div class="set-list">${r}</div></section>`;
   }
+  /* The tip jar: a quiet row at the foot of the Settings, for players who'd like to thank the developer.
+     It opens the tip page in a new tab (or the browser, from the installed app), and the game says thank
+     you once the player comes back to it. */
+  const TIP_URL = 'https://tiptopjar.com/theodorem';
+  const TIP_CUP = '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="steam" d="M12.5 10.5c-1.6-1.7 1.6-3.3 0-5"/><path class="steam s2" d="M17.5 10.5c-1.6-1.7 1.6-3.3 0-5"/>'
+    + '<path class="cup" d="M6.5 13h16v6.5a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path class="cup-handle" d="M22.5 15h1.6a2.9 2.9 0 0 1 0 5.8h-2.2"/><path class="cup-plate" d="M5 28h19.5"/></svg>';
+  const TIP_GO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8"/><path d="M18 14v3.5A1.5 1.5 0 0 1 16.5 19h-10A1.5 1.5 0 0 1 5 17.5v-10A1.5 1.5 0 0 1 6.5 6H10"/></svg>';
+  function tipHTML() {
+    return `<section class="set-group set-tip"><h3>Tip jar</h3><div class="set-list">
+        <a class="tip-row" href="${TIP_URL}" target="_blank" rel="noopener noreferrer" aria-label="Buy the developer a coffee. Opens the tip jar in a new tab.">
+          <span class="tip-cup">${TIP_CUP}</span>
+          <span class="set-text"><b>Buy the developer a coffee</b><small>Tidesong is free to play. If it's brought you a calm moment or two, you can leave a tip.</small></span>
+          <span class="tip-go">${TIP_GO}</span>
+        </a>
+      </div></section>`;
+  }
+  // (thanked once a session, when the player comes back from the tip page)
+  const tip = { out: 0, thanked: false };
+  function tipBack() {
+    if (!tip.out || document.hidden) return;
+    const away = Date.now() - tip.out;
+    if (away < 2500) return;
+    tip.out = 0;
+    if (tip.thanked) return;
+    tip.thanked = true;
+    setTimeout(() => toast('Thank you for stopping by the tip jar!', '#e8c46c', 4200), 450);
+  }
+  document.addEventListener('visibilitychange', tipBack);
+  window.addEventListener('focus', tipBack);
   const setBody = $('#settings-body');
+  setBody.addEventListener('click', e => {
+    if (!e.target.closest('.tip-row')) return;
+    Sound.play('click');
+    tip.out = Date.now();
+  });
   function openSettings(from) {
     setBody.innerHTML = settingsHTML();
     Sync.render();

@@ -403,6 +403,26 @@
   }
   .set-list.set-acct { padding: 16px 16px 12px; }
   .set-foot { display: flex; justify-content: center; }
+  /* the tip jar: one quiet row, a brass cup with a curl of steam */
+  .set-tip .set-list { padding: 0; }
+  .tip-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; color: inherit; text-decoration: none; transition: background-color 0.2s ease; }
+  .tip-row:hover { background-color: rgba(232, 196, 108, 0.06); }
+  .tip-row:focus-visible { outline: 2px solid var(--brass); outline-offset: -2px; }
+  .tip-row .set-text { flex: 1; }
+  .tip-cup { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--pebble-fill); box-shadow: var(--pebble-edge), inset 0 0 0 1px rgba(232, 196, 108, 0.3); }
+  .tip-cup svg { width: 28px; height: 28px; overflow: visible; }
+  .tip-cup .cup { fill: rgba(232, 196, 108, 0.18); stroke: var(--brass); stroke-width: 1.8; stroke-linejoin: round; }
+  .tip-cup .cup-handle, .tip-cup .cup-plate { fill: none; stroke: var(--brass); stroke-width: 1.8; stroke-linecap: round; }
+  .tip-cup .steam { fill: none; stroke: rgba(244, 239, 227, 0.6); stroke-width: 1.6; stroke-linecap: round; opacity: 0; animation: tip-steam 3.4s ease-in-out infinite; }
+  .tip-cup .steam.s2 { animation-delay: -1.7s; }
+  .tip-row:hover .tip-cup .steam { animation-duration: 2.4s; }
+  @keyframes tip-steam { 0% { opacity: 0; transform: translateY(3px); } 35% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-4px); } }
+  .tip-go { flex: none; width: 18px; height: 18px; color: var(--ink-faint); transition: color 0.2s ease, transform 0.2s ease; }
+  .tip-go svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .tip-row:hover .tip-go { color: var(--brass); transform: translate(1px, -1px); }
+  @media (prefers-reduced-motion: reduce) { .tip-cup .steam { animation: none; opacity: 0.7; } .tip-go { transition: none; } }
+  html.reduce-motion .tip-cup .steam { animation: none; opacity: 0.7; }
+  html.reduce-motion .tip-go { transition: none; }
   .set-foot .text-btn { font-size: 13px; padding: 4px 8px; }
 
   /* ---------- the Anglers' Lodge: its two pages, and friends ---------- */

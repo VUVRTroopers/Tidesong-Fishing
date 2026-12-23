@@ -263,7 +263,9 @@ separate storage, so sign in on both.
 
 **Settings** live behind the gear on the wheel: rich graphics or a lighter 2D look, 30 or 60 frames a
 second, reduced motion, screen shake, vibration, sound, notifications (they stay quiet at night), and
-**Install as an app**. On iPhone and iPad, use **Share › Add to Home Screen** instead.
+**Install as an app**. On iPhone and iPad, use **Share › Add to Home Screen** instead. Right at the
+bottom there's a little coffee cup: the [tip jar](https://tiptopjar.com/theodorem), if you'd like to
+buy the developer a coffee.
 
 ### Tips from the dock
 
