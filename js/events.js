@@ -19,6 +19,17 @@
    planted...; see note() and caught()), and each pays its gift the moment it is done, with a larger
    one for doing them all. Progress is kept in the save under the week, and starts again the next.
 
+   Today's tasks. On top of the week's, every day brings three small tasks of its own, gone at midnight
+   (the angler's own, as the daily tides keep it) with three new ones in their place: one on the water
+   (a number of fish, a water to visit, kinds to find), one good catch (rare fish, a heavy one, a kind
+   picked for the day) and one around the lodge (a meal, a fish kept, pearls gathered, a friend's fish
+   fed). They are picked from the pool in DAILY below, to suit where the angler has got to: only waters
+   they have reached, only kinds they have caught before (so nothing is given away), sizes set by their
+   finest water, the aquarium and friends only once they have them. A task done in the last few days is
+   much less likely to come back, a kind of fish not for a fortnight. Each pays a small gift, and doing
+   all three a little more. The day's picks hang on the date and the save alone, so every device that
+   opens the same save on the same day draws the same three.
+
    Tournaments. A cup's entry is your best fish of the week that fits it (the heaviest, the longest, or
    the biggest for its kind: how far between the smallest and the largest its kind grows). Signed in, it
    goes up to the cloud, cups/{week}-{n}/e/{uid} (an angler name, an avatar, the figure and the fish;
@@ -31,11 +42,13 @@
    g: gifts given, s: sets (waters, kinds), all } }), seen (the last week whose card you have seen),
    cups ({ [key]: { val, id, kg, cm, v, at, sent } }), tries (the same, for an event being tried out from
    the console, never sent), res ({ [key]: { rank, n, top, gifts } }),
-   show (results not yet shown), avs (event avatars earned), hist ([{ wk, ev, rank }]) }.
+   show (results not yet shown), avs (event avatars earned), hist ([{ wk, ev, rank }]),
+   d (today's tasks: { day (YYYY-MM-DD), list, c, g, s, all, bonus, seen, hist ([{ day, ks, sp, at, done }],
+   the last fortnight's picks) }) }.
    game.js hands init() an api object. */
 'use strict';
 const Events = (() => {
-  let api = null, shift = 0, forced = null;
+  let api = null, shift = 0, forced = null, dayReady = false;
   const DAY = 864e5, WEEK = 7 * DAY;
   const fmt = n => Math.round(n).toLocaleString('en-US');
 
@@ -244,8 +257,9 @@ const Events = (() => {
       const what = T.what ? T.what : T.fish ? (T.fish.length === 1 ? SPECIES[T.fish[0]].name : T.fish.length <= 3 ? T.fish.map(id => SPECIES[id].name).join(' or ') : 'of the week\'s fish')
         : T.shiny ? (n === 1 ? 'shimmering fish' : 'shimmering fish') : T.r ? `${RARITIES[T.r].name} fish${T.r === 'legendary' || T.r === 'extreme' ? '' : ' or rarer'}` : 'fish';
       const where = T.at ? ` at ${T.at.map(id => LOCATIONS.find(l => l.id === id).name.split(' ')[0]).join(' or ')}` : '';
-      const how = T.bait ? ' on bait' : T.big ? ` at least ${Math.round(T.big * 100)}% of full size` : '';
-      return n === 1 && T.fish && T.fish.length === 1 ? `Catch a ${what}${where}${how}` : `Catch ${n === 1 ? 'a' : n} ${what}${where}${how}`;
+      const how = T.bait ? ' on bait' : T.big ? ` at least ${Math.round(T.big * 100)}% of full size` : T.kg ? ` weighing at least ${kgWord(T.kg)}` : T.cm ? ` at least ${T.cm} cm long` : '';
+      const a = /^[aeiou]/i.test(what) ? 'an' : 'a';
+      return n === 1 && T.fish && T.fish.length === 1 ? `Catch ${a} ${what}${where}${how}` : `Catch ${n === 1 ? a : n} ${what}${where}${how}`;
     },
     perfect: (T, n) => `Make ${n === 1 ? 'a perfect catch' : `${n} perfect catches`}`,
     feed: (T, n) => `Feed your fish ${n === 1 ? 'once' : `${n} times`}`,
@@ -258,6 +272,8 @@ const Events = (() => {
     friend: (T, n) => (n === 1 ? "Feed a friend's fish" : `Feed friends' fish ${n} times`),
     gift: (T, n) => (n === 1 ? 'Send a friend a gift' : `Send ${n} gifts to friends`),
     decor: (T, n) => (n === 1 ? 'Buy a decoration' : `Buy ${n} decorations`),
+    flawless: (T, n) => `Land ${n} fish flawlessly`,
+    pearls: (T, n) => `Gather ${fmt(n)} Moonpearls from your aquarium`,
   };
   const taskText = T => (TASK_WORDS[T.do] || (() => T.do))(T, T.n);
   // the week's task lists, with how far each has come
@@ -272,6 +288,24 @@ const Events = (() => {
       return { part: p, list, all: p.all || null, allDone: !!(T && T.all), done: list.filter(x => x.done).length, live: live(p) };
     });
   }
+  // one list of tasks (the week's, or today's) hears of something: what it counted, and the gifts paid
+  function advance(list, T, what, test, by, setVal, done, daily) {
+    list.forEach((S, j) => {
+      if (S.do !== what || (test && !test(S))) return;
+      if ((T.c[j] || 0) >= S.n) return;
+      if (setVal !== undefined) {
+        const set = T.s[j] || (T.s[j] = []);
+        if (set.includes(setVal)) return;
+        set.push(setVal);
+        T.c[j] = set.length;
+      } else T.c[j] = (T.c[j] || 0) + by;
+      if (T.c[j] >= S.n && !T.g[j]) {
+        T.g[j] = true;
+        const p2 = give(S.gift || {}, true);
+        done.push({ text: taskText(S), gift: S.gift || {}, pearls: p2, daily });
+      }
+    });
+  }
   // something happened that a task may count
   function bump(what, test, by = 1, setVal) {
     if (!api) return;
@@ -279,25 +313,21 @@ const Events = (() => {
     for (const p of E.parts) {
       if (p.k !== 'tasks' || !live(p)) continue;
       const T = o.t[p.i] || (o.t[p.i] = { c: [], g: [], s: [], all: false });
-      p.list.forEach((S, j) => {
-        if (S.do !== what || (test && !test(S))) return;
-        if ((T.c[j] || 0) >= S.n) return;
-        if (setVal !== undefined) {
-          const set = T.s[j] || (T.s[j] = []);
-          if (set.includes(setVal)) return;
-          set.push(setVal);
-          T.c[j] = set.length;
-        } else T.c[j] = (T.c[j] || 0) + by;
-        if (T.c[j] >= S.n && !T.g[j]) {
-          T.g[j] = true;
-          const p2 = give(S.gift || {}, true);
-          done.push({ text: taskText(S), gift: S.gift || {}, pearls: p2 });
-        }
-      });
+      advance(p.list, T, what, test, by, setVal, done, false);
       if (p.all && !T.all && p.list.every((S, j) => (T.c[j] || 0) >= S.n)) {
         T.all = true;
         give(p.all, true);
         done.push({ text: 'Every task this week', gift: p.all, all: true });
+      }
+    }
+    // today's
+    const D = today();
+    if (D && D.list.length) {
+      advance(D.list, D, what, test, by, setVal, done, true);
+      if (!D.all && D.list.every((S, j) => (D.c[j] || 0) >= S.n)) {
+        D.all = true;
+        give(D.bonus || {}, true);
+        done.push({ text: 'Every task today', gift: D.bonus || {}, all: true, daily: true });
       }
     }
     if (done.length) {
@@ -319,9 +349,191 @@ const Events = (() => {
       case 'friendfed': bump('friend'); break;
       case 'giftsent': bump('gift'); break;
       case 'decorBuy': bump('decor'); break;
+      // (today's tasks: a fish landed without the gold line slipping out of the band, pearls gathered)
+      case 'land': if (!v.slip) bump('flawless'); break;
+      case 'pearl': bump('pearls', null, v.v || 0); break;
       default: break;
     }
   }
+
+  /* ================= Today's tasks ================= */
+  const pad2 = n => String(n).padStart(2, '0');
+  // the angler's own calendar day (as the daily tides keep it), and the moment it ends
+  const dayKey = (ms = now()) => { const d = new Date(ms); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+  const dayEnd = (ms = now()) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); };
+  const dayNum = key => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key || ''); return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY) : NaN; };
+  // a threshold's weight in words: "3 kg", "2.5 kg", "450 g"
+  const kgWord = kg => (kg < 1 ? `${Math.round(kg * 1000)} g` : `${+kg.toFixed(kg < 10 ? 1 : 0)} kg`);
+  // a steady stream of numbers from a word (the same word, the same stream, on every device)
+  function rngOf(word) {
+    let h = 2166136261;
+    for (let i = 0; i < word.length; i++) h = Math.imul(h ^ word.charCodeAt(i), 16777619);
+    return () => {
+      h = (h + 0x6D2B79F5) | 0;
+      let t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const sum = o => Object.values(o).reduce((a, v) => a + v, 0);
+  // of the bites at a water, the share that are this rarity or rarer
+  const shareAt = (L, r) => Object.keys(L.rarity).filter(k => RARITIES[k].tier >= RARITIES[r].tier).reduce((a, k) => a + L.rarity[k], 0) / sum(L.rarity);
+  // a round number for a size to beat, a little under the one asked for
+  const niceDown = x => (x < 1 ? Math.floor(x * 10) / 10 : x < 10 ? Math.floor(x * 2) / 2 : x < 100 ? Math.floor(x / 5) * 5 : x < 1000 ? Math.floor(x / 50) * 50 : Math.floor(x / 500) * 500);
+  // the size (kg or cm) that about one catch in five beats, at a water (from 400 imagined catches)
+  function sizeToBeat(L, by, R) {
+    const v = [];
+    for (let i = 0; i < 400; i++) {
+      const r = weightedPick(L.rarity, R), id = weightedPick(L.fish[r], R);
+      v.push(sizeFromGene(id, Math.pow(R(), 1.6), R)[by]);
+    }
+    v.sort((a, b) => a - b);
+    return niceDown(v[Math.floor(v.length * 0.8)]);
+  }
+  // the kinds of fish a day may ask for: ones caught before, at a water reached, that bite often enough
+  // there (one catch in twenty or better) to be found in a session
+  function kindsToAsk(C) {
+    const out = [];
+    for (const id of Object.keys(C.s.caught || {})) {
+      const sp = SPECIES[id];
+      if (!sp || heldBack(id, C.lv)) continue;
+      let p = 0;
+      const where = [];
+      for (const L of C.waters) {
+        const t = L.fish[sp.rarity];
+        if (!t || !t[id]) continue;
+        where.push(L.id);
+        p = Math.max(p, (L.rarity[sp.rarity] / sum(L.rarity)) * (t[id] / sum(t)));
+      }
+      if (p >= 0.045) out.push({ id, p, where });
+    }
+    return out;
+  }
+  // what the angler has to work with today
+  function dayCtx() {
+    const s = api.getSave(), lv = api.level();
+    const waters = LOCATIONS.filter(L => L.level <= lv && !(L.secret && lv < SECRET_LEVEL));
+    const net = Array.isArray(s.net) ? s.net : [];
+    return {
+      s, lv, waters, best: waters[waters.length - 1] || LOCATIONS[0],
+      kept: net.length, fedTanks: new Set(net.map(r => r.t || 0)).size, room: api.room ? api.room() : 0,
+      rate: typeof Tank !== 'undefined' && Tank.rate ? Tank.rate() : 0,
+      friends: typeof Social !== 'undefined' ? (Social.friends || []).length : 0,
+      bait: Object.values(s.bait || {}).reduce((a, v) => a + (v || 0), 0),
+      lilies: s.moonlilies || 0, pairs: typeof Tank !== 'undefined' && Tank.pairs ? Tank.pairs().free : 0,
+      snap: api.snapOn ? api.snapOn() : false,
+    };
+  }
+  /* The pool. Each day draws one task from each part:
+     a  on the water   (a gift of 150 Moonpearls, grown with the finest water reached)
+     b  a good catch   (200)
+     c  around the lodge (100), or, for an angler with no aquarium life yet, another from a
+     Each is { k, part, w (how often it comes up), ok(C) (whether it suits the angler), make(C, R, H) }.
+     The sizes aim at a session of five to ten minutes for all three (a catch takes about twenty
+     seconds, cast to sale): never a minute's work, and far short of a week's task. */
+  const DAILY = [
+    { k: 'catch', part: 'a', w: 1.2, ok: () => true, make: (C, R) => ({ do: 'catch', n: [10, 12, 15][Math.floor(R() * 3)] }) },
+    { k: 'catchAt', part: 'a', w: 1, ok: C => C.waters.length >= 2, make: (C, R, H) => {
+      // a water not asked for in the last three days, if there is one
+      const recent = new Set(H.slice(-3).map(h => h.at).filter(Boolean));
+      const pool = C.waters.filter(L => !recent.has(L.id));
+      const L = (pool.length ? pool : C.waters)[Math.floor(R() * (pool.length || C.waters.length))];
+      return { do: 'catch', at: [L.id], n: 8 };
+    } },
+    { k: 'waters', part: 'a', w: 0.8, ok: C => C.waters.length >= 3, make: () => ({ do: 'waters', n: 3 }) },
+    { k: 'kinds', part: 'a', w: 1, ok: () => true, make: C => ({ do: 'kinds', n: C.waters.length >= 3 ? 8 : 6 }) },
+    { k: 'sell', part: 'a', w: 0.9, ok: () => true, make: () => ({ do: 'sell', n: 10 }) },
+    { k: 'bait', part: 'a', w: 0.5, ok: C => C.bait >= 5, make: () => ({ do: 'catch', bait: true, n: 5 }) },
+    { k: 'flawless', part: 'a', w: 0.8, ok: () => true, make: () => ({ do: 'flawless', n: 6 }) },
+
+    { k: 'rare', part: 'b', w: 1.2, ok: () => true, make: C => ({ do: 'catch', r: 'rare', n: Math.max(2, Math.min(4, Math.round(shareAt(C.best, 'rare') * 12))) }) },
+    { k: 'epic', part: 'b', w: 0.9, ok: C => shareAt(C.best, 'epic') >= 0.08, make: C => ({ do: 'catch', r: 'epic', n: shareAt(C.best, 'epic') >= 0.2 ? 2 : 1 }) },
+    { k: 'kind', part: 'b', w: 1.1, ok: C => kindsToAsk(C).length > 0, make: (C, R, H) => {
+      // a kind not asked for in the last fortnight, if there is one
+      const asked = new Set(H.map(h => h.sp).filter(Boolean)), all = kindsToAsk(C), pool = all.filter(x => !asked.has(x.id));
+      const list = pool.length ? pool : all, x = list[Math.floor(R() * list.length)];
+      return { do: 'catch', fish: [x.id], n: x.p >= 0.09 ? 2 : 1 };
+    } },
+    { k: 'heavy', part: 'b', w: 0.8, ok: () => true, make: (C, R) => ({ do: 'catch', kg: Math.max(0.1, sizeToBeat(C.best, 'kg', R)), n: 1 }) },
+    { k: 'long', part: 'b', w: 0.8, ok: () => true, make: (C, R) => ({ do: 'catch', cm: Math.max(5, sizeToBeat(C.best, 'cm', R)), n: 1 }) },
+    { k: 'big', part: 'b', w: 0.8, ok: () => true, make: () => ({ do: 'catch', big: 0.75, n: 2 }) },
+    { k: 'perfect', part: 'b', w: 0.9, ok: C => C.snap, make: () => ({ do: 'perfect', n: 3 }) },
+
+    { k: 'feed', part: 'c', w: 1.2, ok: C => C.kept > 0, make: C => ({ do: 'feed', n: Math.max(1, Math.min(3, C.fedTanks)) }) },
+    { k: 'keep', part: 'c', w: 0.9, ok: C => C.room > 0, make: () => ({ do: 'keep', n: 1 }) },
+    { k: 'pearls', part: 'c', w: 1, ok: C => C.kept >= 2 && C.rate > 0, make: C => ({ do: 'pearls', n: Math.max(20, niceDown(C.rate)) }) },
+    { k: 'friend', part: 'c', w: 0.8, ok: C => C.friends > 0, make: () => ({ do: 'friend', n: 1 }) },
+    { k: 'plant', part: 'c', w: 0.7, ok: C => C.lilies > 0 && C.pairs > 0, make: () => ({ do: 'plant', n: 1 }) },
+  ];
+  const DAILY_GIFT = { a: 150, b: 200, c: 100 };
+  // the gift for all three, by the day of the week (Sunday's the grandest)
+  const DAILY_ALL = [{ p: 300, bait: { roe: 2 } }, { p: 200, bait: { worm: 5 } }, { p: 200, bait: { shrimp: 3 } }, { p: 200, bait: { worm: 5 } },
+    { p: 200, bait: { shrimp: 3 } }, { p: 200, bait: { worm: 5 } }, { p: 200, bait: { shrimp: 3 } }];
+  // how welcome a task is back, by the days since it last came (yesterday's never, unless nothing else fits)
+  const freshness = ago => (ago <= 1 ? 0 : ago === 2 ? 0.3 : ago === 3 ? 0.6 : ago <= 6 ? 0.85 : 1);
+  function drawDay(key, H) {
+    const C = dayCtx(), R = rngOf(`tidesong|${key}`), today = dayNum(key), list = [];
+    const ago = k => { for (let i = H.length - 1; i >= 0; i--) if (H[i].ks && H[i].ks.includes(k)) return today - dayNum(H[i].day); return 99; };
+    for (const part of ['a', 'b', 'c']) {
+      let pool = DAILY.filter(T => T.part === part && T.ok(C));
+      // (no aquarium life yet: a second task from the water, a different one)
+      if (!pool.length) pool = DAILY.filter(T => T.part === 'a' && T.ok(C) && !list.some(x => x.k === T.k));
+      if (!pool.length) continue;
+      let ws = pool.map(T => T.w * freshness(ago(T.k)));
+      // (all that suits around the lodge came yesterday: another from the water instead, if one is fresh)
+      if (!ws.some(w => w > 0) && part === 'c') {
+        const more = DAILY.filter(T => T.part === 'a' && T.ok(C) && !list.some(x => x.k === T.k));
+        pool = pool.concat(more); ws = ws.concat(more.map(T => T.w * freshness(ago(T.k))));
+      }
+      if (!ws.some(w => w > 0)) ws = pool.map(T => T.w);
+      let r = R() * ws.reduce((a, w) => a + w, 0), T = pool[pool.length - 1];
+      for (let i = 0; i < pool.length; i++) { r -= ws[i]; if (r <= 0) { T = pool[i]; break; } }
+      list.push(Object.assign({ k: T.k, part }, T.make(C, R, H), { gift: { p: DAILY_GIFT[part] } }));
+    }
+    return list;
+  }
+  // today's tasks, drawn the first time they are asked for each day (null before the game is ready)
+  function today() {
+    // (not until the whole game has started: the aquarium's pearls and pairs are part of the draw)
+    if (!api || !dayReady) return null;
+    const o = st(), key = dayKey();
+    if (o.d && o.d.day === key && Array.isArray(o.d.list)) return o.d;
+    const old = o.d && typeof o.d === 'object' ? o.d : null, H = old && Array.isArray(old.hist) ? old.hist.slice() : [];
+    if (old && old.day && Array.isArray(old.list) && !H.some(h => h.day === old.day)) {
+      const sp = old.list.find(x => x.k === 'kind'), at = old.list.find(x => x.k === 'catchAt');
+      H.push({ day: old.day, ks: old.list.map(x => x.k), sp: sp ? sp.fish[0] : null, at: at ? at.at[0] : null, done: (old.g || []).filter(Boolean).length });
+    }
+    while (H.length && dayNum(key) - dayNum(H[0].day) > 14) H.shift();
+    const dow = new Date(now()).getDay();
+    o.d = { day: key, list: drawDay(key, H), c: [], g: [], s: [], all: false, bonus: DAILY_ALL[dow], seen: false, hist: H };
+    setTimeout(() => { if (api) api.persist(); }, 0);
+    return o.d;
+  }
+  // today's tasks with how far each has come, for the screens
+  function daily() {
+    const D = today();
+    if (!D) return null;
+    const list = D.list.map((S, j) => {
+      const have = Math.min(S.n, D.c[j] || 0);
+      return Object.assign({}, S, { j, have, done: have >= S.n, text: taskText(S), hint: dayHint(S) });
+    });
+    return { day: D.day, ends: dayEnd(), list, bonus: D.bonus, allDone: !!D.all, done: list.filter(x => x.done).length, seen: !!D.seen };
+  }
+  // a word more about a task, where it helps
+  function dayHint(S) {
+    const lv = api ? api.level() : 1, name = id => LOCATIONS.find(l => l.id === id).name.split(' ')[0];
+    if (S.do === 'catch' && S.fish && S.fish.length === 1) {
+      const id = S.fish[0], sp = SPECIES[id], where = LOCATIONS.filter(L => L.level <= lv && L.fish[sp.rarity] && L.fish[sp.rarity][id]).map(L => name(L.id));
+      return where.length ? `Found at ${where.length > 1 ? `${where.slice(0, -1).join(', ')} or ${where[where.length - 1]}` : where[0]}` : '';
+    }
+    if (S.do === 'flawless') return 'Keep the gold line in the green band all the way in';
+    if (S.do === 'feed' && S.n > 1) return 'One meal for each tank';
+    if (S.do === 'waters') return 'One catch in each';
+    if (S.do === 'pearls') return 'They gather on the sand as your fish are happy';
+    return '';
+  }
+  // today's tasks have been looked at (the Events page): the medallion stops glowing for them
+  function seeDay() { const D = today(); if (D && !D.seen) { D.seen = true; api.persist(); } }
 
   /* ================= Catches: tasks, and tournament entries ================= */
   // what a fish scores in a cup (by weight, length, or how big for its kind, as a percentage)
@@ -337,7 +549,8 @@ const Events = (() => {
     if (!api) return;
     const loc = ctx.loc, tier = tierOf(fish.id);
     bump('catch', S => (!S.fish || S.fish.includes(fish.id)) && (!S.at || S.at.includes(loc)) && (!S.r || tier >= RARITIES[S.r].tier)
-      && (!S.big || (fish.size || 0) >= S.big) && (!S.shiny || !!fish.v) && (!S.bait || !!ctx.bait));
+      && (!S.big || (fish.size || 0) >= S.big) && (!S.shiny || !!fish.v) && (!S.bait || !!ctx.bait)
+      && (!S.kg || fish.kg >= S.kg) && (!S.cm || fish.cm >= S.cm));
     bump('waters', null, 1, loc);
     bump('kinds', null, 1, fish.id);
     // the week's cups (an event being tried out keeps its own, apart: see trying())
@@ -537,6 +750,8 @@ const Events = (() => {
   function init(a) {
     api = a;
     st();
+    // the rest of the game starts in this same moment (the aquarium last): today's tasks are drawn after
+    setTimeout(() => { dayReady = true; if (api) api.refresh(); }, 0);
     // the week turns over while you play: a fresh card at the next calm moment
     setInterval(() => { if (!api) return; const o = st(); if (o.wk !== current().wk) api.refresh(); watch(); settle(); send(); }, 30000);
     setTimeout(() => { watch(); settle(); send(); }, 4000);
@@ -549,11 +764,13 @@ const Events = (() => {
     init, now, weekStart, weekId, idStart, isoWeek, at, current, upcoming, past, entryAt, byId, live, active,
     guest, guestsAt, weights, mod, bloom, premium, sale, tag, off, cost, covers,
     tasks, taskText, note, caught, giftWords, pearlsOf, scoreOf, cupName, cupPart,
+    daily, seeDay, dayEnd, dayKey,
     standings, settle, send, best, closed, WAIT,
     get state() { return api ? st() : null; },
     // tests and the dev tools: bring an entry on now, or move the clock
     _force(id) { forced = id ? byId(id) : null; cache.clear(); if (api) { untry(); api.refresh(); } return forced ? forced.id : null; },
     _shift(ms) { shift = ms; cache.clear(); if (api) { untry(); api.refresh(); } return weekId(now()); },
     _placed: placed,
+    _drawDay: (key, hist = []) => drawDay(key, hist),
   };
 })();

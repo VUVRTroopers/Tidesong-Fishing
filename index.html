@@ -3811,6 +3811,15 @@
   .ev-all.done { background: linear-gradient(90deg, rgba(150, 226, 168, 0.16), rgba(150, 226, 168, 0.04)); box-shadow: inset 0 0 0 1px rgba(150, 226, 168, 0.45); }
   .ev-all .av { flex: none; width: 34px; height: 34px; }
   .ev-tasks.later ul { opacity: 0.6; }
+  /* today's tasks: a dawn-gold edge to set them apart from the week's */
+  .ev-today .ev-h .ev-ico { --ev: #f2c46b; }
+  .ev-h-left { margin-left: auto; font-family: var(--ui); font-size: 12.5px; font-weight: 700; color: var(--ink-faint); white-space: nowrap; }
+  .ev-h-left b { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .ev-tasks.daily { --ev: #f2c46b; }
+  .ev-tasks.daily li { box-shadow: var(--panel-edge), inset 3px 0 0 rgba(242, 196, 107, 0.55); }
+  .ev-tasks.daily li.done { box-shadow: var(--panel-edge), inset 0 0 0 1px rgba(150, 226, 168, 0.4); }
+  .ev-tasks.daily .ev-bar i { background: linear-gradient(180deg, #fff3cf, #f2c46b 55%, #c98f2e); }
+  .ev-tasks.daily li.done .ev-bar i { background: linear-gradient(180deg, #d8ffe0, #6ccf8e); }
   .ev-cup { display: grid; gap: 8px; padding: 14px; border-radius: 18px; background: var(--panel-fill); box-shadow: var(--panel-edge); --ev: var(--brass); }
   .ev-cup h4 { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-family: var(--display); font-weight: 600; font-size: 17px; }
   .ev-cup h4 small { margin-left: auto; font-family: var(--ui); font-size: 12.5px; font-weight: 700; color: var(--ink-faint); }

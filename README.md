@@ -48,7 +48,8 @@ friends, hold the odd grudge, maybe find a mate, and lay Moonpearls in the sand 
 - **Friends on the same pond.** See who's fishing right now, drop by their tanks to feed their fish,
   stick a sticker on their glass, cheer their big catches the moment they land, and trade with them
   in the Lodge Marketplace.
-- **Something new every week**, from festival fish and market booms to tournaments with real prizes.
+- **Something new every day and every week**: three fresh tasks each morning, plus festival fish,
+  market booms and tournaments with real prizes.
 - **All of it drawn in code.** Every fish is painted as the game runs and every note of music is
   synthesised in your browser. No engine, no framework, no build step.
 
@@ -212,6 +213,21 @@ Mistwillow amounts; the Moonpearls grow as you reach finer waters.
 | Moonpearls | 100 | 200 | 350 | 500 | 650 | 800 | 1,200 |
 | Plus | | | 5 Glow Worms | a Moonlily | 5 Moon Shrimp | | 2 Moonlilies |
 
+**Today's tasks.** Every day also brings three small jobs, waiting at the top of the Lodge's Events
+page: one on the water, one good catch and one around the lodge. One day it's *catch 8 fish at
+Lanternfen, land a fish weighing at least 3 kg and gather 150 Moonpearls from your aquarium*. The next
+it's *catch 8 different kinds, catch a Perch and feed your fish*. They're sized for five to ten
+minutes of fishing, they only ask for waters you've reached and fish you've already met, and a task
+you've just had won't come straight back. Each one pays a little, and finishing all three pays a
+little more. At midnight, done or not, they're gone and three new ones take their place.
+
+| Task | On the water | A good catch | Around the lodge | All three |
+| --- | --- | --- | --- | --- |
+| Moonpearls | 150 | 200 | 100 | 200, plus bait |
+
+These are Mistwillow amounts again. The bait for doing all three is 5 Glow Worms or 3 Moon Shrimp,
+and on Sundays 2 Ember Roe.
+
 **Weekly events.** Every Monday (00:00 UTC) the week turns over, the same for everyone. It might bring
 a festival fish that only visits once a year, a market paying over the odds, tasks with gifts, a
 lucky streak of bigger fish and more shimmer, a sale, or a **tournament**.
@@ -329,8 +345,8 @@ js/                   The game, one global per file
   badges.js           Badges and the scrapbook
   tides.js            The daily tides
   avatars.js          Avatars and the Your angler card
-  events.js           The weekly events engine and tournaments
-  festival.js         The weekly events on screen
+  events.js           The weekly events engine, today's tasks and tournaments
+  festival.js         The weekly events and today's tasks on screen
   sync.js             Sign-in and the cloud save (Firebase)
   social.js           The Anglers' Lodge: friends, visits, presence, cheers
   profile.js          A friend's card
@@ -388,6 +404,7 @@ service account.
 | Aquarium pearls, moods and bonds | `PEARL_K`, `MOOD`, `BOND_PACE`, `BED_HOURS` in `js/tank.js` |
 | Badges | `add()` and `ladder()` in `js/badges.js` |
 | Weekly events | `js/events-data.js` |
+| Today's tasks: the pool, sizes and gifts | `DAILY`, `DAILY_GIFT`, `DAILY_ALL` in `js/events.js` |
 | Each water's colours | `PAL` in `js/scenes.js` |
 
 If you change the gear tiers, retune the Legendary and Extreme rows of `REEL` to match.
@@ -410,6 +427,7 @@ has more:
 | `Tank.settle(Date.now() + 6 * 3600e3)` | Fast-forwards the aquariums six hours |
 | `Tidesong.tideDay()` | Pretends a day has passed for the tides |
 | `Tidesong.event('yule')` / `Tidesong.event()` | Starts a weekly event / back to the calendar (these catches never enter a real cup) |
+| `Tidesong.eventShift(1)` / `Tidesong.eventShift(0)` | Moves the events clock a day ahead, which brings tomorrow's tasks / back to now |
 | `Tidesong.flourish('whale')` | Plays a water's rare moment |
 | `Tidesong.badges()` | Earns every badge |
 | `Tidesong.goTo('lodge:events')` | Opens a screen the way a message would (`tank:2`, `shop:bait`, `map`, `market:inbox`...) |

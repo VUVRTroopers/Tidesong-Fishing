@@ -6,13 +6,15 @@
      tournament's results: where you finished, the podium, and your prizes.
    - The medallion (#btn-event) under the menu's helm: the week's emblem and its countdown, glowing
      when there is news (a new week, a task done, results).
-   - The Lodge's Events page: this week (its tasks with their progress, its tournaments' standings, the
-     rest of what it brings), the weeks to come, last week's results, and the prizes you have won.
-   - The journal's page of festival fish, and a toast when a task is done (at a calm moment).
+   - The Lodge's Events page: today's three tasks (gone at midnight, with a countdown to the next three),
+     this week (its tasks with their progress, its tournaments' standings, the rest of what it brings),
+     the weeks to come, last week's results, and the prizes you have won.
+   - The journal's page of festival fish, and a toast when a task is done (at a calm moment). The
+     medallion glows once a day for today's new tasks, until the Events page has been opened.
    game.js hands init() an api object. */
 'use strict';
 const Festival = (() => {
-  let api = null, fxRun = null, mode = 'week', shownKeys = [], toastQ = [], qT = 0, lastWk = null;
+  let api = null, fxRun = null, mode = 'week', shownKeys = [], toastQ = [], qT = 0, lastWk = null, lastDay = null;
   const DAY = 864e5, WEEK = 7 * DAY;
   const $ = q => document.querySelector(q);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -103,6 +105,7 @@ const Festival = (() => {
     star: '<svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 6-5.3-2.9-5.3 2.9 1.1-6-4.4-4.1 6-.8z"/></svg>',
     clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12.5" r="8"/><path d="M12 8v4.8l3 1.8M9.5 2.8h5"/></svg>',
     check: '<svg viewBox="0 0 24 24"><path d="M5.5 12.5l4.2 4.2 8.8-9.2"/></svg>',
+    sun: '<svg viewBox="0 0 24 24"><path d="M6.5 16.5a5.5 5.5 0 0 1 11 0"/><path d="M3 16.5h18M12 5.5v2.2M5.6 8.4l1.5 1.5M18.4 8.4l-1.5 1.5M3.8 12.6h1.9M18.3 12.6h1.9M8 20h8"/></svg>',
     lock: '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.4 10.5V8a3.6 3.6 0 0 1 7.2 0v2.5"/></svg>',
   };
   const ico = k => `<i class="ev-ico" aria-hidden="true">${ICO[k] || ICO.star}</i>`;
@@ -409,13 +412,15 @@ const Festival = (() => {
     }, delay);
   }
   const waiting = () => waitingWeek() || waitingResults();
+  // today's tasks are new and not yet looked at
+  const newDay = () => { const D = Events.daily(); return !!D && D.list.length > 0 && !D.seen && !D.allDone; };
 
   /* ================= The medallion ================= */
   function medal() {
     const b = $('#btn-event');
     if (!b || !api) return;
     const E = Events.current(), o = st(), k = emblem(E);
-    const fresh = waitingWeek() || waitingResults() || (o && o.peek > 0);
+    const fresh = waitingWeek() || waitingResults() || (o && o.peek > 0) || newDay();
     b.hidden = false;
     b.style.setProperty('--ev', E.e.c[1]); b.style.setProperty('--evd', E.e.c[0]);
     b.classList.toggle('holiday', E.holiday);
@@ -430,7 +435,7 @@ const Festival = (() => {
   function dot() {
     medal();
     const t = document.querySelector('#lodge-pages [data-page="events"]'), o = st();
-    if (t) t.classList.toggle('has-new', waitingResults() || !!(o && o.peek > 0));
+    if (t) t.classList.toggle('has-new', waitingResults() || !!(o && o.peek > 0) || newDay());
   }
 
   /* ================= Toasts: a task done, a new best ================= */
@@ -453,7 +458,9 @@ const Festival = (() => {
     if (!lodgeOpen()) o.peek = (o.peek || 0) + 1;
     const g = Events.giftWords(d.gift || {}, true);
     /* on the Events page the tick says it; anywhere else the toast waits for the water */
-    if (lodgeOpen()) api.play(...(d.all ? ['badge', 5] : ['coin']));
+    if (lodgeOpen()) api.play(...(d.all ? ['badge', d.daily ? 4 : 5] : ['coin']));
+    else if (d.daily && d.all) queue(`All of today's tasks done!${g ? ` You've won ${g}.` : ''}`, DAY_C, ['badge', 4], 5600);
+    else if (d.daily) queue(`Today's task done: ${d.text}.${g ? ` You've won ${g}.` : ''}`, DAY_C, ['coin']);
     else if (d.all) queue(`${E.e.name}: every task done!${g ? ` You've won ${g}.` : ''}`, E.e.c[1], ['badge', 5], 6200);
     else queue(`Task done: ${d.text}.${g ? ` You've won ${g}.` : ''}`, E.e.c[1], ['coin']);
     api.flashWallet();
@@ -502,6 +509,21 @@ const Festival = (() => {
         <em>${fmt(S.have)}/${fmt(S.n)}</em></li>`).join('')}</ul>
       ${t.all ? `<p class="ev-all${t.allDone ? ' done' : ''}">${t.all.av ? Avatars.html(t.all.av, 'av-xs') : ico('star')}<span>${t.allDone ? '<b>All done!</b> ' : `<b>Do all ${t.list.length}:</b> `}${esc(Events.giftWords(t.all, true))}</span></p>` : ''}
     </div>`).join('');
+  }
+  // today's tasks: three small ones, gone at midnight
+  const DAY_C = '#f2c46b';
+  function dailyHTML() {
+    const D = Events.daily();
+    if (!D || !D.list.length) return '';
+    const row = S => `<li class="${S.done ? 'done' : ''}"><i class="ev-tick" aria-hidden="true">${S.done ? ICO.check : ''}</i>
+        <span class="ev-task"><b>${esc(S.text)}</b><small>${S.hint ? `${esc(S.hint)} · ` : ''}${esc(cap(Events.giftWords(S.gift || {}, true, true)))}</small>
+        <span class="ev-bar" aria-hidden="true"><i style="width:${Math.round((S.have / S.n) * 100)}%"></i></span></span>
+        <em>${fmt(S.have)}/${fmt(S.n)}</em></li>`;
+    return `<section class="ev-sec ev-today">
+      <h4 class="ev-h">${ico('sun')}<span>Today's tasks</span><small class="ev-h-left">${D.allDone ? 'New ones in' : 'Ends in'} <b data-day-left>${leftText(D.ends)}</b></small></h4>
+      <div class="ev-tasks daily"><ul>${D.list.map(row).join('')}</ul>
+        <p class="ev-all${D.allDone ? ' done' : ''}">${ico('star')}<span>${D.allDone ? '<b>All done for today!</b> ' : `<b>Do all ${D.list.length}:</b> `}${esc(Events.giftWords(D.bonus || {}, true))}</span></p>
+      </div></section>`;
   }
   function cupHTML(E, p) {
     const o = st(), mine = Events.best(p.key), P = prizeOf(p), S = standing[p.key];
@@ -560,6 +582,7 @@ const Festival = (() => {
         <p class="ev-left${wrapping(E) ? ' soon' : ''}">${ico('clock')}<span>${wrapping(E) ? 'Wrapping up: ' : 'Ends in '}<b data-ev-left>${leftText(E.end)}</b>${wrapping(E) ? ' left' : ''}</span></p>
         <button type="button" class="text-btn" data-ev="card">See the week's card</button></div>
       </section>
+      ${dailyHTML()}
       ${Events.tasks(E).length ? `<section class="ev-sec"><h4 class="ev-h">${ico('tasks')}This week's tasks</h4>${tasksHTML(E)}</section>` : ''}
       ${cups.length ? `<section class="ev-sec"><h4 class="ev-h">${ico('cup')}${cups.length === 1 ? 'Tournament' : 'Tournaments'}</h4>${cups.map(p => cupHTML(E, p)).join('')}</section>` : ''}
       ${othersHTML(E) ? `<section class="ev-sec"><h4 class="ev-h">${ico('boost')}Also this week</h4>${othersHTML(E)}</section>` : ''}
@@ -585,6 +608,8 @@ const Festival = (() => {
     const o = st();
     if (o && o.peek) { o.peek = 0; api.persist(); }
     render();
+    Events.seeDay();
+    medal();
     dot();
     fetchStandings(false);
     clearInterval(pageT);
@@ -620,7 +645,11 @@ const Festival = (() => {
     if (!api) return;
     const E = Events.current();
     document.querySelectorAll('[data-ev-left]').forEach(el => { el.textContent = leftText(E.end); });
-    medal();
+    const D = Events.daily();
+    document.querySelectorAll('[data-day-left]').forEach(el => { el.textContent = D ? leftText(D.ends) : ''; });
+    if (D && lastDay && lastDay !== D.day && lodgeOpen()) { render(); Events.seeDay(); }
+    lastDay = D ? D.day : null;
+    dot();
     if (lastWk && lastWk !== E.wk) { lastWk = E.wk; offer(1500); if (lodgeOpen()) render(); }
     lastWk = E.wk;
   }

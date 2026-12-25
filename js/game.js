@@ -5521,6 +5521,9 @@
     refresh: () => { updateHUD(); Festival.refresh(); },
     level: () => lvl().level,
     loc: () => save.loc,
+    // (for today's tasks: room in the aquarium, and whether the perfect catch is on)
+    room: () => Math.max(0, netCap() - netUsed()),
+    snapOn: () => heirOwned() && !(save.snap && save.snap.off),
     taskDone: d => Festival.taskDone(d),
     cupBest: x => Festival.cupBest(x),
     cupClosed: x => Festival.cupClosed(x),

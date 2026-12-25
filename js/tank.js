@@ -2159,6 +2159,8 @@ const Tank = (() => {
     s.pearls += d.v;
     s.stats = s.stats || {};
     s.stats.found = (s.stats.found || 0) + d.v;
+    // (today's tasks may ask for pearls gathered: js/events.js)
+    badge('pearl', { v: d.v });
     if (T - run.t > 0.75) { run.n = 0; run.sum = 0; run.label = null; }
     run.n++; run.t = T; run.sum += d.v;
     if (run.n >= 5) badge('sweep', { n: run.n });
@@ -4860,6 +4862,8 @@ const Tank = (() => {
     // (while visiting a friend, the game still hears about your own aquarium, as it was)
     pending: () => (GV ? Object.assign({}, GV.P, { gifts: (GV.real.save.tank.gifts || []).length }) : pending()),
     forecast,
+    // the pearls an hour all your tanks make with their fish well fed (for today's tasks)
+    rate: () => (S && api && !GV ? tanks().reduce((a, t) => a + tankRate(t, 1), 0) : 0),
     // a notification tapped while the aquarium is open (your own): to the tank it means, or the gift box
     goTo(o = {}) {
       if (!isOpen || GV) return false;
