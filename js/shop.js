@@ -290,7 +290,7 @@ const Shop = (() => {
 
   function renderTanks() {
     const s = api.save, cur = s.netTier, room = tanksRoom(cur), inTank = i => s.net.filter(f => (f.t | 0) === i).length;
-    let html = `<p class="tab-note">Fish you keep live in your aquariums. Every tank you buy is yours to keep: each one adds its room to the tanks you already have, and is more elaborate than the last. Move fish between tanks whenever you like. Tanks are bought in order. <b>Happy fish make the most Moonpearls:</b> feed them, give them time to make friends, keep pairs of a kind together, and they will make about twice what hungry, lonely fish do; finer tanks please them a little more.</p>
+    let html = `<p class="tab-note">Fish you keep live in your aquariums. Every tank you buy is yours to keep: each one adds its room to the tanks you already have, and is more elaborate than the last. Move fish between tanks whenever you like. Tanks are bought in order. <b>Happy fish make the most Moonpearls:</b> feed them, give them time to make friends, keep pairs of a kind together, and they will make about twice what hungry, lonely fish do; finer tanks please them a little more. <b>The three grand tanks</b> more than double your room, for pairs, families and collections. Past 80 fish, your fish share the moonlight, so each fish beyond 80 adds about half its pearls.</p>
       <div class="tank-visit"><span>${cur ? `Your <b>${cur + 1} tanks</b> hold` : `Your <b>${esc(TANKS[0].name)}</b> holds`} ${s.net.length} of ${room} fish.</span><button type="button" class="secondary-btn" data-action="visit">Visit your ${cur ? 'tanks' : 'tank'}</button></div>
       <div class="items tank-grid">`;
     TANKS.forEach((T, i) => {
@@ -301,7 +301,7 @@ const Shop = (() => {
       else if (state === 'next') foot = `<button type="button" class="buy-btn" data-action="buy-tank" ${afford ? '' : 'disabled'}>Buy · ${priceHTML('tank', T.price)}</button>${afford ? '' : `<span class="need">Need ${pearls(cost('tank', T.price) - s.pearls)} more</span>`}`;
       else foot = `<span class="muted">${pearls(T.price)} · after the ${esc(TANKS[i - 1].name)}</span>`;
       html += `
-        <article class="item tank-item ${state}${state === 'current' ? ' on' : ''}">
+        <article class="item tank-item ${state}${state === 'current' ? ' on' : ''}${T.grand ? ' grand' : ''}">
           <canvas class="item-art tank-art" data-tank="${T.id}" aria-hidden="true"></canvas>
           <div class="item-body">
             <h4>${esc(T.name)} <span class="have">${i <= cur ? '' : '+'}${T.cap} fish · ${Deco.CAP[T.id] || 0} decorations</span></h4>

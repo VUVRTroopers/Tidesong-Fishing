@@ -279,11 +279,21 @@ const Tank = (() => {
      While you watch, a fish drops a pearl of about DROP pearls now and then; while you are away its
      pearls pile up and appear as a few big ones when you come back. Each tank's sand holds BED_HOURS
      of what that tank's fish make when well fed (a whole night in the bowl, less in the grander, busier
-     tanks, which want tending more often); when it is full its fish stop until you gather it. */
+     tanks, which want tending more often); when it is full its fish stop until you gather it.
+     Shared moonlight: Moonpearls are made of moonlight, and the moon gives only so much. Up to MOON.full
+     fish (all six of the first tanks, full) every fish has its fill; past that they share it, so that
+     each fish past MOON.full adds MOON.past of an ordinary fish's pearls, and every fish makes the
+     same fraction of its own (moonShare). With all three grand tanks full (170 fish) each makes about
+     74%, and the aquarium about a fifth more than the best 80 fish alone; untouched, it would have made
+     over 60% more and pushed the tanks' share of a keen angler's pearls from about 60-75% to 70-83%
+     (a simulation of late-game keepers, best fish in the first six tanks). Adding a fish never makes
+     the aquarium less: an ordinary fish still adds half of one. */
   const PEARL_K = 3.8, PEARL_EXP = 0.12;
-  const baseYield = rec => PEARL_K * Math.pow(Math.max(1, rec.value || VALUE[rarityOf(rec)] || 1), PEARL_EXP) * shimmerPearls(rec.id, rec.v);
+  const MOON = { full: 80, past: 0.5 };
+  const moonShare = (n = api ? api.save.net.length : 0) => (n <= MOON.full ? 1 : (MOON.full + MOON.past * (n - MOON.full)) / n);
+  const baseYield = rec => PEARL_K * Math.pow(Math.max(1, rec.value || VALUE[rarityOf(rec)] || 1), PEARL_EXP) * shimmerPearls(rec.id, rec.v) * moonShare();
   const DROP = { common: 2.5, rare: 3, epic: 3.5, legendary: 4.5, extreme: 5.5 };
-  const BED_HOURS = [10, 9, 7.5, 6.5, 5.5, 5], MAX_LYING = 60;
+  const BED_HOURS = [10, 9, 7.5, 6.5, 5.5, 5, 5, 5, 5], MAX_LYING = 60;
   /* How content a fish is, as a multiplier on its pearls:
      - food: a meal keeps a tank's fish content for about fullH hours, wearing off steadily, from `fed`
        just after a meal down to `hungry`;
@@ -1114,7 +1124,7 @@ const Tank = (() => {
   const layQueue = new Map();
   const met = new Map();
   const affC = new Map();
-  const TSCALE = { bowl: 1.15, reed: 1.05, lily: 1.0, reef: 0.95, wreck: 0.9, palace: 0.84 };
+  const TSCALE = { bowl: 1.15, reed: 1.05, lily: 1.0, reef: 0.95, wreck: 0.9, palace: 0.84, observatory: 0.8, trench: 0.76, atlantis: 0.72 };
   /* How long a fish draws (in tank units) from its real length: in proportion for small fish (a 9 cm
      fish is about half the length of a 36 cm one), then gently compressed so a dolphin still fits. */
   const sizeU = cm => Math.max(3.4, 0.85 * (cm <= 40 ? 1.7 * Math.pow(cm, 0.55) : 12.93 + 3.4 * Math.log(cm / 40)));
@@ -2239,7 +2249,7 @@ const Tank = (() => {
     }
     sparkle(f.x, f.y, '#cff4ff', 6);
   }
-  function puffSand(x, y, s) { const col = sc.id === 'reef' ? '232,214,170' : sc.id === 'palace' ? '170,180,240' : sc.id === 'bowl' ? '220,200,230' : '170,150,110'; for (let i = 0; i < 6 * s; i++) spawn({ kind: 'sand', x: x + rand(-1, 1) * U, y: y - U * 0.3, vx: rand(-1, 1) * U * 5, vy: -rand(1, 3.5) * U, t: 0, life: rand(0.8, 1.4), col }); }
+  function puffSand(x, y, s) { const col = { reef: '232,214,170', palace: '170,180,240', bowl: '220,200,230', observatory: '190,170,230', trench: '120,130,150', atlantis: '240,226,190' }[sc.id] || '170,150,110'; for (let i = 0; i < 6 * s; i++) spawn({ kind: 'sand', x: x + rand(-1, 1) * U, y: y - U * 0.3, vx: rand(-1, 1) * U * 5, vy: -rand(1, 3.5) * U, t: 0, life: rand(0.8, 1.4), col }); }
   function ripple(x, y, s = 1) { spawn({ kind: 'ripple', x, y, s, t: 0 }); }
   function splash(x, size) {
     ripple(x, sc.surf, 1.2);
@@ -3013,7 +3023,8 @@ const Tank = (() => {
       const avg = m / recs.length, full = ts.filter(t => fishIn(t).length);
       const low = full.reduce((a, t) => satiety(t) < satiety(a) ? t : a, full[0]), sat = satiety(low);
       const hungryIn = full.filter(hungry).map(t => TANKS[t].name);
-      const faceT = `${moodName(avg)} on the whole · about ${rateWord(r)} pearls an hour${all ? ' from every tank' : ''}`;
+      const ms = moonShare(), moonT = ms < 1 ? ` · moonlight shared by ${api.save.net.length} fish, ${Math.round(ms * 100)}% each` : '';
+      const faceT = `${moodName(avg)} on the whole · about ${rateWord(r)} pearls an hour${all ? ' from every tank' : ''}${moonT}`;
       const foodT = all && hungryIn.length ? `Hungry in the ${hungryIn.join(', ')}` : foodTip(sat, 'they');
       const ruffled = recs.filter(r => moodOf(r).rivals.length).length;
       const rufT = ruffled ? `${ruffled} ${ruffled === 1 ? 'fish is' : 'fish are'} ruffled by a tankmate. Fish that don't quite get along make a few less pearls; moving one of a pair to another tank smooths it over` : '';
@@ -3145,7 +3156,7 @@ const Tank = (() => {
     const rivalHTML = rivals.slice(0, 2).map(o => `<li><button type="button" class="fc-bond rival" data-tk="goto" data-uid="${o.uid}"${tipAttr('They ruffle each other\'s fins. Moving one of them to another tank smooths it over')}>${RUFFLE_SVG}Ruffled by ${an(SPECIES[o.id].name)} ${esc(SPECIES[o.id].name)}</button></li>`).join('');
     const share = Math.max(1, Math.round(100 * rate / (tr || rate || 1)));
     const T = {
-      face: `${moodName(md.mult)} · pearls ×${md.mult.toFixed(1)}`,
+      face: `${moodName(md.mult)} · pearls ×${md.mult.toFixed(1)}${moonShare() < 1 ? ` · ${Math.round(moonShare() * 100)}% of the moonlight (shared by ${api.save.net.length} fish)` : ''}`,
       food: foodTip(md.sat),
       friends: nf ? `${nf} ${nf === 1 ? 'friend' : 'friends'} in this tank${md.best ? ` · ${md.best} best` : ''}` : 'No friends in this tank yet',
       mate: md.mate === 'here' ? 'Its mate is here' : md.mate === 'away' ? `Misses its mate in the ${TANKS[tankOf(mateRec(rec))].name}` : '',
@@ -4867,7 +4878,8 @@ const Tank = (() => {
     // a notification tapped while the aquarium is open (your own): to the tank it means, or the gift box
     goTo(o = {}) {
       if (!isOpen || GV) return false;
-      if (Number.isInteger(o.tank)) switchTank(o.tank);
+      // (the header, tabs and counts follow: switchTank alone left the last tank's name showing)
+      if (Number.isInteger(o.tank) && o.tank !== here) { switchTank(o.tank); renderUI(); }
       if (o.gifts && !decorOpen) openDecor();
       return true;
     },

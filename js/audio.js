@@ -1003,8 +1003,14 @@ const Sound = (() => {
     },
     tankAmb(id) {
       const n = 1 + Math.floor(Math.random() * 3);
-      for (let i = 0; i < n; i++) bubble(rand(id === 'palace' ? 700 : 420, 1400), { t: i * rand(0.05, 0.16), dur: rand(0.03, 0.07), gain: rand(0.007, 0.014), pan: rand(-0.7, 0.7), wet: 0.4, lp: 3500 });
+      const deep = id === 'trench';
+      for (let i = 0; i < n; i++) bubble(rand(id === 'palace' || id === 'observatory' ? 700 : deep ? 260 : 420, deep ? 700 : 1400), { t: i * rand(0.05, 0.16), dur: rand(0.03, 0.07), gain: rand(0.007, 0.014), pan: rand(-0.7, 0.7), wet: deep ? 0.7 : 0.4, lp: 3500 });
       if (id === 'palace' && Math.random() < 0.35) bell(midi([84, 86, 88, 91, 93][Math.floor(Math.random() * 5)]), { gain: 0.008, dur: 3, partials: GLASS, pan: rand(-0.6, 0.6), wet: 0.7, beat: false });
+      // the grand tanks: a far tick of clockwork and a star's ping; the deep's groan and hum; the city's chimes
+      if (id === 'observatory' && Math.random() < 0.4) { if (Math.random() < 0.5) for (let i = 0; i < 4; i++) wood(midi(96), { t: i * 0.25, gain: 0.004, dur: 0.03, pan: -0.4 }); else bell(midi([88, 91, 93, 95, 98][Math.floor(Math.random() * 5)]), { gain: 0.007, dur: 2.4, partials: GLASS, pan: rand(-0.7, 0.7), wet: 0.75, beat: false }); }
+      if (deep && Math.random() < 0.25) noise({ kind: 'brown', type: 'lowpass', f: 160, q: 0.7, a: 0.8, hold: 0.6, d: 1.6, gain: 0.02, wet: 0.7, pan: rand(-0.5, 0.5) });
+      if (deep && Math.random() < 0.18) osc(rand(70, 90), { a: 1, hold: 0.8, d: 2, gain: 0.006, type: 'warm', lp: 300, wet: 0.8 });
+      if (id === 'atlantis' && Math.random() < 0.35) [0, 1].forEach(i => bell(midi([79, 81, 84, 86, 88, 91][Math.floor(Math.random() * 6)]), { t: i * rand(0.2, 0.4), gain: 0.006, dur: 2.6, partials: GLASS, pan: rand(-0.7, 0.7), wet: 0.7, beat: false }));
     },
     glass() {
       wood(midi(86), { gain: 0.03, dur: 0.07, wet: 0.1 });
@@ -1039,6 +1045,47 @@ const Sound = (() => {
     geode(note = 72) { bell(midi(note), { gain: 0.05, dur: 3.2, partials: GLASS, wet: 0.5 }); bell(midi(note + 12), { t: 0.01, gain: 0.012, dur: 2, partials: GLASS, wet: 0.5, beat: false }); },
     gate() { [72, 76, 79, 84, 88].forEach((n, i) => bell(midi(n), { t: i * 0.09, gain: 0.024, dur: 3, partials: GLASS, pan: (i - 2) * 0.2, wet: 0.55 })); noise({ type: 'bandpass', f: 4200, f1: 2200, q: 1.2, a: 0.3, d: 0.8, gain: 0.012, wet: 0.5 }); },
     sandglow() { const [a, b] = [[96, 100], [98, 103], [93, 98]][pickV('sandglow', 3)]; bell(midi(a), { gain: 0.01, dur: 1.2, partials: GLASS, wet: 0.5, beat: false }); bell(midi(b), { t: 0.08, gain: 0.008, dur: 1.2, partials: GLASS, wet: 0.5, beat: false }); },
+    /* The grand tanks' scenery. */
+    starnote(n = 0) {
+      if (!n) { wood(midi(84), { gain: 0.016, dur: 0.12, wet: 0.3 }); return; }
+      const m = [72, 74, 76, 79, 81, 84, 86][Math.min(6, n - 1)];
+      bell(midi(m), { gain: 0.03, dur: 2.6, partials: GLASS, wet: 0.55 }); bell(midi(m + 12), { t: 0.02, gain: 0.008, dur: 1.6, partials: GLASS, wet: 0.55, beat: false });
+    },
+    globe() { noise({ type: 'bandpass', f: 900, f1: 500, q: 1, a: 0.05, d: 0.6, gain: 0.018, wet: 0.25 }); wood(midi(67), { gain: 0.02, dur: 0.2 }); bell(midi(91), { t: 0.12, gain: 0.008, dur: 1.4, partials: GLASS, wet: 0.5, beat: false }); },
+    telescope() {
+      wood(midi(62), { gain: 0.03, dur: 0.18 }); wood(midi(74), { t: 0.06, gain: 0.018, dur: 0.1 });
+      osc(midi(96), { t: 0.45, a: 0.02, d: 0.9, glide: midi(84), glideTime: 0.8, gain: 0.01, wet: 0.6 });
+      bell(midi(88), { t: 0.5, gain: 0.014, dur: 2.2, partials: GLASS, wet: 0.6, beat: false });
+    },
+    orrery() {
+      for (let i = 0; i < 8; i++) wood(midi(i % 2 ? 93 : 91), { t: i * 0.07, gain: 0.008, dur: 0.03 });
+      [76, 79, 83, 86, 88, 91].forEach((n, i) => pluck(midi(n), { t: 0.1 + i * 0.11, gain: 0.016, dur: 1.4, wet: 0.45 }));
+    },
+    starfall() {
+      [98, 96, 93, 91, 88, 86, 84, 81, 79, 76].forEach((n, i) => bell(midi(n), { t: i * 0.11, gain: 0.018, dur: 2.6, partials: GLASS, pan: Math.sin(i * 1.7) * 0.7, wet: 0.65, beat: false }));
+      [60, 64, 67, 71, 74].forEach(n => osc(midi(n), { t: 0.4, a: 0.8, hold: 1, d: 2.6, gain: 0.01, type: 'warm', lp: 1800, dest: music, wet: 0.6 }));
+    },
+    vent() { noise({ kind: 'brown', type: 'lowpass', f: 240, f1: 120, q: 0.8, a: 0.05, hold: 0.3, d: 1.2, gain: 0.05, wet: 0.5 }); for (let i = 0; i < 8; i++) bubble(rand(160, 360), { t: 0.05 + i * rand(0.03, 0.07), dur: rand(0.06, 0.12), gain: 0.016, pan: rand(-0.3, 0.3), wet: 0.5 }); },
+    worms() { for (let i = 0; i < 5; i++) wood(midi(48 + i * 2), { t: i * rand(0.015, 0.035), gain: 0.012, dur: 0.06, pan: rand(-0.3, 0.3) }); bubble(rand(300, 420), { t: 0.05, dur: 0.08, gain: 0.012 }); },
+    jelly(n = 0) {
+      const m = [69, 72, 76, 79][n % 4];
+      osc(midi(m), { a: 0.04, hold: 0.1, d: 1.4, gain: 0.018, type: 'warm', lp: 1600, wet: 0.7, vib: [5, 8] });
+      bell(midi(m + 12), { t: 0.03, gain: 0.012, dur: 2, partials: GLASS, wet: 0.7, beat: false });
+    },
+    bone(n = 0) { const m = [57, 60, 62, 64, 67, 69, 72][((n % 7) + 7) % 7]; wood(midi(m), { gain: 0.05, dur: 0.7, wet: 0.45 }); wood(midi(m + 12), { t: 0.005, gain: 0.012, dur: 0.3, wet: 0.45 }); },
+    deepwhale() {
+      osc(98, { a: 1.2, hold: 1.4, d: 2.2, curve: Float32Array.from([98, 110, 131, 147, 156, 147, 131, 117]), curveTime: 4, gain: 0.028, vib: [3.5, 12], wet: 0.85 });
+      osc(98, { a: 1.2, hold: 1.2, d: 2.2, curve: Float32Array.from([98, 110, 131, 147, 156, 147, 131, 117]), curveTime: 4, gain: 0.012, type: 'reed', lp: 380, vib: [3.5, 12], wet: 0.85 });
+      [57, 64, 69, 72, 76].forEach((n, i) => bell(midi(n + 12), { t: 1.5 + i * 0.16, gain: 0.014, dur: 3, partials: GLASS, wet: 0.7, beat: false }));
+    },
+    brazier(n = 0) { noise({ type: 'bandpass', f: 700, f1: 1800, q: 0.7, a: 0.03, hold: 0.15, d: 0.7, gain: 0.03, wet: 0.3 }); bell(midi([74, 77, 81, 84][n % 4]), { t: 0.08, gain: 0.02, dur: 2.4, wet: 0.5 }); },
+    fountain() { for (let i = 0; i < 16; i++) bubble(rand(420, 1300), { t: i * rand(0.025, 0.06), dur: rand(0.03, 0.07), gain: rand(0.01, 0.02), pan: rand(-0.3, 0.3), wet: 0.4, rise: 2.6 }); },
+    orb() { [72, 79, 84].forEach((n, i) => osc(midi(n), { t: i * 0.04, a: 0.3, hold: 0.4, d: 1.8, gain: 0.01, type: 'warm', lp: 2200, vib: [5, 6], dest: music, wet: 0.6 })); bell(midi(91), { t: 0.1, gain: 0.012, dur: 2.4, partials: GLASS, wet: 0.6, beat: false }); },
+    column() { const n = [86, 88, 91, 93, 95, 98][pickV('column', 6)]; bell(midi(n), { gain: 0.016, dur: 1.8, partials: GLASS, wet: 0.5, beat: false }); },
+    citywakes() {
+      [60, 64, 67, 72, 76, 79, 84, 88, 91, 96].forEach((n, i) => bell(midi(n), { t: i * 0.09, gain: 0.02, dur: 3, pan: (i / 9 - 0.5) * 1.2, wet: 0.6 }));
+      [48, 55, 60, 64, 67].forEach(n => osc(midi(n), { t: 0.5, a: 0.9, hold: 1.4, d: 2.8, gain: 0.012, type: 'warm', lp: 1600, dest: music, wet: 0.6 }));
+    },
     blessing() {
       [72, 74, 76, 79, 81, 84, 86, 88, 91, 93].forEach((n, i) => bell(midi(n), { t: i * 0.08, gain: 0.022, dur: 2.6, partials: GLASS, pan: (i / 9 - 0.5) * 1.2, wet: 0.6 }));
       [60, 67, 72, 76].forEach(n => osc(midi(n), { t: 0.6, a: 0.6, hold: 0.8, d: 2.4, gain: 0.012, type: 'warm', lp: 1800, dest: music, wet: 0.55 }));
@@ -1813,7 +1860,7 @@ const Sound = (() => {
   /* How far (in cents) each effect's take may wander in pitch: most a little, small clicks and splashes
      more, and anything tuned to a melody (the singing geodes) not at all. */
   // the music that answers the water's pad (bites, the meter, landings, rewards) stays in tune with it
-  const SPREAD = { tada: 0, bond: 0, geode: 0, blessing: 4, gate: 6, landed: 0, levelUp: 0, unlock: 0, badge: 0, meterSet: 0, nudge: 0, wheel: 6, deco: 0, decoPlace: 3, escape: 2, goodMove: 0, badMove: 0, bite: 3, coin: 2, buy: 2, release: 3, open: 3, equip: 3,
+  const SPREAD = { tada: 0, bond: 0, geode: 0, starnote: 0, starfall: 0, bone: 0, jelly: 0, deepwhale: 0, brazier: 0, citywakes: 0, orb: 0, blessing: 4, gate: 6, landed: 0, levelUp: 0, unlock: 0, badge: 0, meterSet: 0, nudge: 0, wheel: 6, deco: 0, decoPlace: 3, escape: 2, goodMove: 0, badMove: 0, bite: 3, coin: 2, buy: 2, release: 3, open: 3, equip: 3,
     click: 30, glass: 20, plop: 20, splashIn: 25, burst: 20, heave: 18, swoop: 16, thud: 22, gulp: 30, boop: 25, flakes: 25, pebbles: 25 };
   /* The same effect asked for again in the same moment (one swipe gathering a handful of pearls at once,
      a shoal laying together) starts a beat after the last, on the audio clock, so a heap rolls out as a

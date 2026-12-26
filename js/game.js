@@ -72,6 +72,7 @@
     s2: true, // Series 2's news has been seen (a new angler finds it all new anyway)
     s3: false, // word of Emberfern Caldera has been given (by its welcome card, or the note when level 32 opens it)
     s3lv: 32, // the level Emberfern opened at when s3 was last settled (it moved from 35 to 32)
+    s4: true, // word of the grand aquariums has been given (a new angler finds them in the Market in time)
     newSeen: [], // brand-new waters you have been to (until then their map card says so)
     pearls: 0, net: [], netTier: 0, uid: 1, gifts: [],
     moonlilies: 0, // Moonlilies in hand (see LILY in js/data.js): one planted beside a mated pair may bring young
@@ -101,6 +102,8 @@
     if (d.s2 === undefined) s.s2 = !d.intro;
     // (and one from before Emberfern Caldera, already past its level, has a welcome to it: see openPre)
     if (d.s3 === undefined) s.s3 = !d.intro;
+    // one who had begun before the grand aquariums came hears of them once
+    if (d.s4 === undefined) s.s4 = !d.intro;
     // Emberfern used to open at level 35, and a new angler's save started out marked as told of it (they
     // would hear when they got there). One now at 32 to 34 was never told, so has the welcome to come.
     if (d.s3lv !== SECRET_LEVEL) {
@@ -3697,6 +3700,7 @@
     if (m.id === 'm-intro') { save.intro = true; persist(); unlockAudio(); if (giftWelcome) setTimeout(openNews, 450); }
     if (m.id === 'm-new') { save.s2 = true; persist(); unlockAudio(); newsArt.stop(); }
     if (m.id === 'm-pre') { save.s3 = true; persist(); unlockAudio(); preArt.stop(); }
+    if (m.id === 'm-grand') { save.s4 = true; persist(); unlockAudio(); grandArt.stop(); }
     if (m.id === 'm-event') Festival.onClosed();
     if (m.id === 'm-board') Festival.hide();
     if (m.id === 'm-tide') Tides.onClosed();
@@ -5162,7 +5166,7 @@
     canUse: canUseMenus,
     // badges wait while a fish is on the line, and until the welcome card is closed
     // (and while the day's tide card is up, or about to follow the catch card: see Tides.holding)
-    busy: () => splashing() || ['bite', 'reeling'].includes(G.phase) || !$('#m-intro').hidden || !$('#m-pre').hidden || Tides.holding(),
+    busy: () => splashing() || ['bite', 'reeling'].includes(G.phase) || !$('#m-intro').hidden || !$('#m-pre').hidden || !$('#m-grand').hidden || Tides.holding(),
   });
 
   Sync.init({
@@ -5606,7 +5610,7 @@
        lodge[:PAGE]      the Anglers' Lodge at a page (friends, events, boards)
        market[:VIEW]     the Lodge Marketplace at a list (board, inbox, mine, history) */
   const keeper = m => (m.id === 'm-reveal' ? catchPending(m) || !!(revealState && revealState.mode === 'birth' && !revealState.decided)
-    : ['m-intro', 'm-new', 'm-pre', 'm-heir', 'm-tide'].includes(m.id));
+    : ['m-intro', 'm-new', 'm-pre', 'm-grand', 'm-heir', 'm-tide'].includes(m.id));
   function placeOf(w) {
     const [k, a = '', b = ''] = String(w).split(':');
     const tank = o => ({ sel: '#m-tank', here: () => Tank.goTo(o), open: () => Tank.open({ check: true, ...o }) });
@@ -6152,6 +6156,38 @@
   $('#pre-later').addEventListener('click', () => closeModal('#m-pre'));
   $('#pre-map').addEventListener('click', () => { closeModal('#m-pre', true); setTimeout(openMap, 320); });
 
+  /* ================= The grand aquariums: word of the three new tanks, once =================
+     For anglers who had begun before they came (a new one finds them in the Market in time). The three
+     tanks themselves, alive in a strip across the top (the Market's own previews), and the room you can
+     keep fish in climbing from the first six tanks' to all nine's. */
+  const grandArt = (() => {
+    let raf = 0;
+    function start() {
+      const cvs = [...document.querySelectorAll('#m-grand .gr-strip canvas')], calm = UIFX.reduced();
+      const frame = now => {
+        for (const c of cvs) Tank.preview(c, c.dataset.tank, now / 1000);
+        // (with reduced motion, a few frames so each tank is drawn, then still)
+        if (!calm || now - t0 < 900) raf = requestAnimationFrame(frame);
+      };
+      const t0 = performance.now();
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+      const num = $('#m-grand .wn-num'), from = tanksRoom(5), to = tanksRoom(TANKS.length - 1);
+      if (calm) { num.textContent = to; return; }
+      num.textContent = from;
+      const c0 = performance.now() + 550, dur = 1500;
+      const count = now => { const k = Math.min(1, Math.max(0, (now - c0) / dur)), e = 1 - Math.pow(1 - k, 3); num.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(count); };
+      requestAnimationFrame(count);
+    }
+    return { start, stop() { cancelAnimationFrame(raf); raf = 0; } };
+  })();
+  const needGrand = () => !save.s4;
+  function openGrand() {
+    openModal('#m-grand');
+    requestAnimationFrame(() => grandArt.start());
+  }
+  $('#grand-later').addEventListener('click', () => closeModal('#m-grand'));
+  $('#grand-shop').addEventListener('click', () => { closeModal('#m-grand', true); setTimeout(() => openShop('tanks'), 320); });
+
   /* ================= A newer save from the cloud =================
      Another device played since this one last met the cloud: its save is put in place while the game
      plays on (js/sync.js says when: behind the splash, or at a calm moment with nothing open and no fish
@@ -6188,12 +6224,13 @@
   Flourish.setLocation(save.loc, 0);
   updateHUD();
   toIdle();
-  // what greets you (the welcome, what is new, Emberfern's word, a cup's results or the week's card) comes as the splash lifts
+  // what greets you (the welcome, what is new, Emberfern's word, the grand aquariums', a cup's results or the week's card) comes as the splash lifts
   // (one of them, the first that applies: see arrival)
   const greet = () => {
     if (!save.intro) { openModal('#m-intro'); Sync.warm(); arrival.used = true; }
     else if (!save.s2 || giftWelcome) { openNews(); arrival.used = true; }
     else if (needPre()) { openPre(); arrival.used = true; }
+    else if (needGrand()) { openGrand(); arrival.used = true; }
     else Festival.offer(1600);
   };
   // a water no map showed, open and not yet looked at: the map button glows the colour of embers until you do

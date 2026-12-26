@@ -2424,6 +2424,15 @@
   .wn-more .li i { box-shadow: inset 0 0 0 1px rgba(210, 170, 255, 0.6); }
   .wn-more .td i { box-shadow: inset 0 0 0 1px rgba(150, 210, 240, 0.55); }
   /* ...and Emberfern Caldera's: a volcanic dawn, ember-gold lettering */
+  .grand .wn-art { background: linear-gradient(180deg, #1c2a5a 0%, #2a3c78 50%, #1a7ea4 100%); }
+  .gr-strip { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 10px 10px 0; }
+  .gr-strip canvas { position: static; width: 100%; height: 100%; border-radius: 10px 10px 0 0; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+  .grand .wn-ribbon { top: auto; bottom: 8px; z-index: 2; white-space: nowrap; font-size: 11px; color: #1a1406; background: linear-gradient(135deg, #fff0c0, #f0c860 55%, #c8962e); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 6px 18px rgba(0, 0, 0, 0.35); }
+  .grand .wn-title { background: linear-gradient(180deg, #fff6dc 10%, #f0c860 95%); -webkit-background-clip: text; background-clip: text; }
+  .grand .wn-hole b { background: linear-gradient(180deg, #fff6dc 10%, #e8b850 95%); -webkit-background-clip: text; background-clip: text; }
+  .grand .wn-more .ob i { box-shadow: inset 0 0 0 1px rgba(190, 170, 255, 0.65), 0 0 12px rgba(160, 140, 255, 0.3); }
+  .grand .wn-more .tr i { box-shadow: inset 0 0 0 1px rgba(110, 240, 255, 0.6), 0 0 12px rgba(90, 230, 255, 0.3); }
+  .grand .wn-more .at i { box-shadow: inset 0 0 0 1px rgba(255, 215, 130, 0.65), 0 0 12px rgba(255, 200, 110, 0.3); }
   .prehist .wn-art { background: linear-gradient(180deg, #1e2342 0%, #4e3459 34%, #b04f45 62%, #f38c48 80%, #ffcf86 100%); }
   .prehist .wn-ribbon { color: #2a1208; background: linear-gradient(135deg, #ffd29a, #ff9a5a 55%, #e0663a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 18px rgba(255, 140, 70, 0.45); }
   .prehist .wn-title { background: linear-gradient(180deg, #fff1dc 10%, #ff9a5a 95%); -webkit-background-clip: text; background-clip: text; }
@@ -4298,6 +4307,34 @@
         <div class="wn-acts">
           <button class="primary-btn" id="new-go" type="button" data-autofocus>Cast off</button>
           <button class="text-btn" id="new-map" type="button">Open the map</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- The grand aquariums: word of the three new tanks in the Market, once, for anglers who had already begun (openGrand in js/game.js) -->
+  <div class="modal" id="m-grand" hidden role="dialog" aria-modal="true" aria-labelledby="grand-title">
+    <div class="card whatsnew grand">
+      <div class="wn-art" aria-hidden="true">
+        <div class="gr-strip"><canvas data-tank="observatory"></canvas><canvas data-tank="trench"></canvas><canvas data-tank="atlantis"></canvas></div>
+        <span class="wn-ribbon">New in the Market</span>
+      </div>
+      <div class="wn-body">
+        <h2 class="wn-title" id="grand-title">The grand aquariums</h2>
+        <p class="wn-tag">Three bespoke tanks have arrived, grander than the Moon Palace, with room for every pair, family and collection.</p>
+        <div class="wn-tiles">
+          <div class="wn-tile"><b class="wn-num">170</b><span>fish you can keep</span></div>
+          <div class="wn-tile wn-hole"><b class="wn-new">3</b><span>grand tanks</span></div>
+        </div>
+        <ul class="wn-more" aria-label="The grand tanks">
+          <li class="ob"><i aria-hidden="true">🔭</i><span><b>Starfall Observatory</b>24 fish under a broken dome</span></li>
+          <li class="tr"><i aria-hidden="true">🪼</i><span><b>Glimmerdeep Trench</b>30 fish in the glowing deep</span></li>
+          <li class="at"><i aria-hidden="true">🏛️</i><span><b>Sunken Atlantis</b>36 fish in the lost city</span></li>
+        </ul>
+        <p class="wn-hint">Each one keeps a secret of its own. Look closely, and touch things.</p>
+        <div class="wn-acts">
+          <button class="primary-btn" id="grand-shop" type="button" data-autofocus>See them in the Market</button>
+          <button class="text-btn" id="grand-later" type="button">Later</button>
         </div>
       </div>
     </div>

@@ -104,6 +104,9 @@ const Badges = (() => {
     clam: P('M3.5 13C4 8.7 7.6 5.8 12 5.8s8 2.9 8.5 7.2z') + P('M3.5 13c1 3.2 4.4 5 8.5 5s7.5-1.8 8.5-5') + P('M8 7.5l1.5 5.5M16 7.5l-1.5 5.5M12 5.8V13') + '<circle cx="12" cy="15.4" r="1.5"/>',
     ship: P('M3.5 15.5h17l-2.8 4.5H6.3z') + P('M12 15.5V3.5') + P('M12 5l6 8.5h-6M12 6.5l-5.5 7H12'),
     gate: '<circle cx="12" cy="11.5" r="8"/><circle cx="12" cy="11.5" r="4.8"/>' + P('M2.5 20.5h19') + P('M12.6 9.2a2.5 2.5 0 1 0 1.9 3.9 2 2 0 0 1-1.9-3.9z'),
+    scope: P('M3.5 13.5l13-6.2 1.7 3.6-13 6.2z') + P('M10.6 15l-3.2 5.5M12.2 14.3l3.3 6.2M11.4 14.7v6') + P('M19.5 3v3M18 4.5h3'),
+    jelly: P('M5 12a7 6.5 0 0 1 14 0z') + P('M7.5 12v3.2c0 1.5 1 2 1 3.5M10.8 12v7M13.2 12v4.6c0 1.1.8 1.8.8 3M16.5 12v3.2'),
+    temple: P('M3.5 8.5L12 4l8.5 4.5z') + P('M6.5 9.5v9.5M10 9.5v9.5M14 9.5v9.5M17.5 9.5v9.5') + P('M4.5 19.5h15M3.5 21.5h17'),
     'th-classic': '<circle cx="12" cy="5" r="1.8"/>' + P('M12 6.8V20.5M8 10h8M4.5 13.5a7.5 7 0 0 0 15 0'),
     'th-cosmic': '<circle cx="12" cy="12" r="5"/>' + P('M5.6 15.2c-1.8 1.4-2.6 2.6-2.1 3.3.9 1.2 5.6-.6 10.5-4s8.1-7.3 7.2-8.5c-.5-.7-2-.5-4 .3') + P('M5 4.5v2M4 5.5h2'),
     'th-blossom': '<circle cx="12" cy="12" r="2"/>' + P('M12 10c-1.8-2.6-1.4-5.4 0-6.5 1.4 1.1 1.8 3.9 0 6.5zM14 12c2.6-1.8 5.4-1.4 6.5 0-1.1 1.4-3.9 1.8-6.5 0zM12 14c1.8 2.6 1.4 5.4 0 6.5-1.4-1.1-1.8-3.9 0-6.5zM10 12c-2.6 1.8-5.4 1.4-6.5 0 1.1-1.4 3.9-1.8 6.5 0z'),
@@ -241,13 +244,17 @@ const Badges = (() => {
 
   // ---- The Aquarium ----
   add('aquarium', 'Tanks', 1, 'bowl', 'tank-full', 'Full Bowl', 'Fill an aquarium to the brim.', 'fullTank');
-  ladder('aquarium', 'Tanks', 'tanks', 'tank', 'tankCount', [[2, 1, 'Moving Up'], [4, 2, 'Aquarist'], [NTANKS, 3, 'Grand Aquarist']],
-    n => (n === 2 ? 'Buy your second aquarium.' : n === NTANKS ? `Own all ${n} aquariums.` : `Own ${n} aquariums.`));
-  add('aquarium', 'Tanks', 4, 'tank', 'full-house', 'Full House', `Fill all ${NTANKS} aquariums at once.`, 'fullHouse');
+  // (the counts are written out, not taken from the number of tanks: a badge's id is its goal, and the
+  // grand tanks must not move a badge someone has already earned)
+  ladder('aquarium', 'Tanks', 'tanks', 'tank', 'tankCount', [[2, 1, 'Moving Up'], [4, 2, 'Aquarist'], [6, 3, 'Grand Aquarist'], [9, 4, 'Master Aquarist']],
+    n => (n === 2 ? 'Buy your second aquarium.' : n === NTANKS ? `Own all ${n} aquariums, the grand tanks too.` : `Own ${n} aquariums.`));
+  add('aquarium', 'Tanks', 4, 'tank', 'full-house', 'Full House', 'Fill six aquariums at once.', 'fullHouse');
+  add('aquarium', 'Tanks', 5, 'tank', 'full-house-9', 'Standing Room Only', `Fill all ${NTANKS} aquariums at once: ${tanksRoom(NTANKS - 1)} fish.`, 'fullHouse9');
   add('aquarium', 'Decor', 1, 'castle', 'decor-1', 'Home Comforts', 'Set a decoration in one of your aquariums.', 'decoPlaced', 1, { ser: 'decor' });
   add('aquarium', 'Decor', 2, 'castle', 'decor-10', 'Interior Designer', 'Have 10 decorations standing in your aquariums.', 'decoPlaced', 10, { ser: 'decor', n: 10 });
   add('aquarium', 'Decor', 3, 'castle', 'decor-all', 'Curator', `Own one of every decoration in the market (${Deco.LIST.length}).`, 'decoKinds', Deco.LIST.length);
-  add('aquarium', 'Decor', 4, 'castle', 'decor-palace', 'Palace Gardens', `Fill the ${TANKS[NTANKS - 1].name} with decorations.`, 'decoPalace', Deco.CAP[TANKS[NTANKS - 1].id]);
+  add('aquarium', 'Decor', 4, 'castle', 'decor-palace', 'Palace Gardens', `Fill the ${TANKS[5].name} with decorations.`, 'decoPalace', Deco.CAP[TANKS[5].id]);
+  add('aquarium', 'Decor', 5, 'temple', 'decor-atlantis', 'Gardens of Atlantis', `Fill ${TANKS[NTANKS - 1].name} with decorations.`, 'decoAtlantis', Deco.CAP[TANKS[NTANKS - 1].id]);
   ladder('aquarium', 'Meals', 'meals', 'food', 'meals', [[10, 2, 'Feeding Time'], [25, 2, 'Flake Flinger'], [50, 3, 'Head Chef'], [100, 3, 'Banquet Host'], [250, 4, 'Never a Hungry Fin']],
     n => `Feed your fish ${n} times.`, { note: MEAL_NOTE });
   BY['first-meal'].note = MEAL_NOTE;
@@ -259,6 +266,7 @@ const Badges = (() => {
   ladder('aquarium', 'Treasure', 'treasure', 'chest', 'treasures', [[1, 2, 'Treasure Hunter'], [10, 3, 'Finders Keepers'], [50, 4, 'Treasure Trove']],
     n => (n === 1 ? 'Open a treasure in one of your aquariums.' : `Open ${n} aquarium treasures.`), { note: TREASURE_NOTE });
   add('aquarium', 'Treasure', 3, 'mapx', 'treasure-all', 'Treasure Map', 'Find all four kinds of aquarium treasure.', 'treasureKinds', 4, { ser: 'treasure', note: TREASURE_NOTE });
+  add('aquarium', 'Treasure', 5, 'mapx', 'treasure-seven', 'Seven Wonders', 'Find all seven kinds of aquarium treasure, the grand tanks’ too.', 'treasureKinds7', 7, { ser: 'treasure', note: TREASURE_NOTE });
 
   // ---- Friends & Mates ----
   ladder('friends', 'Friends', 'besties', 'fishes', 'besties', [[1, 2, 'Best Fishes'], [10, 3, 'Circle of Friends']],
@@ -320,6 +328,9 @@ const Badges = (() => {
   secret(3, 'ship', 'wreck', 'Sunken Treasure', 'Every shipwreck keeps a secret.', 'Open the chest aboard the wreck in Shipwreck Cove.', 'tr.wreckchest');
   secret(5, 'shiny', 'against-odds', 'Against the Odds', 'Two plain parents, one dazzling child.', 'Raise a shimmering Legendary or Extreme young one from two parents that do not shimmer.', 'againstOdds');
   secret(3, 'gate', 'moon-gate', 'Moon Blessing', 'The singing stones know a tune.', 'Play the singing stones of the Moon Palace in order, and receive its blessing.', 'tr.moon');
+  secret(3, 'scope', 'starfall', 'Wish Upon a Star', 'Some stars are set in stone.', 'Trace the constellation in the floor of the Starfall Observatory, star by star, and make the sky fall.', 'tr.star');
+  secret(4, 'jelly', 'deep-lights', 'Lights of the Deep', 'In the dark, light calls to light.', 'Light every jelly in the Glimmerdeep Trench at once, and meet what answers.', 'tr.deep');
+  secret(4, 'temple', 'city-wakes', 'The City Wakes', 'The old fires remember.', 'Set all four braziers of Sunken Atlantis burning together, and wake the city.', 'tr.sun');
 
   /* ================= State ================= */
   let api = null;
@@ -401,6 +412,7 @@ const Badges = (() => {
     M.matching = A.k.matching || 0;
     M.baitKinds = BAIT_ORDER.filter(id => A.k[`bait.${id}`]).length;
     M.treasureKinds = ['clam', 'chest', 'wreckchest', 'moon'].filter(id => A.k[`tr.${id}`]).length;
+    M.treasureKinds7 = ['clam', 'chest', 'wreckchest', 'moon', 'star', 'deep', 'sun'].filter(id => A.k[`tr.${id}`]).length;
     // tanks
     M.tanks = s.netTier | 0;
     M.tankCount = M.tanks + 1;
@@ -409,13 +421,15 @@ const Badges = (() => {
     let full = 0;
     for (let t = 0; t <= M.tanks; t++) if (inTank[t] >= TANKS[t].cap) full++;
     if (full) A.k.fullTank = 1;
-    if (M.tanks === NTANKS - 1 && full === NTANKS) A.k.fullHouse = 1;
-    M.fullTank = A.k.fullTank || 0; M.fullHouse = A.k.fullHouse || 0;
+    if (full >= 6) A.k.fullHouse = 1;
+    if (full === NTANKS) A.k.fullHouse9 = 1;
+    M.fullTank = A.k.fullTank || 0; M.fullHouse = A.k.fullHouse || 0; M.fullHouse9 = A.k.fullHouse9 || 0;
     // decorations
     const decos = (s.tank && s.tank.decos) || [];
     M.decoPlaced = decos.filter(d => d.t >= 0).length;
     M.decoKinds = new Set(decos.map(d => d.id)).size;
-    M.decoPalace = decos.filter(d => d.t === NTANKS - 1).length;
+    M.decoPalace = decos.filter(d => d.t === 5).length;
+    M.decoAtlantis = decos.filter(d => d.t === NTANKS - 1).length;
     // shimmer forms found, and the daily tides
     let forms = 0;
     for (const id in s.caught) if (!held(id)) forms += ((s.caught[id] && s.caught[id].sh) || []).length;

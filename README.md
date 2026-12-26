@@ -163,7 +163,7 @@ Fish you keep go home with you. Tap **Aquarium** in the top left to visit them.
 ![Two aquariums: the Coral Reef and the Moon Palace, with fish, decorations and Moonpearls on the sand](docs/screenshots/aquarium.jpg)
 
 You start with a Glass Bowl for eight fish. Every tank you buy after that adds to the ones you have,
-up to 80 fish in all.
+up to 170 fish in all.
 
 | Tank | Fish | Price |
 | --- | --- | --- |
@@ -173,12 +173,26 @@ up to 80 fish in all.
 | Coral Reef | 14 | 2,500 |
 | Shipwreck Cove | 16 | 7,000 |
 | Moon Palace | 20 | 18,000 |
+| Starfall Observatory | 24 | 45,000 |
+| Glimmerdeep Trench | 30 | 100,000 |
+| Sunken Atlantis | 36 | 200,000 |
+
+The last three are the **grand tanks**: a drowned stargazer's tower with a turning orrery, the deep sea
+with glowing jellies and the ribs of an ancient whale, and the lost city itself under a golden dome.
+Each one keeps a secret. Touch things.
+
+![The three grand tanks: Starfall Observatory, Glimmerdeep Trench and Sunken Atlantis](docs/screenshots/grand-tanks.jpg)
 
 Your fish make Moonpearls and lay them on the sand at the front of the tank. Tap a pearl, sweep your
 finger along the row, or press and hold to pull them in. A fed fish with friends around makes about
 twice as much as a hungry, lonely one. Tanks get hungry around seven hours after a meal, and the
 **Feed** button glows when they do. Each tank's sand only holds a few hours' worth of pearls, so check
 in now and then.
+
+Past 80 fish, your fish **share the moonlight**: each fish beyond the 80th adds about half its usual
+pearls, and every fish's card tells you its share. A full 170 makes roughly a fifth more than your best
+80, or more if the newcomers are finer fish. The grand tanks are for room, pairs and collections, so
+fishing stays worth your while.
 
 Fish who spend time together go from Acquainted to Friends to Best friends. Two of the same species
 who get close enough become mates for life. Now and then two fish rub each other the wrong way; give
@@ -267,7 +281,7 @@ Open **Lodge** on the wheel. You'll need to be signed in.
 
 ![The scrapbook's On the Line page, with earned medals and pencilled-in ones still to earn](docs/screenshots/scrapbook.jpg)
 
-The **Scrapbook** holds 185 badges in bronze, silver, gold, moon and pearl, and a few of them stay
+The **Scrapbook** holds 192 badges in bronze, silver, gold, moon and pearl, and a few of them stay
 secret until you earn them. The **Journal** keeps a page for every species you've found, with outlines
 for the ones still out there. You choose your avatar from twelve fishing pictures, and 22 more,
 framed in moonlight or pearl, come with the grandest badges.
@@ -338,7 +352,7 @@ js/                   The game, one global per file
   snapart.js          The art for an Heirloom secret
   shop.js             The Driftwood Market
   tank.js             Aquarium life: swimming, friendships, pearls, feeding, Moonlilies, young
-  tank-env.js         The six tanks' glass, water, sand and plants
+  tank-env.js         The nine tanks' glass, water, sand, plants and secrets
   tank-gl.js          Aquarium lighting on the GPU: caustics, light shafts, glass
   deco.js             Aquarium decorations
   stickers.js         Stickers friends leave on each other's glass
@@ -401,7 +415,7 @@ service account.
 | Bait, tanks, Moonlilies | `BAITS`, `TANKS`, `LILY` |
 | Daily tides | `TIDES` and `TIDE_SCALE` |
 | Gear tiers and wear | `TIERS` and the wear table in `js/gear.js` |
-| Aquarium pearls, moods and bonds | `PEARL_K`, `MOOD`, `BOND_PACE`, `BED_HOURS` in `js/tank.js` |
+| Aquarium pearls, moods and bonds | `PEARL_K`, `MOOD`, `BOND_PACE`, `BED_HOURS`, `MOON` (the shared moonlight past 80 fish) in `js/tank.js` |
 | Badges | `add()` and `ladder()` in `js/badges.js` |
 | Weekly events | `js/events-data.js` |
 | Today's tasks: the pool, sizes and gifts | `DAILY`, `DAILY_GIFT`, `DAILY_ALL` in `js/events.js` |
@@ -581,7 +595,7 @@ fine.
 
 ## Spoilers
 
-The game keeps a couple of surprises. If you'd rather find them yourself, stop here.
+The game keeps a few surprises. If you'd rather find them yourself, stop here.
 
 <details>
 <summary>The trick Heirlooms hide</summary>
@@ -607,5 +621,21 @@ until you've reached the water. In code, the water is marked `secret: true` in `
 `SECRET_LEVEL` is the level it opens at.
 
 ![Emberfern Caldera](docs/screenshots/emberfern.jpg)
+
+</details>
+
+<details>
+<summary>What the grand tanks hide</summary>
+
+- **Starfall Observatory:** the stars set in the floor make a constellation. Tap them in a chain from
+  either end, all seven before they fade, and a shower of falling stars leaves a pile of Legendary
+  pearls.
+- **Glimmerdeep Trench:** tap the four jellies so they're all glowing at once, and the ghost of a whale
+  swims past and leaves Legendary pearls by the skull. The ribs play notes when you tap them.
+- **Sunken Atlantis:** light all four gold braziers before the first burns out, and the city wakes:
+  windows light up across the skyline and the sun-goddess leaves Extreme pearls.
+
+Each works once every 12 hours, and each has its own secret badge. Find all three, plus the treasures in
+the older tanks, for **Seven Wonders**.
 
 </details>

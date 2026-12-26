@@ -864,7 +864,7 @@ const Deco = (() => {
      ====================================================================== */
   // per tank, in order of preference: [u across the inside, row ('b' back, 'f' front), room (fraction of the width)]
   // the grander tanks are bigger aquariums: their pieces stand a little smaller in them
-  const SCALE = { reef: 1, wreck: 0.9, palace: 0.85 };
+  const SCALE = { reef: 1, wreck: 0.9, palace: 0.85, observatory: 0.82, trench: 0.78, atlantis: 0.75 };
   const SLOTS = {
     bowl: [[0.34, 'f', 0.2], [0.6, 'b', 0.16]],
     reed: [[0.64, 'f', 0.12], [0.3, 'b', 0.14], [0.75, 'b', 0.1]],
@@ -873,6 +873,10 @@ const Deco = (() => {
     wreck: [[0.24, 'f', 0.09], [0.45, 'f', 0.1], [0.68, 'f', 0.1], [0.84, 'f', 0.1], [0.37, 'b', 0.08], [0.1, 'b', 0.1], [0.95, 'f', 0.08], [0.56, 'b', 0.08]],
     // starting places: each piece then slides to clear sand (see install)
     palace: [[0.5, 'f', 0.1], [0.16, 'f', 0.1], [0.75, 'f', 0.1], [0.27, 'b', 0.08], [0.71, 'b', 0.07], [0.82, 'b', 0.07], [0.93, 'b', 0.07], [0.33, 'f', 0.05], [0.97, 'f', 0.045], [0.215, 'b', 0.05]],
+    // the grand tanks: the front row keeps off the Observatory's star-stones and the Trench's worm garden
+    observatory: [[0.36, 'f', 0.09], [0.18, 'f', 0.09], [0.91, 'f', 0.08], [0.5, 'b', 0.09], [0.62, 'b', 0.08], [0.42, 'b', 0.07], [0.14, 'b', 0.07], [0.95, 'b', 0.06], [0.7, 'b', 0.06], [0.985, 'f', 0.04], [0.02, 'b', 0.05], [0.555, 'b', 0.05]],
+    trench: [[0.5, 'f', 0.1], [0.62, 'f', 0.09], [0.26, 'f', 0.08], [0.72, 'f', 0.08], [0.45, 'b', 0.08], [0.58, 'b', 0.08], [0.3, 'b', 0.07], [0.95, 'f', 0.06], [0.04, 'f', 0.06], [0.68, 'b', 0.06], [0.97, 'b', 0.05], [0.4, 'f', 0.05], [0.53, 'b', 0.05], [0.025, 'b', 0.05]],
+    atlantis: [[0.345, 'f', 0.06], [0.5, 'f', 0.06], [0.655, 'f', 0.06], [0.08, 'f', 0.08], [0.93, 'f', 0.07], [0.27, 'b', 0.07], [0.73, 'b', 0.07], [0.04, 'b', 0.06], [0.97, 'b', 0.06], [0.29, 'f', 0.05], [0.71, 'f', 0.05], [0.24, 'b', 0.05], [0.76, 'b', 0.05], [0.115, 'b', 0.05], [0.885, 'b', 0.05], [0.42, 'f', 0.04]],
   };
   const CAP = Object.fromEntries(Object.entries(SLOTS).map(([k, v]) => [k, v.length]));
 
@@ -974,6 +978,8 @@ const Deco = (() => {
     for (const g of sc.geodes || []) box(g, g.s * 1.45, g.s * 2.5, g.s * 0.6);
     for (const st of sc.stars || []) if (st.r) box(st, st.r * 1.4, st.r * 1.4, st.r * 1.4);
     for (const b of sc.balls || []) box({ x: b.x, y: sc.floor(b.x) }, b.r * 1.15, b.r * 2.1, U * 0.5);
+    // anything a scene asks to keep clear (the grand tanks list theirs)
+    for (const k of sc.keep || []) rect(k.x0, k.y0, k.x1, k.y1);
     // swim-throughs stay open: the palace gate's ring, the upper part of the lily arch's passage (a small
     // piece may sit beneath)
     if (sc.gate) rect(sc.gate.cx - sc.gate.Ri * 0.75, sc.gate.cy - sc.gate.Ri * 0.3, sc.gate.cx + sc.gate.Ri * 0.75, sc.gate.cy + sc.gate.Ri * 0.4);

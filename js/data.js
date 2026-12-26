@@ -756,7 +756,10 @@ function rarityOdds(loc, baitId) {
    move between them. Sizes, prices and the pearl yields in js/tank.js were tuned together so that a
    player who keeps good fish moves up the gear ladder about a fifth faster than one who sells
    everything, while fishing stays the main income. Every tank you own holds at least as many fish in
-   all as the one tank you had before tanks were kept (8, 12, 16, 24, 32, 48), so no save loses a fish. */
+   all as the one tank you had before tanks were kept (8, 12, 16, 24, 32, 48), so no save loses a fish.
+   The last three, the grand tanks, came later: they more than double the room (80 fish to 170), for
+   pairs, families and collections. Their price is for the room and the spectacle, not the pearls: past
+   80 fish your fish share the moonlight (MOON in js/tank.js), so filling them adds pearls more gently. */
 const TANKS = [
   { id: 'bowl',   name: 'Glass Bowl',     cap: 8,  price: 0,
     blurb: 'A round glass bowl on the windowsill, with coloured pebbles and a sprig of green.' },
@@ -770,6 +773,12 @@ const TANKS = [
     blurb: 'A sunken ship in a kelp forest, sunbeams slanting down through blue water. A diver\'s helmet still breathes bubbles.' },
   { id: 'palace', name: 'Moon Palace',    cap: 20, price: 18000,
     blurb: 'A moonlit underwater palace: a moon gate, a stone dragon blowing rings of bubbles, lantern plants that glow at a touch.' },
+  { id: 'observatory', name: 'Starfall Observatory', cap: 24, price: 45000, grand: true,
+    blurb: 'A drowned stargazer\'s tower under a broken glass dome: a brass orrery that turns, a great telescope that finds shooting stars, and constellations set in the floor that light under your fingers.' },
+  { id: 'trench', name: 'Glimmerdeep Trench', cap: 30, price: 100000, grand: true,
+    blurb: 'The deep sea, brought home: chimneys breathing warm shimmer, a garden of tube worms that duck at a touch, jellies glowing in the dark, and the ribs of an ancient whale to swim between.' },
+  { id: 'atlantis', name: 'Sunken Atlantis', cap: 36, price: 200000, grand: true,
+    blurb: 'The lost city itself: a marble colonnade under a golden dome, a sea goddess holding the sun aloft, a fountain pouring bubbles upward, and gold braziers that wake the city when they burn together.' },
 ];
 
 /* Room in all the tanks owned when the newest is tier n. */
